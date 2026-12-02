@@ -95,6 +95,38 @@ func _fit_action_pages() -> void:
    _header.move_child(pager._row,maxi(0,_header.get_child_count()-3))
    pager._counter.add_theme_color_override("font_color",CozyTheme.IVORY)
   else:pager._counter.remove_theme_color_override("font_color")
+ _fit_job_summaries()
+
+func _fit_job_summaries() -> void:
+ # Density controls presentation only. Keep the current stage's full text
+ # whenever the selected command does not already communicate that stage.
+ var compact := _gameplay_mode and CozyTheme.compact_for(get_viewport_rect().size)
+ for entry in _progress:
+  if not entry.has("summary"):continue
+  var heading: Label=entry.heading
+  var stage: Label=entry.stage
+  var summary: VBoxContainer=entry.summary
+  var progress: Label=entry.label
+  var meter: ProgressBar=entry.meter
+  var track: HFlowContainer=entry.track
+  var pager: OverlayActionPager=entry.get("pager")
+  var action: Control=pager.selected_control() if is_instance_valid(pager) else null
+  var duplicate := compact and action is Button and str(action.get_meta("recipe_focus",""))==str(entry.job_id)+":advance" and action.text==entry.step_text
+  var heading_text: String=entry.recipe_name
+  if compact:heading_text+=" · "+str(entry.step_number)+" / "+str(entry.step_count)
+  if heading.text!=heading_text:heading.text=heading_text
+  heading.tooltip_text=str(entry.recipe_name)+" · "+str(entry.step_text)
+  stage.visible=not duplicate
+  track.visible=not compact
+  # Put live timer and meter before less-frequent reading details, rather
+  # than wasting the short work area on a repeated instruction and markers.
+  if compact:
+   if summary.get_child(1)!=progress:summary.move_child(progress,1)
+   if summary.get_child(2)!=meter:summary.move_child(meter,2)
+  else:
+   if summary.get_child(1)!=stage:summary.move_child(stage,1)
+   if summary.get_child(2)!=meter:summary.move_child(meter,2)
+   if summary.get_child(3)!=progress:summary.move_child(progress,3)
 
 func _refresh_language() -> void:
  for i in range(3):_tabs.set_tab_title(i,ItemText.t(["care","active","recipes"][i]))
@@ -210,8 +242,11 @@ func _render_jobs() -> void:
   stage.add_theme_color_override("font_color",Color("#24616b"));summary.add_child(stage)
   var meter := ProgressBar.new();meter.theme_type_variation="CookingProgress";meter.show_percentage=false;meter.custom_minimum_size.y=12;meter.mouse_filter=Control.MOUSE_FILTER_IGNORE;summary.add_child(meter)
   var progress := SheetControls.label();summary.add_child(progress)
-  _progress.append({"job_id":str(job.id),"step_id":str(step.id),"label":progress,"meter":meter})
-  _step_track(summary,job)
+  var track := _step_track(summary,job)
+  var presentation: Dictionary={"job_id":str(job.id),"step_id":str(step.id),"label":progress,"meter":meter,
+   "heading":heading,"stage":stage,"summary":summary,"track":track,"recipe_name":heading.text,
+   "step_text":ItemText.step(str(job.recipe_id),step),"step_number":int(job.step_index)+1,"step_count":job.definition.steps.size()}
+  _progress.append(presentation)
   if step.kind=="cold_wait":summary.add_child(SheetControls.label(ItemText.t("cold_wait")))
   var id := StringName(str(job.id));var action := StringName(str(step.action))
   if step.kind=="batch_hold" or not job.definition.has("vessel_definition") and int(job.step_index)==job.definition.steps.size()-1:_serving_controls(commands,job)
@@ -238,13 +273,16 @@ func _render_jobs() -> void:
   var pager := OverlayActionPager.new();commands.add_child(pager)
   pager.configure(actions)
   _action_pagers.append(pager)
+  presentation["pager"]=pager
   var page_key := str(job.id)
   var saved := str(_action_pages.get(page_key,""))
   for index in range(actions.size()):
    if str(actions[index].get_meta("recipe_focus",""))==saved:pager.select(index);break
-  pager.page_changed.connect(func(index):_action_pages[page_key]=str(actions[index].get_meta("recipe_focus","")))
+  pager.page_changed.connect(func(index):
+   _action_pages[page_key]=str(actions[index].get_meta("recipe_focus",""))
+   _fit_job_summaries())
  if _progress.is_empty():_active.add_child(SheetControls.label(ItemText.t("active_empty")))
-func _step_track(parent: VBoxContainer,job: Dictionary) -> void:
+func _step_track(parent: VBoxContainer,job: Dictionary) -> HFlowContainer:
  # Steps come directly from the current job definition; no parallel progress state.
  var track := HFlowContainer.new()
  track.name="RecipeStepTrack"
@@ -262,6 +300,7 @@ func _step_track(parent: VBoxContainer,job: Dictionary) -> void:
   marker.tooltip_text=ItemText.step(str(job.recipe_id),step)
   marker.mouse_filter=Control.MOUSE_FILTER_STOP
   track.add_child(marker)
+ return track
 
 func _render_recipes() -> void:
  var available := _session.workflow.available_recipes(_session.location_id,_instance_id,_selected_ingredients)

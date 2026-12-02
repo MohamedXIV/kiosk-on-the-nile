@@ -281,6 +281,18 @@ func _review_layout() -> bool:
    if surface._scrolls[1].size.y<44:return false
    if not surface.get_global_rect().grow(1).encloses(surface._manage.get_global_rect()):return false
    if CozyTheme.compact_for(bounds.size):
+    # The active tea fixture must show its real step count and time without
+    # scrolling, not just the first action. Other job types may need more.
+    if _area=="recipe":
+     for entry in surface._progress:
+      var reading_bounds: Rect2=surface._scrolls[1].get_global_rect()
+      var heading: Label=entry.heading
+      var timer: Label=entry.label
+      var meter: ProgressBar=entry.meter
+      if entry.track.visible or not heading.text.contains(str(entry.step_number)+" / "+str(entry.step_count)):return false
+      if not reading_bounds.grow(1).encloses(heading.get_global_rect()):return false
+      if not reading_bounds.grow(1).encloses(timer.get_global_rect()):return false
+      if meter.visible and not reading_bounds.grow(1).encloses(meter.get_global_rect()):return false
     if surface._action_pagers.size()==1:
      for button in [surface._manage,surface._close]:
       if button.size.y>56 or button.autowrap_mode!=TextServer.AUTOWRAP_OFF:return false
@@ -375,6 +387,13 @@ func _review_pager_geometry(pager: OverlayActionPager, scroll: ScrollContainer) 
   for frame in range(4):await get_tree().process_frame
   if pager._index!=index:return false
   if not _first_action_fits(pager,scroll):return false
+  var surface := _visible_area_panel()
+  if surface is RecipePanel:
+   for entry in surface._progress:
+    if entry.get("pager")!=pager:continue
+    var action: Control=pager.selected_control()
+    var duplicate := action is Button and str(action.get_meta("recipe_focus",""))==str(entry.job_id)+":advance" and action.text==entry.step_text
+    if entry.stage.visible==duplicate:return false
   if pager._row.visible and not pager._row.get_parent().get_global_rect().grow(1).encloses(pager._row.get_global_rect()):return false
  while pager._index>original:
   pager._previous.pressed.emit()
