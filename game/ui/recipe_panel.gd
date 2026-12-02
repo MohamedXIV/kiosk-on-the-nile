@@ -111,7 +111,7 @@ func _fit_job_summaries() -> void:
   var track: HFlowContainer=entry.track
   var pager: OverlayActionPager=entry.get("pager")
   var action: Control=pager.selected_control() if is_instance_valid(pager) else null
-  var duplicate := compact and action is Button and str(action.get_meta("recipe_focus",""))==str(entry.job_id)+":advance" and action.text==entry.step_text
+  var duplicate: bool = compact and action is Button and str(action.get_meta("recipe_focus",""))==str(entry.job_id)+":advance" and str(action.text)==str(entry.step_text)
   var heading_text: String=entry.recipe_name
   if compact:heading_text+=" · "+str(entry.step_number)+" / "+str(entry.step_count)
   if heading.text!=heading_text:heading.text=heading_text

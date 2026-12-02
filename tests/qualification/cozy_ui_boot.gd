@@ -392,7 +392,7 @@ func _review_pager_geometry(pager: OverlayActionPager, scroll: ScrollContainer) 
    for entry in surface._progress:
     if entry.get("pager")!=pager:continue
     var action: Control=pager.selected_control()
-    var duplicate := action is Button and str(action.get_meta("recipe_focus",""))==str(entry.job_id)+":advance" and action.text==entry.step_text
+    var duplicate: bool = action is Button and str(action.get_meta("recipe_focus",""))==str(entry.job_id)+":advance" and str(action.text)==str(entry.step_text)
     if entry.stage.visible==duplicate:return false
   if pager._row.visible and not pager._row.get_parent().get_global_rect().grow(1).encloses(pager._row.get_global_rect()):return false
  while pager._index>original:
