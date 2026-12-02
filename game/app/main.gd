@@ -40,13 +40,23 @@ var _busy: bool = false
 var _notebook_refresh_tick: int=-1
 var _sound: Soundscape
 var _atmosphere: Atmosphere
+var _adaptive_viewport: AdaptiveViewport
 func _ready() -> void:
  RuntimePerformance.configure()
  if OS.is_debug_build() and OS.has_feature("web"):
   var qa: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa')")
+  if qa=="cozy":
+   add_child(load("res://tests/qualification/cozy_ui_boot.tscn").instantiate())
+   return
   if qa in ["ink","spatial","kiosk","rooftop"]:
    add_child(load("res://tests/qualification/ink_boot.tscn").instantiate())
    return
+ # QA scenes deliberately set their own logical extents; only production
+ # Main installs the window policy after the debug fixture early returns.
+ _adaptive_viewport=AdaptiveViewport.new()
+ add_child(_adaptive_viewport)
+ _adaptive_viewport.configure(get_window())
+ var loading := TitleScreen.boot(self)
  _content.required_sections = SessionConfig.REQUIRED_SECTIONS.duplicate()
  add_child(_content)
  add_child(_save)
@@ -61,13 +71,12 @@ func _ready() -> void:
   result = _content.load_directory(directory)
  if not result.ok:
   push_error("Content rejected: "+str(result.details))
-  var error := Label.new()
-  error.text = "Content could not be loaded: "+str(result.details)
-  add_child(error)
+  loading.text="تعذّر تجهيز القعدة. جرّب تفتح اللعبة تاني.\nCould not prepare the game. Please reopen it."
   return
  _config = SessionConfig.new(_content.bundle(),_content.fingerprint,_content.source_root)
  var localized := _locale.configure(_content.bundle())
  if not localized.ok:push_error("Invalid locale catalogs");return
+ loading.queue_free()
  _text = UiText.new(_content.section("ui"))
  _save.configure_feedback(_config.section("ui").get("save_feedback",{}))
  _locale.changed.connect(func():UiText.refresh_tree(self))
@@ -94,7 +103,7 @@ func _ready() -> void:
    if result.message_key!=&"web_save_unconfirmed":_hud.toast.show_message(_save_message(result)))
  _title = TitleScreen.new()
  _ui_layer.add_child(_title)
- _title.configure(_text,_save.store.has_save())
+ _title.configure(_text,_save.store.has_save(),_config)
  UiText.refresh_tree(_title)
  _title.new_requested.connect(begin_new_game)
  _title.continue_requested.connect(continue_game)
@@ -136,11 +145,7 @@ func continue_game() -> void:
    _hud.toast.show_message(_text.text("building_migration",{"moved":report.moved.size(),"stored":report.stored.size()}))
  else:
   push_warning("Save load rejected: %s (%s)" % [result.message_key,result.details])
-  var error := UiText.label(_text.outcome(result) if _text.data.get("errors",{}).has(str(result.message_key)) else _text.text("load_failed"))
-  error.position = Vector2(30,30)
-  error.custom_minimum_size.x=maxf(200,get_viewport_rect().size.x-60)
-  error.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-  _title.add_child(error)
+  _title.show_error(result)
  _busy = false
 func _install(candidate: GameSession) -> void:
  if _fatigue_layer:_fatigue_layer.free()
@@ -162,6 +167,7 @@ func _install(candidate: GameSession) -> void:
  _motor = _physical.motor
  _character = _physical.character
  _camera = _physical.camera
+ AdaptiveViewport.fit_camera(_camera,get_viewport_rect().size,float(_config.section("spatial").camera_vertical_anchor))
  _visitors = _physical.visitors
  _physical.input_provider = func():
   var locked := _transition.active or _hud==null or _hud.notebook.visible or _hud.sleep_panel.visible or _session.build.active or _modals.blocking()
@@ -251,6 +257,8 @@ func _install(candidate: GameSession) -> void:
  _hud.add_child(_captions)
  _hud.move_child(_captions,0)
  _title.hide()
+ _title.queue_free()
+ _title=null
  _session.start_new()
  _sound.set_muted(false)
  if _probe: _probe.session = _session
@@ -276,7 +284,7 @@ func _present() -> void:
  _character.present_seat(not slot.is_empty(),(_motor._mapping.to_canvas(slot.anchor,float(slot.height))-_motor._mapping.to_canvas(_session.player_ground)+Vector2(0,14)) if not slot.is_empty() else Vector2.ZERO,float(slot.height)*_motor._mapping.height_scale if not slot.is_empty() else 0.0)
  _character.get_node("HeldItem").present_record(_session.items.get_item(_session.inventory.held_id()))
  _camera.global_position = _motor.global_position
- _camera.offset.y = -(float(_config.section("spatial").camera_vertical_anchor)-0.5)*get_viewport_rect().size.y
+ AdaptiveViewport.fit_camera(_camera,get_viewport_rect().size,float(_config.section("spatial").camera_vertical_anchor))
  perf=RuntimePerformance.begin()
  var nearest := _router.nearest()
  RuntimePerformance.finish("interaction_projection",perf)
