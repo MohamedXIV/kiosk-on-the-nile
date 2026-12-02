@@ -151,6 +151,7 @@ func configure(text: UiText) -> void:
 func _badge(parent: VBoxContainer) -> HBoxContainer:
  var panel := PanelContainer.new()
  panel.theme_type_variation="HudBadge"
+ panel.custom_minimum_size.y=28
  panel.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
  parent.add_child(panel)
  var row := HBoxContainer.new()

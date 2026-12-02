@@ -50,6 +50,33 @@ func run(check, tree) -> void:
  check.is_true(dialogue._leave.get_global_rect().end.x<=640)
  check.is_true(SheetControls.gameplay_area_ratio(dialogue.get_global_rect(),Vector2(viewport.size))<=SheetControls.GAMEPLAY_AREA_LIMIT)
  check.is_true(dialogue._reading.size.y>=44 and dialogue._scroll.size.y>=44)
+ check.case("dialogue_adapts_height_without_losing_long_speech")
+ # Synthetic test beats only; no change to authored Ink content.
+ viewport.size=Vector2i(844,390)
+ for language in ["ar_EG","en"]:
+  locale.set_locale(language)
+  conversation.beat+=1
+  conversation.current.text="أهلاً." if language=="ar_EG" else "Hello."
+  dialogue.present(conversation,[],"Amgad")
+  UiText.refresh_tree(dialogue)
+  for frame in range(8):await tree.process_frame
+  var short_height := dialogue.size.y
+  var maximum := SheetControls.gameplay_rect(Vector2(viewport.size),dialogue.top_inset)
+  check.is_true(short_height<maximum.size.y-12)
+  check.is_true(dialogue._reading.get_global_rect().grow(1).encloses(dialogue._current_line.get_global_rect()))
+  conversation.beat+=1
+  var sentence := "الكلام الطويل لازم يفضل مقروء والاختيار يفضل موجود. " if language=="ar_EG" else "Long conversations must stay readable and the response must remain available. "
+  conversation.current.text=sentence.repeat(18)
+  dialogue.present(conversation,[],"Amgad")
+  for frame in range(8):await tree.process_frame
+  check.is_true(dialogue.size.y>short_height)
+  check.is_true(SheetControls.gameplay_area_ratio(dialogue.get_global_rect(),Vector2(viewport.size))<=SheetControls.GAMEPLAY_AREA_LIMIT)
+  check.is_true(dialogue._current_line.text==conversation.current.text)
+  check.is_true(dialogue._reading.get_v_scroll_bar().visible)
+  dialogue._reading.scroll_vertical=int(dialogue._reading.get_v_scroll_bar().max_value)
+  await tree.process_frame
+  check.is_true(dialogue._reading.scroll_vertical>0)
+  check.is_true(dialogue._scroll.get_global_rect().grow(1).encloses(dialogue._choice_pager.selected_control().get_global_rect()))
  var left: Array[StringName]=[]
  dialogue.group_leave_requested.connect(func(id):left.append(id))
  dialogue._leave.pressed.emit()

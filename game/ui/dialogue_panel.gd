@@ -20,6 +20,9 @@ var _current_line: Label
 var _choice_pager: OverlayActionPager
 var _compact: bool=false
 var _layout_configured: bool=false
+var _fit_extent := Vector2.ZERO
+var _fit_width: float=0.0
+var _fit_pending: bool=false
 var _scroll: ScrollContainer
 var _signature: String=""
 var top_inset: float=122.0
@@ -60,6 +63,7 @@ func _ready() -> void:
  _reading_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  _reading_box.add_theme_constant_override("separation",4)
  _reading.add_child(_reading_box)
+ _reading_box.minimum_size_changed.connect(_queue_content_fit)
  _scroll=ScrollContainer.new()
  _scroll.follow_focus=true
  _scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -72,6 +76,8 @@ func _ready() -> void:
  _box.add_theme_constant_override("separation",4)
  _box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  _scroll.add_child(_box)
+ _box.minimum_size_changed.connect(_queue_content_fit)
+ get_viewport().size_changed.connect(_queue_content_fit)
  hide()
 func configure(text: UiText) -> void:
  _text=text
@@ -125,6 +131,7 @@ func _begin(signature: String, speaker_name: String="") -> bool:
  if is_instance_valid(_leave):_leave.free()
  _history=null;_history_toggle=null;_current_line=null;_choice_pager=null
  _layout_configured=false
+ _fit_width=0.0
  _speaker.text=speaker_name
  _speaker.visible=not speaker_name.is_empty()
  _scroll.scroll_vertical=0
@@ -156,6 +163,20 @@ func _toggle_history() -> void:
  _history.visible=_history_toggle.button_pressed
  if _history.visible:_reading.ensure_control_visible.call_deferred(_history)
  else:_reading.set_deferred("scroll_vertical",0)
+ _queue_content_fit()
+
+func _queue_content_fit() -> void:
+ if _fit_pending:return
+ _fit_pending=true
+ _fit_content_deferred.call_deferred()
+
+func _fit_content_deferred() -> void:
+ # Container wrapping/minimum sizes settle after a frame. Never use stale
+ # dimensions from the previous beat or viewport width.
+ await get_tree().process_frame
+ await get_tree().process_frame
+ _fit_pending=false
+ if visible and is_inside_tree():_fit()
 
 func _fit() -> void:
  var extent := get_viewport_rect().size
@@ -178,6 +199,7 @@ func _fit() -> void:
    _choice_pager=OverlayActionPager.new()
    _box.add_child(_choice_pager)
    _choice_pager.configure(actions)
+   _choice_pager.page_changed.connect(func(_index):_queue_content_fit())
   if is_instance_valid(_history):_reading_box.move_child(_history,_reading_box.get_child_count()-1)
   _reading.set_deferred("scroll_vertical",0)
   _scroll.set_deferred("scroll_vertical",0)
@@ -189,7 +211,25 @@ func _fit() -> void:
    _speaker.custom_minimum_size.x=minf(_speaker.custom_minimum_size.x,132.0)
    _header_spacer.hide()
   else:_header_spacer.show()
- set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
- position=envelope.position
- size=envelope.size
+ # Start with the maximum allowed rectangle only when the width changes.
+ # At the settled width, use the intrinsic height of the two content columns.
+ # The scroll views remain bounded for long speech, history and choices.
+ var width_changed := not is_equal_approx(_fit_width,envelope.size.x) or _fit_extent!=extent
+ _fit_extent=extent
+ _fit_width=envelope.size.x
+ var target_height := envelope.size.y
+ if not width_changed:
+  var frame := get_theme_stylebox("panel")
+  var content_height := maxf(44.0,maxf(_reading_box.get_combined_minimum_size().y,_box.get_combined_minimum_size().y))
+  var natural_height := frame.get_minimum_size().y+_header.get_combined_minimum_size().y+_layout.get_theme_constant("separation")+content_height
+  target_height=minf(envelope.size.y,ceilf(natural_height+2.0))
+ target_height=maxf(target_height,get_combined_minimum_size().y)
+ var target := Vector2(envelope.size.x,target_height)
+ var origin := Vector2(envelope.position.x,extent.y-target_height-SheetControls.GAMEPLAY_EDGE)
+ if size!=target or position!=origin:
+  set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+  size=target
+  position=origin
+  _queue_content_fit()
+ if width_changed:_queue_content_fit()
  show()

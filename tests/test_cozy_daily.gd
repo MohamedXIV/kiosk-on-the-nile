@@ -37,7 +37,11 @@ func run(check, tree) -> void:
     check.is_true(panel.position.x+panel.size.x<=extent.x+1)
     check.is_true(panel.position.y+panel.size.y<=extent.y+1)
     check.is_true(_horizontal_fits(panel,panel.get_global_rect()))
-    if panel==build:check.is_true(panel.size.x<extent.x-60)
+    # Compact dock intentionally uses the wider landscape layout; assert
+    # the actual responsive side clearance, not the superseded 80px inset.
+    if panel==build:
+     var side_clearance := 8.0 if CozyTheme.compact_for(Vector2(extent)) else 40.0
+     check.is_true(panel.position.x>=side_clearance-1 and panel.get_rect().end.x<=extent.x-side_clearance+1)
  check.case("daily_game_surfaces_preserve_specialized_views")
  check.equal(build.theme_type_variation,&"ArrangementDock")
  check.is_true(build.position.y>viewport.size.y*0.5)

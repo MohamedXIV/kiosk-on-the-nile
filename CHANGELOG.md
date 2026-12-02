@@ -11,6 +11,8 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Keep real quantities, prices, quotes, ingredient provenance, authored narrative and every gameplay command. Arabic RTL and English LTR share the same layouts; narrow panels wrap actions and retain readable text.
 - Add deterministic production-control previews and bilingual wide/narrow interaction regressions. Refresh stale legacy test fixtures against current content and service APIs without changing game balance.
 
+- Correct Cairo font metrics and reduce excessive line spacing; adapt dialogue height to actual wrapped content while keeping its 25% area limit, preserve action targets, and protect painted UI borders. Landscape-only responsive UI.
+
 **Save compatibility (UI batch):** no schema/revision, save semantics, gameplay timing or financial logic change. No new game requirement is introduced by this UI batch. VERSION remains 0.4.0-prealpha.1; this work is an unmerged development playtest, not a release. Future market/cart/material/cookware/retail features in #49–#54 remain separate.
 
 ### Character and cooking v2 preview target: 0.4.0-prealpha.1

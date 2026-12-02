@@ -6,11 +6,21 @@ const MUTED := Color("#79634e")
 const IVORY := Color("#f5e8ce")
 const SAGE := Color("#496133")
 const LINE := Color("#ac8d66")
+# Cairo's default vertical metrics reserve almost twice the nominal font size.
+# Preserve the original glyphs/shaping; trim unused metric space, not the font.
+const FONT_TOP_TRIM := -4
+const FONT_BOTTOM_TRIM := -3
 static var _theme: Theme
 static func make() -> Theme:
  if _theme!=null:return _theme
  var t := Theme.new()
- t.default_font=load("res://assets/fonts/Cairo.ttf")
+ var face := FontVariation.new()
+ face.base_font=load("res://assets/fonts/Cairo.ttf") as Font
+ face.spacing_top=FONT_TOP_TRIM
+ face.spacing_bottom=FONT_BOTTOM_TRIM
+ t.default_font=face
+ t.set_constant("line_spacing","Label",0)
+ t.set_constant("line_separation","RichTextLabel",0)
  t.default_font_size=16
  for kind in ["Label","RichTextLabel","Button","OptionButton","CheckBox","LineEdit","TextEdit","SpinBox","TabBar","PopupMenu"]:
   t.set_color("font_color",kind,INK)
@@ -148,7 +158,10 @@ static func _apply_nile_assets(t: Theme) -> void:
  t.set_stylebox("panel","PopupPanel",texture_box(0,16,12))
  t.set_stylebox("panel","PopupMenu",texture_box(3,12,9))
  t.set_type_variation("HudBadge","PanelContainer")
- t.set_stylebox("panel","HudBadge",texture_box(3,10,6))
+ var badge := texture_box(3,10,6)
+ badge.set_content_margin(SIDE_TOP,4)
+ badge.set_content_margin(SIDE_BOTTOM,8)
+ t.set_stylebox("panel","HudBadge",badge)
  t.set_type_variation("NileButton","Button")
  for kind in ["Button","OptionButton","PrimaryButton","QuietButton","DangerButton","NileButton"]:
   var start: int={"Button":4,"OptionButton":4,"PrimaryButton":8,"QuietButton":4,"DangerButton":16,"NileButton":12}[kind]
@@ -314,7 +327,7 @@ static func make_compact() -> Theme:
    var tab := t.get_stylebox(state,kind).duplicate() as StyleBox
    for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:tab.set_content_margin(side,5 if side==SIDE_LEFT or side==SIDE_RIGHT else 3)
    t.set_stylebox(state,kind,tab)
- for kind in ["Sheet","PanelContainer","Card","Inset","NotebookCover","NotebookPage","PersonPage","InventoryBag","StorageTray","ItemSlot","SelectedItemSlot","ItemDetail","ShopBoard","CookingBoard","StationTray","RecipePaper","OrderSlip","NotebookBookmark","StationStatus","ArrangementDock","HudBadge","SectionOlive","SectionNile","SectionClay","ReceiptSheet","SupplierLedger","JourneyTicket","SleepCard","VisitorNote","SettingsPage","MenuBoard","TitleTray"]:
+ for kind in ["Sheet","PanelContainer","Card","Inset","NotebookCover","NotebookPage","PersonPage","InventoryBag","StorageTray","ItemSlot","SelectedItemSlot","ItemDetail","ShopBoard","CookingBoard","StationTray","RecipePaper","OrderSlip","NotebookBookmark","StationStatus","ArrangementDock","SectionOlive","SectionNile","SectionClay","ReceiptSheet","SupplierLedger","JourneyTicket","SleepCard","VisitorNote","SettingsPage","MenuBoard"]:
   if not t.has_stylebox("panel",kind):continue
   var frame := t.get_stylebox("panel",kind).duplicate() as StyleBox
   for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
@@ -330,10 +343,16 @@ static func make_compact() -> Theme:
  t.set_type_variation("ActiveJobTray","PanelContainer")
  t.set_stylebox("panel","ActiveJobTray",box(Color.TRANSPARENT,Color.TRANSPARENT,0,0))
  var speech := t.get_stylebox("normal","DialogueLine").duplicate() as StyleBox
- for side in [SIDE_TOP,SIDE_BOTTOM]:speech.set_content_margin(side,4)
+ # Respect the painted speech border and its bottom shadow.
+ speech.set_content_margin(SIDE_LEFT,10)
+ speech.set_content_margin(SIDE_RIGHT,10)
+ speech.set_content_margin(SIDE_TOP,4)
+ speech.set_content_margin(SIDE_BOTTOM,7)
  t.set_stylebox("normal","DialogueLine",speech)
  _apply_density_stacks(t,5,6,6)
  _fit_button_margins(t,8,4,8)
+ _fit_badge_margins(t,8)
+ _fit_title_margins(t,10,8,12)
  _compact_theme=t
  return _compact_theme
 
@@ -358,6 +377,26 @@ static func _fit_button_margins(t: Theme, horizontal: int, upper: int, lower: in
    t.set_stylebox(state,kind,style)
    t.set_stylebox(state+"_mirrored",kind,style)
 
+# The HUD badge artwork needs vertical space for its lower shadow even
+# when the font's natural line box shrinks.
+static func _fit_badge_margins(t: Theme, horizontal: int) -> void:
+ var badge := t.get_stylebox("panel","HudBadge").duplicate() as StyleBox
+ badge.set_content_margin(SIDE_LEFT,horizontal)
+ badge.set_content_margin(SIDE_RIGHT,horizontal)
+ badge.set_content_margin(SIDE_TOP,3)
+ badge.set_content_margin(SIDE_BOTTOM,7)
+ t.set_stylebox("panel","HudBadge",badge)
+
+# Title tray uses painted borders and lower shadow; do not squeeze them
+# with the generic dense panel caps.
+static func _fit_title_margins(t: Theme, horizontal: int, upper: int, lower: int) -> void:
+ var tray := t.get_stylebox("panel","TitleTray").duplicate() as StyleBox
+ tray.set_content_margin(SIDE_LEFT,horizontal)
+ tray.set_content_margin(SIDE_RIGHT,horizontal)
+ tray.set_content_margin(SIDE_TOP,upper)
+ tray.set_content_margin(SIDE_BOTTOM,lower)
+ t.set_stylebox("panel","TitleTray",tray)
+
 # Short landscape: preserve actual input rectangles instead of scaling a
 # Control subtree. All existing 44px action minimums remain unchanged.
 static func make_tight() -> Theme:
@@ -374,17 +413,28 @@ static func make_tight() -> Theme:
   t.set_constant("v_separation",kind,4)
  _apply_density_stacks(t,4,4,4)
  _fit_button_margins(t,6,3,7)
- for kind in ["Sheet","PanelContainer","Card","Inset","NotebookCover","NotebookPage","PersonPage","InventoryBag","StorageTray","ItemSlot","SelectedItemSlot","ItemDetail","ShopBoard","CookingBoard","StationTray","RecipePaper","OrderSlip","NotebookBookmark","StationStatus","ArrangementDock","HudBadge","SectionOlive","SectionNile","SectionClay","ReceiptSheet","SupplierLedger","JourneyTicket","SleepCard","VisitorNote","SettingsPage","MenuBoard","TitleTray","CompactDialogueFrame","TabContainer","NotebookBook"]:
+ _fit_badge_margins(t,6)
+ _fit_title_margins(t,8,6,10)
+ for kind in ["Sheet","PanelContainer","Card","Inset","NotebookCover","NotebookPage","PersonPage","InventoryBag","StorageTray","ItemSlot","SelectedItemSlot","ItemDetail","ShopBoard","CookingBoard","StationTray","RecipePaper","OrderSlip","NotebookBookmark","StationStatus","ArrangementDock","SectionOlive","SectionNile","SectionClay","ReceiptSheet","SupplierLedger","JourneyTicket","SleepCard","VisitorNote","SettingsPage","MenuBoard","CompactDialogueFrame","TabContainer","NotebookBook"]:
   if not t.has_stylebox("panel",kind):continue
   var frame := t.get_stylebox("panel",kind).duplicate() as StyleBox
   for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
    var cap := 6.0 if side==SIDE_LEFT or side==SIDE_RIGHT else 3.0
    frame.set_content_margin(side,minf(frame.get_margin(side),cap))
   t.set_stylebox("panel",kind,frame)
- for kind in ["DialogueLine","SpeakerTag"]:
-  var style := t.get_stylebox("normal",kind).duplicate() as StyleBox
-  for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
-   style.set_content_margin(side,6.0 if side==SIDE_LEFT or side==SIDE_RIGHT else 3.0)
-  t.set_stylebox("normal",kind,style)
+ # Keep real reading insets even in tight mode: the art has a shadow and
+ # rounded corners, which should not overlap Arabic glyphs or descenders.
+ var speech := t.get_stylebox("normal","DialogueLine").duplicate() as StyleBox
+ speech.set_content_margin(SIDE_LEFT,10)
+ speech.set_content_margin(SIDE_RIGHT,10)
+ speech.set_content_margin(SIDE_TOP,4)
+ speech.set_content_margin(SIDE_BOTTOM,7)
+ t.set_stylebox("normal","DialogueLine",speech)
+ var speaker := t.get_stylebox("normal","SpeakerTag").duplicate() as StyleBox
+ speaker.set_content_margin(SIDE_LEFT,8)
+ speaker.set_content_margin(SIDE_RIGHT,8)
+ speaker.set_content_margin(SIDE_TOP,3)
+ speaker.set_content_margin(SIDE_BOTTOM,6)
+ t.set_stylebox("normal","SpeakerTag",speaker)
  _tight_theme=t
  return _tight_theme

@@ -108,7 +108,7 @@ func _render_notes() -> void:
   var passage := _label(str(note.text))
   passage.theme_type_variation="NotebookPassage"
   passage.add_theme_font_size_override("font_size",17)
-  passage.add_theme_constant_override("line_spacing",5)
+  passage.add_theme_constant_override("line_spacing",2)
   box.add_child(passage)
   var chapter := str(note.chapter)
   if chapter!="" and _history.has_chapter(chapter):

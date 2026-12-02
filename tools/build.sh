@@ -4,15 +4,6 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 mkdir -p .cache/build-logs
-# Temporary source handoff for PR #57: the local development container
-# cannot resolve GitHub. Archive only committed files (no credentials,
-# user data, caches or .git). Remove this block after verified transfer.
-if [[ "${GITHUB_ACTIONS:-}" == "true" && "${GITHUB_REF:-}" == "refs/pull/57/merge" ]]; then
- git archive --format=zip --output=.cache/build-logs/local-source.zip HEAD
- git rev-parse HEAD > .cache/build-logs/local-source-commit.txt
- python3 -c 'import json,os; print(json.load(open(os.environ["GITHUB_EVENT_PATH"]))["pull_request"]["head"]["sha"])' > .cache/build-logs/local-source-pr-head.txt
- (cd .cache/build-logs && sha256sum local-source.zip > local-source.sha256)
-fi
 python3 tools/release.py check
 python3 tools/release.py toolchain > .cache/build-logs/toolchain.json
 bash tools/compile-ink.sh --check

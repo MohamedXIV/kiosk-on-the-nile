@@ -259,6 +259,11 @@ func _review_layout() -> bool:
  var desired := CozyTheme.for_viewport(bounds.size)
  var desktop := CozyTheme.make()
  if desktop.default_font_size!=16:return false
+ var face := desired.default_font as FontVariation
+ if face==null or face.base_font==null:return false
+ var speech_size := desired.get_font_size("font_size","DialogueLine")
+ if face.get_height(speech_size)>face.base_font.get_height(speech_size)-6:return false
+ if desired.get_constant("line_spacing","Label")!=0:return false
  if desktop.get_constant("separation","ScrollStack")!=12:return false
  if CozyTheme.short_landscape_for(bounds.size):
   if desired.default_font_size!=14 or desired.get_constant("separation","ScrollStack")!=4:return false
@@ -272,6 +277,8 @@ func _review_layout() -> bool:
   return false
  if surface is TitleScreen:
   if not bounds.grow(1).encloses(surface._actions.get_global_rect()):return false
+  var tray_content := surface._actions.get_child(0) as Control
+  if tray_content==null or not surface._actions.get_global_rect().grow(-5).encloses(tray_content.get_global_rect()):return false
   if not bounds.grow(1).encloses(surface._masthead.get_global_rect()):return false
   if CozyTheme.short_landscape_for(bounds.size) and surface._actions.get_global_rect().intersects(surface._masthead.get_global_rect()):return false
  if surface is RecipePanel:
@@ -324,6 +331,12 @@ func _review_layout() -> bool:
    var center := Vector2(used.position)+Vector2(used.size)*0.5
    if center.distance_to(Vector2.ONE*CozyTheme.ICON_CELL*0.5)>1.6:return false
   if CozyTheme.compact_for(bounds.size) and hud._strip._dial.custom_minimum_size.x>86:return false
+  for label in [hud._strip._money,hud._strip._state]:
+   var badge := label.get_parent().get_parent() as PanelContainer
+   if badge==null or badge.size.y<28:return false
+   if not badge.get_global_rect().grow(-2).encloses(label.get_global_rect()):return false
+  for label in [hud._strip._clock,hud._strip._day]:
+   if not hud._strip._dial.get_global_rect().grow(-3).encloses(label.get_global_rect()):return false
   for key in hud._strip._shortcut_buttons:
    var button: Button=hud._strip._shortcut_buttons[key]
    if button.size.x<44 or button.size.y<44:return false
@@ -343,7 +356,12 @@ func _review_layout() -> bool:
    if not panel.get_global_rect().grow(1).encloses(panel._leave.get_global_rect()):return false
   if is_instance_valid(panel._current_line):
    if not panel._current_line.is_visible_in_tree() or panel._current_line.get_theme_font_size("font_size")<15:return false
-   if panel._current_line.size.y<=panel._reading.size.y and not panel._reading.get_global_rect().grow(1).encloses(panel._current_line.get_global_rect()):return false
+   # The short actual authored fixture must be wholly readable. Long beats
+   # remain scrollable and require separate qualification.
+   if not panel._reading.get_global_rect().grow(1).encloses(panel._current_line.get_global_rect()):return false
+   var speech_style := panel._current_line.get_theme_stylebox("normal")
+   if speech_style.get_margin(SIDE_LEFT)<8 or speech_style.get_margin(SIDE_BOTTOM)<6:return false
+   print("TYPOGRAPHY_SPEECH height=",panel._current_line.size.y," lines=",panel._current_line.get_line_count()," font_height=",panel._current_line.get_theme_font("font").get_height(panel._current_line.get_theme_font_size("font_size")))
   if not is_instance_valid(panel._choice_pager):return false
   if CozyTheme.compact_for(bounds.size):
    if not panel._choice_pager._paged or not _first_action_fits(panel._choice_pager,panel._scroll):return false
