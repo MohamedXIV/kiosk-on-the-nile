@@ -39,8 +39,7 @@ func configure(text: UiText, session: GameSession) -> void:
  _session=session;_text=text;theme=text.make_theme();_hygiene_data=session.config.section("hygiene")
  SheetControls.shell(self)
  theme_type_variation="CookingBoard"
- var column := VBoxContainer.new();column.add_theme_constant_override("separation",10);add_child(column)
- resized.connect(func():column.add_theme_constant_override("separation",5 if CozyTheme.compact_for(get_viewport_rect().size) else 10))
+ var column := VBoxContainer.new();column.theme_type_variation="ContentStack";add_child(column)
  SheetControls.header(column,_heading,text,hide,"hunger","SectionClay")
  _header=_heading.get_parent() as HBoxContainer
  _close=_header.get_child(_header.get_child_count()-1) as Button
@@ -201,7 +200,7 @@ func _render_jobs() -> void:
   var card := SheetControls.card(_active)
   card.get_parent().theme_type_variation="ActiveJobTray"
   var split := HBoxContainer.new()
-  split.add_theme_constant_override("separation",8)
+  split.theme_type_variation="BannerRow"
   card.add_child(split)
   var summary := VBoxContainer.new();summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL;summary.add_theme_constant_override("separation",4);split.add_child(summary)
   var commands := VBoxContainer.new();commands.size_flags_horizontal=Control.SIZE_EXPAND_FILL;commands.add_theme_constant_override("separation",4);split.add_child(commands)

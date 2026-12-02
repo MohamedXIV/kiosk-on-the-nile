@@ -31,7 +31,7 @@ func _ready() -> void:
  _layout.add_theme_constant_override("separation",4)
  add_child(_layout)
  _header=HBoxContainer.new()
- _header.add_theme_constant_override("separation",6)
+ _header.theme_type_variation="BannerRow"
  _layout.add_child(_header)
  _speaker=SheetControls.label()
  _speaker.theme_type_variation="SpeakerTag"
@@ -46,7 +46,7 @@ func _ready() -> void:
  _header_spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  _header.add_child(_header_spacer)
  var body := HBoxContainer.new()
- body.add_theme_constant_override("separation",6)
+ body.theme_type_variation="BannerRow"
  body.size_flags_vertical=Control.SIZE_EXPAND_FILL
  _layout.add_child(body)
  _reading=ScrollContainer.new()
@@ -159,6 +159,8 @@ func _toggle_history() -> void:
 
 func _fit() -> void:
  var extent := get_viewport_rect().size
+ var desired_theme := CozyTheme.for_gameplay(extent)
+ if theme!=desired_theme:theme=desired_theme
  _compact=CozyTheme.compact_for(extent)
  var envelope := SheetControls.gameplay_rect(extent,top_inset)
  _speaker.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN

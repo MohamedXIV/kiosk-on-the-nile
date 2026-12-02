@@ -82,6 +82,7 @@ func _ready() -> void:
  if is_instance_valid(surface):
   var measured_extent: Vector2=get_viewport_rect().size
   var footprint: Rect2=surface.get_global_rect()
+  status["density_profile"]=CozyTheme.density_name(measured_extent)
   status["surface_width"]=footprint.size.x
   status["surface_height"]=footprint.size.y
   status["surface_area_ratio"]=SheetControls.gameplay_area_ratio(footprint,measured_extent)
@@ -255,6 +256,17 @@ func _review_layout() -> bool:
   print("COZY_REVIEW_MISSING_SURFACE ",_area," ",_limitations)
   return false
  var bounds := get_viewport_rect()
+ var desired := CozyTheme.for_viewport(bounds.size)
+ var desktop := CozyTheme.make()
+ if desktop.default_font_size!=16:return false
+ if desktop.get_constant("separation","ScrollStack")!=12:return false
+ if CozyTheme.short_landscape_for(bounds.size):
+  if desired.default_font_size!=14 or desired.get_constant("separation","ScrollStack")!=4:return false
+  if desired.get_font_size("font_size","DialogueLine")<15:return false
+  if desired.get_stylebox("normal","Button").get_margin(SIDE_LEFT)>=desktop.get_stylebox("normal","Button").get_margin(SIDE_LEFT):return false
+  if surface is DialoguePanel and surface.theme!=desired:return false
+  if surface is RecipePanel and surface.theme!=desired:return false
+  if _area=="hud" and surface.theme!=desired:return false
  if not bounds.grow(1).encloses(surface.get_global_rect()):
   print("COZY_REVIEW_OVERFLOW ",_area," ",surface.get_global_rect()," viewport=",bounds)
   return false

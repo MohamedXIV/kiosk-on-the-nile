@@ -225,9 +225,10 @@ func present(session: GameSession) -> void:
   _bars[key].tooltip_text = _text.text(key)
 
 func _fit_density(compact: bool) -> void:
+ var desired_theme := CozyTheme.for_viewport(get_viewport_rect().size)
+ if theme!=desired_theme:theme=desired_theme
  if _density_initialized and _compact==compact:return
  _density_initialized=true;_compact=compact
- theme=CozyTheme.make_compact() if compact else CozyTheme.make()
  _dial.custom_minimum_size=Vector2.ONE*(86.0 if compact else 104.0)
  _left.custom_minimum_size.x=216 if compact else 246
  _info.custom_minimum_size.x=110 if compact else 126

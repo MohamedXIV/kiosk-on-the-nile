@@ -99,6 +99,7 @@ static func make() -> Theme:
  _apply_daily_surfaces(t)
  _apply_review_surfaces(t)
  _apply_reading_workbench(t)
+ _apply_density_stacks(t,8,12,10)
  _theme=t
  return _theme
 static func box(fill: Color, border: Color, radius: int, padding: int, elevated: bool=false) -> StyleBoxFlat:
@@ -287,12 +288,19 @@ const COMPACT_HEIGHT := 580.0
 const SHORT_LANDSCAPE_HEIGHT := 480.0
 const COMPACT_HUD_CLEARANCE := 104.0
 static var _compact_theme: Theme
+static var _tight_theme: Theme
 static func compact_for(extent: Vector2) -> bool:
  return extent.x<COMPACT_WIDTH or extent.y<COMPACT_HEIGHT
 static func short_landscape_for(extent: Vector2) -> bool:
  return extent.x>extent.y and extent.y<SHORT_LANDSCAPE_HEIGHT
+static func density_name(extent: Vector2) -> String:
+ if short_landscape_for(extent):return "tight"
+ return "compact" if compact_for(extent) else "regular"
 static func for_viewport(extent: Vector2) -> Theme:
+ if short_landscape_for(extent):return make_tight()
  return make_compact() if compact_for(extent) else make()
+static func for_gameplay(extent: Vector2) -> Theme:
+ return make_tight() if short_landscape_for(extent) else make_compact()
 static func make_compact() -> Theme:
  if _compact_theme!=null:return _compact_theme
  var t := make().duplicate() as Theme
@@ -324,5 +332,59 @@ static func make_compact() -> Theme:
  var speech := t.get_stylebox("normal","DialogueLine").duplicate() as StyleBox
  for side in [SIDE_TOP,SIDE_BOTTOM]:speech.set_content_margin(side,4)
  t.set_stylebox("normal","DialogueLine",speech)
+ _apply_density_stacks(t,5,6,6)
+ _fit_button_margins(t,8,4,8)
  _compact_theme=t
  return _compact_theme
+
+# Shared spacing tokens. Containers inherit density rather than enforcing
+# desktop-only gaps on every window.
+static func _apply_density_stacks(t: Theme, card_gap: int, scroll_gap: int, header_gap: int) -> void:
+ for entry in [["ContentStack","VBoxContainer",card_gap],["ScrollStack","VBoxContainer",scroll_gap],["BannerRow","HBoxContainer",header_gap]]:
+  var kind: String=entry[0]
+  t.set_type_variation(kind,str(entry[1]))
+  t.set_constant("separation",kind,int(entry[2]))
+
+# Clone styles to preserve the original desktop theme and optical correction.
+static func _fit_button_margins(t: Theme, horizontal: int, upper: int, lower: int) -> void:
+ for kind in ["Button","OptionButton","PrimaryButton","QuietButton","DangerButton","NileButton"]:
+  for state in ["normal","hover","pressed","disabled"]:
+   if not t.has_stylebox(state,kind):continue
+   var style := t.get_stylebox(state,kind).duplicate() as StyleBox
+   style.set_content_margin(SIDE_LEFT,horizontal)
+   style.set_content_margin(SIDE_RIGHT,horizontal)
+   style.set_content_margin(SIDE_TOP,upper)
+   style.set_content_margin(SIDE_BOTTOM,lower)
+   t.set_stylebox(state,kind,style)
+   t.set_stylebox(state+"_mirrored",kind,style)
+
+# Short landscape: preserve actual input rectangles instead of scaling a
+# Control subtree. All existing 44px action minimums remain unchanged.
+static func make_tight() -> Theme:
+ if _tight_theme!=null:return _tight_theme
+ var t := make_compact().duplicate() as Theme
+ t.default_font_size=14
+ for entry in [["Heading",18],["NotebookSection",16],["ShopHeading",16],["Muted",12],["DialogueLine",15],["SpeakerTag",14],["PriceTag",13],["Button",14],["OptionButton",14]]:
+  t.set_font_size("font_size",str(entry[0]),int(entry[1]))
+ for kind in ["TabBar","TabContainer","NotebookTabs","NotebookBook"]:
+  t.set_font_size("font_size",kind,13)
+ for kind in ["VBoxContainer","HBoxContainer"]:t.set_constant("separation",kind,4)
+ for kind in ["HFlowContainer","VFlowContainer","GridContainer"]:
+  t.set_constant("h_separation",kind,4)
+  t.set_constant("v_separation",kind,4)
+ _apply_density_stacks(t,4,4,4)
+ _fit_button_margins(t,6,3,7)
+ for kind in ["Sheet","PanelContainer","Card","Inset","NotebookCover","NotebookPage","PersonPage","InventoryBag","StorageTray","ItemSlot","SelectedItemSlot","ItemDetail","ShopBoard","CookingBoard","StationTray","RecipePaper","OrderSlip","NotebookBookmark","StationStatus","ArrangementDock","HudBadge","SectionOlive","SectionNile","SectionClay","ReceiptSheet","SupplierLedger","JourneyTicket","SleepCard","VisitorNote","SettingsPage","MenuBoard","TitleTray","CompactDialogueFrame","TabContainer","NotebookBook"]:
+  if not t.has_stylebox("panel",kind):continue
+  var frame := t.get_stylebox("panel",kind).duplicate() as StyleBox
+  for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+   var cap := 6.0 if side==SIDE_LEFT or side==SIDE_RIGHT else 3.0
+   frame.set_content_margin(side,minf(frame.get_margin(side),cap))
+  t.set_stylebox("panel",kind,frame)
+ for kind in ["DialogueLine","SpeakerTag"]:
+  var style := t.get_stylebox("normal",kind).duplicate() as StyleBox
+  for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+   style.set_content_margin(side,6.0 if side==SIDE_LEFT or side==SIDE_RIGHT else 3.0)
+  t.set_stylebox("normal",kind,style)
+ _tight_theme=t
+ return _tight_theme

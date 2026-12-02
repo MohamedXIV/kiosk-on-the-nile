@@ -17,14 +17,14 @@ static func clear(parent: Control) -> void:
  for child in parent.get_children():parent.remove_child(child);child.queue_free()
 static func card(parent: VBoxContainer) -> VBoxContainer:
  var panel := PanelContainer.new();panel.theme_type_variation="Card";parent.add_child(panel)
- var column := VBoxContainer.new();column.add_theme_constant_override("separation",8);panel.add_child(column)
+ var column := VBoxContainer.new();column.theme_type_variation="ContentStack";panel.add_child(column)
  return column
 static func scroll(column: VBoxContainer) -> ScrollContainer:
  var control := ScrollContainer.new()
  control.follow_focus=true
  control.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
  column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
- column.add_theme_constant_override("separation",12)
+ column.theme_type_variation="ScrollStack"
  control.add_child(column)
  return control
 static func banner(parent: VBoxContainer, icon_key: String, kind: String) -> HBoxContainer:
@@ -32,7 +32,7 @@ static func banner(parent: VBoxContainer, icon_key: String, kind: String) -> HBo
  panel.theme_type_variation=kind
  parent.add_child(panel)
  var row := HBoxContainer.new()
- row.add_theme_constant_override("separation",10)
+ row.theme_type_variation="BannerRow"
  panel.add_child(row)
  var art := TextureRect.new()
  art.texture=CozyTheme.icon_texture(icon_key)
@@ -94,7 +94,8 @@ static func _fit_sheet(reference: WeakRef, width: float, top: float, bottom: flo
  panel.set_meta("sheet_fit_pending",false)
  var extent := panel.get_viewport_rect().size
  if panel.get_meta("gameplay_overlay",false):
-  panel.theme=CozyTheme.make_compact()
+  var gameplay_theme := CozyTheme.for_gameplay(extent)
+  if panel.theme!=gameplay_theme:panel.theme=gameplay_theme
   var envelope := gameplay_rect(extent)
   panel.position=envelope.position
   panel.size=envelope.size
