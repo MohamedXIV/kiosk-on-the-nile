@@ -21,6 +21,14 @@ func _run() -> void:
  if not _require(is_instance_valid(main._title) and main._title.visible,"title is visible"):return
  if not _require(is_instance_valid(main._title._actions) and main._title._actions.is_inside_tree(),"title actions configured"):return
  if not _require(main._session==null,"title does not start a session"):return
+ # Change the native window size, not content_scale_size. This exercises
+ # the same policy as the shipping scene, unlike the capture fixtures.
+ for extent in [Vector2i(844,390),Vector2i(640,540),Vector2i(1280,720)]:
+  root.size=extent
+  for frame in range(8):await process_frame
+  if not _require(root.get_visible_rect().size.is_equal_approx(Vector2(extent)),"title logical resize "+str(extent)):return
+  if not _require(root.get_visible_rect().grow(1).encloses(main._title._actions.get_global_rect()),"title action bounds "+str(extent)):return
+  print("RESPONSIVE_TITLE ",extent," logical=",root.get_visible_rect().size)
  main._title.new_requested.emit()
  for frame in range(24):await process_frame
  if not _require(is_instance_valid(main._session) and main._session.running,"new game running"):return
@@ -43,6 +51,22 @@ func _run() -> void:
   main._modals.close_active()
   await process_frame
  if not _require(not main._modals.blocking(),"modal close"):return
+ # Keep one real management panel open across a live resize round trip.
+ main._hud._strip._shortcut_buttons["bag"].pressed.emit()
+ await process_frame
+ for extent in [Vector2i(844,390),Vector2i(640,540),Vector2i(1280,720)]:
+  root.size=extent
+  for frame in range(10):await process_frame
+  var logical := root.get_visible_rect().size
+  if not _require(logical.is_equal_approx(Vector2(extent)),"live logical resize "+str(extent)):return
+  if not _require(main._hud._strip.theme==CozyTheme.for_viewport(logical),"live HUD density "+str(extent)):return
+  if not _require(main._modals.active_id()=="inventory" and main._inventory_panel.visible,"inventory retained "+str(extent)):return
+  if not _require(root.get_visible_rect().grow(1).encloses(main._inventory_panel.get_global_rect()),"live inventory bounds "+str(extent)):return
+  if not _require(is_equal_approx(logical.y/main._camera.zoom.y,float(AdaptiveViewport.REFERENCE.y)),"world vertical framing "+str(extent)):return
+  print("RESPONSIVE_LIVE ",extent," density=",CozyTheme.density_name(logical)," camera_zoom=",main._camera.zoom)
+ main._modals.close_active()
+ await process_frame
+ if not _require(not main._modals.blocking(),"responsive modal close"):return
  # Stop simulation and presentation before explicitly draining session resources.
  # Keep the completion marker after cleanup; the shell also requires exit zero.
  main.set_process(false)

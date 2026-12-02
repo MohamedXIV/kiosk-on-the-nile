@@ -40,6 +40,7 @@ var _busy: bool = false
 var _notebook_refresh_tick: int=-1
 var _sound: Soundscape
 var _atmosphere: Atmosphere
+var _adaptive_viewport: AdaptiveViewport
 func _ready() -> void:
  RuntimePerformance.configure()
  if OS.is_debug_build() and OS.has_feature("web"):
@@ -50,6 +51,11 @@ func _ready() -> void:
   if qa in ["ink","spatial","kiosk","rooftop"]:
    add_child(load("res://tests/qualification/ink_boot.tscn").instantiate())
    return
+ # QA scenes deliberately set their own logical extents; only production
+ # Main installs the window policy after the debug fixture early returns.
+ _adaptive_viewport=AdaptiveViewport.new()
+ add_child(_adaptive_viewport)
+ _adaptive_viewport.configure(get_window())
  var loading := TitleScreen.boot(self)
  _content.required_sections = SessionConfig.REQUIRED_SECTIONS.duplicate()
  add_child(_content)
@@ -161,6 +167,7 @@ func _install(candidate: GameSession) -> void:
  _motor = _physical.motor
  _character = _physical.character
  _camera = _physical.camera
+ AdaptiveViewport.fit_camera(_camera,get_viewport_rect().size,float(_config.section("spatial").camera_vertical_anchor))
  _visitors = _physical.visitors
  _physical.input_provider = func():
   var locked := _transition.active or _hud==null or _hud.notebook.visible or _hud.sleep_panel.visible or _session.build.active or _modals.blocking()
@@ -277,7 +284,7 @@ func _present() -> void:
  _character.present_seat(not slot.is_empty(),(_motor._mapping.to_canvas(slot.anchor,float(slot.height))-_motor._mapping.to_canvas(_session.player_ground)+Vector2(0,14)) if not slot.is_empty() else Vector2.ZERO,float(slot.height)*_motor._mapping.height_scale if not slot.is_empty() else 0.0)
  _character.get_node("HeldItem").present_record(_session.items.get_item(_session.inventory.held_id()))
  _camera.global_position = _motor.global_position
- _camera.offset.y = -(float(_config.section("spatial").camera_vertical_anchor)-0.5)*get_viewport_rect().size.y
+ AdaptiveViewport.fit_camera(_camera,get_viewport_rect().size,float(_config.section("spatial").camera_vertical_anchor))
  perf=RuntimePerformance.begin()
  var nearest := _router.nearest()
  RuntimePerformance.finish("interaction_projection",perf)
