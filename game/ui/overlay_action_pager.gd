@@ -20,6 +20,8 @@ func configure(actions: Array[Control]) -> void:
  _next=UiText.button("›",func():select(_index+1))
  for button in [_previous,_next]:
   button.custom_minimum_size=Vector2(44,44)
+  button.autowrap_mode=TextServer.AUTOWRAP_OFF
+  button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
   button.theme_type_variation="QuietButton"
  _previous.tooltip_text=UiText.localized("cozy.overlay_previous")
  _next.tooltip_text=UiText.localized("cozy.overlay_next")
@@ -45,6 +47,7 @@ func set_navigation_host(host: Control) -> void:
  if _row.get_parent()!=target:_row.reparent(target,false)
  if target==self:move_child(_row,get_child_count()-1)
  _row.size_flags_horizontal=Control.SIZE_SHRINK_CENTER if target!=self else Control.SIZE_EXPAND_FILL
+ _row.size_flags_vertical=Control.SIZE_SHRINK_CENTER
  _row.visible=_paged and _controls.size()>1
 
 func set_paged(value: bool) -> void:

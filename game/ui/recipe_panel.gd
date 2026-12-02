@@ -78,8 +78,13 @@ func _fit_action_pages() -> void:
  var paged := _gameplay_mode and CozyTheme.compact_for(get_viewport_rect().size)
  var header_navigation := paged and _action_pagers.size()==1
  if is_instance_valid(_close):
-  _close.custom_minimum_size.x=64 if header_navigation else 96
-  _manage.custom_minimum_size.x=64 if header_navigation else 96
+  _header.add_theme_constant_override("separation",4 if header_navigation else 10)
+  # Keep header chrome on one line. Native minimum width accommodates the
+  # localized label; do not wrap Station into two lines and steal work area.
+  for button in [_close,_manage]:
+   button.autowrap_mode=TextServer.AUTOWRAP_OFF if header_navigation else TextServer.AUTOWRAP_WORD_SMART
+   button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+   button.custom_minimum_size.x=64 if header_navigation else 96
   _heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS if header_navigation else TextServer.OVERRUN_NO_TRIMMING
   _heading.autowrap_mode=TextServer.AUTOWRAP_OFF if header_navigation else TextServer.AUTOWRAP_WORD_SMART
   _heading.tooltip_text=_heading.text
@@ -87,7 +92,10 @@ func _fit_action_pages() -> void:
   if not is_instance_valid(pager):continue
   if pager._paged!=paged:pager.set_paged(paged)
   pager.set_navigation_host(_header if header_navigation else null)
-  if header_navigation:_header.move_child(pager._row,maxi(0,_header.get_child_count()-3))
+  if header_navigation:
+   _header.move_child(pager._row,maxi(0,_header.get_child_count()-3))
+   pager._counter.add_theme_color_override("font_color",CozyTheme.IVORY)
+  else:pager._counter.remove_theme_color_override("font_color")
 
 func _refresh_language() -> void:
  for i in range(3):_tabs.set_tab_title(i,ItemText.t(["care","active","recipes"][i]))

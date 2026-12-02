@@ -69,7 +69,9 @@ func _ready() -> void:
  if _area=="dialogue":hud.present(null)
  # Catch the actual geometry regressions found in the first rendered review.
  for index in range(4):await get_tree().process_frame
- if not _review_layout():
+ var layout_ok := _review_layout()
+ if layout_ok:layout_ok=await _review_action_geometry()
+ if not layout_ok:
   push_error("Cozy UI preview rejected: visible layout regression in "+_area)
   if not _capture_dir.is_empty():await _capture(1)
   else:get_tree().quit(1)
@@ -267,6 +269,9 @@ func _review_layout() -> bool:
    if surface._scrolls[1].size.y<44:return false
    if not surface.get_global_rect().grow(1).encloses(surface._manage.get_global_rect()):return false
    if CozyTheme.compact_for(bounds.size):
+    if surface._action_pagers.size()==1:
+     for button in [surface._manage,surface._close]:
+      if button.size.y>56 or button.autowrap_mode!=TextServer.AUTOWRAP_OFF:return false
     for pager in surface._action_pagers:
      if not pager._paged or not _first_action_fits(pager,surface._scrolls[1]):return false
      if surface._action_pagers.size()==1 and pager._row.get_parent()!=surface._header:return false
@@ -337,6 +342,34 @@ func _review_layout() -> bool:
    if child is InventoryPanel:return child._search.size.y<=64 and child._filter.size.y<=64 and child._scroll.size.y>=100
   return false
  return true
+# Exercise the real navigation buttons, let Godot settle the new layout,
+# and check every action in the existing compact fixtures, not just page one.
+# No choice or recipe command callback is invoked by this check.
+func _review_action_geometry() -> bool:
+ if not CozyTheme.compact_for(get_viewport_rect().size):return true
+ var surface := _visible_area_panel()
+ if surface is DialoguePanel:
+  return await _review_pager_geometry(surface._choice_pager,surface._scroll)
+ if surface is RecipePanel and surface._gameplay_mode and surface._action_pagers.size()==1:
+  return await _review_pager_geometry(surface._action_pagers[0],surface._scrolls[1])
+ return true
+
+func _review_pager_geometry(pager: OverlayActionPager, scroll: ScrollContainer) -> bool:
+ if not is_instance_valid(pager):return false
+ var original := pager._index
+ pager.select(0)
+ for index in range(pager._controls.size()):
+  if index>0:pager._next.pressed.emit()
+  for frame in range(4):await get_tree().process_frame
+  if pager._index!=index:return false
+  if not _first_action_fits(pager,scroll):return false
+  if pager._row.visible and not pager._row.get_parent().get_global_rect().grow(1).encloses(pager._row.get_global_rect()):return false
+ while pager._index>original:
+  pager._previous.pressed.emit()
+  for frame in range(2):await get_tree().process_frame
+ for frame in range(4):await get_tree().process_frame
+ return pager._index==original
+
 func _first_action_fits(pager: OverlayActionPager, scroll: ScrollContainer) -> bool:
  var action := pager.selected_control()
  if not is_instance_valid(action):return false
