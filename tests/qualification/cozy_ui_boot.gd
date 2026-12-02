@@ -46,7 +46,7 @@ func _ready() -> void:
  if _area in ["dialogue","visitor","payment","notes","people","history","notebook","accounts","receipts"]:
   _spawn_social_fixture()
   if _area not in ["visitor","payment"]:await _hear_authored_conversation()
- if _area in ["shop","district","journey"]:
+ if _area in ["shop","shop_basket","district","journey"]:
   if not _require(session.travel.depart(&"district" if _area=="district" else &"market"),"outing"):return
   if _area!="journey":_finish_journey()
  # The simulation stays at its prepared domain state after these finite commands.
@@ -158,8 +158,13 @@ func _open_area(layer: CanvasLayer) -> void:
    hud.hide()
    var title := TitleScreen.new();layer.add_child(title);title.configure(_text,false,session.config);UiText.refresh_tree(title)
   "hud":pass
-  "shop":
+  "shop","shop_basket":
    var panel := ShopPanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present()
+   if _area=="shop_basket":
+    for i in range(mini(2,panel._offers.size())):
+     panel._select(str(panel._offers[i].id));panel._quantity.value=2+i;panel._add.pressed.emit()
+    panel._switch_page.pressed.emit()
+    panel._review_button.pressed.emit()
   "inventory":
    var panel := InventoryPanel.new();hud.add_child(panel);panel.configure(_text,session);panel.open()
   "recipe","recipe_v2":
@@ -238,7 +243,7 @@ func _visible_area_panel() -> Control:
   return null
  for child in hud.get_children():
   if _area=="inventory" and child is InventoryPanel:return child
-  if _area=="shop" and child is ShopPanel:return child
+  if _area in ["shop","shop_basket"] and child is ShopPanel:return child
   if _area in ["recipe","recipe_v2"] and child is RecipePanel:return child
   if _area=="visitor" and child is VisitorPanel:return child
   if _area=="payment" and child is PaymentPanel:return child
@@ -317,8 +322,11 @@ func _review_layout() -> bool:
   if CozyTheme.compact_for(bounds.size) and surface._station_art.custom_minimum_size.y>44:return false
  if surface is ShopPanel:
   if CozyTheme.compact_for(bounds.size) and surface._selection_art.custom_minimum_size.y>44:return false
+  if _area=="shop_basket":
+   if not surface._basket_page.visible or surface._basket.size()!=2 or surface._quote==null:return false
+   if surface._basket_scroll.size.y<44:return false
   for button in surface.find_children("*","Button",true,false):
-   if button.get_meta("text_ref","") in ["ui.shop_review","ui.shop_confirm","ui.journey_return"] and not bounds.grow(1).encloses(button.get_global_rect()):return false
+   if button.is_visible_in_tree() and button.get_meta("text_ref","") in ["ui.basket_add","ui.shop_review","ui.shop_confirm","ui.journey_return"] and not bounds.grow(1).encloses(button.get_global_rect()):return false
  # All production shortcuts must center the artwork on the face, not on
  # the bottom shadow or text baseline. Check both captured locales.
  if _area=="hud":

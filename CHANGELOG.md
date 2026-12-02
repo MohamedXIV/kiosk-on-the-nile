@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — shopping basket
+
+- Add a temporary per-shop basket for one outing, with multiple offers, quantity changes, removal, search continuity, a full-width review page and one authoritative quote/checkout. Closing or editing invalidates confirmation; no payment until explicit confirmation. Existing product units remain until #51. No save format or version change.
+
 ### Changed — integrated cozy UI playtest
 
 - Redesign all existing player interfaces with one native ivory/sage theme, consistent cards, headings, primary actions, visible keyboard focus and responsive scrolling. Includes title/Continue/loading, HUD/actions/settings, shops, inventory, cooking/serving, dialogue/visitors/payments, notebook/history/accounts, suppliers, district, travel, sleep and arrangement.
