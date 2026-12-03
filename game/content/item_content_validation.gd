@@ -5,6 +5,7 @@ static func validate(definitions: Dictionary, containers: Dictionary) -> ActionR
  for id in definitions:
   var value: Variant = definitions[id]
   if not value is Dictionary or not value.get("kind") in ["ingredient","prepared","furniture","equipment","batch"] or not value.get("label") is String: return ContentValidation.fail("items."+str(id))
+  if value.has("brand") and (not value.has("material") or not value.brand is String or value.brand.is_empty()):return ContentValidation.fail("items.brand")
   if value.has("measurement") and (value.kind!="ingredient" or not value.has("material") or not MaterialQuantity.valid_measurement(value.measurement)):return ContentValidation.fail("items.measurement")
   if value.kind in ["furniture","equipment"]:
    var policy: Variant=value.get("placement")

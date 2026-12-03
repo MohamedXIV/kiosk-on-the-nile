@@ -4,51 +4,55 @@
     "market": {
       "label": "السوق",
       "stock": {
-        "tea_portion": 20,
-        "kebda_portion": 20,
-        "chicken": 20,
-        "marinade": 20,
-        "oil": 20,
-        "bread": 20,
-        "garlic_sauce": 20,
-        "potato": 20,
-        "tea_portion_good": 12,
-        "tea_portion_premium": 12,
-        "kebda_portion_good": 12,
-        "potato_good": 12,
-        "onion": 20,
-        "green_pepper": 20,
-        "breadcrumbs": 20,
-        "fava_beans": 20,
-        "flour": 20,
-        "eggs": 20,
-        "liver_seasoning": 20,
-        "paper_cup": 30,
-        "paper_plate": 30,
-        "takeaway_wrap": 30,
-        "chili_sauce": 30,
-        "cheese": 30
+        "tea_portion": 2000,
+        "kebda_portion": 10000,
+        "chicken": 10000,
+        "marinade": 2000,
+        "oil": 10000,
+        "bread": 100,
+        "garlic_sauce": 2000,
+        "potato": 10000,
+        "tea_portion_good": 1200,
+        "tea_portion_premium": 1200,
+        "kebda_portion_good": 6000,
+        "potato_good": 6000,
+        "onion": 5000,
+        "green_pepper": 5000,
+        "breadcrumbs": 5000,
+        "fava_beans": 10000,
+        "flour": 10000,
+        "eggs": 120,
+        "liver_seasoning": 1000,
+        "paper_cup": 300,
+        "paper_plate": 300,
+        "takeaway_wrap": 300,
+        "chili_sauce": 3000,
+        "cheese": 3000,
+        "sugar": 12000,
+        "coffee": 1200,
+        "coffee_premium": 1200,
+        "milk": 6000
       },
       "offers": {
         "tea_portion": {
-          "label": "وحدة شاي",
+          "label": "شاي سيفيلو",
           "description": "خامات للمكان؛ فرّغها في مخزنه بعد الرجوع.",
           "price_minor": 100,
           "contents": [
             {
               "definition_id": "tea_portion",
-              "quantity": 1
+              "quantity": 100
             }
           ]
         },
         "kebda_portion": {
-          "label": "وحدة كبدة",
+          "label": "كبدة",
           "description": "خامات للمكان؛ فرّغها في مخزنه بعد الرجوع.",
           "price_minor": 400,
           "contents": [
             {
               "definition_id": "kebda_portion",
-              "quantity": 1
+              "quantity": 500
             }
           ]
         },
@@ -59,7 +63,7 @@
           "contents": [
             {
               "definition_id": "chicken",
-              "quantity": 1
+              "quantity": 500
             }
           ]
         },
@@ -70,7 +74,7 @@
           "contents": [
             {
               "definition_id": "marinade",
-              "quantity": 1
+              "quantity": 100
             }
           ]
         },
@@ -81,7 +85,7 @@
           "contents": [
             {
               "definition_id": "oil",
-              "quantity": 1
+              "quantity": 500
             }
           ]
         },
@@ -92,7 +96,7 @@
           "contents": [
             {
               "definition_id": "bread",
-              "quantity": 1
+              "quantity": 5
             }
           ]
         },
@@ -103,7 +107,7 @@
           "contents": [
             {
               "definition_id": "garlic_sauce",
-              "quantity": 1
+              "quantity": 100
             }
           ]
         },
@@ -114,44 +118,46 @@
           "contents": [
             {
               "definition_id": "potato",
-              "quantity": 1
+              "quantity": 500
             }
           ]
         },
         "supply_pack": {
           "label": "حزمة خامات الشاي والكبدة",
-          "description": "أربع وحدات شاي وأربع وحدات كبدة؛ من نفس مخزون السوق.",
+          "description": "شاي وكبدة من مخزون التاجر.",
           "price_minor": 1500,
           "contents": [
             {
               "definition_id": "tea_portion",
-              "quantity": 4
+              "quantity": 16,
+              "cost_minor": 300
             },
             {
               "definition_id": "kebda_portion",
-              "quantity": 4
+              "quantity": 400,
+              "cost_minor": 1200
             }
           ]
         },
         "tea_portion_good": {
-          "label": "شاي أجود",
+          "label": "شاي سائب",
           "description": "خامة بجودة أعلى للتحضير.",
           "price_minor": 180,
           "contents": [
             {
               "definition_id": "tea_portion_good",
-              "quantity": 1
+              "quantity": 100
             }
           ]
         },
         "tea_portion_premium": {
-          "label": "شاي فاخر",
+          "label": "شاي أورفيتا",
           "description": "خامة بجودة أعلى للتحضير.",
           "price_minor": 280,
           "contents": [
             {
               "definition_id": "tea_portion_premium",
-              "quantity": 1
+              "quantity": 100
             }
           ]
         },
@@ -162,7 +168,7 @@
           "contents": [
             {
               "definition_id": "kebda_portion_good",
-              "quantity": 1
+              "quantity": 500
             }
           ]
         },
@@ -173,7 +179,7 @@
           "contents": [
             {
               "definition_id": "potato_good",
-              "quantity": 1
+              "quantity": 500
             }
           ]
         },
@@ -184,7 +190,7 @@
           "contents": [
             {
               "definition_id": "onion",
-              "quantity": 1
+              "quantity": 250
             }
           ]
         },
@@ -195,7 +201,7 @@
           "contents": [
             {
               "definition_id": "green_pepper",
-              "quantity": 1
+              "quantity": 250
             }
           ]
         },
@@ -206,7 +212,7 @@
           "contents": [
             {
               "definition_id": "breadcrumbs",
-              "quantity": 1
+              "quantity": 250
             }
           ]
         },
@@ -217,7 +223,7 @@
           "contents": [
             {
               "definition_id": "fava_beans",
-              "quantity": 1
+              "quantity": 500
             }
           ]
         },
@@ -228,7 +234,7 @@
           "contents": [
             {
               "definition_id": "flour",
-              "quantity": 1
+              "quantity": 500
             }
           ]
         },
@@ -239,7 +245,7 @@
           "contents": [
             {
               "definition_id": "eggs",
-              "quantity": 1
+              "quantity": 6
             }
           ]
         },
@@ -250,7 +256,7 @@
           "contents": [
             {
               "definition_id": "liver_seasoning",
-              "quantity": 1
+              "quantity": 50
             }
           ]
         },
@@ -261,7 +267,7 @@
           "contents": [
             {
               "definition_id": "paper_cup",
-              "quantity": 1
+              "quantity": 10
             }
           ]
         },
@@ -272,7 +278,7 @@
           "contents": [
             {
               "definition_id": "paper_plate",
-              "quantity": 1
+              "quantity": 10
             }
           ]
         },
@@ -283,7 +289,7 @@
           "contents": [
             {
               "definition_id": "takeaway_wrap",
-              "quantity": 1
+              "quantity": 10
             }
           ]
         },
@@ -294,7 +300,7 @@
           "contents": [
             {
               "definition_id": "chili_sauce",
-              "quantity": 1
+              "quantity": 100
             }
           ]
         },
@@ -305,7 +311,62 @@
           "contents": [
             {
               "definition_id": "cheese",
-              "quantity": 1
+              "quantity": 100
+            }
+          ]
+        },
+        "sugar": {
+          "label": "سكر",
+          "description": "خامات للتحضير.",
+          "price_minor": 500,
+          "contents": [
+            {
+              "definition_id": "sugar",
+              "quantity": 1000
+            }
+          ]
+        },
+        "coffee": {
+          "label": "بن سيفيلو",
+          "description": "منتج للمخزون؛ لا توجد وصفة تحضير له حاليًا.",
+          "price_minor": 600,
+          "contents": [
+            {
+              "definition_id": "coffee",
+              "quantity": 100
+            }
+          ]
+        },
+        "coffee_premium": {
+          "label": "بن أورفيتا",
+          "description": "منتج للمخزون؛ لا توجد وصفة تحضير له حاليًا.",
+          "price_minor": 1000,
+          "contents": [
+            {
+              "definition_id": "coffee_premium",
+              "quantity": 100
+            }
+          ]
+        },
+        "milk": {
+          "label": "لبن",
+          "description": "منتج للمخزون؛ لا توجد وصفة تحضير له حاليًا.",
+          "price_minor": 400,
+          "contents": [
+            {
+              "definition_id": "milk",
+              "quantity": 500
+            }
+          ]
+        },
+        "tea_250g": {
+          "label": "شاي سيفيلو",
+          "description": "عبوة كبيرة.",
+          "price_minor": 240,
+          "contents": [
+            {
+              "definition_id": "tea_portion",
+              "quantity": 250
             }
           ]
         }
@@ -462,8 +523,8 @@
     "attar": {
       "label": "العطار",
       "stock": {
-        "tea_portion_good": 16,
-        "liver_seasoning": 18
+        "tea_portion_good": 1600,
+        "liver_seasoning": 900
       },
       "offers": {
         "tea_portion_good": {
@@ -473,7 +534,7 @@
           "contents": [
             {
               "definition_id": "tea_portion_good",
-              "quantity": 1
+              "quantity": 250
             }
           ]
         },
@@ -484,7 +545,7 @@
           "contents": [
             {
               "definition_id": "liver_seasoning",
-              "quantity": 1
+              "quantity": 50
             }
           ]
         }

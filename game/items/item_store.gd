@@ -88,11 +88,13 @@ func prepare_moves(moves: Array[Dictionary]) -> ActionResult:
  return _prepared(change)
 func prepare_grants(grants: Array[Dictionary]) -> ActionResult:
  var change := candidate()
+ var granted_ids: Array[String]=[]
  for grant in grants:
   var definition_id := str(grant.get("definition_id",""))
   if not _definitions.has(definition_id): return _fail("unknown_item")
   var id := str(grant.get("id","item_%d" % int(change.state.next_id)))
   if change.state.items.has(id): return _fail("duplicate_item")
+  granted_ids.append(id)
   change.state.next_id = int(change.state.next_id)+1
   change.state.items[id] = {"id":id,"definition_id":definition_id,"kind":_definitions[definition_id].kind,"quantity":grant.get("quantity",0),"container_id":str(grant.get("container_id","")),"attributes":grant.get("attributes",{}).duplicate(true)}
   if _definitions[definition_id].has("material"):
@@ -115,7 +117,9 @@ func prepare_grants(grants: Array[Dictionary]) -> ActionResult:
    var owner: Dictionary=change.state.containers.get(str(grant.get("container_id","")),{})
    var container_id := id+":"+str(container_spec.kind)
    change.state.containers[container_id]={"id":container_id,"location_id":owner.get("location_id",""),"kind":container_spec.kind,"capacity":container_spec.capacity,"allowed_tags":container_spec.allowed_tags.duplicate(),"host_id":id}
- return _prepared(change)
+ var result := _prepared(change)
+ if result.ok:result.details["granted_ids"]=granted_ids
+ return result
 func validate_change(change: ItemChangeSet) -> ActionResult:
  if change==null or change.revision!=revision:return _fail("stale_item_change")
  var valid := _validate_state(change.state)

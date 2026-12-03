@@ -5,6 +5,13 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — measured products and packages (#51)
+
+- Buy branded or loose tea and other ingredients by real package size; stock and cooking consume integer grams, millilitres or individual pieces. Storage uses authored per-product load rather than adding unlike physical units.
+- Shop receipts preserve exact offer, net contents and allocated cost; supplier contracts freeze package quantities, sizes and prices. Retries do not duplicate grants or charges. Inventory, baskets, recipe requirements and supplier screens display localized quantities.
+- Tea uses 4 g per cup and 0/8/12 g sugar according to the existing sugar choice. Add provisional Sivelo/Orveta brands, sugar, milk and coffee catalog entries; coffee brewing and persistent cookware are not part of this batch. Sizes, recipe doses and prices are provisional playtest balance.
+- **Save compatibility:** schema4/revision23 requires a new game. Earlier saves are rejected rather than silently reinterpreting old units as grams; existing files remain preserved. No historical migration, version bump or release.
+
 ### Changed — interface copy
 
 - Remove repetitive time-continuity reminders from storage, accounts, arrangement, shops and travel in both languages. Actual time and simulation behavior are unchanged.

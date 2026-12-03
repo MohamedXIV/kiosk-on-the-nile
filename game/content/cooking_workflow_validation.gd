@@ -25,13 +25,31 @@ static func validate_recipes(recipes: Dictionary, items: ItemStore) -> ActionRes
    for field in ["burnt_after","excellent_a_min","excellent_a_max","excellent_b_min","excellent_b_max","good_total_min","good_total_max"]:
     if not ContentValidation.number(recipe.quality.get(field)) or recipe.quality[field]<0:return ContentValidation.fail("recipe_workflows.quality")
   for input in recipe.inputs:
-   if not input is Dictionary or items.definition(StringName(str(input.get("definition_id","")))).is_empty() or not ContentValidation.integer(input.get("quantity")) or input.quantity<1:return ContentValidation.fail("recipe_workflows.inputs")
+   if not input is Dictionary or items.definition(StringName(str(input.get("definition_id","")))).is_empty() or not MaterialQuantity.valid_amount(input.get("quantity")):return ContentValidation.fail("recipe_workflows.inputs")
   for input in recipe.inputs:
    var measured := items.definition(StringName(str(input.definition_id))).has("measurement")
    if measured or input.has("quality_weight"):
     if not ContentValidation.bounded(input.get("quality_weight"),0.001,1000000):return ContentValidation.fail("recipe_workflows.quality_weight")
    if input.has("grade"):
     if not input.grade is String or not items._definitions.values().any(func(d):return d.get("material",{}).get("family")==items.ingredient_family(str(input.definition_id)) and d.get("material",{}).get("grade")==input.grade):return ContentValidation.fail("recipe_workflows.input_grade")
+  if recipe.has("sugar_amounts"):
+   var amounts: Variant=recipe.sugar_amounts
+   var spec: Variant=recipe.get("sugar_input")
+   if not amounts is Dictionary or not amounts.has(recipe.get("default_sugar")) or not spec is Dictionary or not spec.get("definition_id") is String or not spec.get("required_storage") in ["dry","cold"] or not ContentValidation.bounded(spec.get("quality_weight"),0.001,1000000):return ContentValidation.fail("recipe_workflows.sugar")
+   var sugar_def := items.definition(StringName(spec.definition_id))
+   if sugar_def.get("measurement",{}).get("dimension")!=MaterialQuantity.MASS or sugar_def.get("required_storage")!=spec.required_storage:return ContentValidation.fail("recipe_workflows.sugar")
+   for amount in amounts.values():
+    if amount!=0 and not MaterialQuantity.valid_amount(amount):return ContentValidation.fail("recipe_workflows.sugar")
+   var expected := 0
+   if recipe.has("selected_sugar"):
+    if not amounts.has(recipe.selected_sugar):return ContentValidation.fail("recipe_workflows.sugar")
+    expected=int(amounts[recipe.selected_sugar])
+   var actual := 0
+   for input in recipe.inputs:
+    if input.definition_id==spec.definition_id:
+     if input.required_storage!=spec.required_storage or input.get("quality_weight")!=spec.quality_weight:return ContentValidation.fail("recipe_workflows.sugar")
+     actual+=int(input.quantity)
+   if actual!=expected:return ContentValidation.fail("recipe_workflows.sugar")
   var known: Dictionary={}
   for step in recipe.steps:
    if not step is Dictionary or not step.get("id") is String or known.has(step.id) or not step.get("kind") in ["heat","brew","wait","prepare","assemble","pour","flip","season","cold_wait","batch_heat","soak","transfer","passive_heat","batch_hold"] or not step.get("capability") is String or not step.get("action") is String or not step.get("label") is String or not ContentValidation.number(step.get("duration")) or step.duration<0 or not step.get("after",[]) is Array:return ContentValidation.fail("recipe_workflows.step")

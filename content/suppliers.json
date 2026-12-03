@@ -20,99 +20,143 @@
   "catalog": {
     "tea_portion": {
       "price_minor": 100,
-      "daily_stock": 30
+      "daily_stock": 30,
+      "net_amount": 100
     },
     "kebda_portion": {
       "price_minor": 300,
-      "daily_stock": 20
+      "daily_stock": 20,
+      "net_amount": 500
     },
     "chicken": {
       "price_minor": 400,
-      "daily_stock": 20
+      "daily_stock": 20,
+      "net_amount": 500
     },
     "marinade": {
       "price_minor": 150,
-      "daily_stock": 20
+      "daily_stock": 20,
+      "net_amount": 100
     },
     "oil": {
       "price_minor": 100,
-      "daily_stock": 30
+      "daily_stock": 30,
+      "net_amount": 500
     },
     "bread": {
       "price_minor": 50,
-      "daily_stock": 30
+      "daily_stock": 30,
+      "net_amount": 5
     },
     "garlic_sauce": {
       "price_minor": 100,
-      "daily_stock": 20
+      "daily_stock": 20,
+      "net_amount": 100
     },
     "potato": {
       "price_minor": 100,
-      "daily_stock": 30
+      "daily_stock": 30,
+      "net_amount": 500
     },
     "tea_portion_good": {
       "price_minor": 180,
-      "daily_stock": 12
+      "daily_stock": 12,
+      "net_amount": 100
     },
     "tea_portion_premium": {
       "price_minor": 280,
-      "daily_stock": 12
+      "daily_stock": 12,
+      "net_amount": 100
     },
     "kebda_portion_good": {
       "price_minor": 650,
-      "daily_stock": 12
+      "daily_stock": 12,
+      "net_amount": 500
     },
     "potato_good": {
       "price_minor": 150,
-      "daily_stock": 12
+      "daily_stock": 12,
+      "net_amount": 500
     },
     "onion": {
       "price_minor": 70,
-      "daily_stock": 20
+      "daily_stock": 20,
+      "net_amount": 250
     },
     "green_pepper": {
       "price_minor": 80,
-      "daily_stock": 20
+      "daily_stock": 20,
+      "net_amount": 250
     },
     "breadcrumbs": {
       "price_minor": 100,
-      "daily_stock": 20
+      "daily_stock": 20,
+      "net_amount": 250
     },
     "fava_beans": {
       "price_minor": 180,
-      "daily_stock": 20
+      "daily_stock": 20,
+      "net_amount": 500
     },
     "flour": {
       "price_minor": 90,
-      "daily_stock": 20
+      "daily_stock": 20,
+      "net_amount": 500
     },
     "eggs": {
       "price_minor": 150,
-      "daily_stock": 20
+      "daily_stock": 20,
+      "net_amount": 6
     },
     "liver_seasoning": {
       "price_minor": 80,
-      "daily_stock": 20
+      "daily_stock": 20,
+      "net_amount": 50
     },
     "paper_cup": {
       "price_minor": 15,
-      "daily_stock": 30
+      "daily_stock": 30,
+      "net_amount": 10
     },
     "paper_plate": {
       "price_minor": 20,
-      "daily_stock": 30
+      "daily_stock": 30,
+      "net_amount": 10
     },
     "takeaway_wrap": {
       "price_minor": 15,
-      "daily_stock": 30
+      "daily_stock": 30,
+      "net_amount": 10
     },
     "chili_sauce": {
       "price_minor": 35,
-      "daily_stock": 30
+      "daily_stock": 30,
+      "net_amount": 100
     },
     "cheese": {
       "price_minor": 60,
-      "daily_stock": 30
+      "daily_stock": 30,
+      "net_amount": 100
+    },
+    "sugar": {
+      "price_minor": 500,
+      "daily_stock": 12,
+      "net_amount": 1000
+    },
+    "coffee": {
+      "price_minor": 600,
+      "daily_stock": 12,
+      "net_amount": 100
+    },
+    "coffee_premium": {
+      "price_minor": 1000,
+      "daily_stock": 12,
+      "net_amount": 100
+    },
+    "milk": {
+      "price_minor": 400,
+      "daily_stock": 12,
+      "net_amount": 500
     }
   },
   "emergency": {

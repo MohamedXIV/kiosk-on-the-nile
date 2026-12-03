@@ -6,7 +6,7 @@ func run(check, tree) -> void:
  var loaded := store.load_directory("res://content")
  check.is_true(loaded.ok)
  if not loaded.ok:store.free();return
- # Synthetic measured content; production catalogs are deliberately unchanged.
+ # Production measured definitions; deliberately constrain storage to one free slot.
  var bundle := store.bundle()
  for id in ["tea_portion","tea_portion_good","tea_portion_premium"]:
   bundle.items[id]["measurement"]={"dimension":"mass","storage_amount":100}
@@ -16,7 +16,7 @@ func run(check, tree) -> void:
  bundle.recipe_workflows.tea.inputs[0]["quality_weight"]=1
  bundle.shops.shops.market.offers.tea_portion.contents[0].quantity=100
  bundle.shops.shops.market.stock.tea_portion=300
- bundle.containers.kiosk_dry.capacity=20
+ bundle.containers.kiosk_dry.capacity=6
  check.is_true(ContentValidation.validate(bundle).ok)
  var bad := bundle.duplicate(true)
  bad.items.tea_portion_good.measurement.dimension="volume"
@@ -67,10 +67,10 @@ func run(check, tree) -> void:
  check.is_true(not dry.is_empty())
  if dry.is_empty():session.queue_free();store.free();return
  check.equal(dry.attributes.lot,packed.attributes.lot)
- check.equal(session.items.container_load(session.items.snapshot().items,"kiosk_dry"),20)
+ check.equal(session.items.container_load(session.items.snapshot().items,"kiosk_dry"),6)
  var destination := session.contracts.destination_snapshot("kiosk_dry")
- check.is_true(session.contracts.basket_fits([{"definition_id":"tea_portion","quantity":100}],destination,false))
- check.is_true(not session.contracts.basket_fits([{"definition_id":"tea_portion","quantity":1}],destination,true))
+ check.is_true(session.contracts.basket_fits([{"definition_id":"tea_portion","quantity":1,"net_amount":100}],destination,false))
+ check.is_true(not session.contracts.basket_fits([{"definition_id":"tea_portion","quantity":1,"net_amount":100}],destination,true))
  check.case("three_real_recipe_cups_consume_twelve_grams")
  _approach(session,&"tea")
  var tea: Dictionary=bundle.recipe_workflows.tea

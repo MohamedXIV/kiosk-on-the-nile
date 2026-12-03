@@ -115,7 +115,7 @@
       "inputs": [
         {
           "definition_id": "chili_sauce",
-          "quantity": 1,
+          "quantity": 10,
           "required_storage": "dry"
         }
       ],
@@ -126,7 +126,7 @@
       "inputs": [
         {
           "definition_id": "cheese",
-          "quantity": 1,
+          "quantity": 20,
           "required_storage": "cold"
         }
       ],

@@ -152,6 +152,6 @@ static func validate_catalog(data: Dictionary, foods: Dictionary, items: Diction
  for inputs in requirements:
   if not inputs is Array:return _fail("invalid_serving_inputs")
   for input in inputs:
-   if not input is Dictionary or not CharacterLifeValidation.keys(input,["definition_id","quantity","required_storage"]) or not input.definition_id is String or items.get(input.definition_id,{}).get("kind")!="ingredient" or not ContentValidation.integer(input.quantity) or not ContentValidation.bounded(input.quantity,1,12) or not input.required_storage in ["dry","cold"]:return _fail("invalid_serving_inputs")
+   if not input is Dictionary or not CharacterLifeValidation.keys(input,["definition_id","quantity","required_storage"]) or not input.definition_id is String or items.get(input.definition_id,{}).get("kind")!="ingredient" or not ContentValidation.integer(input.quantity) or not MaterialQuantity.valid_amount(input.quantity) or not input.required_storage in ["dry","cold"]:return _fail("invalid_serving_inputs")
  return ActionResult.success()
 static func _fail(key: String) -> ActionResult:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,StringName(key))

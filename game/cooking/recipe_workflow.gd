@@ -32,7 +32,7 @@ func available_recipes(location_id: StringName, instance_id: StringName, selecti
  var item := _inventory.items.get_item(instance_id)
  if item.is_empty():return result
  for id in _recipes:
-  var chosen := _selected_definition(_recipes[id],selections.get(id,{}))
+  var chosen := _selected_definition(_with_sugar(_recipes[id],instance_id),selections.get(id,{}))
   if not chosen.ok:continue
   var definition: Dictionary=chosen.details.definition
   if not _station_eligible(definition,location_id,instance_id).ok:continue
@@ -43,10 +43,10 @@ func available_recipes(location_id: StringName, instance_id: StringName, selecti
  return result
 func start(recipe_id: StringName, location_id: StringName, instance_ids: PackedStringArray, for_self: bool = false, selected_inputs: Dictionary={}) -> ActionResult:
  if not _recipes.has(str(recipe_id)):return _fail("unknown_recipe")
- var chosen := _selected_definition(_recipes[str(recipe_id)],selected_inputs)
+ if instance_ids.is_empty():return _fail("recipe_station_mismatch")
+ var chosen := _selected_definition(_with_sugar(_recipes[str(recipe_id)],StringName(instance_ids[0])),selected_inputs)
  if not chosen.ok:return chosen
  var definition: Dictionary=chosen.details.definition
- if instance_ids.is_empty():return _fail("recipe_station_mismatch")
  var eligibility := _station_eligible(definition,location_id,StringName(instance_ids[0]))
  if not eligibility.ok:return eligibility
  var requirements := _requirements(definition,location_id,instance_ids)
@@ -72,7 +72,7 @@ func start(recipe_id: StringName, location_id: StringName, instance_ids: PackedS
   input["consumed_quantity"]=int(source.quantity)
   input["requirement_index"]=int(source.requirement_index)
   evidence.append(input)
- var job := {"id":id,"recipe_id":str(recipe_id),"recipe_version":int(definition.version),"definition":definition,"time_domain":"world_minutes","location_id":str(location_id),"step_index":0,"elapsed":0.0,"last_world_minutes":_clock.world_minutes,"started_at":_clock.world_minutes,"step_results":[],"devices":devices,"input_evidence":evidence,"quality_penalty":int(quality_provider.call()) if quality_provider.is_valid() else 0,"sugar_id":str(sugar_provider.call(StringName(instance_ids[0]))) if sugar_provider.is_valid() and not instance_ids.is_empty() else "","status":"active","inputs_consumed":false}
+ var job := {"id":id,"recipe_id":str(recipe_id),"recipe_version":int(definition.version),"definition":definition,"time_domain":"world_minutes","location_id":str(location_id),"step_index":0,"elapsed":0.0,"last_world_minutes":_clock.world_minutes,"started_at":_clock.world_minutes,"step_results":[],"devices":devices,"input_evidence":evidence,"quality_penalty":int(quality_provider.call()) if quality_provider.is_valid() else 0,"sugar_id":str(definition.get("selected_sugar",_sugar_selection(StringName(instance_ids[0])))),"status":"active","inputs_consumed":false}
  if RecipeProcesses.supports(definition):RecipeProcesses.initialise(job)
  job["personal_use"]=for_self
  job["reaction_time_domain"]="simulation_seconds"
@@ -307,6 +307,7 @@ func restore(data: Dictionary) -> ActionResult:
   var result := CookingWorkflowValidation.validate_recipes({str(job.recipe_id):job.definition},_inventory.items)
   if not result.ok or job.step_index<0 or job.step_index>=job.definition.steps.size():return _fail("invalid_workflow_definition")
   if job.get("recipe_version")!=job.definition.version:return _fail("invalid_recipe_version")
+  if job.definition.has("sugar_amounts") and job.definition.get("selected_sugar")!=job.sugar_id:return _fail("invalid_workflow_sugar")
   if not job.get("input_evidence") is Array or not ContentValidation.bounded(job.get("started_at"),0,float(job.last_world_minutes)):return _fail("invalid_workflow_inputs")
   var consumed := {}
   for input in job.input_evidence:
@@ -497,6 +498,20 @@ func result_for(job_id: StringName, item_id: StringName) -> Dictionary:
  if record.get("result_item_id")==str(item_id):return record.get("result_snapshot",{"id":str(item_id),"quality_score":record.get("result_quality",-1)}).duplicate(true)
  return {}
 
+func _sugar_selection(instance_id: StringName) -> String:
+ return str(sugar_provider.call(instance_id)) if sugar_provider.is_valid() else ""
+func _with_sugar(definition: Dictionary, instance_id: StringName) -> Dictionary:
+ if not definition.has("sugar_amounts"):return definition
+ var candidate := definition.duplicate(true)
+ var sugar := _sugar_selection(instance_id)
+ if not candidate.sugar_amounts.has(sugar):sugar=str(candidate.default_sugar)
+ candidate["selected_sugar"]=sugar
+ var amount := int(candidate.sugar_amounts[sugar])
+ if amount>0:
+  var input: Dictionary=candidate.sugar_input.duplicate(true)
+  input["quantity"]=amount
+  candidate.inputs.append(input)
+ return candidate
 func _selected_definition(definition: Dictionary, selections: Dictionary) -> ActionResult:
  var candidate := definition.duplicate(true)
  for id in selections:

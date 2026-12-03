@@ -39,7 +39,7 @@ func _run() -> void:
   await process_frame
   for id in main._supplier_panel._basket_labels:
    var label: Label=main._supplier_panel._basket_labels[id]
-   if not _require(label.text==ItemText.definition(main._session,str(id)),"supplier label "+str(id)+" "+language):return
+   if not _require(label.text.begins_with(ItemText.definition(main._session,str(id))+" · "),"supplier label "+str(id)+" "+language):return
   main._hud._strip._shortcut_buttons["bag"].pressed.emit()
   await process_frame
   if not _require(main._inventory_panel.visible and main._modals.active_id()=="inventory","inventory shortcut "+language):return

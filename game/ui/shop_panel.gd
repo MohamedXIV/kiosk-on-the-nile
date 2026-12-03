@@ -185,7 +185,7 @@ func _update_details() -> void:
  var lines := PackedStringArray([OutingText.offer(_shop_id,_selected,"label"),OutingText.offer(_shop_id,_selected,"description"),_text.text("shop_price",{"price":"%.2f" % (int(_selected.price_minor)/100.0),"stock":_selected.available})])
  for part in _selected.contents:
   var definition := _session.items.definition(StringName(part.definition_id))
-  lines.append(OutingText.t("contents",{"name":ItemText.definition(_session,str(part.definition_id)),"quantity":int(part.quantity)}))
+  lines.append(OutingText.t("contents",{"name":ItemText.definition(_session,str(part.definition_id)),"quantity":ItemText.quantity(_session,str(part.definition_id),part.quantity)}))
   if definition.has("footprint"):lines.append(_text.text("shop_size",{"width":float(definition.footprint[0])*0.25,"depth":float(definition.footprint[1])*0.25}))
   if definition.get("mountable",false):lines.append(_text.text("shop_requires_counter"))
   for capability in _session.config.section("equipment").get(part.definition_id,{}).get("capabilities",[]):lines.append(ItemText.capability(str(capability)))
@@ -251,7 +251,7 @@ func _render_basket() -> void:
   var title := SheetControls.label(OutingText.offer(_shop_id,known,"label") if not known.is_empty() else id);info.add_child(title)
   var parts := PackedStringArray()
   for part in known.get("contents",[]):
-   parts.append(OutingText.t("contents",{"name":ItemText.definition(_session,str(part.definition_id)),"quantity":int(part.quantity)*quantity}))
+   parts.append(OutingText.t("contents",{"name":ItemText.definition(_session,str(part.definition_id)),"quantity":ItemText.quantity(_session,str(part.definition_id),int(part.quantity)*quantity)}))
   var details := SheetControls.label(" · ".join(parts)+" · "+_text.text("shop_price",{"price":"%.2f" % (int(known.get("price_minor",0))/100.0),"stock":available}));SheetControls.muted(details);info.add_child(details)
   var minus := UiText.button("−",func():_set_quantity(id,int(_basket.get(id,0))-1));minus.custom_minimum_size.x=44;row.add_child(minus)
   var amount := UiText.label(str(quantity));amount.custom_minimum_size.x=38;amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;amount.set_meta("centered",true);row.add_child(amount)

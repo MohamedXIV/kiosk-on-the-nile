@@ -28,7 +28,7 @@ static func validate(item: Dictionary, definitions: Dictionary, now: float) -> A
  var lot: Variant=attributes.get("lot")
  if not lot is Dictionary or not CharacterLifeValidation.keys(lot,["origin","acquired_at","grade","quality","cost_minor","cost_units","cost_known","source_kind","source_ref"]):return _fail("shape")
  if not lot.origin is String or lot.origin.is_empty() or not lot.source_ref is String or lot.source_ref.is_empty() or not lot.source_kind in ["starter","grant","shop","supplier"] or not ContentValidation.bounded(lot.acquired_at,0,now):return _fail("source")
- if lot.grade!=definition.material.grade or lot.quality!=definition.material.quality or not ContentValidation.integer(lot.quality) or not ContentValidation.integer(lot.cost_minor) or not ContentValidation.bounded(lot.cost_minor,0,1000000000) or not ContentValidation.integer(lot.cost_units) or not ContentValidation.bounded(lot.cost_units,1,1000000) or not lot.cost_known is bool:return _fail("grade_or_cost")
+ if lot.grade!=definition.material.grade or lot.quality!=definition.material.quality or not ContentValidation.integer(lot.quality) or not ContentValidation.integer(lot.cost_minor) or not ContentValidation.bounded(lot.cost_minor,0,1000000000) or not ContentValidation.integer(lot.cost_units) or not MaterialQuantity.valid_amount(lot.cost_units) or not lot.cost_known is bool:return _fail("grade_or_cost")
  return ActionResult.success()
 static func quality(evidence: Array, requirements: Array=[]) -> float:
  var total := 0.0;var units := 0.0
@@ -45,7 +45,7 @@ static func quality(evidence: Array, requirements: Array=[]) -> float:
    weight*=float(requirement.quality_weight)/float(requirement.quantity)
   total+=(float(lot.quality) if not lot.is_empty() else float(derived)*100.0)*weight;units+=weight
  return total/(100.0*units) if units>0 else 0.6
-static func sources(items: Dictionary, shops: Dictionary, deliveries: Dictionary, versions: Dictionary, catalog: Dictionary) -> ActionResult:
+static func sources(items: Dictionary, shops: Dictionary, deliveries: Dictionary, versions: Dictionary, _catalog: Dictionary) -> ActionResult:
  var totals := {}
  for item in items.values():
   var lot: Dictionary=item.attributes.get("lot",{})
@@ -59,12 +59,15 @@ static func sources(items: Dictionary, shops: Dictionary, deliveries: Dictionary
      var expected: Dictionary=grant.get("lot",{})
      var cost_found := false
      for line in receipt.quote.lines:
-      var offer: Dictionary=catalog.get(str(receipt.quote.shop_id),{}).get("offers",{}).get(str(line.get("offer_id","")),{})
-      var cost_units := 0;var contains := false
+      if line.offer_id!=grant.get("offer_id"):continue
+      var offer := {"contents":line.get("contents",[])}
+      var cost_units := 0;var contains := false;var cost_minor := int(line.unit_price_minor)
+      for part in offer.get("contents",[]):cost_units+=int(part.quantity)
       for part in offer.get("contents",[]):
-       cost_units+=int(part.quantity)
-       if part.definition_id==item.definition_id:contains=true
-      if contains and lot.cost_known and int(lot.cost_minor)==int(line.unit_price_minor) and int(lot.cost_units)==cost_units:cost_found=true
+       if part.definition_id!=item.definition_id:continue
+       contains=true
+       if part.has("cost_minor"):cost_units=int(part.quantity);cost_minor=int(part.cost_minor)
+      if contains and lot.cost_known and int(lot.cost_minor)==cost_minor and int(lot.cost_units)==cost_units:cost_found=true
      if not cost_found:return _fail("shop_cost")
      var key := "shop/"+str(lot.source_ref)+"/"+str(lot.origin)
      totals[key]=int(totals.get(key,0))+int(item.quantity)
@@ -78,7 +81,7 @@ static func sources(items: Dictionary, shops: Dictionary, deliveries: Dictionary
    if occurrence.get("status")!="delivered" or not is_equal_approx(float(occurrence.get("evaluated_at",-1)),float(lot.acquired_at)) or item.attributes.get("supply_occurrence")!=lot.source_ref or item.attributes.get("supply_grant_id",item.id)!=lot.origin:return _fail("supplier_receipt")
    var expected := false
    for line in terms.get("lines",[]):
-    if line.definition_id==item.definition_id and int(line.unit_minor)==int(lot.cost_minor) and int(lot.cost_units)==1 and lot.cost_known:expected=true
+    if line.definition_id==item.definition_id and int(line.unit_minor)==int(lot.cost_minor) and int(lot.cost_units)==int(line.net_amount) and lot.cost_known:expected=true
    if not expected:return _fail("supplier_cost")
    var bound := 0
    for grant in occurrence.get("grants",[]):

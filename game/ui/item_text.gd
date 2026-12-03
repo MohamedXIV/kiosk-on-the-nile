@@ -5,6 +5,13 @@ static func t(key: String, args: Dictionary = {}) -> String:return UiText.locali
 static func source(key: String, value: String, args: Dictionary = {}) -> String:return LocaleService.current.source_text(key,value,args) if LocaleService.current else value.format(args)
 static func definition(session: GameSession, id: String) -> String:
  return source("item."+id,str(session.items.definition(StringName(id)).get("label",id)))
+static func amount(definition_data: Dictionary, quantity: Variant) -> String:
+ var dimension := str(definition_data.get("measurement",{}).get("dimension",""))
+ var parts := MaterialQuantity.display_parts(dimension,quantity)
+ if parts.is_empty():return str(int(quantity))
+ return str(parts.number) if parts.unit=="count" else str(parts.number)+" "+t("unit_"+str(parts.unit))
+static func quantity(session: GameSession, id: String, value: Variant) -> String:
+ return amount(session.items.definition(StringName(id)),value)
 static func recipe(id: String, value: String) -> String:return source("recipe."+id,value)
 static func step(recipe_id: String, value: Dictionary) -> String:return source("recipe."+recipe_id+".step."+str(value.id),str(value.label))
 static func capability(id: String) -> String:return UiText.localized("capability."+id,{},id)
@@ -35,7 +42,7 @@ static func item_details(session: GameSession, item: Dictionary) -> String:
   var lot: Dictionary=attributes.lot
   var grade := UiText.localized("ingredient.grade."+str(lot.grade),{},str(lot.grade))
   var detail := t("material_lot",{"grade":grade,"day":floori(float(lot.acquired_at)/1440.0)+1})
-  if lot.cost_known:detail+=" · "+t("material_cost",{"amount":"%.2f" % (float(lot.cost_minor)/float(lot.cost_units)/100.0)})
+  if lot.cost_known:detail+=" · "+t("material_cost_basis",{"price":"%.2f" % (float(lot.cost_minor)/100.0),"quantity":quantity(session,str(item.definition_id),lot.cost_units)})
   return detail
  if item.kind=="batch":
   var line := UiText.localized("ui.recipe_portions",{"count":attributes.get("portions_remaining",0)},str(attributes.get("portions_remaining",0)))
@@ -49,7 +56,7 @@ static func item_details(session: GameSession, item: Dictionary) -> String:
  return ""
 static func requirements(session: GameSession, definition_data: Dictionary) -> String:
  var values := PackedStringArray()
- for input in definition_data.inputs:values.append(t("quantity",{"name":definition(session,str(input.definition_id)),"quantity":int(input.quantity)}))
+ for input in definition_data.inputs:values.append(t("quantity",{"name":definition(session,str(input.definition_id)),"quantity":quantity(session,str(input.definition_id),input.quantity)}))
  return t("ingredients",{"items":" · ".join(values)})
 static func equipment(definition_data: Dictionary) -> String:
  var values := PackedStringArray();var seen: Dictionary={}
@@ -59,7 +66,7 @@ static func equipment(definition_data: Dictionary) -> String:
  return t("equipment",{"items":" · ".join(values)})
 static func missing(session: GameSession, text: UiText, result: ActionResult) -> String:
  var reason := text.outcome(result)
- if result.details.has("definition_id") and result.details.has("missing"):return t("missing_item",{"reason":reason,"name":definition(session,str(result.details.definition_id)),"quantity":int(result.details.missing)})
+ if result.details.has("definition_id") and result.details.has("missing"):return t("missing_item",{"reason":reason,"name":definition(session,str(result.details.definition_id)),"quantity":quantity(session,str(result.details.definition_id),result.details.missing)})
  if result.details.has("capability"):return t("missing_capability",{"reason":reason,"name":capability(str(result.details.capability))})
  return reason
 static func hygiene(data: Dictionary, state: Dictionary) -> String:

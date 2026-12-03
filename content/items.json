@@ -1,22 +1,31 @@
 {
   "tea_portion": {
     "kind": "ingredient",
-    "label": "وحدة شاي",
+    "label": "شاي سيفيلو",
     "required_storage": "dry",
     "material": {
       "family": "tea_portion",
       "grade": "standard",
       "quality": 60
-    }
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
+    },
+    "brand": "sivelo"
   },
   "kebda_portion": {
     "kind": "ingredient",
-    "label": "وحدة كبدة",
+    "label": "كبدة",
     "required_storage": "dry",
     "material": {
       "family": "kebda_portion",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 500
     }
   },
   "prepared_food": {
@@ -295,6 +304,10 @@
       "family": "chicken",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 500
     }
   },
   "marinade": {
@@ -305,6 +318,10 @@
       "family": "marinade",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
     }
   },
   "oil": {
@@ -315,6 +332,10 @@
       "family": "oil",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "volume",
+      "storage_amount": 500
     }
   },
   "bread": {
@@ -325,6 +346,10 @@
       "family": "bread",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "count",
+      "storage_amount": 5
     }
   },
   "garlic_sauce": {
@@ -335,6 +360,10 @@
       "family": "garlic_sauce",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
     }
   },
   "potato": {
@@ -345,6 +374,10 @@
       "family": "potato",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 500
     }
   },
   "rotisserie": {
@@ -443,23 +476,32 @@
   },
   "tea_portion_good": {
     "kind": "ingredient",
-    "label": "شاي أجود",
+    "label": "شاي سائب",
     "required_storage": "dry",
     "material": {
       "family": "tea_portion",
       "grade": "good",
       "quality": 78
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
     }
   },
   "tea_portion_premium": {
     "kind": "ingredient",
-    "label": "شاي فاخر",
+    "label": "شاي أورفيتا",
     "required_storage": "dry",
     "material": {
       "family": "tea_portion",
       "grade": "premium",
       "quality": 94
-    }
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
+    },
+    "brand": "orveta"
   },
   "kebda_portion_good": {
     "kind": "ingredient",
@@ -469,6 +511,10 @@
       "family": "kebda_portion",
       "grade": "good",
       "quality": 85
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 500
     }
   },
   "potato_good": {
@@ -479,6 +525,10 @@
       "family": "potato",
       "grade": "good",
       "quality": 85
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 500
     }
   },
   "cooking_vessel": {
@@ -493,6 +543,10 @@
       "family": "onion",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 250
     }
   },
   "green_pepper": {
@@ -503,6 +557,10 @@
       "family": "green_pepper",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 250
     }
   },
   "breadcrumbs": {
@@ -513,6 +571,10 @@
       "family": "breadcrumbs",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 250
     }
   },
   "fava_beans": {
@@ -523,6 +585,10 @@
       "family": "fava_beans",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 500
     }
   },
   "flour": {
@@ -533,6 +599,10 @@
       "family": "flour",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 500
     }
   },
   "eggs": {
@@ -543,6 +613,10 @@
       "family": "eggs",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "count",
+      "storage_amount": 6
     }
   },
   "liver_seasoning": {
@@ -553,6 +627,10 @@
       "family": "liver_seasoning",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 50
     }
   },
   "paper_cup": {
@@ -563,6 +641,10 @@
       "family": "paper_cup",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "count",
+      "storage_amount": 10
     }
   },
   "paper_plate": {
@@ -573,6 +655,10 @@
       "family": "paper_plate",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "count",
+      "storage_amount": 10
     }
   },
   "takeaway_wrap": {
@@ -583,6 +669,10 @@
       "family": "takeaway_wrap",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "count",
+      "storage_amount": 10
     }
   },
   "chili_sauce": {
@@ -593,6 +683,10 @@
       "family": "chili_sauce",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
     }
   },
   "cheese": {
@@ -603,6 +697,68 @@
       "family": "cheese",
       "grade": "standard",
       "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
+    }
+  },
+  "sugar": {
+    "kind": "ingredient",
+    "label": "سكر",
+    "required_storage": "dry",
+    "material": {
+      "family": "sugar",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 1000
+    }
+  },
+  "coffee": {
+    "kind": "ingredient",
+    "label": "بن سيفيلو",
+    "required_storage": "dry",
+    "material": {
+      "family": "coffee",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
+    },
+    "brand": "sivelo"
+  },
+  "coffee_premium": {
+    "kind": "ingredient",
+    "label": "بن أورفيتا",
+    "required_storage": "dry",
+    "material": {
+      "family": "coffee",
+      "grade": "premium",
+      "quality": 94
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
+    },
+    "brand": "orveta"
+  },
+  "milk": {
+    "kind": "ingredient",
+    "label": "لبن",
+    "required_storage": "cold",
+    "material": {
+      "family": "milk",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "volume",
+      "storage_amount": 500
     }
   }
 }

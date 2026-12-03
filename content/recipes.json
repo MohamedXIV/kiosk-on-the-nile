@@ -1,24 +1,26 @@
 {
   "initial_stock": {
-    "tea": 6,
-    "kebda": 5,
+    "tea": 24,
+    "kebda": 500,
     "paper_cup": 6,
     "paper_plate": 4,
-    "takeaway_wrap": 4
+    "takeaway_wrap": 4,
+    "sugar": 250
   },
   "stock_labels": {
     "tea": "شاي",
     "kebda": "كبدة",
     "paper_cup": "كوباية ورق",
     "paper_plate": "طبق ورق",
-    "takeaway_wrap": "تغليف تيك أواي"
+    "takeaway_wrap": "تغليف تيك أواي",
+    "sugar": "سكر"
   },
   "recipes": {
     "tea": {
       "rules_id": "tea",
       "food_id": "tea",
       "stock_key": "tea",
-      "portion_cost": 1,
+      "portion_cost": 4,
       "name": "كوباية شاي ({sugar})",
       "default_sugar": "regular",
       "sugars": [
@@ -75,7 +77,7 @@
       "rules_id": "kebda",
       "food_id": "kebda",
       "stock_key": "kebda",
-      "portion_cost": 1,
+      "portion_cost": 100,
       "name": "سندوتش كبدة إسكندراني",
       "quality_keys": [
         "burnt",

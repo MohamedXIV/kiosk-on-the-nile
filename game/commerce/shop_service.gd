@@ -50,8 +50,12 @@ func quote(shop_id: StringName, lines: Array[Dictionary]) -> ActionResult:
   seen[id]=true
   var offer: Dictionary=_data.shops[str(shop_id)].offers[id]
   if not _eligible(offer):return _fail("shop_unavailable")
-  for part in offer.contents:demand[part.definition_id]=int(demand.get(part.definition_id,0))+int(part.quantity)*int(line.quantity)
-  quote.lines.append({"offer_id":id,"definition_id":offer.contents[0].definition_id,"quantity":int(line.quantity),"unit_price_minor":int(offer.price_minor)})
+  if line.quantity>_available(str(shop_id),offer):return ActionResult.failure(ActionResult.Code.OUT_OF_STOCK,&"out_of_stock")
+  for part in offer.contents:
+   var quantity := MaterialQuantity.package_total(part.quantity,line.quantity)
+   if quantity==0:return _fail("invalid_shop_quantity")
+   demand[part.definition_id]=int(demand.get(part.definition_id,0))+quantity
+  quote.lines.append({"offer_id":id,"definition_id":offer.contents[0].definition_id,"quantity":int(line.quantity),"unit_price_minor":int(offer.price_minor),"contents":offer.contents.duplicate(true)})
   quote.total_minor+=int(offer.price_minor)*int(line.quantity)
  for id in demand:
   if int(_stock[str(shop_id)][id])<int(demand[id]):return ActionResult.failure(ActionResult.Code.OUT_OF_STOCK,&"out_of_stock")
@@ -77,21 +81,23 @@ func purchase(quote: ShopQuote, request_id: StringName) -> ActionResult:
  for line in quote.lines:
   var offer: Dictionary=_data.shops[quote.shop_id].offers[line.offer_id]
   var units := 0
-  for part in offer.contents:units+=int(part.quantity)
-  for part in offer.contents:
-   var quantity := int(part.quantity)*int(line.quantity)
+  for part in line.contents:units+=int(part.quantity)
+  for part in line.contents:
+   var quantity := MaterialQuantity.package_total(part.quantity,line.quantity)
    stock[quote.shop_id][part.definition_id]-=quantity
    var definition := _items.definition(StringName(part.definition_id))
-   if definition.kind=="ingredient":grants.append({"definition_id":part.definition_id,"quantity":quantity,"container_id":journey.purchase_container_id,"attributes":{"acquisition":{"source_kind":"shop","source_ref":str(request_id),"cost_known":true,"cost_minor":int(offer.price_minor),"cost_units":units}}})
+   var part_cost := int(part.get("cost_minor",offer.price_minor))
+   var cost_units := int(part.quantity) if part.has("cost_minor") else units
+   if definition.kind=="ingredient":grants.append({"offer_id":line.offer_id,"definition_id":part.definition_id,"quantity":quantity,"container_id":journey.purchase_container_id,"attributes":{"acquisition":{"source_kind":"shop","source_ref":str(request_id),"cost_known":true,"cost_minor":part_cost,"cost_units":cost_units}}})
    else:
-    for i in range(quantity):grants.append({"definition_id":part.definition_id,"quantity":1,"container_id":journey.purchase_container_id,"attributes":{"enabled":false} if part.definition_id in ["fan","radio"] else {}})
+    for i in range(quantity):grants.append({"offer_id":line.offer_id,"definition_id":part.definition_id,"quantity":1,"container_id":journey.purchase_container_id,"attributes":{"enabled":false} if part.definition_id in ["fan","radio"] else {}})
  var prepared := _items.prepare_grants(grants)
  if not prepared.ok:return prepared
  var granted: Array=[]
- for id in prepared.details.change.state.items:
-  if not _items.get_item(StringName(id)).is_empty():continue
+ for index in range(grants.size()):
+  var id: String=prepared.details.granted_ids[index]
   var item: Dictionary=prepared.details.change.state.items[id]
-  granted.append({"item_id":id,"definition_id":item.definition_id,"quantity":item.quantity,"lot":item.attributes.get("lot",{}).duplicate(true)})
+  granted.append({"item_id":id,"offer_id":grants[index].offer_id,"definition_id":item.definition_id,"quantity":item.quantity,"lot":item.attributes.get("lot",{}).duplicate(true)})
  var receipt := {"grants_known":true,"granted":granted,"id":"receipt_%d" % _next_receipt,"request_id":str(request_id),"journey_id":journey.id,"bag_id":journey.purchase_container_id,"quote":quote.snapshot(),"total_minor":quote.total_minor,"at":_clock.world_minutes}
  var committed := _items.commit(prepared.details.change,false)
  if not committed.ok:return committed
@@ -171,13 +177,37 @@ func restore(data: Dictionary) -> ActionResult:
   var receipt: Variant=data.receipts[id]
   if not receipt is Dictionary or receipt.get("request_id")!=id or not receipt.get("quote") is Dictionary or not receipt.get("journey_id") is String or not receipt.get("bag_id") is String or not ContentValidation.integer(receipt.get("total_minor")) or receipt.total_minor<1:return _fail("invalid_shop_receipt")
   if not receipt.get("grants_known") is bool or not receipt.get("granted") is Array:return _fail("invalid_shop_grants")
-  if receipt.grants_known and receipt.granted.is_empty():return _fail("missing_shop_grants")
+  if not receipt.grants_known or receipt.granted.is_empty():return _fail("missing_shop_grants")
   var total := 0
   if not receipt.quote.get("lines") is Array:return _fail("invalid_shop_quote")
+  var expected: Dictionary={};var seen_offers: Dictionary={}
   for line in receipt.quote.lines:
    if not line is Dictionary or not ContentValidation.integer(line.get("quantity")) or line.quantity<1 or not ContentValidation.integer(line.get("unit_price_minor")) or line.unit_price_minor<1:return _fail("invalid_shop_quote")
+   if not line.get("offer_id") is String or seen_offers.has(line.offer_id) or not line.get("contents") is Array or line.contents.is_empty():return _fail("invalid_shop_quote")
+   seen_offers[line.offer_id]=true
+   expected[line.offer_id]={}
+   var allocations := 0;var allocated := 0;var measured := false;var seen_parts := {}
+   for part in line.contents:
+    if not part is Dictionary or not part.get("definition_id") is String or seen_parts.has(part.definition_id):return _fail("invalid_shop_quote")
+    var definition := _items.definition(StringName(part.definition_id))
+    var quantity := MaterialQuantity.package_total(part.get("quantity"),line.quantity)
+    if definition.is_empty() or quantity==0:return _fail("invalid_shop_quote")
+    seen_parts[part.definition_id]=true;measured=measured or definition.has("measurement")
+    expected[line.offer_id][part.definition_id]=quantity
+    if part.has("cost_minor"):
+     if not ContentValidation.integer(part.cost_minor) or part.cost_minor<0:return _fail("invalid_shop_quote")
+     allocations+=1;allocated+=int(part.cost_minor)
+   if (allocations>0 or (measured and line.contents.size()>1)) and (allocations!=line.contents.size() or allocated!=int(line.unit_price_minor)):return _fail("invalid_shop_quote")
    total+=int(line.quantity)*int(line.unit_price_minor)
-  if total!=receipt.total_minor:return _fail("invalid_shop_receipt_total")
+  var actual: Dictionary={};var origins: Dictionary={}
+  for grant in receipt.granted:
+   if not grant is Dictionary or not grant.get("item_id") is String or origins.has(grant.item_id) or not grant.get("definition_id") is String or not MaterialQuantity.valid_amount(grant.get("quantity")):return _fail("invalid_shop_grants")
+   if not grant.get("offer_id") is String or not expected.has(grant.offer_id):return _fail("invalid_shop_grants")
+   origins[grant.item_id]=true
+   if not actual.has(grant.offer_id):actual[grant.offer_id]={}
+   actual[grant.offer_id][grant.definition_id]=int(actual[grant.offer_id].get(grant.definition_id,0))+int(grant.quantity)
+  if StableJson.stringify(expected)!=StableJson.stringify(actual):return _fail("invalid_shop_grants")
+  if total!=receipt.total_minor or receipt.quote.get("total_minor")!=total:return _fail("invalid_shop_receipt_total")
   var suffix := str(receipt.get("id","")).trim_prefix("receipt_")
   if not str(receipt.get("id","")).begins_with("receipt_") or not suffix.is_valid_int() or int(suffix)<1 or int(suffix)>=int(data.next_receipt):return _fail("invalid_receipt_counter")
  for value in data.delivered.values():
