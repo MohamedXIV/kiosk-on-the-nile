@@ -1,0 +1,104 @@
+class_name TeaWorkspace
+extends VBoxContainer
+## A measured draft is presentation-only until start reserves the exact lots.
+## After start the workbench observes the frozen job and dispatches real actions.
+var _doses: Dictionary
+var _spec: Dictionary
+var _station: String
+var _changed: Callable
+var _amount: Label
+var _start: Button
+var _personal: Button
+var _sources: Dictionary={}
+var _remove: Dictionary={}
+var _target: CookingDragButton
+var _active_source: CookingDragButton
+var _active_target: CookingDragButton
+var _art: TeaWorkspaceArt
+var _status: Label
+var _job_id: String
+
+static func tr_key(key: String,args: Dictionary={}) -> String:
+ return UiText.localized("tea_workspace."+key,args,key)
+
+func configure_draft(session: GameSession,station: String,definition: Dictionary,doses: Dictionary,changed: Callable,start: Callable) -> void:
+ name="TeaMeasureWorkspace"
+ _station=station;_spec=definition.measurement_workspace;_doses=doses.duplicate(true);_changed=changed
+ var title := SheetControls.label(tr_key("measure"));SheetControls.title(title);add_child(title)
+ _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=146;add_child(_art)
+ var row := HBoxContainer.new();add_child(row)
+ for kind in ["tea","sugar"]:
+  var column := VBoxContainer.new();column.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(column)
+  var id: String= "tea_portion" if kind=="tea" else "sugar"
+  var source := CookingDragButton.new();source.name="Measure"+kind.capitalize()
+  source.text=tr_key("spoon_"+kind,{"amount":_spec[kind+"_step"]})
+  source.payload={"kind":"tea_measure","material":kind,"station":station,"definition_id":id}
+  source.preview_definition=session.items.definition(StringName(id))
+  source.pressed.connect(func():_adjust(kind,1));column.add_child(source);_sources[kind]=source
+  var remove := SheetControls.button(tr_key("remove_"+kind),func():_adjust(kind,-1));remove.custom_minimum_size.x=0;column.add_child(remove);_remove[kind]=remove
+ _target=CookingDragButton.new();_target.name="MeasureDrop";_target.text=tr_key("drop_measure")
+ _target.accepts=func(data):return _sources.has(str(data.get("material",""))) and data==_sources[data.material].payload and not _sources[data.material].disabled
+ _target.transfer=func(data):_adjust(str(data.material),1)
+ _target.focus_mode=Control.FOCUS_NONE;row.add_child(_target)
+ _art.accepts=_target.accepts;_art.transfer=_target.transfer
+ _amount=SheetControls.label();add_child(_amount)
+ add_child(SheetControls.label(tr_key("stock",{"tea":session.inventory.stock_count(session.location_id,&"tea_portion"),"sugar":session.inventory.stock_count(session.location_id,&"sugar")})))
+ var actions := HBoxContainer.new();add_child(actions)
+ _start=SheetControls.button(tr_key("heat"),func():start.call(_doses.duplicate(true),false));_start.name="StartMeasuredTea";_start.custom_minimum_size.x=0;_start.size_flags_horizontal=Control.SIZE_EXPAND_FILL;SheetControls.primary(_start);actions.add_child(_start)
+ _personal=SheetControls.button(tr_key("self"),func():start.call(_doses.duplicate(true),true));_personal.custom_minimum_size.x=0;_personal.size_flags_horizontal=Control.SIZE_EXPAND_FILL;actions.add_child(_personal)
+ _refresh_draft()
+
+func _adjust(kind: String,direction: int) -> void:
+ var step := int(_spec[kind+"_step"])
+ var choices: Dictionary=_spec.tea_grades if kind=="tea" else _spec.sugar_labels
+ _doses[kind]=clampi(int(_doses.get(kind,0))+step*direction,0,TeaMeasurement.max_dose(choices))
+ _changed.call(_doses.duplicate(true));_refresh_draft()
+
+func _refresh_draft() -> void:
+ _amount.text=tr_key("amounts",{"tea":_doses.tea,"sugar":_doses.sugar})
+ for kind in ["tea","sugar"]:
+  var choices: Dictionary=_spec.tea_grades if kind=="tea" else _spec.sugar_labels
+  _sources[kind].disabled=int(_doses[kind])>=TeaMeasurement.max_dose(choices)
+  _remove[kind].disabled=int(_doses[kind])==0
+ var valid := TeaMeasurement.valid_doses(_spec,_doses)
+ _start.disabled=not valid;_personal.disabled=not valid
+ _art.set_state("measure",int(_doses.tea),int(_doses.sugar),0.0,false)
+
+func configure_active(session: GameSession, job: Dictionary, advance: Callable) -> void:
+ name="TeaActiveWorkspace"
+ _job_id=str(job.id)
+ var step: Dictionary=job.definition.steps[int(job.step_index)]
+ var doses: Dictionary=job.definition.get("measured_doses",{})
+ if doses.is_empty():
+  doses={"tea":0,"sugar":0}
+  for input in job.definition.inputs:
+   if input.definition_id=="tea_portion":doses.tea+=int(input.quantity)
+   elif input.definition_id=="sugar":doses.sugar+=int(input.quantity)
+ _doses=doses.duplicate(true)
+ _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=146;add_child(_art)
+ add_child(SheetControls.label(tr_key("amounts",{"tea":_doses.tea,"sugar":_doses.sugar})))
+ _status=SheetControls.label();add_child(_status)
+ var row := HBoxContainer.new();add_child(row)
+ var adding: bool=step.kind=="heat"
+ _active_source=CookingDragButton.new();_active_source.name="TeaActionSource"
+ _active_source.text=tr_key("pour_kettle" if adding else "brewed_cup")
+ var definition_id := "kettle" if adding else "paper_cup"
+ _active_source.payload={"kind":"tea_action","job":_job_id,"step":str(step.id),"definition_id":definition_id}
+ _active_source.preview_definition=session.items.definition(StringName(definition_id))
+ _active_source.pressed.connect(advance);row.add_child(_active_source)
+ _active_target=CookingDragButton.new();_active_target.name="TeaActionTarget"
+ _active_target.text=tr_key("pour_into_cup" if adding else "serve_cup")
+ _active_target.accepts=func(data):return data==_active_source.payload and not _active_source.disabled
+ _active_target.transfer=func(_data):advance.call()
+ _active_target.pressed.connect(advance);row.add_child(_active_target)
+ _art.accepts=_active_target.accepts;_art.transfer=_active_target.transfer
+ _art.drag_source=_active_source
+ update_active(session.workflow.progress_view(StringName(_job_id)))
+
+func update_active(progress: Dictionary) -> void:
+ if progress.is_empty() or not is_instance_valid(_active_source):return
+ var ready: bool=float(progress.elapsed)>=float(progress.duration)
+ _active_source.disabled=not ready;_active_target.disabled=not ready
+ var adding: bool=progress.kind=="heat"
+ _status.text=tr_key(("boiled" if ready else "heating") if adding else ("ready" if ready else "brewing"))
+ _art.set_state("heat" if adding else "brew",int(_doses.tea),int(_doses.sugar),clampf(float(progress.elapsed)/maxf(0.001,float(progress.duration)),0.0,1.0),ready)

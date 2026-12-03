@@ -53,10 +53,15 @@ func unmount_cookware(device: StringName, location: StringName) -> ActionResult:
  if _equipment.is_busy(device) or (_equipment.external_busy.is_valid() and _equipment.external_busy.call(device)):return _fail("equipment_busy")
  return CookwareBinding.unmount(_inventory.items,device)
 
-func start(recipe_id: StringName, location_id: StringName, instance_ids: PackedStringArray, for_self: bool = false, selected_inputs: Dictionary={}) -> ActionResult:
+func start(recipe_id: StringName, location_id: StringName, instance_ids: PackedStringArray, for_self: bool = false, selected_inputs: Dictionary={}, measured_doses: Dictionary={}) -> ActionResult:
  if not _recipes.has(str(recipe_id)):return _fail("unknown_recipe")
  if instance_ids.is_empty():return _fail("recipe_station_mismatch")
- var chosen := _selected_definition(_with_sugar(_recipes[str(recipe_id)],StringName(instance_ids[0])),selected_inputs)
+ var base_recipe := _with_sugar(_recipes[str(recipe_id)],StringName(instance_ids[0]))
+ if not measured_doses.is_empty():
+  var measured := TeaMeasurement.apply(base_recipe,measured_doses)
+  if not measured.ok:return measured
+  base_recipe=measured.details.definition
+ var chosen := _selected_definition(base_recipe,selected_inputs)
  if not chosen.ok:return chosen
  var definition: Dictionary=chosen.details.definition
  var eligibility := _station_eligible(definition,location_id,StringName(instance_ids[0]))
@@ -529,6 +534,7 @@ func heating_states(location_id: StringName) -> Array[Dictionary]:
   var job: Dictionary=_jobs[id]
   if job.location_id!=str(location_id):continue
   var step: Dictionary=job.definition.steps[int(job.step_index)]
+  if job.recipe_id=="tea" and step.kind=="brew":continue
   if step.kind in ["heat","brew","batch_heat","passive_heat","batch_hold"] and job.get("heat_on",true) and job.get("heat","medium")!="off":result.append({"capability":str(step.capability),"method":str(job.definition.get("method","brew" if step.capability=="heat_water" else "")),"heat":str(job.get("heat","medium"))})
  return result
 func result_for(job_id: StringName, item_id: StringName) -> Dictionary:

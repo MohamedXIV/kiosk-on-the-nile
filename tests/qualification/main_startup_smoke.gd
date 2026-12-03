@@ -181,6 +181,57 @@ func _run() -> void:
  print("MULTISLOT_RANGE_MAIN_SMOKE_PASS")
  print("PORTABLE_COOKWARE_MAIN_SMOKE_PASS")
  print("COOKWARE_MAIN_SMOKE_PASS")
+ # Exercise real tea workbench controls and graphical drop zones, not only workflow calls.
+ var tea_ground := session.spaces.ground(&"tea")
+ for direction in [Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2.UP]:
+  var point: Vector2=tea_ground+direction
+  if not FootprintGeometry.blocked(point,session.spaces.solids(&"kiosk"),0.18):session.player_ground=point;break
+ var tea: Dictionary=session.workflow.recipes().tea
+ for language in ["en","ar_EG"]:
+  if not _require(main._locale.set_locale(language).ok,"tea locale "+language):return
+  main._recipe_panel.present(&"tea")
+  for frame in range(5):await process_frame
+  var workspace := main._recipe_panel.find_child("TeaMeasureWorkspace",true,false) as TeaWorkspace
+  if not _require(workspace!=null and workspace.is_visible_in_tree(),"tea draft visible "+language):return
+  var source: CookingDragButton=workspace._sources.tea
+  var target := _tea_point(workspace._art,Vector2(55,73))
+  if not _require(workspace._art._can_drop_data(target,source.payload),"tea graphical measure target "+language):return
+  if not _require(not workspace._art._can_drop_data(_tea_point(workspace._art,Vector2(305,77)),source.payload),"wrong tea drop target "+language):return
+  workspace._art._drop_data(target,source.payload)
+  source.pressed.emit()
+  workspace._sources.sugar.pressed.emit();workspace._sources.sugar.pressed.emit();workspace._sources.sugar.pressed.emit()
+  if not _require(workspace._doses=={"tea":4,"sugar":12} and not workspace._start.disabled,"tea measured draft "+language):return
+  await _tea_capture("measure-"+language)
+  workspace._start.pressed.emit()
+  for frame in range(5):await process_frame
+  var job := session.workflow.active_at(&"tea")
+  if not _require(not job.is_empty() and job.definition.measured_doses=={"tea":4,"sugar":12},"measured job "+language):return
+  workspace=main._recipe_panel.find_child("TeaActiveWorkspace",true,false) as TeaWorkspace
+  if not _require(workspace!=null and workspace._active_source.disabled,"waiting for hot water "+language):return
+  var seconds := float(tea.steps[0].duration)/float(tea.presentation_minutes_per_second)
+  session.clock.advance(seconds);session.workflow.tick(session.clock.frame(seconds));main._recipe_panel._update_progress()
+  var kettle := _tea_point(workspace._art,Vector2(305,77))
+  if not _require(workspace._art._can_drop_data(kettle,workspace._active_source.payload),"boiled kettle graphical target "+language):return
+  workspace._art._drop_data(kettle,workspace._active_source.payload)
+  for frame in range(5):await process_frame
+  workspace=main._recipe_panel.find_child("TeaActiveWorkspace",true,false) as TeaWorkspace
+  if not _require(workspace!=null and workspace._active_source.disabled,"brewing visual "+language):return
+  seconds=float(tea.steps[1].duration)/float(tea.presentation_minutes_per_second)
+  session.clock.advance(seconds);session.workflow.tick(session.clock.frame(seconds));main._recipe_panel._update_progress()
+  for extent in [Vector2i(844,390),Vector2i(640,540),Vector2i(1280,720)]:
+   root.size=extent
+   for frame in range(8):await process_frame
+   if not _require(root.get_visible_rect().grow(1).encloses(main._recipe_panel.get_global_rect()),"tea workbench bounds "+language+str(extent)):return
+  await _tea_capture("brew-"+language)
+  var cup := _tea_point(workspace._art,Vector2(77,74))
+  if not _require(workspace._art._can_drop_data(cup,workspace._active_source.payload),"cup graphical target "+language):return
+  workspace._art._drop_data(cup,workspace._active_source.payload)
+  for frame in range(5):await process_frame
+  var drink := session.cooking.held_item()
+  if not _require(drink!=null and drink.food_id==&"tea" and drink.sugar_id==&"extra","served tea "+language):return
+  if not _require(session.cooking.take_held(drink.id)!=null,"clear tea for next fixture "+language):return
+  main._recipe_panel.hide();await process_frame
+ print("TEA_WORKSPACE_MAIN_SMOKE_PASS")
  # Exercise the real Main route and storefront wiring on the production
  # canvas, not only the isolated panel fixtures. Freeze ticks and advance
  # finite journey deadlines explicitly for deterministic time assertions.
@@ -255,3 +306,13 @@ func _place_range(session: GameSession,id: StringName) -> bool:
    var request := PlacementRequest.from_dict({"instance_id":str(id),"location_id":"kiosk","cell":[x,y],"rotation":0,"host_id":"","slot_id":""})
    if session.spaces.can_place(request).ok:return session.spaces.place(request).ok
  return false
+
+func _tea_point(art: TeaWorkspaceArt,point: Vector2) -> Vector2:
+ var scale_factor := minf(art.size.x/360.0,art.size.y/126.0)
+ return (art.size-Vector2(360,126)*scale_factor)*0.5+point*scale_factor
+
+func _tea_capture(name: String) -> void:
+ var directory := OS.get_environment("KIOSK_TEA_CAPTURE")
+ if directory.is_empty() or DisplayServer.get_name()=="headless":return
+ await RenderingServer.frame_post_draw
+ root.get_texture().get_image().save_png(directory+"/"+name+".png")

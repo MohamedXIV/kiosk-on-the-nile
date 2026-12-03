@@ -20,7 +20,7 @@
         "capability": "heat_water",
         "duration": 8,
         "action": "add_tea",
-        "label": "حط الشاي والسكر بعد الغليان",
+        "label": "صب المية السخنة على الشاي والسكر",
         "assess": false,
         "consume_inputs": true,
         "after": []
@@ -33,7 +33,7 @@
         "good_until": 21.25,
         "okay_until": 30,
         "action": "pour",
-        "label": "صب الشاي",
+        "label": "قدّم الشاي",
         "after": [
           "water"
         ]
@@ -62,7 +62,24 @@
       "extra": 12,
       "none": 0
     },
-    "default_sugar": "regular"
+    "default_sugar": "regular",
+    "measurement_workspace": {
+      "tea_step": 2,
+      "sugar_step": 4,
+      "tea_grades": {
+        "2": 2,
+        "4": 3,
+        "6": 2,
+        "8": 1
+      },
+      "sugar_labels": {
+        "0": "none",
+        "4": "regular",
+        "8": "regular",
+        "12": "extra",
+        "16": "extra"
+      }
+    }
   },
   "kebda": {
     "version": 2,

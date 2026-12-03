@@ -35,6 +35,9 @@ static func validate_recipes(recipes: Dictionary, items: ItemStore) -> ActionRes
     if not ContentValidation.bounded(input.get("quality_weight"),0.001,1000000):return ContentValidation.fail("recipe_workflows.quality_weight")
    if input.has("grade"):
     if not input.grade is String or not items._definitions.values().any(func(d):return d.get("material",{}).get("family")==items.ingredient_family(str(input.definition_id)) and d.get("material",{}).get("grade")==input.grade):return ContentValidation.fail("recipe_workflows.input_grade")
+  if recipe.has("measurement_workspace"):
+   if id!="tea" or not TeaMeasurement.valid_frozen(recipe):return ContentValidation.fail("recipe_workflows.measurement_workspace")
+  elif recipe.has("measured_doses"):return ContentValidation.fail("recipe_workflows.measurement_workspace")
   if recipe.has("sugar_amounts"):
    var amounts: Variant=recipe.sugar_amounts
    var spec: Variant=recipe.get("sugar_input")
@@ -46,7 +49,7 @@ static func validate_recipes(recipes: Dictionary, items: ItemStore) -> ActionRes
    var expected := 0
    if recipe.has("selected_sugar"):
     if not amounts.has(recipe.selected_sugar):return ContentValidation.fail("recipe_workflows.sugar")
-    expected=int(amounts[recipe.selected_sugar])
+    expected=int(recipe.measured_doses.sugar) if recipe.has("measured_doses") else int(amounts[recipe.selected_sugar])
    var actual := 0
    for input in recipe.inputs:
     if input.definition_id==spec.definition_id:

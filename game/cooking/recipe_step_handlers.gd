@@ -20,7 +20,7 @@ static func technique(job: Dictionary) -> int:
   if a>=float(timing.excellent_a_min) and a<=float(timing.excellent_a_max) and b>=float(timing.excellent_b_min) and b<=float(timing.excellent_b_max):return 3
   if a+b>=float(timing.good_total_min) and a+b<=float(timing.good_total_max):return 2
   return 1
- var grade := 3
+ var grade := TeaMeasurement.technique(definition)
  for result in job.step_results:
   if result.get("assess",true):grade=mini(grade,int(result.grade))
  return grade
