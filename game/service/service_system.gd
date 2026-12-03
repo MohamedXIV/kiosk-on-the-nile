@@ -54,6 +54,11 @@ func pending_for(visit_id: StringName) -> OrderState:
  for value in _orders.values():
   if value.visit_id == visit_id and value.status == &"pending": return value
  return null
+func pending_orders(food_id: StringName) -> Array[Dictionary]:
+ var result: Array[Dictionary]=[]
+ for value in _orders.values():
+  if value.status==&"pending" and value.food_id==food_id and _available.call(value.visit_id):result.append({"id":str(value.id),"character_id":str(value.character_id),"quote":value.quote.duplicate(true)})
+ return result
 func begin_decision(order_id: StringName) -> void:
  var value := order(order_id)
  if value!=null and value.settlement==&"pending":_decision_order=order_id

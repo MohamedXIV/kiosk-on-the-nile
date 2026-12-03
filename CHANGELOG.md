@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — interactive serving assembly (#52-D)
+
+- Assemble a portion of Alexandrian liver on an illustrated board: choose bread or plate, scoop, add available menu extras, optionally wrap to go, then finish. Draft actions are reversible and consume nothing until the existing atomic serving transaction. Display matching-food pending orders without automatically choosing their options; intrinsic food quality remains separate from exact order matching.
+
 ### Added — interactive pan (#52-D)
 
 - Stage each measured, reserved ingredient onto the illustrated pan using drag/drop or presses; start cooking only with all ingredients loaded. Consume them atomically at the preparation commit. Stir during active heating using circular gestures or a press alternative; completed turns influence intrinsic quality. Heat controls share the workspace, and the holding view depicts the remaining portions.

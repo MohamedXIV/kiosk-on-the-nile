@@ -32,6 +32,7 @@ var _progress: Array[Dictionary]=[]
 var _selected_ingredients: Dictionary={}
 var _tea_drafts: Dictionary={}
 var _serving_options: Dictionary={}
+var _assembly_drafts: Dictionary={}
 var _last_result: ActionResult
 var _hygiene_data: Dictionary
 var _dirty: bool=true
@@ -278,7 +279,8 @@ func _render_jobs() -> void:
   _progress.append(presentation)
   if step.kind=="cold_wait":summary.add_child(SheetControls.label(ItemText.t("cold_wait")))
   var id := StringName(str(job.id));var action := StringName(str(step.action))
-  if step.kind=="batch_hold" or not job.definition.has("vessel_definition") and int(job.step_index)==job.definition.steps.size()-1:_serving_controls(commands,job)
+  var interactive_serving: bool=job.recipe_id=="kebda" and step.kind=="batch_hold"
+  if not interactive_serving and (step.kind=="batch_hold" or not job.definition.has("vessel_definition") and int(job.step_index)==job.definition.steps.size()-1):_serving_controls(commands,job)
   if job.recipe_id=="tea":
    var workspace := TeaWorkspace.new();card.add_child(workspace)
    workspace.configure_active(_session,job,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
@@ -289,7 +291,7 @@ func _render_jobs() -> void:
    var advance := _action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
    if PanPreparation.spec(job.definition).is_empty():SheetControls.primary(advance);commands.add_child(advance)
    else:advance.free()
-  elif step.kind!="passive_heat":
+  elif step.kind!="passive_heat" and not interactive_serving:
    var advance := _action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
    SheetControls.primary(advance);commands.add_child(advance)
   if not PanPreparation.spec(job.definition).is_empty():
@@ -297,6 +299,13 @@ func _render_jobs() -> void:
    if step.kind!="prepare":card.move_child(pan_workspace,0)
    pan_workspace.configure(_session,job,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))),func(heat):_apply(_session.workflow.act(id,StringName("heat:"+heat))))
    presentation["pan_workspace"]=pan_workspace
+  if interactive_serving:
+   var assembly:=ServingWorkspace.new();card.add_child(assembly);card.move_child(assembly,0)
+   assembly.configure(_session,job,_assembly_drafts.get(str(id),{}),func(draft):_assembly_drafts[str(id)]=draft,func(options):
+    var result:=_session.workflow.act(id,action,options)
+    if result.ok:_assembly_drafts.erase(str(id))
+    _apply(result))
+   presentation["serving_workspace"]=assembly
   if step.kind=="soak":summary.add_child(SheetControls.label(ItemText.t("soak_hint")))
   if RecipeProcesses.supports(job.definition):
    summary.add_child(SheetControls.label(ItemText.t("method",{"method":UiText.localized("cooking.method."+str(job.definition.method),{},str(job.definition.method))})))
@@ -308,7 +317,10 @@ func _render_jobs() -> void:
   if step.kind=="batch_heat":commands.add_child(_action(_text.text("recipe_stop_heat"),str(id)+":stop_heat",func():_apply(_session.workflow.act(id,&"stop_heat"))))
   if job.recipe_id!="tea":
    var cancel_hint := SheetControls.label(ItemText.t("cancel_hint"));SheetControls.muted(cancel_hint);summary.add_child(cancel_hint)
-  var cancel := _action(_text.text("recipe_cancel"),str(id)+":cancel",func():_apply(_session.workflow.act(id,&"cancel")))
+  var cancel := _action(_text.text("recipe_cancel"),str(id)+":cancel",func():
+   var result:=_session.workflow.act(id,&"cancel")
+   if result.ok:_assembly_drafts.erase(str(id))
+   _apply(result))
   cancel.theme_type_variation="DangerButton";commands.add_child(cancel)
   # Preserve all real serving/heat/advance/cancel controls, with a stable
   # selected control key across workflow refreshes instead of a second job state.
@@ -501,6 +513,7 @@ func _update_progress() -> void:
   if entry.has("tea_workspace") and is_instance_valid(entry.tea_workspace):entry.tea_workspace.update_active(value)
   if entry.has("chopping_workspace") and is_instance_valid(entry.chopping_workspace):entry.chopping_workspace.update_active(value)
   if entry.has("pan_workspace") and is_instance_valid(entry.pan_workspace):entry.pan_workspace.update_active(value)
+  if entry.has("serving_workspace") and is_instance_valid(entry.serving_workspace):entry.serving_workspace.update_active(value)
  if is_instance_valid(_cleanliness):
   var state := _session.hygiene.state(_host_id)
   _cleanliness.text=ItemText.hygiene(_hygiene_data,state)

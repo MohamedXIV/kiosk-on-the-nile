@@ -322,6 +322,31 @@ func _run() -> void:
   pan_workbench=main._recipe_panel.find_child("PanWorkspace",true,false) as PanWorkspace
   if not _require(pan_workbench!=null and session.workflow.progress_view(id).heat=="low","pan holding "+language):return
   await _tea_capture("pan-hold-"+language)
+  var assembly:=main._recipe_panel.find_child("ServingWorkspace",true,false) as ServingWorkspace
+  if not _require(assembly!=null and assembly._serve.disabled,"assembly ready "+language):return
+  var supplies:={"bread":1,"chili_sauce":10,"takeaway_wrap":1}
+  if not _require(session.inventory.restock_legacy(supplies,"starter").ok,"assembly supplies"):return
+  for frame in range(10):await process_frame
+  assembly=main._recipe_panel.find_child("ServingWorkspace",true,false) as ServingWorkspace
+  var bread: CookingDragButton=assembly._buttons["format:sandwich"]
+  var board_target: Vector2=(assembly._art.size-ServingWorkspaceArt.SURFACE*assembly._art._factor())*0.5+ServingWorkspaceArt.CENTER*assembly._art._factor()
+  if not _require(assembly._art._can_drop_data(board_target,bread.payload),"assembly bread drop "+language):return
+  assembly._art._drop_data(board_target,bread.payload)
+  assembly._buttons["scoop"].pressed.emit()
+  assembly._buttons["addition:chili"].pressed.emit()
+  assembly._buttons["wrap"].pressed.emit()
+  if not _require(not assembly._serve.disabled and assembly._draft.takeaway,"assembly portion ready "+language):return
+  await _tea_capture("assembly-"+language)
+  for extent in [Vector2i(844,390),Vector2i(640,540),Vector2i(1280,720)]:
+   root.size=extent
+   for frame in range(8):await process_frame
+   if not _require(root.get_visible_rect().grow(1).encloses(main._recipe_panel.get_global_rect()),"assembly workbench bounds "+language+str(extent)):return
+  assembly._serve.pressed.emit()
+  for frame in range(10):await process_frame
+  var portion:=session.cooking.held_item()
+  if not _require(portion!=null and portion.variant_id==&"kebda/sandwich/takeaway" and Array(portion.additions)==["chili"],"actual assembled portion "+language):return
+  if not _require(session.workflow.progress_view(id).portions==int(kebda.portions)-1,"assembly uses one portion "+language):return
+  if not _require(session.cooking.take_held(portion.id)!=null,"clear assembled portion"):return
   if not _require(session.workflow.act(id,&"cancel").ok,"cancel chopping"):return
   if not _require(session.workflow.unmount_cookware(stove,&"kiosk").ok,"remove pan"):return
   main._recipe_panel.hide();await process_frame
