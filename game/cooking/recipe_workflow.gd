@@ -41,6 +41,17 @@ func available_recipes(location_id: StringName, instance_id: StringName, selecti
   var eligibility := _requirements(definition,location_id,[str(instance_id)])
   result.append({"id":id,"definition":definition.duplicate(true),"available":eligibility.ok,"missing":eligibility.message_key,"details":eligibility.details})
  return result
+## Explicit player commands. Do not silently pull cookware from storage on recipe start.
+func mount_cookware(device: StringName, utensil: StringName, location: StringName) -> ActionResult:
+ if not _near(device,location):return _fail("equipment_out_of_reach")
+ if _equipment.is_busy(device) or (_equipment.external_busy.is_valid() and _equipment.external_busy.call(device)):return _fail("equipment_busy")
+ return CookwareBinding.mount(_inventory.items,device,utensil,location)
+
+func unmount_cookware(device: StringName, location: StringName) -> ActionResult:
+ if not _near(device,location):return _fail("equipment_out_of_reach")
+ if _equipment.is_busy(device) or (_equipment.external_busy.is_valid() and _equipment.external_busy.call(device)):return _fail("equipment_busy")
+ return CookwareBinding.unmount(_inventory.items,device)
+
 func start(recipe_id: StringName, location_id: StringName, instance_ids: PackedStringArray, for_self: bool = false, selected_inputs: Dictionary={}) -> ActionResult:
  if not _recipes.has(str(recipe_id)):return _fail("unknown_recipe")
  if instance_ids.is_empty():return _fail("recipe_station_mismatch")
@@ -216,7 +227,13 @@ func _requirements(definition: Dictionary, location_id: StringName, preferred: P
     if not _equipment.is_busy(StringName(id)):selected=id;break
   if selected.is_empty():return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"missing_equipment",{"capability":str(capability)})
   devices[str(capability)]=selected
- if definition.has("cookware_definition") and CookwareBinding.select(_inventory.items,definition,str(location_id)).is_empty():return CookwareBinding.missing(str(definition.cookware_definition))
+ if definition.has("cookware_definition"):
+  var target := StringName(preferred[0]) if not preferred.is_empty() else StringName(devices[str(definition.steps[0].capability)])
+  var mounted := CookwareBinding.mounted(_inventory.items,target)
+  if mounted.get("definition_id")!=definition.cookware_definition:
+   if not CookwareBinding.available(_inventory.items,str(definition.cookware_definition),str(location_id)).is_empty():return _fail("cookware_not_mounted")
+   return CookwareBinding.missing(str(definition.cookware_definition))
+  if _equipment.is_busy(target):return _fail("equipment_busy")
  var inputs: Array[Dictionary]=[]
  inputs.assign(definition.inputs)
  var result := _inventory.available(location_id,inputs)
@@ -358,8 +375,10 @@ func restore(data: Dictionary) -> ActionResult:
    if job.status=="active" and str(job.devices[step.capability])==str(instance_id) and _inventory.spaces.placement(StringName(instance_id)).get("location_id")!=job.get("location_id"):return _fail("orphan_workflow_device")
  for slot in item_state.containers.values():
   if slot.kind=="cookware":
-   var linked_job: Dictionary=data.jobs.get(slot.job_id,{})
-   if linked_job.get("status")!="active" or not linked_job.has("cookware_id") or item_state.items.get(linked_job.cookware_id,{}).get("container_id")!=slot.id:return _fail("orphan_cookware")
+   if _inventory.spaces.placement(StringName(slot.host_id)).get("location_id")!=slot.location_id:return _fail("orphan_cookware")
+   if not str(slot.job_id).is_empty():
+    var linked_job: Dictionary=data.jobs.get(slot.job_id,{})
+    if linked_job.get("status")!="active" or not linked_job.has("cookware_id") or item_state.items.get(linked_job.cookware_id,{}).get("container_id")!=slot.id:return _fail("orphan_cookware")
  _jobs=data.jobs.duplicate(true)
  _active_jobs.clear()
  for id in _jobs:

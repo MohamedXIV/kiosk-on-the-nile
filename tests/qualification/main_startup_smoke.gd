@@ -67,6 +67,38 @@ func _run() -> void:
  main._modals.close_active()
  await process_frame
  if not _require(not main._modals.blocking(),"responsive modal close"):return
+ # Exercise the actual recipe panel drag/drop endpoints and button fallback in both languages.
+ var session := main._session
+ session.running=false
+ var pan := &"starter_frying_pan"
+ var stove := &"kebda"
+ session.location_id=&"kiosk"
+ var ground := session.spaces.ground(stove)
+ for direction in [Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2.UP]:
+  var point: Vector2=ground+direction
+  if not FootprintGeometry.blocked(point,session.spaces.solids(&"kiosk"),0.18):
+   session.player_ground=point;break
+ for language in ["en","ar_EG"]:
+  if not _require(main._locale.set_locale(language).ok,"cookware locale "+language):return
+  main._recipe_panel.present(stove)
+  for frame in range(5):await process_frame
+  var source := _cookware_control(main._recipe_panel,"cookware:mount:starter_frying_pan")
+  var target := _cookware_control(main._recipe_panel,"cookware:drop_stove")
+  if not _require(source!=null and target!=null and target._can_drop_data(Vector2.ZERO,source.payload),"cookware drag endpoint "+language):return
+  var bad := source.payload.duplicate(true);bad.item_id="invented_pan"
+  if not _require(not target._can_drop_data(Vector2.ZERO,bad),"cookware invalid drag "+language):return
+  target._drop_data(Vector2.ZERO,source.payload)
+  for frame in range(5):await process_frame
+  if not _require(session.items.get_item(pan).container_id=="kebda:cookware","mounted via drop handler "+language):return
+  var mounted := _cookware_control(main._recipe_panel,"cookware:mounted")
+  var remove := _cookware_control(main._recipe_panel,"cookware:remove")
+  if not _require(mounted!=null and remove!=null and remove._can_drop_data(Vector2.ZERO,mounted.payload),"unmount endpoint "+language):return
+  remove.pressed.emit()
+  for frame in range(5):await process_frame
+  if not _require(session.items.get_item(pan).container_id=="kiosk_furniture","unmounted via button "+language):return
+  main._recipe_panel.hide()
+  await process_frame
+ print("COOKWARE_MAIN_SMOKE_PASS")
  # Exercise the real Main route and storefront wiring on the production
  # canvas, not only the isolated panel fixtures. Freeze ticks and advance
  # finite journey deadlines explicitly for deterministic time assertions.
@@ -129,3 +161,8 @@ func _run() -> void:
  for frame in range(4):await process_frame
  print("STARTUP_SMOKE_PASS")
  quit(0)
+
+func _cookware_control(panel: RecipePanel,key: String) -> CookingDragButton:
+ for button in panel.find_children("*","Button",true,false):
+  if button.get_meta("recipe_focus","")==key and button is CookingDragButton:return button
+ return null

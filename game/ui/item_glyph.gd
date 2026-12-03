@@ -5,7 +5,7 @@ var _definition: Dictionary={}
 var _identity: String=""
 const ITEM_ATLAS = preload("res://assets/ui/nile/items.svg")
 const ITEM_NAMES := ["tea","liver","chicken","bottle","bread","potato","onion","pepper","sack","beans","eggs","cup","pot","plate","cheese","paper"]
-const ITEM_ART := {"tea_portion":"tea","coffee":"sack","sugar":"sack","milk":"bottle","kebda_portion":"liver","chicken":"chicken","marinade":"bottle","oil":"bottle","garlic_sauce":"bottle","chili_sauce":"bottle","bread":"bread","potato":"potato","onion":"onion","green_pepper":"pepper","breadcrumbs":"sack","flour":"sack","liver_seasoning":"sack","fava_beans":"beans","eggs":"eggs","paper_cup":"cup","paper_plate":"plate","takeaway_wrap":"paper","cheese":"cheese","marinating_bowl":"pot","cooking_vessel":"pot","frying_pan":"pot","shawarma_filling":"pot","prepared_food":"plate"}
+const ITEM_ART := {"tea_portion":"tea","coffee":"sack","sugar":"sack","milk":"bottle","kebda_portion":"liver","chicken":"chicken","marinade":"bottle","oil":"bottle","garlic_sauce":"bottle","chili_sauce":"bottle","bread":"bread","potato":"potato","onion":"onion","green_pepper":"pepper","breadcrumbs":"sack","flour":"sack","liver_seasoning":"sack","fava_beans":"beans","eggs":"eggs","paper_cup":"cup","paper_plate":"plate","takeaway_wrap":"paper","cheese":"cheese","marinating_bowl":"pot","cooking_vessel":"pot","shawarma_filling":"pot","prepared_food":"plate"}
 func _init() -> void:
  custom_minimum_size=Vector2(56,56)
  mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -27,7 +27,12 @@ func _draw() -> void:
  var tint := Color(_definition.get("color","#b69b73")).lerp(Color("#f4f1e8"),0.3)
  var id := _identity
  var kind := str(_definition.get("kind",""))
- if "fridge" in id:
+ if id=="frying_pan":
+  draw_line(Vector2(43,30),Vector2(60,23),ink,6,true)
+  draw_circle(Vector2(29,34),20,ink)
+  draw_circle(Vector2(29,34),17,Color("#929994"))
+  draw_arc(Vector2(29,34),14,PI*0.15,PI*0.9,18,Color("#b7bcb6"),2,true)
+ elif "fridge" in id:
   _shape(Rect2(18,8,28,48),tint,5);draw_line(Vector2(18,29),Vector2(46,29),ink,2,true)
   draw_line(Vector2(23,18),Vector2(23,23),ink,2,true);draw_line(Vector2(23,35),Vector2(23,43),ink,2,true)
  elif "chair" in id or "stool" in id or "seat" in id:

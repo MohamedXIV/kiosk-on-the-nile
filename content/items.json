@@ -535,6 +535,7 @@
     "kind": "equipment",
     "label": "طاسة",
     "cookware": true,
+    "cookware_hosts": ["griddle"],
     "footprint": [2, 2],
     "movable": false,
     "placement": {"environment": "interior", "allowed_locations": []}

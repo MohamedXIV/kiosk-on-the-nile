@@ -7,7 +7,7 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added — interactive cooking foundation (#52)
 
-- Alexandrian liver now requires an owned frying pan, independently of the food batch. A starter pan and purchasable replacements are available; the pan is reserved while in use and returned to storage on completion/cancellation. The existing recipe interface displays the required cookware.
+- Alexandrian liver now requires an owned frying pan, independently of the food batch. A starter pan and purchasable replacements are available; the player mounts the pan on a compatible griddle and removes it explicitly, using drag-and-drop or buttons. It remains mounted when a batch ends or is cancelled; the existing recipe interface displays cookware availability.
 
 ### Added — measured products and packages (#51)
 

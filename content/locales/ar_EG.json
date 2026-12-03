@@ -1388,8 +1388,14 @@
     "item.frying_pan": "طاسة",
     "shop.cookware.offer.frying_pan.label": "طاسة",
     "shop.cookware.offer.frying_pan.description": "طاسة للكبدة الإسكندراني.",
-    "ui.error.missing_cookware": "محتاج طاسة متاحة.",
-    "ui.error.invalid_cookware_slot": "مكان الطاسة غير صالح.",
+    "items_ui.no_cookware_in_storage": "مفيش طاسة متاحة في المخزون.",
+    "items_ui.cookware_drop_stove": "الجريل فاضي · اسحب الطاسة هنا",
+    "items_ui.mounted_cookware": "على النار: {item}",
+    "items_ui.mount_cookware": "حط {item} على النار",
+    "items_ui.remove_cookware": "شيل الطاسة",
+    "ui.error.missing_cookware": "مفيش طاسة متاحة في المخزون.",
+    "ui.error.cookware_not_mounted": "حط طاسة على الجريل الأول.",
+    "ui.error.invalid_cookware_slot": "الطاسة مش مناسبة للجهاز ده.",
     "items_ui.required_cookware": "الأواني: {item}"
   }
 }

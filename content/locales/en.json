@@ -1388,8 +1388,14 @@
     "item.frying_pan": "Frying pan",
     "shop.cookware.offer.frying_pan.label": "Frying pan",
     "shop.cookware.offer.frying_pan.description": "Pan for Alexandrian liver.",
-    "ui.error.missing_cookware": "An available pan is needed.",
-    "ui.error.invalid_cookware_slot": "Invalid cookware slot.",
+    "items_ui.no_cookware_in_storage": "No suitable cookware in storage.",
+    "items_ui.cookware_drop_stove": "Empty stove · drop pan here",
+    "items_ui.mounted_cookware": "On the stove: {item}",
+    "items_ui.mount_cookware": "Put {item} on the stove",
+    "items_ui.remove_cookware": "Put cookware away",
+    "ui.error.missing_cookware": "No pan available in storage.",
+    "ui.error.cookware_not_mounted": "Put a pan on the griddle first.",
+    "ui.error.invalid_cookware_slot": "This pan does not fit this appliance.",
     "items_ui.required_cookware": "Cookware: {item}"
   }
 }

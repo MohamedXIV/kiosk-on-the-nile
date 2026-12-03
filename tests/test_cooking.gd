@@ -63,6 +63,7 @@ func run(check, tree) -> void:
   var missing := maxi(0,int(input.quantity)*int(kebda.portions)-batch.inventory.stock_count(&"kiosk",StringName(input.definition_id)))
   if missing>0:additions[str(input.definition_id)]=int(additions.get(str(input.definition_id),0))+missing
  check.is_true(batch.inventory.restock_legacy(additions,"starter").ok)
+ check.is_true(batch.workflow.mount_cookware(&"kebda",&"starter_frying_pan",&"kiosk").ok)
  check.is_true(batch.cooking.act(&"kebda").ok)
  var job := batch.workflow.active_at(&"kebda")
  var job_id := StringName(job.id)

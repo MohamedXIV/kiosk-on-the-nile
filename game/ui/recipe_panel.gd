@@ -317,6 +317,7 @@ func _render_recipes() -> void:
   var equipment := SheetControls.label(ItemText.equipment(definition));SheetControls.muted(equipment);card.add_child(equipment)
   if definition.has("cookware_definition"):
    var utensil := SheetControls.label(ItemText.t("required_cookware",{"item":ItemText.definition(_session,str(definition.cookware_definition))}));SheetControls.muted(utensil);card.add_child(utensil)
+   _render_cookware(card,str(definition.cookware_definition))
   if not recipe.available:
    var reason := ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,recipe.missing,recipe.details)
    card.add_child(SheetControls.label(_text.text("recipe_missing",{"reason":ItemText.missing(_session,_text,reason)})))
@@ -349,6 +350,51 @@ func _render_recipes() -> void:
   var personal := _action(_text.text("self_cooking"),str(id)+":personal",func():_apply(_session.workflow.start(id,_session.location_id,PackedStringArray([str(_instance_id)]),true,_selected_ingredients.get(str(id),{}))))
   personal.disabled=not recipe.available;actions.add_child(personal)
  if available.is_empty():_recipes.add_child(SheetControls.label(ItemText.t("recipes_empty")))
+func _render_cookware(card: VBoxContainer, required: String) -> void:
+ var station := _instance_id
+ var location := _session.location_id
+ var mounted := CookwareBinding.mounted(_session.items,station)
+ var busy := _session.equipment.is_busy(station)
+ var row := SheetControls.columns(card,480)
+ if not mounted.is_empty():
+  # Drag the mounted utensil back to storage or press its button to return it.
+  var source := _cookware_drag_button(ItemText.t("mounted_cookware",{"item":ItemText.instance(_session,mounted)}),"cookware:mounted",mounted,station,location)
+  source.pressed.connect(func():_apply(_session.workflow.unmount_cookware(station,location)))
+  source.disabled=busy;row.add_child(source)
+  var target := CookingDragButton.new();target.text=ItemText.t("remove_cookware");target.set_meta("recipe_focus","cookware:remove")
+  target.accepts=func(data):return _matches_cookware_drag(data,mounted,station,location)
+  target.transfer=func(_data):_apply(_session.workflow.unmount_cookware(station,location))
+  target.pressed.connect(func():_apply(_session.workflow.unmount_cookware(station,location)))
+  target.disabled=busy;row.add_child(target)
+  return
+ var choices := CookwareBinding.available(_session.items,required,str(location))
+ var storage := VBoxContainer.new();storage.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(storage)
+ for item in choices:
+  var id := StringName(item.id)
+  var label := ItemText.t("mount_cookware",{"item":ItemText.instance(_session,item)})
+  if choices.size()>1:label+=" · "+str(choices.find(item)+1)
+  var source := _cookware_drag_button(label,"cookware:mount:"+str(id),item,station,location)
+  source.pressed.connect(func():_apply(_session.workflow.mount_cookware(station,id,location)))
+  source.disabled=busy;storage.add_child(source)
+ if choices.is_empty():storage.add_child(SheetControls.label(ItemText.t("no_cookware_in_storage")))
+ var target := CookingDragButton.new();target.text=ItemText.t("cookware_drop_stove");target.set_meta("recipe_focus","cookware:drop_stove")
+ target.focus_mode=Control.FOCUS_NONE
+ target.accepts=func(data):return choices.any(func(item):return _matches_cookware_drag(data,item,station,location))
+ target.transfer=func(data):_apply(_session.workflow.mount_cookware(station,StringName(data.item_id),location))
+ target.disabled=busy or choices.is_empty();row.add_child(target)
+
+func _cookware_drag_button(label: String,key: String,item: Dictionary,station: StringName,location: StringName) -> CookingDragButton:
+ var source := CookingDragButton.new()
+ source.text=label;source.set_meta("recipe_focus",key)
+ source.payload={"kind":"cookware","item_id":item.id,"definition_id":item.definition_id,"from_container":item.container_id,"station_id":str(station),"location_id":str(location)}
+ source.preview_definition=_session.items.definition(StringName(item.definition_id))
+ return source
+
+func _matches_cookware_drag(data: Dictionary,item: Dictionary,station: StringName,location: StringName) -> bool:
+ if data.get("kind")!="cookware" or data.get("item_id")!=item.id or data.get("definition_id")!=item.definition_id or data.get("station_id")!=str(station) or data.get("location_id")!=str(location) or data.get("from_container")!=item.container_id:return false
+ # Reject stale payloads. The authoritative command checks reach, busy state and ownership again.
+ return _session.items.get_item(StringName(item.id)).get("container_id")==item.container_id
+
 func _ingredient_strip(parent: VBoxContainer,definition: Dictionary) -> void:
  var strip := HFlowContainer.new()
  strip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
