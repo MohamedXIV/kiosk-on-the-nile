@@ -78,6 +78,9 @@ func _run() -> void:
   var point: Vector2=ground+direction
   if not FootprintGeometry.blocked(point,session.spaces.solids(&"kiosk"),0.18):
    session.player_ground=point;break
+ var burner: Variant=main._rooms.kiosk._item_visuals.get(str(stove))
+ if not _require(burner is BurnerView and not burner._pan_present,"actual empty stove visual"):return
+ if not _require(main._rooms.kiosk.definition.data.interactions.any(func(target):return target.get("instance_id")==str(stove) and target.action=="recipes"),"world stove opens its own recipe panel"):return
  for language in ["en","ar_EG"]:
   if not _require(main._locale.set_locale(language).ok,"cookware locale "+language):return
   main._recipe_panel.present(stove)
@@ -90,12 +93,14 @@ func _run() -> void:
   target._drop_data(Vector2.ZERO,source.payload)
   for frame in range(5):await process_frame
   if not _require(session.items.get_item(pan).container_id=="kebda:cookware","mounted via drop handler "+language):return
+  if not _require(burner._pan_present,"mounted utensil drawn on stove "+language):return
   var mounted := _cookware_control(main._recipe_panel,"cookware:mounted")
   var remove := _cookware_control(main._recipe_panel,"cookware:remove")
   if not _require(mounted!=null and remove!=null and remove._can_drop_data(Vector2.ZERO,mounted.payload),"unmount endpoint "+language):return
   remove.pressed.emit()
   for frame in range(5):await process_frame
   if not _require(session.items.get_item(pan).container_id=="kiosk_furniture","unmounted via button "+language):return
+  if not _require(not burner._pan_present,"empty stove visual after removal "+language):return
   main._recipe_panel.hide()
   await process_frame
  print("COOKWARE_MAIN_SMOKE_PASS")

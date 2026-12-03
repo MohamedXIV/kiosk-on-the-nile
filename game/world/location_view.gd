@@ -91,6 +91,7 @@ func _add_visual(data: Dictionary, parent: Node2D, parent_ground: Vector2) -> vo
  match data.kind:
   "kettle": visual = KettleView.new()
   "grill": visual = GrillView.new()
+  "burner": visual = BurnerView.new()
   "fan": visual = FanView.new(); _fan = visual
   "sign": visual = SignView.new(); _sign = visual
   _: visual = ObliqueProp.new()
@@ -100,6 +101,7 @@ func _add_visual(data: Dictionary, parent: Node2D, parent_ground: Vector2) -> vo
  visual.configure(data,mapping)
  if data.has("instance_id"):
   _item_visuals[data.instance_id]=visual
+  if visual is BurnerView:visual.bind(session.items,StringName(data.instance_id))
   var hygiene_view := HygieneView.new()
   visual.add_child(hygiene_view)
   hygiene_view.configure(StringName(data.instance_id),session.hygiene,float(data.get("size",[1,1,1])[0])*mapping.x_scale)

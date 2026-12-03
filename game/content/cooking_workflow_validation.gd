@@ -5,8 +5,9 @@ static func validate_equipment(data: Dictionary, items: Dictionary) -> ActionRes
   var value: Variant=data[id]
   if not items.has(id) or not value is Dictionary or not value.get("capabilities") is Array or not value.get("resource_group") is String or not ContentValidation.integer(value.get("capacity")) or value.capacity<1 or not value.get("enabled_by_default") is bool:return ContentValidation.fail("equipment."+id)
   if not value.get("retired_capabilities",[]) is Array:return ContentValidation.fail("equipment.retired_capabilities")
+  if value.has("energy_source") and not value.energy_source in ["gas","electric","solid_fuel"]:return ContentValidation.fail("equipment.energy_source")
   for capability in value.capabilities+value.get("retired_capabilities",[]):
-   if not capability in ["heat_water","griddle","fry","bake","roast_rotisserie","cold_storage","prep_surface"]:return ContentValidation.fail("equipment.capability")
+   if not capability in ["heat_water","burner","griddle","fry","bake","roast_rotisserie","cold_storage","prep_surface"]:return ContentValidation.fail("equipment.capability")
  return ActionResult.success()
 static func validate_recipes(recipes: Dictionary, items: ItemStore) -> ActionResult:
  if recipes.is_empty():return ContentValidation.fail("recipe_workflows.empty")

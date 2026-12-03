@@ -5,6 +5,12 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed — cooking appliances (#52-A)
+
+- Replace the starter liver griddle with a single-burner gas stove. The pan mounts on compatible gas or electric burners and remains independent of the food. Liver and ful use burner heat; a direct griddle is not a vessel host.
+- Add purchasable electric hotplate, gas oven and traditional gas-fired baladi oven; existing oven is electric. All three ovens use the real bake workflow. Electric kettle is sold by the appliances shop. Energy source is authored metadata, not a fuel or electricity simulation.
+- Keep griddle definition distinct but defer its sale until a direct-surface recipe is available. Stove visual follows actual mounted cookware. Multi-burner ranges, combined stove/oven, filled-pot transfer, microwave/reheating and differentiated oven thermal behavior remain future work.
+
 ### Added — interactive cooking foundation (#52)
 
 - Alexandrian liver now requires an owned frying pan, independently of the food batch. A starter pan and purchasable replacements are available; the player mounts the pan on a compatible griddle and removes it explicitly, using drag-and-drop or buttons. It remains mounted when a batch ends or is cancelled; the existing recipe interface displays cookware availability.

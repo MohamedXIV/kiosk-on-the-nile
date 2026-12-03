@@ -56,7 +56,7 @@
     "blocked_interaction": "لازم تسيب مساحة للوصول والاستعمال",
     "equipment_busy": "الجهاز مشغول دلوقتي",
     "missing_cookware": "مفيش طاسة متاحة في المخزون.",
-    "cookware_not_mounted": "حط طاسة على الجريل الأول.",
+    "cookware_not_mounted": "حط طاسة على عين البوتاجاز الأول.",
     "invalid_cookware_slot": "الطاسة مش مناسبة للجهاز ده.",
     "surface_not_empty": "فضّي السطح الأول",
     "overlapping_item": "في قطعة تانية هنا",
@@ -290,12 +290,13 @@
   "shop_bought": "اتشرت؛ الأثاث يوصل مخزن المكان والخامات في الحقيبة لحد ما تفرّغها.",
   "capability_labels": {
     "heat_water": "تسخين مياه",
-    "griddle": "تشويح على الجريل",
+    "griddle": "طهي على سطح الجريل",
     "fry": "قلي",
     "bake": "خبز",
     "roast_rotisserie": "شوي على السيخ",
     "cold_storage": "حفظ بارد",
-    "prep_surface": "سطح تجهيز"
+    "prep_surface": "سطح تجهيز",
+    "burner": "عين بوتاجاز"
   },
   "recipes_title": "وصفات الجهاز",
   "recipes": "الوصفات",

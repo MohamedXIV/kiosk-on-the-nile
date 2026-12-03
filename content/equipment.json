@@ -22,7 +22,8 @@
     ],
     "resource_group": "heat_zone",
     "capacity": 1,
-    "enabled_by_default": true
+    "enabled_by_default": true,
+    "energy_source": "electric"
   },
   "kettle": {
     "capabilities": [
@@ -30,7 +31,8 @@
     ],
     "resource_group": "heat_zone",
     "capacity": 1,
-    "enabled_by_default": true
+    "enabled_by_default": true,
+    "energy_source": "electric"
   },
   "griddle": {
     "capabilities": [
@@ -38,7 +40,8 @@
     ],
     "resource_group": "heat_zone",
     "capacity": 1,
-    "enabled_by_default": true
+    "enabled_by_default": true,
+    "energy_source": "gas"
   },
   "rotisserie": {
     "capabilities": [
@@ -46,7 +49,8 @@
     ],
     "resource_group": "heat_zone",
     "capacity": 1,
-    "enabled_by_default": true
+    "enabled_by_default": true,
+    "energy_source": "gas"
   },
   "fryer": {
     "capabilities": [
@@ -54,7 +58,8 @@
     ],
     "resource_group": "heat_zone",
     "capacity": 1,
-    "enabled_by_default": true
+    "enabled_by_default": true,
+    "energy_source": "electric"
   },
   "oven": {
     "capabilities": [
@@ -62,7 +67,8 @@
     ],
     "resource_group": "heat_zone",
     "capacity": 1,
-    "enabled_by_default": true
+    "enabled_by_default": true,
+    "energy_source": "electric"
   },
   "fan": {
     "capabilities": [],
@@ -75,5 +81,41 @@
     "resource_group": "heat_zone",
     "capacity": 1,
     "enabled_by_default": false
+  },
+  "gas_burner": {
+    "capabilities": [
+      "burner"
+    ],
+    "resource_group": "heat_zone",
+    "capacity": 1,
+    "enabled_by_default": true,
+    "energy_source": "gas"
+  },
+  "electric_hotplate": {
+    "capabilities": [
+      "burner"
+    ],
+    "resource_group": "heat_zone",
+    "capacity": 1,
+    "enabled_by_default": true,
+    "energy_source": "electric"
+  },
+  "gas_oven": {
+    "capabilities": [
+      "bake"
+    ],
+    "resource_group": "heat_zone",
+    "capacity": 1,
+    "enabled_by_default": true,
+    "energy_source": "gas"
+  },
+  "baladi_oven": {
+    "capabilities": [
+      "bake"
+    ],
+    "resource_group": "heat_zone",
+    "capacity": 1,
+    "enabled_by_default": true,
+    "energy_source": "gas"
   }
 }

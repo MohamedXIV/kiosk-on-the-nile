@@ -85,7 +85,11 @@
     "chair": "furniture",
     "table": "furniture",
     "fan": "furniture",
-    "radio": "furniture"
+    "radio": "furniture",
+    "gas_burner": "surface",
+    "electric_hotplate": "surface",
+    "gas_oven": "oven",
+    "baladi_oven": "oven"
   },
   "thresholds": {
     "wipe": 60,

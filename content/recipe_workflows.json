@@ -107,7 +107,7 @@
       {
         "id": "prep",
         "kind": "prepare",
-        "capability": "griddle",
+        "capability": "burner",
         "duration": 5,
         "action": "prepare_batch",
         "label": "جهّز الكبدة والفلفل والبصل في الطاسة",
@@ -118,7 +118,7 @@
       {
         "id": "cook",
         "kind": "passive_heat",
-        "capability": "griddle",
+        "capability": "burner",
         "duration": 15,
         "action": "check",
         "label": "الكبدة بتتسوّى",
@@ -129,7 +129,7 @@
       {
         "id": "hold",
         "kind": "batch_hold",
-        "capability": "griddle",
+        "capability": "burner",
         "duration": 0,
         "action": "serve",
         "label": "قدّم سندوتش من الدفعة",
@@ -589,7 +589,7 @@
       {
         "id": "load",
         "kind": "transfer",
-        "capability": "griddle",
+        "capability": "burner",
         "duration": 0,
         "action": "load",
         "label": "حط القدرة على نار هادية",
@@ -600,7 +600,7 @@
       {
         "id": "cook",
         "kind": "passive_heat",
-        "capability": "griddle",
+        "capability": "burner",
         "duration": 360,
         "action": "check",
         "label": "الفول بيتدمّس على الهادي",
@@ -611,7 +611,7 @@
       {
         "id": "hold",
         "kind": "batch_hold",
-        "capability": "griddle",
+        "capability": "burner",
         "duration": 0,
         "action": "serve",
         "label": "قدّم طبق فول من القدرة",

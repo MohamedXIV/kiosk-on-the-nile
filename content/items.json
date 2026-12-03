@@ -79,7 +79,7 @@
     }
   },
   "kettle": {
-    "label": "براد شاي",
+    "label": "غلاية كهربائية",
     "kind": "equipment",
     "footprint": [
       2,
@@ -101,7 +101,7 @@
     }
   },
   "griddle": {
-    "label": "جريل كبدة",
+    "label": "جريل",
     "kind": "equipment",
     "footprint": [
       2,
@@ -110,14 +110,12 @@
     "height": 0.4,
     "visual": {
       "kind": "grill",
-      "station_id": "kebda",
       "body": "#1f2024",
       "raw": "#8b322c",
       "cooked": "#4f2412"
     },
     "movable": true,
     "mountable": true,
-    "station_id": "kebda",
     "placement": {
       "environment": "interior",
       "allowed_locations": []
@@ -424,7 +422,7 @@
   },
   "oven": {
     "kind": "equipment",
-    "label": "فرن",
+    "label": "فرن كهربائي",
     "footprint": [
       4,
       3
@@ -535,10 +533,19 @@
     "kind": "equipment",
     "label": "طاسة",
     "cookware": true,
-    "cookware_hosts": ["griddle"],
-    "footprint": [2, 2],
+    "cookware_hosts": [
+      "gas_burner",
+      "electric_hotplate"
+    ],
+    "footprint": [
+      2,
+      2
+    ],
     "movable": false,
-    "placement": {"environment": "interior", "allowed_locations": []}
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
   },
   "cooking_vessel": {
     "kind": "batch",
@@ -768,6 +775,88 @@
     "measurement": {
       "dimension": "volume",
       "storage_amount": 500
+    }
+  },
+  "gas_burner": {
+    "kind": "equipment",
+    "label": "بوتاجاز عين واحدة",
+    "footprint": [
+      2,
+      2
+    ],
+    "height": 0.4,
+    "movable": true,
+    "mountable": true,
+    "visual": {
+      "kind": "burner",
+      "body": "#acb0ae",
+      "energy_source": "gas"
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
+  },
+  "electric_hotplate": {
+    "kind": "equipment",
+    "label": "سخان كهربائي",
+    "footprint": [
+      2,
+      2
+    ],
+    "height": 0.4,
+    "movable": true,
+    "mountable": true,
+    "visual": {
+      "kind": "burner",
+      "body": "#d7cfc0",
+      "energy_source": "electric"
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
+  },
+  "gas_oven": {
+    "kind": "equipment",
+    "label": "فرن غاز",
+    "footprint": [
+      4,
+      3
+    ],
+    "height": 1.1,
+    "movable": true,
+    "mountable": false,
+    "color": "#a7aaa3",
+    "visual": {
+      "kind": "box",
+      "top": "#a7aaa3",
+      "front": "#5e605c"
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
+  },
+  "baladi_oven": {
+    "kind": "equipment",
+    "label": "فرن بلدي",
+    "footprint": [
+      4,
+      3
+    ],
+    "height": 1.1,
+    "movable": true,
+    "mountable": false,
+    "color": "#c6a582",
+    "visual": {
+      "kind": "box",
+      "top": "#c6a582",
+      "front": "#8c664d"
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
     }
   }
 }

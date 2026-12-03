@@ -104,16 +104,14 @@
             "lid": "#d99658"
           },
           {
-            "kind": "grill",
-            "station_id": "kebda",
+            "kind": "burner",
             "ground": [
               0.4,
               0.7
             ],
             "height_offset": 1.02,
-            "body": "#1f2024",
-            "raw": "#8b322c",
-            "cooked": "#4f2412"
+            "body": "#acb0ae",
+            "energy_source": "gas"
           }
         ],
         "owned": true
@@ -326,18 +324,6 @@
         "secondary": "تغيير السكر",
         "secondary_action": "sugar",
         "instance_id": "tea"
-      },
-      {
-        "id": "kebda",
-        "ground": [
-          0.35,
-          0.65
-        ],
-        "radius": 1.6,
-        "primary": "الجريل جاهز",
-        "action": "cook",
-        "station_id": "kebda",
-        "instance_id": "kebda"
       },
       {
         "id": "sign",

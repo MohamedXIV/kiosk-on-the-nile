@@ -58,7 +58,7 @@
     },
     {
       "id": "kebda",
-      "definition_id": "griddle",
+      "definition_id": "gas_burner",
       "quantity": 1,
       "container_id": "kiosk_world",
       "attributes": {}

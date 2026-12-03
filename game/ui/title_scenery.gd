@@ -67,6 +67,7 @@ func _add_prop(data: Dictionary,parent: Node2D,mapping: SpatialMapping,parent_gr
  match str(data.kind):
   "kettle":visual=KettleView.new()
   "grill":visual=GrillView.new()
+  "burner":visual=BurnerView.new()
   "sign":visual=SignView.new()
   "fan":visual=FanView.new()
   _:visual=ObliqueProp.new()

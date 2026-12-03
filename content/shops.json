@@ -379,7 +379,12 @@
         "rotisserie": 4,
         "fryer": 4,
         "oven": 4,
-        "fan": 1
+        "fan": 1,
+        "gas_burner": 3,
+        "electric_hotplate": 3,
+        "gas_oven": 3,
+        "baladi_oven": 3,
+        "kettle": 4
       },
       "offers": {
         "fridge": {
@@ -416,8 +421,8 @@
           ]
         },
         "oven": {
-          "label": "فرن",
-          "description": "للخبز والوصفات التي تحتاج فرنًا؛ يوضع على الأرض.",
+          "label": "فرن كهربائي",
+          "description": "فرن كهربائي للخبز والتسوية؛ يوضع على الأرض.",
           "price_minor": 8000,
           "contents": [
             {
@@ -438,6 +443,61 @@
           ],
           "required_fact": "KNOWN_CHEAP_FAN",
           "unique_owned_definition": "fan"
+        },
+        "gas_burner": {
+          "label": "بوتاجاز عين واحدة",
+          "description": "عين غاز مستقلة للطاسات والأواني المتوافقة؛ يحتاج سطح مناسب.",
+          "price_minor": 3200,
+          "contents": [
+            {
+              "definition_id": "gas_burner",
+              "quantity": 1
+            }
+          ]
+        },
+        "electric_hotplate": {
+          "label": "سخان كهربائي",
+          "description": "عين كهربائية مستقلة للطاسات والأواني المتوافقة؛ يحتاج سطح مناسب.",
+          "price_minor": 3600,
+          "contents": [
+            {
+              "definition_id": "electric_hotplate",
+              "quantity": 1
+            }
+          ]
+        },
+        "gas_oven": {
+          "label": "فرن غاز",
+          "description": "فرن غاز للخبز والتسوية؛ يوضع على الأرض.",
+          "price_minor": 8500,
+          "contents": [
+            {
+              "definition_id": "gas_oven",
+              "quantity": 1
+            }
+          ]
+        },
+        "baladi_oven": {
+          "label": "فرن بلدي",
+          "description": "فرن بلدي بالغاز للخبز والتسوية؛ يوضع على الأرض.",
+          "price_minor": 9500,
+          "contents": [
+            {
+              "definition_id": "baladi_oven",
+              "quantity": 1
+            }
+          ]
+        },
+        "kettle": {
+          "label": "غلاية كهربائية",
+          "description": "غلاية مستقلة لتسخين المية.",
+          "price_minor": 1800,
+          "contents": [
+            {
+              "definition_id": "kettle",
+              "quantity": 1
+            }
+          ]
         }
       }
     },
@@ -554,35 +614,16 @@
     "cookware": {
       "label": "أواني الطبخ",
       "stock": {
-        "frying_pan": 4,
-        "kettle": 4,
-        "griddle": 3
+        "frying_pan": 4
       },
       "offers": {
         "frying_pan": {
           "label": "طاسة",
-          "description": "طاسة للكبدة الإسكندراني.",
+          "description": "طاسة للتشويح والقلي على عين بوتاجاز.",
           "price_minor": 2200,
-          "contents": [{"definition_id": "frying_pan", "quantity": 1}]
-        },
-        "kettle": {
-          "label": "براد شاي",
-          "description": "براد للطبخ على سطح مناسب.",
-          "price_minor": 1800,
           "contents": [
             {
-              "definition_id": "kettle",
-              "quantity": 1
-            }
-          ]
-        },
-        "griddle": {
-          "label": "جريل",
-          "description": "سطح للشوي على سطح مناسب.",
-          "price_minor": 3200,
-          "contents": [
-            {
-              "definition_id": "griddle",
+              "definition_id": "frying_pan",
               "quantity": 1
             }
           ]

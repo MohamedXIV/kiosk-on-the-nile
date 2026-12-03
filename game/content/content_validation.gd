@@ -170,7 +170,7 @@ static func rectangle(value: Variant) -> bool:
  return vector(value,4) and value[0]<value[2] and value[1]<value[3]
 static func props(values: Array) -> bool:
  for prop in values:
-  if not prop is Dictionary or not prop.get("kind") in ["box","counter","stool","table","lamp","railing","kettle","grill","fan","sign"] or not vector(prop.get("ground"),2): return false
+  if not prop is Dictionary or not prop.get("kind") in ["box","counter","stool","table","lamp","railing","kettle","grill","burner","fan","sign"] or not vector(prop.get("ground"),2): return false
   if prop.kind in ["box","counter"]:
    if not vector(prop.get("size"),3): return false
    for dimension in prop.size:

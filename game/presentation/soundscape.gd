@@ -42,7 +42,7 @@ func present(location: StringName, cooking: CookingService, home: HomeService, i
  if workflow!=null:
   for state in workflow.heating_states(location):
    if state.capability=="heat_water" or state.method in ["boil","simmer","brew"]:active_tea=true
-   elif state.capability in ["fry","griddle","roast_rotisserie"]:active_grill=true
+   elif state.capability in ["fry","griddle","roast_rotisserie"] or state.method=="saute":active_grill=true
    if state.capability=="bake":active_oven=true
  for id in _players:
   var gain := float(_data.layers[id].get(str(location)+"_gain",0))
