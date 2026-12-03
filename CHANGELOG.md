@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — configurable cooking batches (#52-D)
+
+- Choose one, three, or six portions of Alexandrian liver before starting. Authored batch profiles define exact material quantities and update availability and the ingredient preview; the selected yield is frozen in the cooking job. The pan illustration scales with the batch and remaining portions.
+
 ### Added — interactive serving assembly (#52-D)
 
 - Assemble a portion of Alexandrian liver on an illustrated board: choose bread or plate, scoop, add available menu extras, optionally wrap to go, then finish. Draft actions are reversible and consume nothing until the existing atomic serving transaction. Display matching-food pending orders without automatically choosing their options; intrinsic food quality remains separate from exact order matching.

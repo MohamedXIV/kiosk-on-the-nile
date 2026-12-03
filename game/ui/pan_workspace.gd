@@ -9,9 +9,10 @@ var _status: Label
 var _start: Button
 var _stir: Button
 var _portions_total:=0
+var _portions_reference:=1
 var _heat_buttons: Dictionary={}
 func configure(session: GameSession,job: Dictionary,advance: Callable, change_heat: Callable) -> void:
- name="PanWorkspace";_session=session;_job_id=StringName(job.id);_portions_total=int(job.definition.portions)
+ name="PanWorkspace";_session=session;_job_id=StringName(job.id);_portions_total=int(job.definition.portions);_portions_reference=int(job.definition.get("default_batch_size",_portions_total))
  var step: Dictionary=job.definition.steps[int(job.step_index)]
  _art=PanWorkspaceArt.new();add_child(_art)
  _status=SheetControls.label();add_child(_status)
@@ -44,7 +45,7 @@ func _turn() -> void:
  if result.ok:update_active(_session.workflow.progress_view(_job_id))
 func update_active(progress: Dictionary) -> void:
  if progress.is_empty():return
- var value:={"pan_loaded":progress.pan_loaded,"pan_turns":progress.pan_turns,"pan_target":progress.pan_target,"kind":progress.kind,"heat":progress.heat,"portions":progress.portions,"pan_portions_total":_portions_total,"elapsed":progress.elapsed if progress.kind=="passive_heat" else 0.0,"duration":progress.duration}
+ var value:={"pan_loaded":progress.pan_loaded,"pan_turns":progress.pan_turns,"pan_target":progress.pan_target,"kind":progress.kind,"heat":progress.heat,"portions":progress.portions,"pan_portions_total":_portions_total,"pan_portions_reference":_portions_reference,"elapsed":progress.elapsed if progress.kind=="passive_heat" else 0.0,"duration":progress.duration}
  for heat in _heat_buttons:_heat_buttons[heat].disabled=progress.heat==heat
  _art.update_state(value,_materials)
  for material in _buttons:_buttons[material].disabled=material in progress.pan_loaded

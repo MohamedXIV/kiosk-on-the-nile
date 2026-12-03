@@ -31,6 +31,7 @@ var _stop_button: Button
 var _progress: Array[Dictionary]=[]
 var _selected_ingredients: Dictionary={}
 var _tea_drafts: Dictionary={}
+var _batch_drafts: Dictionary={}
 var _serving_options: Dictionary={}
 var _assembly_drafts: Dictionary={}
 var _last_result: ActionResult
@@ -360,7 +361,8 @@ func _step_track(parent: VBoxContainer,job: Dictionary) -> HFlowContainer:
  return track
 
 func _render_recipes() -> void:
- var available := _session.workflow.available_recipes(_session.location_id,_instance_id,_selected_ingredients)
+ var station_sizes: Dictionary=_batch_drafts.get(str(_instance_id),{})
+ var available := _session.workflow.available_recipes(_session.location_id,_instance_id,_selected_ingredients,station_sizes)
  _recipes.set_meta("has_recipes",not available.is_empty())
  for recipe in available:
   var definition: Dictionary=recipe.definition
@@ -369,6 +371,7 @@ func _render_recipes() -> void:
   if definition.has("measurement_workspace"):_recipes.set_meta("has_tea_workspace",true)
   else:
    var heading := SheetControls.label(ItemText.recipe(str(recipe.id),str(definition.label)));SheetControls.title(heading);card.add_child(heading)
+   if definition.has("batch_sizes"):_batch_picker(card,definition,str(recipe.id))
    _ingredient_strip(card,definition)
    var equipment := SheetControls.label(ItemText.equipment(definition));SheetControls.muted(equipment);card.add_child(equipment)
   if definition.has("cookware_definition"):
@@ -408,12 +411,25 @@ func _render_recipes() -> void:
     _apply(result))
    continue
   var actions := SheetControls.columns(card,720)
-  var start := _action(_text.text("recipe_start"),str(id)+":start",func():_apply(_session.workflow.start(id,_session.location_id,PackedStringArray([str(_instance_id)]),false,_selected_ingredients.get(str(id),{}))))
+  var start := _action(_text.text("recipe_start"),str(id)+":start",func():_apply(_session.workflow.start(id,_session.location_id,PackedStringArray([str(_instance_id)]),false,_selected_ingredients.get(str(id),{}),{},int(station_sizes.get(str(id),0)))))
   SheetControls.primary(start)
   start.disabled=not recipe.available;actions.add_child(start)
-  var personal := _action(_text.text("self_cooking"),str(id)+":personal",func():_apply(_session.workflow.start(id,_session.location_id,PackedStringArray([str(_instance_id)]),true,_selected_ingredients.get(str(id),{}))))
+  var personal := _action(_text.text("self_cooking"),str(id)+":personal",func():_apply(_session.workflow.start(id,_session.location_id,PackedStringArray([str(_instance_id)]),true,_selected_ingredients.get(str(id),{}),{},int(station_sizes.get(str(id),0)))))
   personal.disabled=not recipe.available;actions.add_child(personal)
  if available.is_empty():_recipes.add_child(SheetControls.label(ItemText.t("recipes_empty")))
+func _batch_picker(card: VBoxContainer, definition: Dictionary, recipe_id: String) -> void:
+ var station := str(_instance_id)
+ var row := SheetControls.columns(card,620)
+ row.add_child(SheetControls.label(UiText.localized("cooking.batch_size")))
+ var picker := OptionButton.new();picker.name="BatchSizePicker";picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;picker.fit_to_longest_item=false;picker.clip_text=true
+ picker.set_meta("recipe_focus",recipe_id+":batch_size");row.add_child(picker)
+ for count in BatchSizing.sizes(definition):
+  picker.add_item(UiText.localized("cooking.batch_count",{"count":count}));picker.set_item_metadata(picker.item_count-1,count)
+  if count==int(definition.portions):picker.select(picker.item_count-1)
+ picker.item_selected.connect(func(index):
+  var picks: Dictionary=_batch_drafts.get(station,{}).duplicate(true)
+  picks[recipe_id]=int(picker.get_item_metadata(index));_batch_drafts[station]=picks;_dirty=true)
+
 func _render_cookware(card: VBoxContainer, required: String) -> void:
  var station := _instance_id
  var location := _session.location_id

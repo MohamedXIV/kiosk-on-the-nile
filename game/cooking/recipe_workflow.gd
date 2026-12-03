@@ -27,12 +27,14 @@ func configure(recipes: Dictionary, inventory: InventoryService, equipment: Equi
  _knowledge=knowledge
  _jobs.clear();_active_jobs.clear();_next_id=1
  return ActionResult.success()
-func available_recipes(location_id: StringName, instance_id: StringName, selections: Dictionary={}) -> Array[Dictionary]:
+func available_recipes(location_id: StringName, instance_id: StringName, selections: Dictionary={}, batch_sizes: Dictionary={}) -> Array[Dictionary]:
  var result: Array[Dictionary]=[]
  var item := _inventory.items.station_record(instance_id)
  if item.is_empty():return result
  for id in _recipes:
-  var chosen := _selected_definition(_with_sugar(_recipes[id],instance_id),selections.get(id,{}))
+  var sized := BatchSizing.apply(_with_sugar(_recipes[id],instance_id),int(batch_sizes.get(id,0)))
+  if not sized.ok:continue
+  var chosen := _selected_definition(sized.details.definition,selections.get(id,{}))
   if not chosen.ok:continue
   var definition: Dictionary=chosen.details.definition
   if not _station_eligible(definition,location_id,instance_id).ok:continue
@@ -53,7 +55,7 @@ func unmount_cookware(device: StringName, location: StringName) -> ActionResult:
  if _equipment.is_busy(device) or (_equipment.external_busy.is_valid() and _equipment.external_busy.call(device)):return _fail("equipment_busy")
  return CookwareBinding.unmount(_inventory.items,device)
 
-func start(recipe_id: StringName, location_id: StringName, instance_ids: PackedStringArray, for_self: bool = false, selected_inputs: Dictionary={}, measured_doses: Dictionary={}) -> ActionResult:
+func start(recipe_id: StringName, location_id: StringName, instance_ids: PackedStringArray, for_self: bool = false, selected_inputs: Dictionary={}, measured_doses: Dictionary={}, batch_size: int=0) -> ActionResult:
  if not _recipes.has(str(recipe_id)):return _fail("unknown_recipe")
  if instance_ids.is_empty():return _fail("recipe_station_mismatch")
  var base_recipe := _with_sugar(_recipes[str(recipe_id)],StringName(instance_ids[0]))
@@ -61,7 +63,9 @@ func start(recipe_id: StringName, location_id: StringName, instance_ids: PackedS
   var measured := TeaMeasurement.apply(base_recipe,measured_doses)
   if not measured.ok:return measured
   base_recipe=measured.details.definition
- var chosen := _selected_definition(base_recipe,selected_inputs)
+ var sized := BatchSizing.apply(base_recipe,batch_size)
+ if not sized.ok:return sized
+ var chosen := _selected_definition(sized.details.definition,selected_inputs)
  if not chosen.ok:return chosen
  var definition: Dictionary=chosen.details.definition
  var eligibility := _station_eligible(definition,location_id,StringName(instance_ids[0]))
@@ -370,6 +374,7 @@ func restore(data: Dictionary) -> ActionResult:
   if not job.get("recipe_id") is String:return _fail("invalid_recipe_version")
   var result := CookingWorkflowValidation.validate_recipes({str(job.recipe_id):job.definition},_inventory.items)
   if not result.ok or job.step_index<0 or job.step_index>=job.definition.steps.size():return _fail("invalid_workflow_definition")
+  if not BatchSizing.matches_authored(job.definition,_recipes.get(str(job.recipe_id),{})):return _fail("invalid_batch_size")
   if not TeaMeasurement.valid_stir_state(job):return _fail("invalid_workflow_quality")
   if job.get("recipe_version")!=job.definition.version:return _fail("invalid_recipe_version")
   if job.definition.has("sugar_amounts") and job.definition.get("selected_sugar")!=job.sugar_id:return _fail("invalid_workflow_sugar")

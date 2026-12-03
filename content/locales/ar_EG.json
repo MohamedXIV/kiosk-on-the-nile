@@ -2,6 +2,9 @@
   "locale": "ar_EG",
   "direction": "rtl",
   "messages": {
+    "cooking.batch_size": "حجم الدفعة",
+    "cooking.batch_count": "عدد الحصص: {count}",
+    "ui.error.invalid_batch_size": "حجم الدفعة ده مش متاح.",
     "pan.start": "ابدأ التسوية",
     "pan.stir": "قلّب الكبدة",
     "pan.load": "حط المكونات في الطاسة · {count}/{total}",

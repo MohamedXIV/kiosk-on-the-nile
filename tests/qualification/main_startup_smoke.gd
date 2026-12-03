@@ -261,9 +261,26 @@ func _run() -> void:
    if missing>0:grants[input.definition_id]=missing
   if not _require(session.inventory.restock_legacy(grants,"starter").ok,"chopping stock"):return
   if not _require(session.workflow.mount_cookware(stove,pan,&"kiosk").ok,"chopping mount"):return
-  var started:=session.workflow.start(&"kebda",&"kiosk",PackedStringArray([str(stove)]))
-  if not _require(started.ok,"chopping start"):return
-  var id:=StringName(started.details.job_id)
+  main._recipe_panel.present(stove)
+  for frame in range(5):await process_frame
+  var size_picker:=main._recipe_panel.find_child("BatchSizePicker",true,false) as OptionButton
+  if not _require(size_picker!=null and size_picker.item_count==3,"batch sizes visible "+language):return
+  size_picker.select(0);size_picker.item_selected.emit(0)
+  for frame in range(5):await process_frame
+  if not _require(main._recipe_panel._batch_drafts[str(stove)].kebda==1,"batch size selection "+language):return
+  await _tea_capture("batch-"+language)
+  size_picker=main._recipe_panel.find_child("BatchSizePicker",true,false) as OptionButton
+  if not _require(size_picker!=null and size_picker.get_selected_metadata()==1,"batch selection retained "+language):return
+  size_picker.select(1);size_picker.item_selected.emit(1)
+  for frame in range(5):await process_frame
+  var start_button: Button=null
+  for candidate in main._recipe_panel._recipes.find_children("*","Button",true,false):
+   if candidate.get_meta("recipe_focus","")=="kebda:start":start_button=candidate;break
+  if not _require(start_button!=null and not start_button.disabled,"batch start available "+language):return
+  start_button.pressed.emit()
+  var started:=session.workflow.active_at(stove)
+  if not _require(not started.is_empty() and started.definition.get("selected_batch_size")==3,"batch selection start "+language):return
+  var id:=StringName(started.id)
   main._recipe_panel.present(stove)
   for frame in range(10):await process_frame
   var workspace:=main._recipe_panel.find_child("ChoppingWorkspace",true,false) as ChoppingWorkspace

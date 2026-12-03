@@ -47,11 +47,12 @@ func _draw() -> void:
  if "oil" in loaded:draw_circle(CENTER,46,Color("#a28443"))
  var total:=int(_state.get("portions",0))
  var remaining:=clampf(float(total)/maxf(1,float(_state.get("pan_portions_total",total))),0,1) if kind=="batch_hold" else 1.0
+ var fill_ratio:=float(_state.get("pan_portions_total",1))/maxf(1,float(_state.get("pan_portions_reference",1)))
  for index in range(_materials.size()):
   var material: String=_materials[index]
   if not material in loaded or material=="oil":continue
   var color:=Color("#9e4942").lerp(Color("#74472c"),progress) if material=="kebda_portion" else Color("#eee0c8").lerp(Color("#d2b387"),progress) if material=="onion" else Color("#70a24d").lerp(Color("#58763d"),progress) if material=="green_pepper" else Color("#9a6133")
-  for n in range(ceili((12 if material=="kebda_portion" else 7)*remaining)):
+  for n in range(ceili((12 if material=="kebda_portion" else 7)*remaining*fill_ratio)):
    var offset:=Vector2.from_angle((n*2.39996+index*1.7)+float(_state.get("pan_turns",0))*0.43)*sqrt(float(n+1))*11
    var point:=CENTER+offset.limit_length(40)
    draw_set_transform((size-SURFACE*factor)*0.5+point*factor,float(n+index)*0.69,Vector2.ONE*factor)

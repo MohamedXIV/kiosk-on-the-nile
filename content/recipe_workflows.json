@@ -83,6 +83,12 @@
     }
   },
   "kebda": {
+    "default_batch_size": 3,
+    "batch_sizes": {
+      "1": {"kebda_portion": 100, "onion": 17, "green_pepper": 10, "oil": 10, "liver_seasoning": 2},
+      "3": {"kebda_portion": 300, "onion": 50, "green_pepper": 30, "oil": 30, "liver_seasoning": 5},
+      "6": {"kebda_portion": 600, "onion": 100, "green_pepper": 60, "oil": 60, "liver_seasoning": 10}
+    },
     "pan_workspace": {"stir_target": 3, "stir_penalty": 8},
     "chopping": {"kebda_portion": 3, "onion": 3, "green_pepper": 3},
     "version": 2,

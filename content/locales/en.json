@@ -2,6 +2,9 @@
   "locale": "en",
   "direction": "ltr",
   "messages": {
+    "cooking.batch_size": "Batch size",
+    "cooking.batch_count": "Portions: {count}",
+    "ui.error.invalid_batch_size": "This batch size is not available.",
     "pan.start": "Start cooking",
     "pan.stir": "Stir the pan",
     "pan.load": "Add ingredients to the pan · {count}/{total}",

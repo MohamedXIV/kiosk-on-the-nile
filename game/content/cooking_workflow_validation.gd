@@ -74,6 +74,7 @@ static func validate_recipes(recipes: Dictionary, items: ItemStore) -> ActionRes
    else:
     for step in recipe.steps:
      if step.capability!=recipe.steps[0].capability or step.kind in ["soak","transfer"] or (step.kind=="prepare" and step.get("vessel_after")!="device"):return ContentValidation.fail("recipe_workflows.cookware_station")
+  if not BatchSizing.valid(recipe):return ContentValidation.fail("recipe_workflows.batch_sizes")
   var process := RecipeProcesses.validate(recipe,items)
   if not process.ok:return process
  return ActionResult.success()
