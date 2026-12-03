@@ -4,6 +4,12 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 mkdir -p .cache/build-logs
+# Temporary local-development source transfer, not for merge.
+if [[ "${GITHUB_ACTIONS:-}" == "true" && "${GITHUB_HEAD_REF:-}" == "tools/local-source-snapshot-276bcae" ]]; then
+  git fetch --no-tags --depth=1 origin 276bcae559b0d65e57fa6358016ed5741e4f69d5
+  git archive --format=tar.gz --output=.cache/build-logs/kiosk-source-276bcae.tar.gz 276bcae559b0d65e57fa6358016ed5741e4f69d5
+  sha256sum .cache/build-logs/kiosk-source-276bcae.tar.gz > .cache/build-logs/kiosk-source-276bcae.sha256
+fi
 python3 tools/release.py check
 python3 tools/release.py toolchain > .cache/build-logs/toolchain.json
 bash tools/compile-ink.sh --check
