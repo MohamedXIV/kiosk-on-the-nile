@@ -110,7 +110,7 @@ func _render() -> void:
   var entries: Array[Dictionary]=[];var used := 0
   for item in state.items.values():
    if item.container_id!=container.id:continue
-   used+=int(item.quantity)
+   used+=_session.items.storage_load(StringName(item.definition_id),item.quantity)
    if query=="" or query in ItemText.search_names(_session,item):entries.append(item)
   entries.sort_custom(func(a,b):return str(a.id)<str(b.id))
   if entries.is_empty() and query!="":continue

@@ -47,9 +47,14 @@ func basket_fits(lines: Array, destination: Dictionary, current: bool = true) ->
  for line in lines:
   var d := _session.items.definition(StringName(str(line.definition_id)))
   if d.get("required_storage","dry")!=c.kind or not str(d.get("kind","")) in c.allowed_tags:return false
-  needed+=int(line.quantity)
+  var load := _session.items.storage_load(StringName(line.definition_id),line.quantity)
+  if load<0:return false
+  needed+=load
  if current:
-  for item in _session.items.items_in(StringName(c.id)):needed+=int(item.quantity)
+  for item in _session.items.items_in(StringName(c.id)):
+   var load := _session.items.storage_load(StringName(item.definition_id),item.quantity)
+   if load<0:return false
+   needed+=load
  return needed<=int(c.capacity)
 func accept(quote_id: String, request_id: String) -> ActionResult:return _sign(quote_id,request_id,"")
 func amend(contract_id: String, quote_id: String, request_id: String) -> ActionResult:

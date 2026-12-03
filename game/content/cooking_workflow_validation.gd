@@ -27,6 +27,9 @@ static func validate_recipes(recipes: Dictionary, items: ItemStore) -> ActionRes
   for input in recipe.inputs:
    if not input is Dictionary or items.definition(StringName(str(input.get("definition_id","")))).is_empty() or not ContentValidation.integer(input.get("quantity")) or input.quantity<1:return ContentValidation.fail("recipe_workflows.inputs")
   for input in recipe.inputs:
+   var measured := items.definition(StringName(str(input.definition_id))).has("measurement")
+   if measured or input.has("quality_weight"):
+    if not ContentValidation.bounded(input.get("quality_weight"),0.001,1000000):return ContentValidation.fail("recipe_workflows.quality_weight")
    if input.has("grade"):
     if not input.grade is String or not items._definitions.values().any(func(d):return d.get("material",{}).get("family")==items.ingredient_family(str(input.definition_id)) and d.get("material",{}).get("grade")==input.grade):return ContentValidation.fail("recipe_workflows.input_grade")
   var known: Dictionary={}

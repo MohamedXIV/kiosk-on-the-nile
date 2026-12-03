@@ -169,7 +169,7 @@ static func initial_quality(job: Dictionary, technique: int) -> float:
  var hygiene := 0
  for record in job.step_results:hygiene=maxi(hygiene,int(record.get("hygiene_evidence",{}).get("penalty",0)))
  for input in job.input_evidence:hygiene=maxi(hygiene,int(input.attributes.get("hygiene_penalty",0)))
- return clampf(technique*25.0+IngredientLots.quality(job.input_evidence)*25.0-int(job.quality_penalty)*25.0-hygiene*25.0,25,100)
+ return clampf(technique*25.0+IngredientLots.quality(job.input_evidence,job.definition.inputs)*25.0-int(job.quality_penalty)*25.0-hygiene*25.0,25,100)
 static func grade_for(score: float) -> int:return 3 if score>=85 else 2 if score>=60 else 1 if score>=25 else 0
 static func _rate(heat: String, ideal: String) -> float:
  if heat=="off":return 0

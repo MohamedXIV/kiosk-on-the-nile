@@ -17,6 +17,9 @@ static func validate_definitions(definitions: Dictionary) -> ActionResult:
   if d.get("kind")!="ingredient" or not m is Dictionary or not CharacterLifeValidation.keys(m,["family","grade","quality"]) or not m.family is String or not definitions.has(m.family) or not m.grade is String or m.grade.is_empty() or not ContentValidation.integer(m.quality) or not ContentValidation.bounded(m.quality,0,100):return _fail("definition")
   var base: Variant=definitions[m.family].get("material")
   if not base is Dictionary or base.get("family")!=m.family or definitions[m.family].get("required_storage")!=d.get("required_storage"):return _fail("family")
+  var base_measurement: Dictionary=definitions[m.family].get("measurement",{})
+  var measurement: Dictionary=d.get("measurement",{})
+  if base_measurement.get("dimension","")!=measurement.get("dimension",""):return _fail("family_dimension")
  return ActionResult.success()
 static func validate(item: Dictionary, definitions: Dictionary, now: float) -> ActionResult:
  var definition: Dictionary=definitions.get(str(item.get("definition_id","")),{})
@@ -27,15 +30,20 @@ static func validate(item: Dictionary, definitions: Dictionary, now: float) -> A
  if not lot.origin is String or lot.origin.is_empty() or not lot.source_ref is String or lot.source_ref.is_empty() or not lot.source_kind in ["starter","grant","shop","supplier"] or not ContentValidation.bounded(lot.acquired_at,0,now):return _fail("source")
  if lot.grade!=definition.material.grade or lot.quality!=definition.material.quality or not ContentValidation.integer(lot.quality) or not ContentValidation.integer(lot.cost_minor) or not ContentValidation.bounded(lot.cost_minor,0,1000000000) or not ContentValidation.integer(lot.cost_units) or not ContentValidation.bounded(lot.cost_units,1,1000000) or not lot.cost_known is bool:return _fail("grade_or_cost")
  return ActionResult.success()
-static func quality(evidence: Array) -> float:
- var total := 0.0;var units := 0
+static func quality(evidence: Array, requirements: Array=[]) -> float:
+ var total := 0.0;var units := 0.0
  for item in evidence:
   if not item is Dictionary:continue
   var lot: Dictionary=item.get("attributes",{}).get("lot",{})
   var derived: Variant=item.get("attributes",{}).get("material_quality")
   if lot.is_empty() and not ContentValidation.bounded(derived,0,1):continue
   var quantity := int(item.get("consumed_quantity",item.get("quantity",0)))
-  total+=(float(lot.quality) if not lot.is_empty() else float(derived)*100.0)*quantity;units+=quantity
+  var weight := float(quantity)
+  var index := int(item.get("requirement_index",-1))
+  if index>=0 and index<requirements.size() and requirements[index].has("quality_weight"):
+   var requirement: Dictionary=requirements[index]
+   weight*=float(requirement.quality_weight)/float(requirement.quantity)
+  total+=(float(lot.quality) if not lot.is_empty() else float(derived)*100.0)*weight;units+=weight
  return total/(100.0*units) if units>0 else 0.6
 static func sources(items: Dictionary, shops: Dictionary, deliveries: Dictionary, versions: Dictionary, catalog: Dictionary) -> ActionResult:
  var totals := {}
