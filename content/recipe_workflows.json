@@ -83,6 +83,7 @@
     }
   },
   "kebda": {
+    "filling_sizes": {"sandwich": [1, 2], "sandwich_fino": [1, 2]},
     "default_batch_size": 3,
     "batch_sizes": {
       "1": {"kebda_portion": 100, "onion": 17, "green_pepper": 10, "oil": 10, "liver_seasoning": 2},

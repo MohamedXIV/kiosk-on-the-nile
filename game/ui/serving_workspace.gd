@@ -8,6 +8,7 @@ var _food: String
 var _portion: int
 var _location: StringName
 var _draft: Dictionary={}
+var _definition: Dictionary={}
 var _art: ServingWorkspaceArt
 var _buttons: Dictionary={}
 var _serve: Button
@@ -18,7 +19,8 @@ var _commit: Callable
 var _ready:=false
 func configure(session: GameSession,job: Dictionary,draft: Dictionary,changed: Callable,commit: Callable) -> void:
  name="ServingWorkspace";_session=session;_job_id=StringName(job.id);_food=str(job.definition.output.food_id);_location=StringName(job.location_id);_portion=int(job.portions_served);_changed=changed;_commit=commit
- _draft={"portion":_portion,"format":"","scooped":false,"additions":[],"takeaway":false}
+ _definition=job.definition.duplicate(true)
+ _draft={"portion":_portion,"format":"","scooped":false,"filling_units":1,"additions":[],"takeaway":false}
  if draft.get("portion")==_portion:_draft=draft.duplicate(true)
  var heading:=SheetControls.label(UiText.localized("assembly.title",{},"Assemble a portion"));SheetControls.title(heading);add_child(heading)
  _orders=SheetControls.label();add_child(_orders)
@@ -33,6 +35,7 @@ func configure(session: GameSession,job: Dictionary,draft: Dictionary,changed: C
   var material: String=made.details.plan.inputs[0].definition_id
   _source(row,"format:"+format,material,ItemText.definition(session,material))
  _source(row,"scoop","prepared_food",UiText.localized("assembly.scoop",{},"Scoop one portion"))
+ if not _definition.get("filling_sizes",{}).is_empty():_source(row,"extra_scoop","prepared_food",UiText.localized("assembly.extra_scoop",{},"Extra filling"))
  for addition in session.menu._data.foods[_food].additions:
   var material: String=session.menu._data.additions[addition].inputs[0].definition_id
   _source(row,"addition:"+addition,material,UiText.localized("addition."+addition,{},addition))
@@ -51,13 +54,14 @@ func _stage(action: String) -> void:
  if not _buttons.has(action) or _buttons[action].disabled:return
  if action.begins_with("format:"):_draft.format=action.trim_prefix("format:")
  elif action=="scoop":_draft.scooped=true
+ elif action=="extra_scoop":_draft.filling_units=FillingSize.next_amount(_definition,_draft.format,int(_draft.get("filling_units",1)),int(_session.workflow.progress_view(_job_id).portions))
  elif action.begins_with("addition:"):_draft.additions.append(action.trim_prefix("addition:"));_draft.additions.sort()
  elif action=="wrap":_draft.takeaway=true
  _changed.call(_draft.duplicate(true));update_active(_session.workflow.progress_view(_job_id))
 func _reset() -> void:
- _draft={"portion":_portion,"format":"","scooped":false,"additions":[],"takeaway":false};_changed.call(_draft.duplicate(true));update_active(_session.workflow.progress_view(_job_id))
+ _draft={"portion":_portion,"format":"","scooped":false,"filling_units":1,"additions":[],"takeaway":false};_changed.call(_draft.duplicate(true));update_active(_session.workflow.progress_view(_job_id))
 func _options() -> Dictionary:
- return {"variant_id":MenuService.variant_id(_food,_draft.format,"takeaway" if _draft.takeaway else "here"),"additions":_draft.additions.duplicate()}
+ return {"variant_id":MenuService.variant_id(_food,_draft.format,"takeaway" if _draft.takeaway else "here"),"additions":_draft.additions.duplicate(),"filling_units":int(_draft.get("filling_units",1))}
 func _finish() -> void:
  update_active(_session.workflow.progress_view(_job_id))
  if _serve.disabled:return
@@ -68,16 +72,17 @@ func update_active(progress: Dictionary) -> void:
   var allowed: bool=_ready and not _draft.takeaway
   if action.begins_with("format:"):allowed=allowed and _draft.format.is_empty()
   elif action=="scoop":allowed=allowed and not _draft.format.is_empty() and not _draft.scooped
+  elif action=="extra_scoop":allowed=allowed and _draft.scooped and FillingSize.next_amount(_definition,_draft.format,int(_draft.get("filling_units",1)),int(progress.get("portions",0)))>int(_draft.get("filling_units",1))
   elif action.begins_with("addition:"):allowed=allowed and _draft.scooped and not action.trim_prefix("addition:") in _draft.additions
   elif action=="wrap":allowed=allowed and _draft.scooped
   var button: Button=_buttons[action]
   button.disabled=not allowed
-  var staged: bool=(action=="format:"+str(_draft.format)) or (action=="scoop" and _draft.scooped) or (action=="wrap" and _draft.takeaway) or (action.begins_with("addition:") and action.trim_prefix("addition:") in _draft.additions)
+  var staged: bool=(action=="format:"+str(_draft.format)) or (action=="scoop" and _draft.scooped) or (action=="extra_scoop" and int(_draft.get("filling_units",1))>1) or (action=="wrap" and _draft.takeaway) or (action.begins_with("addition:") and action.trim_prefix("addition:") in _draft.additions)
   var label: String=button.get_meta("source_label",button.text)
   button.text=label+" ✓" if staged else label
  _art.update_state(_draft)
  var complete: bool=_ready and _draft.scooped and not _draft.format.is_empty()
- _serve.disabled=not complete or not _session.inventory.held_id().is_empty()
+ _serve.disabled=not complete or int(_draft.get("filling_units",1))>int(progress.get("portions",0)) or not FillingSize.allowed(_definition,_draft.format,_draft.get("filling_units",1)) or not _session.inventory.held_id().is_empty()
  var line:=UiText.localized("assembly.choose",{},"Choose bread or a plate.") if _draft.format.is_empty() else UiText.localized("assembly.fill",{},"Scoop a portion from the pan.") if not _draft.scooped else UiText.localized("assembly.extras",{},"Add extras or wrap, then finish.")
  if complete:
   var planned:=_session.menu.plan(StringName(_food),_options())
@@ -87,6 +92,7 @@ func update_active(progress: Dictionary) -> void:
    if not stock.ok:_serve.disabled=true;line=UiText.localized("assembly.stock",{},"Not enough serving ingredients.")
   else:_serve.disabled=true
   if not _session.inventory.held_id().is_empty():line=UiText.localized("assembly.hands",{},"Free your hands before finishing.")
+ if complete and _definition.get("filling_sizes",{}).has(_draft.format):line+=" · "+UiText.localized("assembly.filling_amount",{"count":int(_draft.get("filling_units",1))},"Filling portions: {count}")
  _status.text=line
  var orders: PackedStringArray=[]
  for order in _session.service.pending_orders(StringName(_food)):

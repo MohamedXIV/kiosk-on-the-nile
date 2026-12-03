@@ -1287,6 +1287,8 @@
     "menu.title": "Menu and prices",
     "menu.apply": "Set price",
     "menu.price_hint": "New prices apply to new orders; accepted quotes stay fixed. Zero price is separate from personal hospitality.",
+    "assembly.extra_scoop": "Extra filling",
+    "assembly.filling_amount": "Filling portions: {count}",
     "assembly.title": "Assemble a portion",
     "assembly.scoop": "Scoop one portion",
     "assembly.wrap": "Wrap to go",

@@ -1287,6 +1287,8 @@
     "menu.title": "المنيو والأسعار",
     "menu.apply": "ثبت السعر",
     "menu.price_hint": "الأسعار للطلبات الجديدة؛ الطلب المقبول بيحتفظ بسعره. سعر صفر مختلف عن الضيافة الشخصية.",
+    "assembly.extra_scoop": "حشو زيادة",
+    "assembly.filling_amount": "حصص الحشو: {count}",
     "assembly.title": "جهّز السندوتش أو الطبق",
     "assembly.scoop": "اغرف حصة",
     "assembly.wrap": "لفّ للسفري",

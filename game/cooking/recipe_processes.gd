@@ -5,6 +5,7 @@ const HEATS := ["off","low","medium","high"]
 const METHODS := ["saute","fry","grill","boil","simmer","roast","brew","mix"]
 static func supports(definition: Dictionary) -> bool:return definition.get("process_version",1)==2
 static func validate(definition: Dictionary, items: ItemStore) -> ActionResult:
+ if not FillingSize.valid_spec(definition):return _fail("filling_sizes")
  if not PanPreparation.valid_spec(definition):return _fail("pan_workspace")
  if not ChoppingPreparation.valid_spec(definition):return _fail("chopping")
  if not supports(definition):return ActionResult.success()
@@ -131,6 +132,9 @@ static func _serve(owner: RecipeWorkflow, job: Dictionary, change: ItemChangeSet
  if not age.sellable:return owner._fail("food_unservable")
  var plan: ActionResult = owner.serving_provider.call(StringName(str(job.definition.output.food_id)),options) if owner.serving_provider.is_valid() else ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"incompatible_serving")
  if not plan.ok:return plan
+ var units: Variant=options.get("filling_units",1)
+ if not FillingSize.allowed(job.definition,str(plan.details.plan.serving_format),units):return owner._fail("incompatible_serving")
+ if int(units)>int(batch.attributes.portions_remaining):return owner._fail("batch_empty")
  var consumed := MenuService.consume_inputs(owner._inventory,change,StringName(job.location_id),plan.details.plan)
  if not consumed.ok:return consumed
  var serving: Array=consumed.details.evidence
@@ -142,13 +146,14 @@ static func _serve(owner: RecipeWorkflow, job: Dictionary, change: ItemChangeSet
  output.batch_id=StringName(job.bowl_id);output.method=StringName(job.definition.method)
  output.heat=StringName(job.heat)
  output.variant_id=StringName(plan.details.plan.variant_id);output.serving_format=StringName(plan.details.plan.serving_format);output.consumption_mode=StringName(plan.details.plan.consumption_mode);output.additions=PackedStringArray(plan.details.plan.additions)
+ output.filling_units=int(units)
  output.quality_score=grade_for(output.initial_quality)
  output.quality_key=StringName(job.definition.quality_keys[output.quality_score])
  var attributes := output.snapshot()
  job.portions_served=int(job.portions_served)+1
  attributes.merge({"source_job_id":job.id,"portion_index":job.portions_served,"personal_use":bool(job.get("personal_use",false)),"serving_plan":plan.details.plan.duplicate(true),"serving_evidence":serving,"portioned_at":owner._clock.world_minutes})
  change.state.items[str(output.id)]={"id":str(output.id),"definition_id":"prepared_food","kind":"prepared","quantity":1,"container_id":"player_hand","attributes":attributes}
- batch.attributes.portions_remaining=int(batch.attributes.portions_remaining)-1
+ batch.attributes.portions_remaining=int(batch.attributes.portions_remaining)-int(units)
  job.portion_results[str(output.id)]=attributes.duplicate(true)
  job["result_item_id"]=str(output.id);job["result_quality"]=output.quality_score
  if int(batch.attributes.portions_remaining)==0:
@@ -208,22 +213,26 @@ static func validate_saved(job: Dictionary, items: ItemStore, now: float) -> Act
   if float(job.ready_at)<float(job.started_at) or float(job.initial_quality)<0:return _fail("saved_ready")
  elif job.portions_served!=0 or float(job.ready_at)!=-1 or float(job.initial_quality)!=-1:return _fail("saved_early_result")
  var seen := {}
+ var used := 0
  for id in job.portion_results:
   var r: Variant=job.portion_results[id]
   if not r is Dictionary or r.get("id")!=id or r.get("recipe_id")!=job.recipe_id or r.get("food_id")!=job.definition.output.food_id or r.get("batch_id")!=job.get("bowl_id") or not ContentValidation.bounded(r.get("initial_quality"),0,100) or not is_equal_approx(float(r.initial_quality),float(job.initial_quality)) or not ContentValidation.bounded(r.get("prepared_at"),float(job.started_at),now) or not is_equal_approx(float(r.prepared_at),float(job.ready_at)) or not ContentValidation.integer(r.get("quality_score")) or r.quality_score!=grade_for(float(r.initial_quality)) or r.get("quality_key")!=job.definition.quality_keys[int(r.quality_score)]:return _fail("saved_portion")
   if not ContentValidation.integer(r.get("portion_index")) or r.portion_index<1 or r.portion_index>job.portions_served or seen.has(int(r.portion_index)) or not ContentValidation.bounded(r.get("portioned_at"),float(job.ready_at),now) or not r.get("serving_evidence") is Array:return _fail("saved_portion_source")
   if r.get("method")!=job.definition.method or not r.get("heat") in HEATS or r.get("sugar_id")!="" or r.get("source_job_id")!=job.id or r.get("personal_use")!=job.personal_use:return _fail("saved_portion_recipe")
+  if not FillingSize.allowed(job.definition,str(r.get("serving_format","")),r.get("filling_units",1)):return _fail("saved_filling_size")
+  used+=int(r.get("filling_units",1))
+  if used>int(job.definition.portions):return _fail("saved_yield")
   seen[int(r.portion_index)]=true
   if not FoodFreshness.valid(r.get("freshness"),float(job.ready_at),float(r.portioned_at)):return _fail("saved_portion_freshness")
   var serving_check := validate_serving(r,items,now)
   if not serving_check.ok:return serving_check
  if job.status=="active" and int(job.step_index)>0:
   var batch := items.get_item(StringName(str(job.get("bowl_id",""))))
-  if batch.get("kind")!="batch" or batch.get("definition_id")!=job.definition.vessel_definition or batch.attributes.get("source_job_id")!=job.id or batch.attributes.get("portions_total")!=job.definition.portions or batch.attributes.get("portions_remaining")!=int(job.definition.portions)-int(job.portions_served):return _fail("saved_batch")
+  if batch.get("kind")!="batch" or batch.get("definition_id")!=job.definition.vessel_definition or batch.attributes.get("source_job_id")!=job.id or batch.attributes.get("portions_total")!=job.definition.portions or batch.attributes.get("portions_remaining")!=int(job.definition.portions)-used:return _fail("saved_batch")
   if step.kind in ["passive_heat","batch_hold","soak"] and batch.container_id!=str(job.devices[step.capability])+":batch":return _fail("saved_batch_device")
   if step.kind=="batch_hold" and not FoodFreshness.valid(batch.attributes.get("freshness"),float(job.ready_at),now):return _fail("saved_batch_freshness")
   if step.kind=="batch_hold" and (not is_equal_approx(float(batch.attributes.get("ready_at",-1)),float(job.ready_at)) or not is_equal_approx(float(batch.attributes.get("initial_quality",-1)),float(job.initial_quality))):return _fail("saved_batch_quality")
- if job.status=="completed" and job.portions_served!=int(job.definition.portions):return _fail("saved_yield")
+ if job.status=="completed" and used!=int(job.definition.portions):return _fail("saved_yield")
  return ActionResult.success()
 static func validate_serving(record: Dictionary, items: ItemStore, now: float) -> ActionResult:
  if not MenuService.validate_plan(record.get("serving_plan"),items.serving_catalog) or not record.get("serving_evidence") is Array or not ContentValidation.bounded(record.get("portioned_at"),0,now):return _fail("saved_serving_plan")
@@ -241,6 +250,7 @@ static func validate_serving(record: Dictionary, items: ItemStore, now: float) -
   if int(counts.get(index,0))!=int(record.serving_plan.inputs[index].quantity):return _fail("saved_serving_quantity")
  return ActionResult.success()
 static func preparation_matches(item: Dictionary, proof: Dictionary) -> bool:
+ if not ContentValidation.integer(item.get("filling_units",1)) or item.get("filling_units",1)!=proof.get("filling_units",1):return false
  for key in ["id","food_id","recipe_id","batch_id","method","variant_id","serving_format","consumption_mode","additions"]:
   if not item.has(key) or not proof.has(key) or item[key]!=proof[key]:return false
  if not item.get("freshness") is Dictionary or not proof.get("freshness") is Dictionary:return false

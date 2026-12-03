@@ -24,7 +24,7 @@ static func instance(session: GameSession, item: Dictionary) -> String:
   if not food.is_empty():
    var sugar_id := str(attributes.get("sugar_id",""))
    var sugar := source("food."+id+".sugar."+sugar_id,str(food.get("sugars",{}).get(sugar_id,"")))
-   return source("food."+id+".label",str(food.label),{"sugar":sugar})
+   return source("food."+id+".label",str(food.label),{"sugar":sugar})+(" · "+UiText.localized("assembly.extra_scoop",{},"Extra filling") if int(attributes.get("filling_units",1))>1 else "")
  if item.kind=="batch" and item.attributes.has("cookware_id"):
   var utensil := session.items.get_item(StringName(item.attributes.cookware_id))
   if not utensil.is_empty():return definition(session,str(utensil.definition_id))

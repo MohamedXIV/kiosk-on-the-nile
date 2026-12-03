@@ -374,6 +374,7 @@ func restore(data: Dictionary) -> ActionResult:
   if not job.get("recipe_id") is String:return _fail("invalid_recipe_version")
   var result := CookingWorkflowValidation.validate_recipes({str(job.recipe_id):job.definition},_inventory.items)
   if not result.ok or job.step_index<0 or job.step_index>=job.definition.steps.size():return _fail("invalid_workflow_definition")
+  if job.definition.get("filling_sizes",{})!=_recipes.get(str(job.recipe_id),{}).get("filling_sizes",{}):return _fail("incompatible_serving")
   if not BatchSizing.matches_authored(job.definition,_recipes.get(str(job.recipe_id),{})):return _fail("invalid_batch_size")
   if not TeaMeasurement.valid_stir_state(job):return _fail("invalid_workflow_quality")
   if job.get("recipe_version")!=job.definition.version:return _fail("invalid_recipe_version")

@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — adjustable sandwich filling
+
+- Scoop an extra portion into a baladi or fino liver sandwich. The draft is reversible; serving consumes the chosen one or two filling units from the real batch, one bread and the selected extras. Finished food and its source evidence retain the amount. Extra filling is a voluntary generous portion at the existing menu price, not a new quoted size.
+
 ### Added — serving variety
 
 - Alexandrian liver can be served in baladi or fino bread, with optional tahini and pickles as real purchasable ingredients. Exact order variants, stock consumption and independent menu prices distinguish the bread types.

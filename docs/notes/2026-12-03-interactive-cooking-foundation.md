@@ -99,3 +99,9 @@ Godot 4.7.2: 27 suites individually / 103 cases / 2422 assertions / zero asserti
 - Menu offer evaluation reuses prepared-item candidates and identical stock checks within a synchronous call, not across changes to inventory/time. No measured performance claim.
 - Godot 4.7.2: serving workspace 96 assertions, market hub 90, cooking 114, batch sizing 99, cozy work 55, cozy commerce 664; zero failures in these six suites (27 cases, 1118 assertions). Release/localization checks passed. No full regression or rendered Main/browser/touch run for this slice; known shutdown diagnostics remain.
 - No save migration/version bump. Menu catalogue shape changes; earlier unpublished saves with old menu price keys may be rejected.
+
+### Adjustable sandwich filling
+
+- Data-authored filling units for kebda baladi/fino (1 or 2); plate and all other recipes remain standard. An extra scoop can be staged by drop/press only if the batch has enough units. Preview scales and finished item identifies extra filling. One bread and ordinary extras per finished sandwich; no charge for voluntary extra filling yet, no ordered size variants.
+- Physical batch remainder is the authority. Completed output count remains separate from sum of filling units; source proofs and current-save validation enforce yield and allowed amounts. Tested invalid, fractional and excessive amounts, plate restriction, reversible staging, mixed two/one-unit yield, same-version full save/restore with held double sandwich, and tampering.
+- Godot 4.7.2: nine targeted/regression suites, 27 cases / 1361 assertions, no failures. Existing shutdown diagnostics persist. No full native Main or browser/touch qualification for this slice. No release or historical migration.

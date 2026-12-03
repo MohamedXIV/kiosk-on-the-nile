@@ -36,8 +36,8 @@ func _draw() -> void:
  else:
   _oval(CENTER,Vector2(72,50),Color("#8a8e87"));_oval(CENTER-Vector2(0,3),Vector2(69,47),Color("#f0eee2"));_oval(CENTER-Vector2(0,3),Vector2(56,36),Color("#c9cbc1"))
  if _draft.get("scooped",false):
-  for i in range(24):
-   var p:=CENTER+Vector2.from_angle(i*2.39996)*sqrt(float(i+1))*Vector2(13,6)
+  for i in range(24+12*(int(_draft.get("filling_units",1))-1)):
+   var p:=CENTER+Vector2.from_angle(i*2.39996)*sqrt(float(i+1))*Vector2(12,5.5)
    draw_set_transform((size-SURFACE*factor)*0.5+p*factor,float(i)*0.71,Vector2.ONE*factor)
    draw_rect(Rect2(-7,-4,14,8),Color("#738447" if i%5==0 else "#79452c"));draw_rect(Rect2(-7,-4,14,8),Color("#513824"),false,0.7)
   draw_set_transform((size-SURFACE*factor)*0.5,0,Vector2.ONE*factor)
