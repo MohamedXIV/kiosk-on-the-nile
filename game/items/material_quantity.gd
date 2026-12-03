@@ -34,3 +34,24 @@ static func display_parts(dimension: String, amount: Variant) -> Dictionary:
  var whole := n/SCALE
  var fraction := ("%03d" % (n%SCALE)).rstrip("0")
  return {"number":str(whole)+( "."+fraction if not fraction.is_empty() else ""),"unit":"kg" if dimension==MASS else "l"}
+
+static func valid_measurement(value: Variant) -> bool:
+ return value is Dictionary and value.size()==2 and value.get("dimension") is String and valid_dimension(value.dimension) and valid_amount(value.get("storage_amount"))
+
+static func storage_load(definition: Dictionary, amount: Variant) -> int:
+ # Capacity is an abstract physical space budget, not a sum of g, ml, and count.
+ # Distinct lots are accounted for separately; a partial lot still takes space.
+ if not valid_amount(amount):return -1
+ if not definition.has("measurement"):return int(amount)
+ var spec: Variant=definition.measurement
+ if not valid_measurement(spec) or definition.get("kind")!="ingredient":return -1
+ @warning_ignore("integer_division")
+ return (int(amount)+int(spec.storage_amount)-1)/int(spec.storage_amount)
+
+static func fit_amount(definition: Dictionary, amount: Variant, free_slots: int) -> int:
+ if free_slots<=0 or storage_load(definition,amount)<0:return 0
+ if not definition.has("measurement"):return mini(int(amount),free_slots)
+ var per_slot := int(definition.measurement.storage_amount)
+ # Compare the rounded load first; multiplication is then bounded by amount.
+ if storage_load(definition,amount)<=free_slots:return int(amount)
+ return free_slots*per_slot

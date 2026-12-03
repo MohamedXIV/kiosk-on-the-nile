@@ -26,3 +26,8 @@ Standalone test in tests/test_material_quantity_contract.gd executed under Godot
 2. Author provisional physical quantities across all starter/merchant/supplier/recipe/menu data. Preserve economy deliberately; choose and check short fictional brands before adoption.
 3. Implement consistent validation, provenance, reservation and localized offer/stock display. Coordinate save revision and unsupported-save handling.
 4. Run integrated commerce, recipes, supplier, save and full functional tests, plus bilingual native UI. Review exact branch head before PR/merge. Do not close #51 or make a release from this isolated checkpoint.
+
+## Storage contract checkpoint
+Provisional design: measured ingredient definitions may opt in using measurement = {dimension, storage_amount}, where storage_amount is the canonical quantity occupying one abstract capacity slot. Per-lot space is rounded up independently, and fit_amount bounds partial transfers without equating grams, ml and pieces. Legacy definitions without measurement keep their original behavior. This is a capacity budget, not literal cubic volume. Do not activate until ItemStore, unpack, supplier fit checks and inventory capacity presentation all use this same rule. Recipe quality weighting and actual content conversion remain pending.
+
+Corrected test_material_quantity_contract.gd to the repository runner's RefCounted/run(check, tree) contract; the original standalone SceneTree test would be discovered incorrectly by tests/run.gd. Reproduced the tracked runner and Check helper in a minimal local Godot 4.7.2 project. 3 cases / 54 assertions / zero failures. Not a full game checkout or full-suite pass.
