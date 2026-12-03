@@ -31,6 +31,8 @@ func _draw() -> void:
   draw_arc(CENTER,40,0,TAU,48,Color("#a68c68"),2,true);draw_line(CENTER-Vector2(10,0),CENTER+Vector2(10,0),Color("#a68c68"),2);draw_line(CENTER-Vector2(0,10),CENTER+Vector2(0,10),Color("#a68c68"),2);return
  if format=="sandwich":
   _oval(CENTER,Vector2(86,39),Color("#92663f"));_oval(CENTER-Vector2(0,3),Vector2(83,36),Color("#d5a15d"));_oval(CENTER-Vector2(0,4),Vector2(74,27),Color("#f3d69e"))
+ elif format=="sandwich_fino":
+  _oval(CENTER,Vector2(92,29),Color("#98683d"));_oval(CENTER-Vector2(0,3),Vector2(89,26),Color("#d3a05f"));_oval(CENTER-Vector2(0,4),Vector2(80,17),Color("#f2d7a0"))
  else:
   _oval(CENTER,Vector2(72,50),Color("#8a8e87"));_oval(CENTER-Vector2(0,3),Vector2(69,47),Color("#f0eee2"));_oval(CENTER-Vector2(0,3),Vector2(56,36),Color("#c9cbc1"))
  if _draft.get("scooped",false):
@@ -43,6 +45,11 @@ func _draw() -> void:
    for x in [-35,-12,12,35]:draw_line(CENTER+Vector2(x,-15),CENTER+Vector2(x+10,13),Color("#f3d58a"),4,true)
   if "chili" in _draft.get("additions",[]):
    for x in [-40,-20,0,20,40]:draw_circle(CENTER+Vector2(x,6*sin(float(x))),3.5,Color("#ae422b"))
+  if "tahini" in _draft.get("additions",[]):
+   for x in [-42,-21,0,21,42]:draw_line(CENTER+Vector2(x,-10),CENTER+Vector2(x+7,8),Color("#e5d5af"),4,true)
+  if "pickles" in _draft.get("additions",[]):
+   for x in [-32,-8,16,40]:
+    draw_circle(CENTER+Vector2(x,5),7,Color("#667f37"));draw_circle(CENTER+Vector2(x,5),4,Color("#adba69"))
  if _draft.get("takeaway",false):
   draw_colored_polygon(PackedVector2Array([Vector2(94,40),Vector2(150,100),Vector2(242,100),Vector2(266,44),Vector2(266,116),Vector2(94,116)]),Color("#ece4cf"))
   draw_line(Vector2(94,40),Vector2(150,100),Color("#ad9e82"),1.5);draw_line(Vector2(266,44),Vector2(242,100),Color("#ad9e82"),1.5)

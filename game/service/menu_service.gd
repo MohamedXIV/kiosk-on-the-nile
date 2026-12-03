@@ -98,6 +98,15 @@ func matches(item: PreparedItem, quote: Dictionary) -> bool:
  return str(item.food_id)==str(quote.food_id) and str(item.variant_id)==str(quote.variant_id) and str(item.serving_format)==str(quote.serving_format) and str(item.consumption_mode)==str(quote.consumption_mode) and Array(item.additions)==quote.additions
 func offers(available: PackedStringArray, preparable: PackedStringArray=[]) -> Array[Dictionary]:
  var result: Array[Dictionary]=[]
+ # Only cache within this synchronous query: prices, stock and freshness may change
+ # between calls. Identical input lists across food variants need one stock check.
+ var stock_checks: Dictionary={}
+ var prepared: Array[PreparedItem]=[]
+ for item in _inventory.items.instances(&"prepared_food"):
+  if item.attributes.get("personal_use",false):continue
+  var container := _inventory.items.get_container(StringName(item.container_id))
+  var local: bool=container.get("location_id")=="kiosk" or container.get("id")=="player_hand" and _inventory.player_pose.location_id==&"kiosk"
+  if local and FoodFreshness.view(item.attributes,_clock.world_minutes,_inventory.items.food_definitions).sellable:prepared.append(PreparedItem.from_dict(item.attributes))
  for food in available:
   if not _data.foods.has(food):continue
   var combinations: Array=[[]]
@@ -111,15 +120,14 @@ func offers(available: PackedStringArray, preparable: PackedStringArray=[]) -> A
     if not quoted.ok:continue
     var q: Dictionary=quoted.details.quote
     var feasible := false
-    for item in _inventory.items.instances(&"prepared_food"):
-     if item.attributes.get("personal_use",false):continue
-     var container := _inventory.items.get_container(StringName(item.container_id))
-     var local: bool=container.get("location_id")=="kiosk" or container.get("id")=="player_hand" and _inventory.player_pose.location_id==&"kiosk"
-     if local and matches(PreparedItem.from_dict(item.attributes),q) and FoodFreshness.view(item.attributes,_clock.world_minutes,_inventory.items.food_definitions).sellable:feasible=true;break
+    for item in prepared:
+     if matches(item,q):feasible=true;break
     if not feasible and food in preparable:
      var made := plan(StringName(food),{"variant_id":variant,"additions":additions})
      var inputs: Array[Dictionary]=[];inputs.assign(made.details.plan.inputs)
-     feasible=_inventory.available(&"kiosk",inputs,true).ok
+     var key:=StableJson.stringify(inputs)
+     if not stock_checks.has(key):stock_checks[key]=_inventory.available(&"kiosk",inputs,true).ok
+     feasible=stock_checks[key]
     if not feasible:continue
     var spice := float(_foods.definition(StringName(food)).spice)
     for id in q.additions:spice+=float(_data.additions[id].spice)
@@ -137,9 +145,9 @@ static func validate_catalog(data: Dictionary, foods: Dictionary, items: Diction
  if not CharacterLifeValidation.keys(data,["version","foods","formats","packaging","additions"]) or data.version!=1 or not data.foods is Dictionary or not data.formats is Dictionary or not data.packaging is Dictionary or not data.additions is Dictionary:return _fail("invalid_menu_catalog")
  for food in data.foods:
   var d: Variant=data.foods[food]
-  if not foods.has(food) or not d is Dictionary or not CharacterLifeValidation.keys(d,["formats","additions"]) or not d.formats is Array or d.formats.is_empty() or not d.additions is Array or d.additions.size()>3:return _fail("invalid_menu_food")
+  if not foods.has(food) or not d is Dictionary or not CharacterLifeValidation.keys(d,["formats","additions"]) or not d.formats is Array or d.formats.is_empty() or not d.additions is Array or d.additions.size()>4:return _fail("invalid_menu_food")
   for format in d.formats:
-   if not format in ["cup","sandwich","plate"] or not data.formats.has(format) or not data.packaging.has(format):return _fail("invalid_menu_format")
+   if not format in ["cup","sandwich","sandwich_fino","plate"] or not data.formats.has(format) or not data.packaging.has(format):return _fail("invalid_menu_format")
   for id in d.additions:
    if not data.additions.has(id):return _fail("invalid_menu_addition")
  for id in data.additions:

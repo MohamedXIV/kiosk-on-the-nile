@@ -31,7 +31,10 @@
         "sugar": 12000,
         "coffee": 1200,
         "coffee_premium": 1200,
-        "milk": 6000
+        "milk": 6000,
+        "bread_fino": 100,
+        "tahini": 2000,
+        "pickles": 2000
       },
       "offers": {
         "tea_portion": {
@@ -90,7 +93,7 @@
           ]
         },
         "bread": {
-          "label": "عيش",
+          "label": "عيش بلدي",
           "description": "خامات للمكان؛ فرّغها في مخزنه بعد الرجوع.",
           "price_minor": 100,
           "contents": [
@@ -367,6 +370,39 @@
             {
               "definition_id": "tea_portion",
               "quantity": 250
+            }
+          ]
+        },
+        "bread_fino": {
+          "label": "عيش فينو",
+          "description": "مستلزمات تقديم وإضافات؛ تستهلكها عند تجهيز الحصة.",
+          "price_minor": 125,
+          "contents": [
+            {
+              "definition_id": "bread_fino",
+              "quantity": 5
+            }
+          ]
+        },
+        "tahini": {
+          "label": "طحينة",
+          "description": "مستلزمات تقديم وإضافات؛ تستهلكها عند تجهيز الحصة.",
+          "price_minor": 150,
+          "contents": [
+            {
+              "definition_id": "tahini",
+              "quantity": 100
+            }
+          ]
+        },
+        "pickles": {
+          "label": "مخلل",
+          "description": "مستلزمات تقديم وإضافات؛ تستهلكها عند تجهيز الحصة.",
+          "price_minor": 100,
+          "contents": [
+            {
+              "definition_id": "pickles",
+              "quantity": 100
             }
           ]
         }

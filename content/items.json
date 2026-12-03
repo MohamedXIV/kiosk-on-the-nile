@@ -338,7 +338,7 @@
   },
   "bread": {
     "kind": "ingredient",
-    "label": "عيش",
+    "label": "عيش بلدي",
     "required_storage": "dry",
     "material": {
       "family": "bread",
@@ -903,6 +903,48 @@
     "placement": {
       "environment": "interior",
       "allowed_locations": []
+    }
+  },
+  "bread_fino": {
+    "kind": "ingredient",
+    "label": "عيش فينو",
+    "required_storage": "dry",
+    "material": {
+      "family": "bread_fino",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "count",
+      "storage_amount": 5
+    }
+  },
+  "tahini": {
+    "kind": "ingredient",
+    "label": "طحينة",
+    "required_storage": "dry",
+    "material": {
+      "family": "tahini",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
+    }
+  },
+  "pickles": {
+    "kind": "ingredient",
+    "label": "مخلل",
+    "required_storage": "dry",
+    "material": {
+      "family": "pickles",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
     }
   }
 }

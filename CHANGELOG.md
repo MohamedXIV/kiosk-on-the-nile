@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — serving variety
+
+- Alexandrian liver can be served in baladi or fino bread, with optional tahini and pickles as real purchasable ingredients. Exact order variants, stock consumption and independent menu prices distinguish the bread types.
+
 ### Added — configurable cooking batches (#52-D)
 
 - Choose one, three, or six portions of Alexandrian liver before starting. Authored batch profiles define exact material quantities and update availability and the ingredient preview; the selected yield is frozen in the cooking job. The pan illustration scales with the batch and remaining portions.

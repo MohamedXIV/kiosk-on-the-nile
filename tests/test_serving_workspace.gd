@@ -79,4 +79,36 @@ func run(check,tree) -> void:
   for input in plan.details.plan.inputs:check.equal(session.inventory.stock_count(&"kiosk",StringName(input.definition_id)),int(counts[input.definition_id])-int(input.quantity))
   check.equal(session.workflow.progress_view(id).portions,1)
   check.is_true(session.cooking.take_held(correct.id)!=null)
- workspace.free();check.is_true(session.workflow.act(id,&"cancel").ok);session.queue_free();store.free();await tree.process_frame
+ workspace.free()
+ # Fino is a distinct requested variant, not an extra or a cosmetic label.
+ var fino_quote:=session.menu.quote(&"kebda/sandwich_fino/takeaway",PackedStringArray(["pickles","tahini"]))
+ check.is_true(fino_quote.ok);check.is_true(session.menu.valid_quote(fino_quote.details.quote))
+ check.is_true(not session.menu.matches(correct,fino_quote.details.quote))
+ var same_extras_fino:=session.menu.quote(&"kebda/sandwich_fino/takeaway",PackedStringArray(["chili"]))
+ check.is_true(same_extras_fino.ok);check.is_true(not session.menu.matches(correct,same_extras_fino.details.quote))
+ check.is_true(not session.menu.plan(&"tea",{"variant_id":"tea/sandwich_fino/here"}).ok)
+ check.is_true(session.inventory.restock_legacy({"bread_fino":2,"tahini":30,"pickles":40},"starter").ok)
+ workspace=make.call({});check.is_true(workspace._buttons.has("format:sandwich_fino"))
+ workspace._buttons["format:sandwich_fino"].pressed.emit();workspace._buttons["scoop"].pressed.emit()
+ workspace._buttons["addition:tahini"].pressed.emit();workspace._buttons["addition:pickles"].pressed.emit();workspace._buttons["wrap"].pressed.emit()
+ var fino_plan:=session.menu.plan(&"kebda",workspace._options());check.is_true(fino_plan.ok)
+ var old_baladi:=session.inventory.stock_count(&"kiosk",&"bread")
+ check.is_true(session.inventory.debit_legacy(&"tahini",30).ok)
+ workspace.update_active(session.workflow.progress_view(id));check.is_true(workspace._serve.disabled)
+ var is_fino_with_tahini:=func(offer):return offer.variant_id=="kebda/sandwich_fino/takeaway" and "tahini" in offer.additions
+ check.is_true(not session.menu.offers(PackedStringArray(["kebda"]),PackedStringArray(["kebda"])).any(is_fino_with_tahini))
+ workspace._finish();check.equal(state.commits,2);check.equal(session.workflow.progress_view(id).portions,1)
+ check.is_true(session.inventory.restock_legacy({"tahini":30},"starter").ok)
+ check.is_true(session.menu.offers(PackedStringArray(["kebda"]),PackedStringArray(["kebda"])).any(is_fino_with_tahini))
+ var prior: Dictionary={}
+ for input in fino_plan.details.plan.inputs:prior[input.definition_id]=session.inventory.stock_count(&"kiosk",StringName(input.definition_id))
+ workspace._finish();check.equal(state.commits,3);check.is_true(state.result.ok)
+ var fino:=session.cooking.held_item();check.is_true(fino!=null)
+ if fino!=null:
+  check.equal(fino.variant_id,&"kebda/sandwich_fino/takeaway");check.equal(Array(fino.additions),["pickles","tahini"])
+  check.is_true(session.menu.matches(fino,fino_quote.details.quote));check.is_true(not session.menu.matches(fino,order.quote))
+  check.is_true(session.menu.offers(PackedStringArray(["kebda"])).any(is_fino_with_tahini))
+  check.equal(fino.initial_quality,correct.initial_quality)
+  check.equal(session.inventory.stock_count(&"kiosk",&"bread"),old_baladi)
+  for input in fino_plan.details.plan.inputs:check.equal(session.inventory.stock_count(&"kiosk",StringName(input.definition_id)),int(prior[input.definition_id])-int(input.quantity))
+ workspace.free();session.queue_free();store.free();await tree.process_frame
