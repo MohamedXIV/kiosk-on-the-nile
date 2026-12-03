@@ -531,6 +531,14 @@
       "storage_amount": 500
     }
   },
+  "frying_pan": {
+    "kind": "equipment",
+    "label": "طاسة",
+    "cookware": true,
+    "footprint": [2, 2],
+    "movable": false,
+    "placement": {"environment": "interior", "allowed_locations": []}
+  },
   "cooking_vessel": {
     "kind": "batch",
     "label": "وعاء تحضير"

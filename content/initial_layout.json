@@ -1,6 +1,13 @@
 {
   "instances": [
     {
+      "id": "starter_frying_pan",
+      "definition_id": "frying_pan",
+      "quantity": 1,
+      "container_id": "kiosk_furniture",
+      "attributes": {}
+    },
+    {
       "id": "counter_1",
       "definition_id": "counter",
       "quantity": 1,

@@ -65,7 +65,9 @@ static func validate(bundle: Dictionary) -> ActionResult:
  for instance in initial.instances:
   if not instance is Dictionary or not instance.get("id") is String or instances.has(instance.id) or not bundle.items.has(str(instance.get("definition_id",""))): return ContentValidation.fail("initial_layout.instances")
   instances[instance.id]=true
- if instances.size()!=initial.placements.size(): return ContentValidation.fail("initial_layout.placements")
+  if not initial.placements.has(instance.id):
+   var container: Dictionary=bundle.containers.get(str(instance.get("container_id","")),{})
+   if not bundle.items[instance.definition_id].get("cookware",false) or container.get("kind")!="storage" or "equipment" not in container.get("allowed_tags",[]):return ContentValidation.fail("initial_layout.placements")
  for id in initial.placements:
   var p: Variant = initial.placements[id]
   if not instances.has(id) or not p is Dictionary or p.get("instance_id")!=id or not spaces.locations.has(str(p.get("location_id",""))) or not p.get("cell") is Array or p.cell.size()!=2: return ContentValidation.fail("initial_layout.placement")

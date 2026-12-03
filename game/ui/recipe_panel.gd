@@ -240,6 +240,9 @@ func _render_jobs() -> void:
   var stage := SheetControls.label("%s / %s  ·  %s" % [int(job.step_index)+1,job.definition.steps.size(),ItemText.step(str(job.recipe_id),step)])
   stage.text_direction=Control.TEXT_DIRECTION_AUTO
   stage.add_theme_color_override("font_color",Color("#24616b"));summary.add_child(stage)
+  if job.has("cookware_id"):
+   var pan := _session.items.get_item(StringName(job.cookware_id))
+   var utensil := SheetControls.label(ItemText.t("required_cookware",{"item":ItemText.instance(_session,pan)}));SheetControls.muted(utensil);summary.add_child(utensil)
   var meter := ProgressBar.new();meter.theme_type_variation="CookingProgress";meter.show_percentage=false;meter.custom_minimum_size.y=12;meter.mouse_filter=Control.MOUSE_FILTER_IGNORE;summary.add_child(meter)
   var progress := SheetControls.label();summary.add_child(progress)
   var track := _step_track(summary,job)
@@ -312,6 +315,8 @@ func _render_recipes() -> void:
   var heading := SheetControls.label(ItemText.recipe(str(recipe.id),str(definition.label)));SheetControls.title(heading);card.add_child(heading)
   _ingredient_strip(card,definition)
   var equipment := SheetControls.label(ItemText.equipment(definition));SheetControls.muted(equipment);card.add_child(equipment)
+  if definition.has("cookware_definition"):
+   var utensil := SheetControls.label(ItemText.t("required_cookware",{"item":ItemText.definition(_session,str(definition.cookware_definition))}));SheetControls.muted(utensil);card.add_child(utensil)
   if not recipe.available:
    var reason := ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,recipe.missing,recipe.details)
    card.add_child(SheetControls.label(_text.text("recipe_missing",{"reason":ItemText.missing(_session,_text,reason)})))

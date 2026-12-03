@@ -1384,6 +1384,12 @@
     "shop.market.offer.milk.label": "Milk",
     "shop.market.offer.milk.description": "Pantry product; no preparation recipe yet.",
     "shop.market.offer.tea_250g.label": "Sivelo tea",
-    "shop.market.offer.tea_250g.description": "Large pack."
+    "shop.market.offer.tea_250g.description": "Large pack.",
+    "item.frying_pan": "Frying pan",
+    "shop.cookware.offer.frying_pan.label": "Frying pan",
+    "shop.cookware.offer.frying_pan.description": "Pan for Alexandrian liver.",
+    "ui.error.missing_cookware": "An available pan is needed.",
+    "ui.error.invalid_cookware_slot": "Invalid cookware slot.",
+    "items_ui.required_cookware": "Cookware: {item}"
   }
 }

@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — interactive cooking foundation (#52)
+
+- Alexandrian liver now requires an owned frying pan, independently of the food batch. A starter pan and purchasable replacements are available; the pan is reserved while in use and returned to storage on completion/cancellation. The existing recipe interface displays the required cookware.
+
 ### Added — measured products and packages (#51)
 
 - Buy branded or loose tea and other ingredients by real package size; stock and cooking consume integer grams, millilitres or individual pieces. Storage uses authored per-product load rather than adding unlike physical units.

@@ -58,6 +58,10 @@ static func validate_recipes(recipes: Dictionary, items: ItemStore) -> ActionRes
    known[step.id]=true
    for field in ["good_until","okay_until","burnt_after"]:
     if step.has(field) and (not ContentValidation.number(step[field]) or step[field]<step.duration):return ContentValidation.fail("recipe_workflows.window")
+  if recipe.has("cookware_definition"):
+   if not recipe.cookware_definition is String or not items.definition(StringName(recipe.cookware_definition)).get("cookware",false) or not RecipeProcesses.supports(recipe):return ContentValidation.fail("recipe_workflows.cookware")
+   for step in recipe.steps:
+    if step.capability!=recipe.steps[0].capability or step.kind in ["soak","transfer"] or (step.kind=="prepare" and step.get("vessel_after")!="device"):return ContentValidation.fail("recipe_workflows.cookware_station")
   var process := RecipeProcesses.validate(recipe,items)
   if not process.ok:return process
  return ActionResult.success()

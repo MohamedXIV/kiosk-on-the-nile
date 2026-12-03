@@ -73,6 +73,8 @@ func start(recipe_id: StringName, location_id: StringName, instance_ids: PackedS
   input["requirement_index"]=int(source.requirement_index)
   evidence.append(input)
  var job := {"id":id,"recipe_id":str(recipe_id),"recipe_version":int(definition.version),"definition":definition,"time_domain":"world_minutes","location_id":str(location_id),"step_index":0,"elapsed":0.0,"last_world_minutes":_clock.world_minutes,"started_at":_clock.world_minutes,"step_results":[],"devices":devices,"input_evidence":evidence,"quality_penalty":int(quality_provider.call()) if quality_provider.is_valid() else 0,"sugar_id":str(definition.get("selected_sugar",_sugar_selection(StringName(instance_ids[0])))),"status":"active","inputs_consumed":false}
+ var attached := CookwareBinding.attach(_inventory.items,change,job)
+ if not attached.ok:return attached
  if RecipeProcesses.supports(definition):RecipeProcesses.initialise(job)
  job["personal_use"]=for_self
  job["reaction_time_domain"]="simulation_seconds"
@@ -214,6 +216,7 @@ func _requirements(definition: Dictionary, location_id: StringName, preferred: P
     if not _equipment.is_busy(StringName(id)):selected=id;break
   if selected.is_empty():return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"missing_equipment",{"capability":str(capability)})
   devices[str(capability)]=selected
+ if definition.has("cookware_definition") and CookwareBinding.select(_inventory.items,definition,str(location_id)).is_empty():return CookwareBinding.missing(str(definition.cookware_definition))
  var inputs: Array[Dictionary]=[]
  inputs.assign(definition.inputs)
  var result := _inventory.available(location_id,inputs)
@@ -266,6 +269,11 @@ func _prepared_output(job: Dictionary, change: ItemChangeSet, options: Dictionar
 func _hygiene_evidence(job: Dictionary, step: Dictionary) -> Dictionary:
  return hygiene_provider.call(PackedStringArray([str(job.devices[step.capability])])) if hygiene_provider.is_valid() else {}
 func _commit(change: ItemChangeSet, equipment_state: Dictionary, job: Dictionary, record_use: bool=true) -> ActionResult:
+ if job.status!="active":
+  var released := CookwareBinding.release(change,job)
+  if not released.ok:return released
+ var linked := CookwareBinding.validate_job(job,change.state)
+ if not linked.ok:return linked
  var validation := _inventory.items.validate_change(change)
  if not validation.ok:return validation
  if not _equipment.can_commit_reservations(equipment_state):return _fail("stale_equipment_change")
@@ -297,6 +305,7 @@ func snapshot() -> Dictionary:
  return {"jobs":_jobs.duplicate(true),"next_id":_next_id}
 func restore(data: Dictionary) -> ActionResult:
  if not data.get("jobs") is Dictionary or not ContentValidation.integer(data.get("next_id")) or data.next_id<1:return _fail("invalid_workflows")
+ var item_state := _inventory.items.snapshot()
  for id in data.jobs:
   var suffix := str(id).trim_prefix("cook_")
   if not str(id).begins_with("cook_") or not suffix.is_valid_int() or int(suffix)<1 or int(suffix)>=int(data.next_id):return _fail("invalid_workflow_counter")
@@ -326,6 +335,8 @@ func restore(data: Dictionary) -> ActionResult:
   for evidence in job.step_results:
    if not evidence is Dictionary or not evidence.get("step_id") is String or not ContentValidation.integer(evidence.get("grade")) or evidence.grade<0 or evidence.grade>3 or not ContentValidation.number(evidence.get("elapsed")) or evidence.elapsed<0:return _fail("invalid_step_evidence")
   if not ContentValidation.integer(job.get("quality_penalty")) or job.quality_penalty<0 or job.quality_penalty>2 or not job.get("sugar_id") is String:return _fail("invalid_workflow_quality")
+  var linked := CookwareBinding.validate_job(job,item_state)
+  if not linked.ok:return linked
   if RecipeProcesses.supports(job.definition):
    var process_result := RecipeProcesses.validate_saved(job,_inventory.items,_clock.world_minutes)
    if not process_result.ok:return process_result
@@ -345,6 +356,10 @@ func restore(data: Dictionary) -> ActionResult:
    if _inventory.items.get_item(StringName(instance_id)).is_empty():return _fail("orphan_workflow_device")
    var step: Dictionary=job.definition.steps[int(job.step_index)]
    if job.status=="active" and str(job.devices[step.capability])==str(instance_id) and _inventory.spaces.placement(StringName(instance_id)).get("location_id")!=job.get("location_id"):return _fail("orphan_workflow_device")
+ for slot in item_state.containers.values():
+  if slot.kind=="cookware":
+   var linked_job: Dictionary=data.jobs.get(slot.job_id,{})
+   if linked_job.get("status")!="active" or not linked_job.has("cookware_id") or item_state.items.get(linked_job.cookware_id,{}).get("container_id")!=slot.id:return _fail("orphan_cookware")
  _jobs=data.jobs.duplicate(true)
  _active_jobs.clear()
  for id in _jobs:

@@ -1384,6 +1384,12 @@
     "shop.market.offer.milk.label": "لبن",
     "shop.market.offer.milk.description": "منتج للمخزون؛ لا توجد وصفة تحضير له حاليًا.",
     "shop.market.offer.tea_250g.label": "شاي سيفيلو",
-    "shop.market.offer.tea_250g.description": "عبوة كبيرة."
+    "shop.market.offer.tea_250g.description": "عبوة كبيرة.",
+    "item.frying_pan": "طاسة",
+    "shop.cookware.offer.frying_pan.label": "طاسة",
+    "shop.cookware.offer.frying_pan.description": "طاسة للكبدة الإسكندراني.",
+    "ui.error.missing_cookware": "محتاج طاسة متاحة.",
+    "ui.error.invalid_cookware_slot": "مكان الطاسة غير صالح.",
+    "items_ui.required_cookware": "الأواني: {item}"
   }
 }

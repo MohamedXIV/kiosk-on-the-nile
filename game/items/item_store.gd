@@ -80,6 +80,7 @@ func prepare_moves(moves: Array[Dictionary]) -> ActionResult:
   var item: Dictionary = change.state.items[id]
   if item.container_id!=str(move.get("from_container","")) or not ContentValidation.integer(move.get("quantity")) or int(move.quantity)!=int(item.quantity): return _fail("invalid_item_move")
   var destination := str(move.get("to_container",""))
+  if change.state.containers.get(item.container_id,{}).get("kind")=="cookware" or change.state.containers.get(destination,{}).get("kind")=="cookware":return _fail("equipment_busy")
   if item.attributes.has("freshness"):
    var container: Dictionary=change.state.containers.get(destination,{})
    var context := "cold" if container.get("kind")=="cold" and cold_active.is_valid() and cold_active.call(StringName(str(container.host_id))) else "ambient"
@@ -177,6 +178,8 @@ func _validate_state(data: Dictionary) -> ActionResult:
   if load<0:return _fail("invalid_item_quantity")
   used[item.container_id] = int(used.get(item.container_id,0))+load
   if int(used[item.container_id])>int(container.capacity): return _fail("container_full")
+ var cookware := CookwareBinding.validate_slots(_definitions,data,used)
+ if not cookware.ok:return cookware
  var reserved: Dictionary = {}
  if not data.get("discarded") is Dictionary:return _fail("invalid_discard_history")
  for id in data.discarded:

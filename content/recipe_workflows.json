@@ -138,6 +138,7 @@
         ]
       }
     ],
+    "cookware_definition": "frying_pan",
     "vessel_definition": "cooking_vessel",
     "portions": 3,
     "method": "saute",

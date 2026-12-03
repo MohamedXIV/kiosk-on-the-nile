@@ -144,6 +144,7 @@ static func _vessel(owner: RecipeWorkflow, job: Dictionary, change: ItemChangeSe
  if where=="device":_slot(change,device,str(job.location_id));container=device+":batch"
  var id := "item_%d" % int(change.state.next_id);change.state.next_id=int(change.state.next_id)+1
  change.state.items[id]={"id":id,"definition_id":job.definition.vessel_definition,"kind":"batch","quantity":1,"container_id":container,"attributes":{"source_job_id":job.id,"portions_total":int(job.definition.portions),"portions_remaining":int(job.definition.portions),"state":"prepared","ready_at":-1.0,"initial_quality":-1.0,"method":job.definition.method,"heat":job.heat,"personal_use":bool(job.get("personal_use",false))}}
+ if job.has("cookware_id"):change.state.items[id].attributes["cookware_id"]=job.cookware_id
  job["bowl_id"]=id
  return ActionResult.success()
 static func _slot(change: ItemChangeSet, device: String, location: String) -> void:
