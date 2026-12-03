@@ -137,7 +137,8 @@ func _refresh_language() -> void:
  UiText.refresh_tree(self)
  for id in _basket:
   var label: Label=_basket_labels[id]
-  label.text=ItemText.definition(_session,str(id))
+  var entry: Dictionary=_session.config.section("suppliers").catalog[id]
+  label.text=ItemText.definition(_session,str(id))+" · "+ItemText.quantity(_session,str(id),entry.get("net_amount",1))+" · "+("%.2f" % (float(entry.price_minor)/100.0))
  _hour.suffix=_t("hour");_minute.suffix=_t("minute");_deposit.suffix=_t("currency")
  var selected := _mode.selected
  _mode.clear()

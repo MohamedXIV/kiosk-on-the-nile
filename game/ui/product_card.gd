@@ -19,6 +19,8 @@ func configure(offer: Dictionary, definition: Dictionary, text: UiText, shop_id:
  name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  name_label.set_meta("centered",true)
  column.add_child(name_label)
+ if definition.has("measurement") and offer.contents.size()==1:
+  var net := SheetControls.label(ItemText.amount(definition,offer.contents[0].quantity));net.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;column.add_child(net)
  var price := SheetControls.label(text.text("shop_price",{"price":"%.2f" % (int(offer.price_minor)/100.0),"stock":offer.available}))
  price.theme_type_variation="PriceTag"
  price.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER

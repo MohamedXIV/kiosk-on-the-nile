@@ -86,7 +86,7 @@ func run(check, tree) -> void:
  check.is_true(not FootprintGeometry.blocked(active.player_ground,active.spaces.solids(target),0.0))
  check.equal(active.items.get_container(bag_id).location_id,str(target))
  check.equal(active.items.items_in(bag_id).size(),1)
- check.equal(active.items.items_in(bag_id)[0].quantity,2)
+ check.equal(active.items.items_in(bag_id)[0].quantity,2*int(config.section("shops").shops.market.offers.tea_portion.contents[0].quantity))
  var receipt: Dictionary=active.shops.snapshot().receipts.market_test_counter
  var purchased: Dictionary=receipt.granted[0]
  check.equal(active.items.get_item(StringName(purchased.item_id)).container_id,str(target)+"_furniture")

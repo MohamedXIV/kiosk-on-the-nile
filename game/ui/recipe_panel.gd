@@ -364,7 +364,7 @@ func _ingredient_strip(parent: VBoxContainer,definition: Dictionary) -> void:
   glyph.custom_minimum_size=Vector2(56,56)
   glyph.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
   column.add_child(glyph)
-  var quantity := SheetControls.label(ItemText.t("quantity",{"name":ItemText.definition(_session,input_id),"quantity":int(input.quantity)}))
+  var quantity := SheetControls.label(ItemText.t("quantity",{"name":ItemText.definition(_session,input_id),"quantity":ItemText.quantity(_session,input_id,input.quantity)}))
   quantity.custom_minimum_size.x=100
   quantity.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   quantity.set_meta("centered",true)

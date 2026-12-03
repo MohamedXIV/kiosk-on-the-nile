@@ -8,8 +8,9 @@
     "inputs": [
       {
         "definition_id": "tea_portion",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 4,
+        "required_storage": "dry",
+        "quality_weight": 1
       }
     ],
     "steps": [
@@ -50,7 +51,18 @@
     "allowed_locations": [
       "kiosk"
     ],
-    "method": "brew"
+    "method": "brew",
+    "sugar_input": {
+      "definition_id": "sugar",
+      "required_storage": "dry",
+      "quality_weight": 0.1
+    },
+    "sugar_amounts": {
+      "regular": 8,
+      "extra": 12,
+      "none": 0
+    },
+    "default_sugar": "regular"
   },
   "kebda": {
     "version": 2,
@@ -62,28 +74,33 @@
     "inputs": [
       {
         "definition_id": "kebda_portion",
-        "quantity": 3,
-        "required_storage": "dry"
+        "quantity": 300,
+        "required_storage": "dry",
+        "quality_weight": 3
       },
       {
         "definition_id": "onion",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 50,
+        "required_storage": "dry",
+        "quality_weight": 1
       },
       {
         "definition_id": "green_pepper",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 30,
+        "required_storage": "dry",
+        "quality_weight": 1
       },
       {
         "definition_id": "oil",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 30,
+        "required_storage": "dry",
+        "quality_weight": 1
       },
       {
         "definition_id": "liver_seasoning",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 5,
+        "required_storage": "dry",
+        "quality_weight": 1
       }
     ],
     "steps": [
@@ -148,18 +165,21 @@
     "inputs": [
       {
         "definition_id": "chicken",
-        "quantity": 3,
-        "required_storage": "cold"
+        "quantity": 300,
+        "required_storage": "cold",
+        "quality_weight": 3
       },
       {
         "definition_id": "marinade",
-        "quantity": 1,
-        "required_storage": "cold"
+        "quantity": 50,
+        "required_storage": "cold",
+        "quality_weight": 1
       },
       {
         "definition_id": "oil",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 30,
+        "required_storage": "dry",
+        "quality_weight": 1
       }
     ],
     "steps": [
@@ -230,8 +250,9 @@
       },
       {
         "definition_id": "garlic_sauce",
-        "quantity": 1,
-        "required_storage": "cold"
+        "quantity": 20,
+        "required_storage": "cold",
+        "quality_weight": 1
       }
     ],
     "steps": [
@@ -269,13 +290,15 @@
     "inputs": [
       {
         "definition_id": "potato",
-        "quantity": 2,
-        "required_storage": "dry"
+        "quantity": 300,
+        "required_storage": "dry",
+        "quality_weight": 2
       },
       {
         "definition_id": "oil",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 30,
+        "required_storage": "dry",
+        "quality_weight": 1
       }
     ],
     "steps": [
@@ -342,13 +365,15 @@
     "inputs": [
       {
         "definition_id": "potato",
-        "quantity": 2,
-        "required_storage": "dry"
+        "quantity": 300,
+        "required_storage": "dry",
+        "quality_weight": 2
       },
       {
         "definition_id": "oil",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 30,
+        "required_storage": "dry",
+        "quality_weight": 1
       }
     ],
     "steps": [
@@ -415,33 +440,39 @@
     "inputs": [
       {
         "definition_id": "kebda_portion",
-        "quantity": 2,
-        "required_storage": "dry"
+        "quantity": 200,
+        "required_storage": "dry",
+        "quality_weight": 2
       },
       {
         "definition_id": "breadcrumbs",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 50,
+        "required_storage": "dry",
+        "quality_weight": 1
       },
       {
         "definition_id": "oil",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 30,
+        "required_storage": "dry",
+        "quality_weight": 1
       },
       {
         "definition_id": "flour",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 50,
+        "required_storage": "dry",
+        "quality_weight": 1
       },
       {
         "definition_id": "eggs",
         "quantity": 1,
-        "required_storage": "cold"
+        "required_storage": "cold",
+        "quality_weight": 1
       },
       {
         "definition_id": "liver_seasoning",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 5,
+        "required_storage": "dry",
+        "quality_weight": 1
       }
     ],
     "steps": [
@@ -519,13 +550,15 @@
     "inputs": [
       {
         "definition_id": "fava_beans",
-        "quantity": 2,
-        "required_storage": "dry"
+        "quantity": 200,
+        "required_storage": "dry",
+        "quality_weight": 2
       },
       {
         "definition_id": "oil",
-        "quantity": 1,
-        "required_storage": "dry"
+        "quantity": 30,
+        "required_storage": "dry",
+        "quality_weight": 1
       }
     ],
     "steps": [

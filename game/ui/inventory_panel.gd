@@ -110,7 +110,7 @@ func _render() -> void:
   var entries: Array[Dictionary]=[];var used := 0
   for item in state.items.values():
    if item.container_id!=container.id:continue
-   used+=int(item.quantity)
+   used+=_session.items.storage_load(StringName(item.definition_id),item.quantity)
    if query=="" or query in ItemText.search_names(_session,item):entries.append(item)
   entries.sort_custom(func(a,b):return str(a.id)<str(b.id))
   if entries.is_empty() and query!="":continue
@@ -154,7 +154,7 @@ func _render() -> void:
     glyph.custom_minimum_size=Vector2.ONE*(48.0 if compact else 64.0)
     glyph.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
     tile_content.add_child(glyph)
-    var name := SheetControls.label(ItemText.t("quantity",{"name":ItemText.instance(_session,item),"quantity":int(item.quantity)}))
+    var name := SheetControls.label(ItemText.t("quantity",{"name":ItemText.instance(_session,item),"quantity":ItemText.quantity(_session,str(item.definition_id),item.quantity)}))
     name.custom_minimum_size=Vector2(106,48) if compact else Vector2(120,68)
     name.size_flags_vertical=Control.SIZE_EXPAND_FILL
     name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -191,7 +191,7 @@ func _render_item_details(parent: VBoxContainer,item: Dictionary,container: Dict
   SheetControls.muted(age_label);detail.add_child(age_label)
   if item.attributes.has("freshness"):_age_labels.append({"label":age_label,"item":item})
  var count := int(reserved.get(item.id,0))
- if count>0:detail.add_child(SheetControls.label(ItemText.t("reserved",{"count":count})))
+ if count>0:detail.add_child(SheetControls.label(ItemText.t("reserved",{"count":ItemText.quantity(_session,str(item.definition_id),count)})))
  var item_id := StringName(str(item.id))
  if item.kind in ["batch","prepared"] and container.kind=="cold":
   var take := _action(_text.text("recipe_take_bowl"),"take:"+str(item_id),func():_apply(_session.inventory.pick_up_storage(item_id)))

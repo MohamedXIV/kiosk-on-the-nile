@@ -46,7 +46,7 @@ func run(check, tree) -> void:
  check.equal(viewport.gui_get_focus_owner(),inventory._search)
  for item in stock_before.items.values():
   if item.definition_id=="tea_portion":
-   var expected := ItemText.t("quantity",{"name":ItemText.instance(session,item),"quantity":int(item.quantity)})
+   var expected := ItemText.t("quantity",{"name":ItemText.instance(session,item),"quantity":ItemText.quantity(session,str(item.definition_id),item.quantity)})
    check.is_true(_has_label(inventory._rows,expected))
  for button in inventory._rows.find_children("*","Button",true,false):
   var key := str(button.get_meta("inventory_focus",""))

@@ -55,7 +55,7 @@ func deliver(occurrence_id: String, confirm_cash: bool = false, sleeping: bool =
  var stock_result := _stock(delivery,terms.lines,float(occurrence.scheduled_at),false)
  if not stock_result.ok:return _skip(occurrence_id,"stock_missing")
  var grants: Array[Dictionary]=[]
- for line in terms.lines:grants.append({"definition_id":str(line.definition_id),"quantity":int(line.quantity),"container_id":str(terms.destination.id),"attributes":{"supply_occurrence":occurrence_id,"acquisition":{"source_kind":"supplier","source_ref":occurrence_id,"cost_known":true,"cost_minor":int(line.unit_minor),"cost_units":1}}})
+ for line in terms.lines:grants.append({"definition_id":str(line.definition_id),"quantity":MaterialQuantity.package_total(line.net_amount,line.quantity),"container_id":str(terms.destination.id),"attributes":{"supply_occurrence":occurrence_id,"acquisition":{"source_kind":"supplier","source_ref":occurrence_id,"cost_known":true,"cost_minor":int(line.unit_minor),"cost_units":int(line.net_amount)}}})
  var prepared := _session.items.prepare_grants(grants)
  if not prepared.ok:return _skip(occurrence_id,"storage_full")
  return _complete(occurrence_id,terms,prepared.details.change,delivery,stock_result.details.units,false)
@@ -169,7 +169,7 @@ func validate_links() -> ActionResult:
    terms_due=float(v.due_minutes)
    for key in ["goods_minor","fee_minor","total_minor","mode","name","lines"]:
     if StableJson.stringify(d.get(key))!=StableJson.stringify(v.get(key)):return _fail("supplier_invoice_terms")
-   for line in v.lines:expected_units[str(line.definition_id)]=int(line.quantity);expected_grants[str(line.definition_id)]=int(line.quantity)
+   for line in v.lines:expected_units[str(line.definition_id)]=int(line.quantity);expected_grants[str(line.definition_id)]=MaterialQuantity.package_total(line.net_amount,line.quantity)
   else:
    var chapter := str(o.id).trim_prefix("emergency:").get_slice("/",0)
    var quote: Dictionary=_session.contracts.state.emergency_quotes.get(chapter,{})

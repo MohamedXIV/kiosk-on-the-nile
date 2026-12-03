@@ -17,6 +17,20 @@ func configure(definitions: Dictionary, containers: Dictionary) -> ActionResult:
  return ActionResult.success()
 func definition(id: StringName) -> Dictionary:
  return _definitions.get(str(id),{}).duplicate(true)
+func storage_load(definition_id: StringName, amount: Variant) -> int:
+ if not _definitions.has(str(definition_id)):return -1
+ return MaterialQuantity.storage_load(_definitions[str(definition_id)],amount)
+func fit_storage(definition_id: StringName, amount: Variant, free_slots: int) -> int:
+ if not _definitions.has(str(definition_id)):return 0
+ return MaterialQuantity.fit_amount(_definitions[str(definition_id)],amount,free_slots)
+func container_load(records: Dictionary, container_id: String) -> int:
+ var total := 0
+ for record in records.values():
+  if record.container_id!=container_id:continue
+  var load := storage_load(StringName(record.definition_id),record.quantity)
+  if load<0:return -1
+  total+=load
+ return total
 func get_item(id: StringName) -> Dictionary:
  return _state.items.get(str(id),{}).duplicate(true)
 func get_container(id: StringName) -> Dictionary:
@@ -74,11 +88,13 @@ func prepare_moves(moves: Array[Dictionary]) -> ActionResult:
  return _prepared(change)
 func prepare_grants(grants: Array[Dictionary]) -> ActionResult:
  var change := candidate()
+ var granted_ids: Array[String]=[]
  for grant in grants:
   var definition_id := str(grant.get("definition_id",""))
   if not _definitions.has(definition_id): return _fail("unknown_item")
   var id := str(grant.get("id","item_%d" % int(change.state.next_id)))
   if change.state.items.has(id): return _fail("duplicate_item")
+  granted_ids.append(id)
   change.state.next_id = int(change.state.next_id)+1
   change.state.items[id] = {"id":id,"definition_id":definition_id,"kind":_definitions[definition_id].kind,"quantity":grant.get("quantity",0),"container_id":str(grant.get("container_id","")),"attributes":grant.get("attributes",{}).duplicate(true)}
   if _definitions[definition_id].has("material"):
@@ -101,7 +117,9 @@ func prepare_grants(grants: Array[Dictionary]) -> ActionResult:
    var owner: Dictionary=change.state.containers.get(str(grant.get("container_id","")),{})
    var container_id := id+":"+str(container_spec.kind)
    change.state.containers[container_id]={"id":container_id,"location_id":owner.get("location_id",""),"kind":container_spec.kind,"capacity":container_spec.capacity,"allowed_tags":container_spec.allowed_tags.duplicate(),"host_id":id}
- return _prepared(change)
+ var result := _prepared(change)
+ if result.ok:result.details["granted_ids"]=granted_ids
+ return result
 func validate_change(change: ItemChangeSet) -> ActionResult:
  if change==null or change.revision!=revision:return _fail("stale_item_change")
  var valid := _validate_state(change.state)
@@ -155,7 +173,9 @@ func _validate_state(data: Dictionary) -> ActionResult:
   if item.get("kind")!=definition.kind or (definition.kind!="ingredient" and int(item.quantity)!=1) or not data.containers.has(str(item.get("container_id",""))): return _fail("invalid_item_owner")
   var container: Dictionary = data.containers[item.container_id]
   if not str(item.kind) in container.allowed_tags: return _fail("incompatible_container")
-  used[item.container_id] = int(used.get(item.container_id,0))+int(item.quantity)
+  var load := storage_load(StringName(item.definition_id),item.quantity)
+  if load<0:return _fail("invalid_item_quantity")
+  used[item.container_id] = int(used.get(item.container_id,0))+load
   if int(used[item.container_id])>int(container.capacity): return _fail("container_full")
  var reserved: Dictionary = {}
  if not data.get("discarded") is Dictionary:return _fail("invalid_discard_history")

@@ -27,7 +27,7 @@ static func slice_portion(job: Dictionary, change: ItemChangeSet, technique: int
  if not FoodFreshness.view(cooked,now,foods).sellable:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"food_unservable")
  var id := "item_%d" % int(change.state.next_id)
  change.state.next_id=int(change.state.next_id)+1
- change.state.items[id]={"id":id,"definition_id":job.definition.filling_definition,"kind":"ingredient","quantity":1,"container_id":"player_hand","attributes":{"personal_use":bool(job.get("personal_use",false)),"source_job_id":job.id,"material_quality":IngredientLots.quality(job.input_evidence),"food_id":cooked.food_id,"prepared_at":cooked.prepared_at,"initial_quality":cooked.initial_quality,"freshness":FoodFreshness.transition(cooked.freshness,"ambient",now),"technique_grade":technique,"mood_penalty":job.quality_penalty,"step_evidence":job.step_results.duplicate(true),"heat_elapsed":job.elapsed}}
+ change.state.items[id]={"id":id,"definition_id":job.definition.filling_definition,"kind":"ingredient","quantity":1,"container_id":"player_hand","attributes":{"personal_use":bool(job.get("personal_use",false)),"source_job_id":job.id,"material_quality":IngredientLots.quality(job.input_evidence,job.definition.inputs),"food_id":cooked.food_id,"prepared_at":cooked.prepared_at,"initial_quality":cooked.initial_quality,"freshness":FoodFreshness.transition(cooked.freshness,"ambient",now),"technique_grade":technique,"mood_penalty":job.quality_penalty,"step_evidence":job.step_results.duplicate(true),"heat_elapsed":job.elapsed}}
  batch.attributes.portions_remaining=int(batch.attributes.portions_remaining)-1
  var records: Array=change.state.items[id].attributes.step_evidence
  var step: Dictionary=job.definition.steps[int(job.step_index)]

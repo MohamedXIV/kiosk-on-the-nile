@@ -186,10 +186,9 @@ func unpack_purchase_bag(bag_id: StringName, location_id: StringName) -> ActionR
   for id in containers:
    var container: Dictionary=change.state.containers[id]
    if not _usable_storage(container,location_id,storage):continue
-   var used := 0
-   for owned in change.state.items.values():
-    if owned.container_id==id:used+=int(owned.quantity)
-   var fitted := mini(quantity,maxi(0,int(container.capacity)-used))
+   var used := items.container_load(change.state.items,str(id))
+   if used<0:return ContentValidation.fail("inventory.capacity")
+   var fitted := items.fit_storage(StringName(item.definition_id),quantity,maxi(0,int(container.capacity)-used))
    if fitted==0:continue
    if fitted==quantity and quantity==int(item.quantity):change.state.items[item.id].container_id=id
    else:

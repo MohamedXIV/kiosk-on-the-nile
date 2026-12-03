@@ -15,6 +15,8 @@ static func validate(bundle: Dictionary) -> ActionResult:
   if not bundle.items.has(id) or bundle.items[id].kind!="ingredient" or not line is Dictionary:return fail()
   for key in ["price_minor","daily_stock"]:
    if not ContentValidation.integer(line.get(key)) or line[key]<1 or line[key]>100000:return fail()
+  if bundle.items[id].has("measurement") and not line.has("net_amount"):return fail()
+  if not MaterialQuantity.valid_amount(line.get("net_amount",1)) or MaterialQuantity.package_total(line.get("net_amount",1),line.daily_stock)==0:return fail()
  var e: Variant=d.get("emergency")
  if not e is Dictionary or not bundle.foods.has(e.get("food_id")) or not bundle.recipes.recipes.has(e.get("recipe_id")):return fail()
  for key in ["price_minor","cap_minor","daily_stock"]:
