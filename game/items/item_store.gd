@@ -81,6 +81,7 @@ func prepare_moves(moves: Array[Dictionary]) -> ActionResult:
   if item.container_id!=str(move.get("from_container","")) or not ContentValidation.integer(move.get("quantity")) or int(move.quantity)!=int(item.quantity): return _fail("invalid_item_move")
   var destination := str(move.get("to_container",""))
   if change.state.containers.get(item.container_id,{}).get("kind")=="cookware" or change.state.containers.get(destination,{}).get("kind")=="cookware":return _fail("equipment_busy")
+  if item.kind=="batch" and item.attributes.has("cookware_id"):return _fail("equipment_busy")
   if item.attributes.has("freshness"):
    var container: Dictionary=change.state.containers.get(destination,{})
    var context := "cold" if container.get("kind")=="cold" and cold_active.is_valid() and cold_active.call(StringName(str(container.host_id))) else "ambient"

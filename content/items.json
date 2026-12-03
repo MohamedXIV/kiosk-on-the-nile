@@ -858,5 +858,24 @@
       "environment": "interior",
       "allowed_locations": []
     }
+  },
+  "ful_pot": {
+    "kind": "equipment",
+    "label": "قدرة فول",
+    "cookware": true,
+    "cookware_hosts": [
+      "counter",
+      "gas_burner",
+      "electric_hotplate"
+    ],
+    "footprint": [
+      2,
+      2
+    ],
+    "movable": false,
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
   }
 }

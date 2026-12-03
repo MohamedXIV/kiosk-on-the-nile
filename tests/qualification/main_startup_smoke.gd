@@ -103,6 +103,33 @@ func _run() -> void:
   if not _require(not burner._pan_present,"empty stove visual after removal "+language):return
   main._recipe_panel.hide()
   await process_frame
+ # The owned ful pot can use a free prep surface, not the direct grill or kettle.
+ var counter := &"counter_2"
+ var pot := &"starter_ful_pot"
+ var counter_ground := session.spaces.ground(counter)
+ for direction in [Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2.UP]:
+  var point: Vector2=counter_ground+direction
+  if not FootprintGeometry.blocked(point,session.spaces.solids(&"kiosk"),0.18):
+   session.player_ground=point;break
+ for language in ["en","ar_EG"]:
+  if not _require(main._locale.set_locale(language).ok,"pot locale "+language):return
+  main._recipe_panel.present(counter)
+  for frame in range(5):await process_frame
+  var source := _cookware_control(main._recipe_panel,"cookware:mount:starter_ful_pot")
+  if not _require(source!=null,"pot mount control "+language):return
+  source.pressed.emit()
+  for frame in range(5):await process_frame
+  if not _require(session.items.get_item(pot).container_id=="counter_2:cookware","pot placed "+language):return
+  if not _require(main._rooms.kiosk._surface_foods["counter_2:top"]._raw.get("id")==str(pot),"actual pot drawn on counter "+language):return
+  var remove := _cookware_control(main._recipe_panel,"cookware:remove")
+  if not _require(remove!=null,"pot remove control "+language):return
+  remove.pressed.emit()
+  for frame in range(5):await process_frame
+  if not _require(session.items.get_item(pot).container_id=="kiosk_furniture","pot removed "+language):return
+  if not _require(main._rooms.kiosk._surface_foods["counter_2:top"]._raw.is_empty(),"counter visual cleared "+language):return
+  main._recipe_panel.hide()
+  await process_frame
+ print("PORTABLE_COOKWARE_MAIN_SMOKE_PASS")
  print("COOKWARE_MAIN_SMOKE_PASS")
  # Exercise the real Main route and storefront wiring on the production
  # canvas, not only the isolated panel fixtures. Freeze ticks and advance

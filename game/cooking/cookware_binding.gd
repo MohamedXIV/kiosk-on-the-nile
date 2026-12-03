@@ -1,7 +1,7 @@
 class_name CookwareBinding
 extends RefCounted
 ## A physical utensil lives in ItemStore; an appliance slot may be empty of food.
-## This slice supports moving empty utensils, not transferring a live batch.
+## A carried batch is the host of its real utensil until it is loaded on a device.
 static func available(items: ItemStore, required: String, location: String) -> Array[Dictionary]:
  var candidates: Array[Dictionary]=[]
  for item in items.instances(StringName(required)):
@@ -51,13 +51,36 @@ static func attach(items: ItemStore, change: ItemChangeSet, job: Dictionary) -> 
  job["cookware_id"]=item.id
  return ActionResult.success()
 
+## Move the actual utensil with its contents in the same candidate as the batch.
+## A carried batch occupies the one hand slot; the utensil is its child, not a second held object.
+static func transfer(items: ItemStore, change: ItemChangeSet, job: Dictionary, host_id: String) -> ActionResult:
+ if not job.has("cookware_id"):return ActionResult.success()
+ var item: Dictionary=change.state.items.get(str(job.cookware_id),{})
+ var previous: Dictionary=change.state.containers.get(str(item.get("container_id","")),{})
+ var host: Dictionary=change.state.items.get(host_id,{})
+ var target := host_id+":cookware"
+ if previous.get("job_id")!=job.id or host.is_empty() or change.state.containers.has(target):return _fail("equipment_busy")
+ if host_id==job.bowl_id:
+  if host.get("container_id")!="player_hand" or host.attributes.get("cookware_id")!=item.id:return _fail("missing_cookware")
+ elif not host.definition_id in items.definition(StringName(item.definition_id)).get("cookware_hosts",[]):return _fail("invalid_cookware_slot")
+ var slot := previous.duplicate(true)
+ slot.id=target;slot.host_id=host_id
+ change.state.containers.erase(previous.id)
+ change.state.containers[target]=slot
+ item.container_id=target
+ return ActionResult.success()
+
 static func release(change: ItemChangeSet, job: Dictionary) -> ActionResult:
  if not job.has("cookware_id"):return ActionResult.success()
  var item: Dictionary=change.state.items.get(str(job.cookware_id),{})
  var slot: Dictionary=change.state.containers.get(str(item.get("container_id","")),{})
  if slot.get("kind")!="cookware" or slot.get("job_id")!=job.id:return _fail("missing_cookware")
- # Finishing or cancelling removes only the job lock, not the mounted utensil.
- slot.job_id=""
+ # Cancellation while carrying discards contents, but returns the owned utensil.
+ if slot.host_id==job.get("bowl_id",""):
+  item.container_id=slot.return_to
+  change.state.containers.erase(slot.id)
+ else:
+  slot.job_id=""
  return ActionResult.success()
 
 static func validate_job(job: Dictionary, state: Dictionary) -> ActionResult:
@@ -65,7 +88,9 @@ static func validate_job(job: Dictionary, state: Dictionary) -> ActionResult:
  if required.is_empty():return ActionResult.success() if not job.has("cookware_id") else _fail("missing_cookware")
  if not job.get("cookware_id") is String:return _fail("missing_cookware")
  if job.status!="active":return ActionResult.success()
- var device := str(job.devices[job.definition.steps[0].capability])
+ var step: Dictionary=job.definition.steps[int(job.step_index)]
+ var device := str(job.devices[step.capability])
+ if step.kind=="transfer":device=str(job.get("bowl_id",""))
  var slot_id := device+":cookware"
  var item: Dictionary=state.items.get(job.cookware_id,{})
  var slot: Dictionary=state.containers.get(slot_id,{})
@@ -73,6 +98,8 @@ static func validate_job(job: Dictionary, state: Dictionary) -> ActionResult:
  if int(job.step_index)>0:
   var batch: Dictionary=state.items.get(str(job.get("bowl_id","")),{})
   if batch.get("attributes",{}).get("cookware_id")!=job.cookware_id:return _fail("missing_cookware")
+  var expected_container := "player_hand" if step.kind=="transfer" else device+":batch"
+  if batch.get("container_id")!=expected_container:return _fail("missing_cookware")
  return ActionResult.success()
 
 static func validate_slots(definitions: Dictionary, state: Dictionary, used: Dictionary) -> ActionResult:
@@ -81,11 +108,14 @@ static func validate_slots(definitions: Dictionary, state: Dictionary, used: Dic
   if slot.kind!="cookware":continue
   var origin: Dictionary=state.containers.get(str(slot.get("return_to","")),{})
   var host: Dictionary=state.items.get(slot.host_id,{})
-  if slot.id!=slot.host_id+":cookware" or slot.capacity!=1 or slot.allowed_tags!=["equipment"] or not slot.get("job_id") is String or origin.get("id")!=slot.location_id+"_furniture" or origin.get("kind")!="storage" or origin.get("location_id")!=slot.location_id or host.get("kind")!="equipment" or host.get("container_id")!=slot.location_id+"_world" or int(used.get(slot.id,0))!=1:return _fail("invalid_cookware_slot")
+  if slot.id!=slot.host_id+":cookware" or slot.capacity!=1 or slot.allowed_tags!=["equipment"] or not slot.get("job_id") is String or origin.get("id")!=slot.location_id+"_furniture" or origin.get("kind")!="storage" or origin.get("location_id")!=slot.location_id or int(used.get(slot.id,0))!=1:return _fail("invalid_cookware_slot")
   for item in state.items.values():
    if item.container_id!=slot.id:continue
    var definition: Dictionary=definitions[item.definition_id]
-   if not definition.get("cookware",false) or not host.definition_id in definition.get("cookware_hosts",[]):return _fail("invalid_cookware_slot")
+   if not definition.get("cookware",false):return _fail("invalid_cookware_slot")
+   if host.get("kind")=="batch":
+    if host.container_id!="player_hand" or slot.job_id=="" or host.attributes.get("source_job_id")!=slot.job_id or host.attributes.get("cookware_id")!=item.id:return _fail("invalid_cookware_slot")
+   elif host.get("container_id")!=slot.location_id+"_world" or not host.get("definition_id","") in definition.get("cookware_hosts",[]):return _fail("invalid_cookware_slot")
   used[origin.id]=int(used.get(origin.id,0))+1
   if used[origin.id]>int(origin.capacity):return _fail("container_full")
  return ActionResult.success()

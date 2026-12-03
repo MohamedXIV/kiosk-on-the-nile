@@ -52,13 +52,22 @@ static func prepare_action(owner: RecipeWorkflow, original: Dictionary, action: 
   var created := _vessel(owner,job,change,device,str(step.get("vessel_after","hand")))
   if not created.ok:return created
  elif step.kind=="soak":
+  # A portable pot needs a free destination before leaving the prep surface.
+  if job.has("cookware_id"):
+   var next_step: Dictionary=job.definition.steps[int(job.step_index)+1]
+   var target := StringName(job.devices[next_step.capability])
+   if not CookwareBinding.mounted(owner._inventory.items,target).is_empty():return owner._fail("equipment_busy")
   var taken := _move_vessel(job,change,"player_hand")
   if not taken.ok:return taken
+  var carried := CookwareBinding.transfer(owner._inventory.items,change,job,str(job.bowl_id))
+  if not carried.ok:return carried
  elif step.kind=="transfer":
   if change.state.items.get(str(job.get("bowl_id","")),{}).get("container_id")!="player_hand":return owner._fail("carry_prepared_vessel")
   _slot(change,device,str(job.location_id))
   var moved := _move_vessel(job,change,device+":batch")
   if not moved.ok:return moved
+  var loaded := CookwareBinding.transfer(owner._inventory.items,change,job,device)
+  if not loaded.ok:return loaded
  else:return owner._fail("invalid_cooking_stage")
  job.step_results.append({"step_id":step.id,"grade":grade,"elapsed":elapsed,"assess":step.get("assess",true),"hygiene_evidence":job.get("current_hygiene_evidence",{})})
  job.step_index=int(job.step_index)+1;job.elapsed=0.0;job.last_world_minutes=owner._clock.world_minutes

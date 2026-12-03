@@ -94,6 +94,7 @@ func _surface_available(id: StringName) -> ActionResult:
  var host := spaces.placement(StringName(container.host_id))
  if equipment!=null and equipment.is_busy(StringName(container.host_id)):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"equipment_busy")
  if host.is_empty(): return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"missing_surface")
+ if not CookwareBinding.mounted(items,StringName(container.host_id)).is_empty():return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"surface_busy")
  for record in spaces.snapshot().placements.values():
   if record.host_id==container.host_id: return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"surface_busy")
  return ActionResult.success()

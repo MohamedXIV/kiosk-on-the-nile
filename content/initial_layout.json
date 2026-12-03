@@ -8,6 +8,13 @@
       "attributes": {}
     },
     {
+      "id": "starter_ful_pot",
+      "definition_id": "ful_pot",
+      "quantity": 1,
+      "container_id": "kiosk_furniture",
+      "attributes": {}
+    },
+    {
       "id": "counter_1",
       "definition_id": "counter",
       "quantity": 1,

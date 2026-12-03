@@ -5,6 +5,7 @@ var _style: Dictionary = {}
 var _items: ItemStore
 var _host: StringName
 var _pan_present := false
+var _pot_present := false
 
 func configure(data: Dictionary, _mapping: SpatialMapping) -> void:
  _style=data
@@ -19,8 +20,10 @@ func bind(items: ItemStore, host: StringName) -> void:
 func _sync(_revision: int) -> void:
  var mounted := CookwareBinding.mounted(_items,_host)
  var present: bool = mounted.get("definition_id")=="frying_pan"
- if present==_pan_present:return
+ var pot: bool = mounted.get("definition_id")=="ful_pot"
+ if present==_pan_present and pot==_pot_present:return
  _pan_present=present
+ _pot_present=pot
  queue_redraw()
 
 func _draw() -> void:
@@ -41,5 +44,16 @@ func _draw() -> void:
   draw_line(Vector2(12,0),Vector2(31,4),ink,6,true)
   draw_circle(Vector2.ZERO,17,Color("#303536"))
   draw_circle(Vector2.ZERO,14,Color("#777c77"))
+ if _pot_present:
+  draw_circle(Vector2.ZERO,18,Color("#856f59"))
+  draw_circle(Vector2.ZERO,15,Color("#c1a27d"))
  draw_set_transform(Vector2.ZERO)
+ if _pot_present:
+  draw_rect(Rect2(-15,-24,30,16),Color("#b29b7e"))
+  draw_line(Vector2(-19,-17),Vector2(-14,-17),ink,3,true)
+  draw_line(Vector2(14,-17),Vector2(19,-17),ink,3,true)
+  draw_set_transform(Vector2(0,-24),0,Vector2(1,0.45))
+  draw_circle(Vector2.ZERO,15,Color("#d7b68c"))
+  draw_set_transform(Vector2.ZERO)
+  draw_circle(Vector2(0,-25),3,ink)
  draw_circle(Vector2(18,5),3,ink)

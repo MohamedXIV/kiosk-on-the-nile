@@ -637,6 +637,7 @@
     ],
     "allowed_locations": [
       "kiosk"
-    ]
+    ],
+    "cookware_definition": "ful_pot"
   }
 }

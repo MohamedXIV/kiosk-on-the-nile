@@ -614,7 +614,8 @@
     "cookware": {
       "label": "أواني الطبخ",
       "stock": {
-        "frying_pan": 4
+        "frying_pan": 4,
+        "ful_pot": 4
       },
       "offers": {
         "frying_pan": {
@@ -624,6 +625,17 @@
           "contents": [
             {
               "definition_id": "frying_pan",
+              "quantity": 1
+            }
+          ]
+        },
+        "ful_pot": {
+          "label": "قدرة فول",
+          "description": "قدرة للنقع والتسوية على نار هادية.",
+          "price_minor": 3200,
+          "contents": [
+            {
+              "definition_id": "ful_pot",
               "quantity": 1
             }
           ]

@@ -5,7 +5,7 @@ var _definition: Dictionary={}
 var _identity: String=""
 const ITEM_ATLAS = preload("res://assets/ui/nile/items.svg")
 const ITEM_NAMES := ["tea","liver","chicken","bottle","bread","potato","onion","pepper","sack","beans","eggs","cup","pot","plate","cheese","paper"]
-const ITEM_ART := {"tea_portion":"tea","coffee":"sack","sugar":"sack","milk":"bottle","kebda_portion":"liver","chicken":"chicken","marinade":"bottle","oil":"bottle","garlic_sauce":"bottle","chili_sauce":"bottle","bread":"bread","potato":"potato","onion":"onion","green_pepper":"pepper","breadcrumbs":"sack","flour":"sack","liver_seasoning":"sack","fava_beans":"beans","eggs":"eggs","paper_cup":"cup","paper_plate":"plate","takeaway_wrap":"paper","cheese":"cheese","marinating_bowl":"pot","cooking_vessel":"pot","shawarma_filling":"pot","prepared_food":"plate"}
+const ITEM_ART := {"tea_portion":"tea","coffee":"sack","sugar":"sack","milk":"bottle","kebda_portion":"liver","chicken":"chicken","marinade":"bottle","oil":"bottle","garlic_sauce":"bottle","chili_sauce":"bottle","bread":"bread","potato":"potato","onion":"onion","green_pepper":"pepper","breadcrumbs":"sack","flour":"sack","liver_seasoning":"sack","fava_beans":"beans","eggs":"eggs","paper_cup":"cup","paper_plate":"plate","takeaway_wrap":"paper","cheese":"cheese","marinating_bowl":"pot","cooking_vessel":"pot","ful_pot":"pot","shawarma_filling":"pot","prepared_food":"plate"}
 func _init() -> void:
  custom_minimum_size=Vector2(56,56)
  mouse_filter=Control.MOUSE_FILTER_IGNORE

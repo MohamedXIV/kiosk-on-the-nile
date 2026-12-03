@@ -9,6 +9,7 @@ var _fan: FanView
 var _sign: SignView
 var _geometry: Array[Node] = []
 var _surface_foods: Dictionary = {}
+var _surface_revision: int = -1
 var _item_visuals: Dictionary = {}
 var _buildings: Array[BuildingView]=[]
 var _authored_text: Dictionary={}
@@ -78,6 +79,8 @@ func configure(data: LocationDefinition, source: GameSession) -> void:
    add_child(view)
   _surface_foods[container.id]=view
  navigation.configure(data,mapping)
+ _surface_revision=-1
+ _sync_surface_foods()
  _geometry.assign(get_children())
 func _add_solid(data: Dictionary, parent: Node, layer: int) -> void:
  var body := StaticBody2D.new()
@@ -131,9 +134,14 @@ func _process(_delta: float) -> void:
     if child is StationVapour:child.job=job
  if _fan: _fan.present(session.home.snapshot())
  if _sign: _sign.present(session.kiosk_open)
+ _sync_surface_foods()
+func _sync_surface_foods() -> void:
+ if _surface_revision==session.items.revision:return
+ _surface_revision=session.items.revision
  for slot in _surface_foods:
   var contents := session.items.items_in(StringName(slot))
-  _surface_foods[slot].present_record(contents[0] if not contents.is_empty() else {})
+  var record := contents[0] if not contents.is_empty() else CookwareBinding.mounted(session.items,StringName(session.items.get_container(StringName(slot)).host_id))
+  _surface_foods[slot].present_record(record)
 func interaction_targets(nearby_only: bool = false) -> Array[InteractionTarget]:
  var targets: Array[InteractionTarget] = []
  for data in definition.data.interactions:

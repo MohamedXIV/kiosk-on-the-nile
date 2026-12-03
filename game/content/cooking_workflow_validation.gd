@@ -61,8 +61,14 @@ static func validate_recipes(recipes: Dictionary, items: ItemStore) -> ActionRes
     if step.has(field) and (not ContentValidation.number(step[field]) or step[field]<step.duration):return ContentValidation.fail("recipe_workflows.window")
   if recipe.has("cookware_definition"):
    if not recipe.cookware_definition is String or not items.definition(StringName(recipe.cookware_definition)).get("cookware",false) or not RecipeProcesses.supports(recipe):return ContentValidation.fail("recipe_workflows.cookware")
-   for step in recipe.steps:
-    if step.capability!=recipe.steps[0].capability or step.kind in ["soak","transfer"] or (step.kind=="prepare" and step.get("vessel_after")!="device"):return ContentValidation.fail("recipe_workflows.cookware_station")
+   # A portable vessel may move from its prep host to its heating host through
+   # an explicit soak -> transfer pair. Other changes of host remain unsupported.
+   var portable: bool = recipe.steps.map(func(step):return step.kind)==["prepare","soak","transfer","passive_heat","batch_hold"]
+   if portable:
+    if recipe.steps[0].capability==recipe.steps[2].capability or recipe.steps[0].capability!=recipe.steps[1].capability or recipe.steps[2].capability!=recipe.steps[3].capability or recipe.steps[3].capability!=recipe.steps[4].capability or recipe.steps[0].get("vessel_after")!="device":return ContentValidation.fail("recipe_workflows.cookware_station")
+   else:
+    for step in recipe.steps:
+     if step.capability!=recipe.steps[0].capability or step.kind in ["soak","transfer"] or (step.kind=="prepare" and step.get("vessel_after")!="device"):return ContentValidation.fail("recipe_workflows.cookware_station")
   var process := RecipeProcesses.validate(recipe,items)
   if not process.ok:return process
  return ActionResult.success()
