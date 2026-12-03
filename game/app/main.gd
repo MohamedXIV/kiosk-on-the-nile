@@ -16,6 +16,8 @@ var _modals := ModalCoordinator.new()
 var _supplier_panel: SupplierPanel
 var _district_panel: DistrictPanel
 var _shop_panel: ShopPanel
+var _market_hub: MarketHub
+var _market_backdrop: MarketBackdrop
 var _journey_panel: JourneyPanel
 var _inventory_panel: InventoryPanel
 var _menu_panel: MenuPanel
@@ -213,6 +215,9 @@ func _install(candidate: GameSession) -> void:
  _shop_panel=ShopPanel.new()
  _hud.add_child(_shop_panel)
  _shop_panel.configure(_text,_session)
+ _market_backdrop=MarketBackdrop.mount(_hud)
+ _market_hub=MarketHub.new();_hud.add_child(_market_hub);_market_hub.configure(_text,_session)
+ _shop_panel.market_closed.connect(_market_hub.close_shop)
  _supplier_panel=SupplierPanel.new();_hud.add_child(_supplier_panel);_supplier_panel.configure(_text,_session)
  _hud.consume_requested.connect(func():_hud.toast.show_message(_text.outcome(_session.life.consume_held())))
  _hud.supplier_requested.connect(func():
@@ -297,15 +302,18 @@ func _present() -> void:
   _notebook_refresh_tick=_session.clock.tick
  _captions.top_inset = _hud.top_occupied_height()
  _journey_panel.present()
- _shop_panel.present()
+ _market_backdrop.present(_session)
+ _market_hub.present()
+ _shop_panel.present(_market_hub.selected_shop if MarketHub.browsing(_session) else null)
  _supplier_panel.present()
  _district_panel.present()
  if _modals.blocking():
   _district_panel.hide()
   _shop_panel.hide()
+  _market_hub.hide()
   _journey_panel.hide()
  if _district_panel.visible:_journey_panel.hide()
- if _shop_panel.visible:_journey_panel.hide()
+ if _shop_panel.visible or _market_hub.visible:_journey_panel.hide()
  if not _session.locations.is_physical(_session.location_id):
   _hud.dialogue.hide()
   _hud.suppress_prompts()
@@ -366,6 +374,10 @@ func _unhandled_input(event: InputEvent) -> void:
   get_viewport().set_input_as_handled()
   return
  if _hud.notebook.visible: return
+ if MarketHub.browsing(_session):
+  if event.is_action_pressed("cancel") and _shop_panel.visible:_shop_panel._return()
+  get_viewport().set_input_as_handled()
+  return
  var peer_focus := _session.narrative.focused_session()
  if peer_focus!=null and peer_focus.context_extra.get("peer_participating",false):
   if event.is_action_pressed("cancel"):

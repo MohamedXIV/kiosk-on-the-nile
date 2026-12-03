@@ -17,6 +17,20 @@ func configure(routes: Dictionary, clock: GameClock, pose: ActorPose, inventory:
   if not route is Dictionary or not route.get("kind") in ["physical","shop","office"] or not route.get("from_locations") is Array or route.from_locations.is_empty() or not locations.kind(StringName(str(route.get("destination","")))) in [&"physical",&"shop",&"office"]:return ContentValidation.fail("travel.route")
   for value in ["outbound_minutes","return_minutes"]:
    if not ContentValidation.bounded(route.get(value),0.01,1440):return ContentValidation.fail("travel.duration")
+  if route.kind=="shop":
+   var allowed: Variant=route.get("shop_ids",[route.get("shop_id","")])
+   if not allowed is Array or allowed.is_empty() or not route.get("shop_id","") in allowed:return ContentValidation.fail("travel.shop_ids")
+   var seen := {}
+   for shop in allowed:
+    if not shop is String or shop.is_empty() or seen.has(shop):return ContentValidation.fail("travel.shop_ids")
+    seen[shop]=true
+  if route.has("return_destinations"):
+   var destinations: Variant=route.return_destinations
+   if route.kind!="shop" or not destinations is Dictionary or destinations.is_empty():return ContentValidation.fail("travel.return_destinations")
+   for origin in route.from_locations:
+    if not destinations.has(origin):return ContentValidation.fail("travel.return_origin")
+   for destination in destinations:
+    if not locations.is_physical(StringName(str(destination))) or not routes.physical_spawns.has(destination) or not ContentValidation.bounded(destinations[destination],0.01,1440):return ContentValidation.fail("travel.return_destination")
   if route.has("arrival_ground"):
    if route.kind!="physical" or not ContentValidation.vector(route.arrival_ground,2):return ContentValidation.fail("travel.arrival")
    var bounds: Array=routes.physical_spawns[str(route.destination)].player_bounds
@@ -44,13 +58,37 @@ func depart(route_id: StringName) -> ActionResult:
  _pose.location_id=&"transit"
  changed.emit()
  return ActionResult.success()
-func begin_return() -> ActionResult:
+func return_options() -> Dictionary:
+ if journey.data.get("phase")!="browsing":return {}
+ var selected_route: Dictionary=_config.routes[journey.data.route_id]
+ var origin := str(journey.data.origin_pose.location_id)
+ return selected_route.get("return_destinations",{origin:selected_route.return_minutes}).duplicate(true)
+func begin_return(destination: StringName=&"") -> ActionResult:
  if journey.data.get("phase")!="browsing":return _fail("journey_busy")
- var route: Dictionary=_config.routes[journey.data.route_id]
+ var origin := str(journey.data.origin_pose.location_id)
+ var target := origin if destination.is_empty() else str(destination)
+ var options := return_options()
+ if not options.has(target):return _fail("invalid_destination")
+ # Relocate the one journey bag atomically before publishing the new return
+ # state. Preserve item IDs, lot provenance, contents and receipt references.
+ var bag_moved := false
+ if target!=origin and not str(journey.data.purchase_container_id).is_empty():
+  var change := _inventory.items.candidate()
+  var bag_id := str(journey.data.purchase_container_id)
+  if not change.state.containers.has(bag_id):return _fail("missing_purchase_bag")
+  change.state.containers[bag_id].location_id=target
+  for item in _inventory.items.items_in(StringName(bag_id)):
+   for hosted in change.state.containers.values():
+    if hosted.host_id==item.id:hosted.location_id=target
+  var result := _inventory.items.commit(change,false)
+  if not result.ok:return result
+  bag_moved=true
+ journey.data.return_location=target
  journey.data.phase="returning"
  journey.data.started_at=_clock.world_minutes
- journey.data.due_at=_clock.world_minutes+float(route.return_minutes)
+ journey.data.due_at=_clock.world_minutes+float(options[target])
  _pose.location_id=&"transit"
+ if bag_moved:_inventory.items.changed.emit(_inventory.items.revision)
  changed.emit()
  return ActionResult.success()
 func tick(_frame: Dictionary) -> void:
@@ -61,6 +99,11 @@ func tick(_frame: Dictionary) -> void:
   _pose.location_id=StringName(route.destination)
  elif journey.data.phase=="returning":
   _pose.restore(journey.data.origin_pose)
+  if str(_pose.location_id)!=journey.data.return_location:
+   _pose.location_id=StringName(journey.data.return_location)
+   var spawn: Array=_config.physical_spawns[str(_pose.location_id)].spawn
+   _pose.ground=Vector2(spawn[0],spawn[1])
+   _pose.walk_phase=0.0
   journey.data.phase="completed"
   _safe_return_pose()
   returned.emit(StringName(journey.data.id),StringName(journey.data.purchase_container_id),_pose.location_id)
@@ -85,10 +128,15 @@ func _safe_return_pose() -> void:
  var origin := _pose.ground
  candidates.sort_custom(func(a,b):return a.distance_squared_to(origin)<b.distance_squared_to(origin))
  if not candidates.is_empty():_pose.ground=candidates[0]
+func available_shops() -> Array[StringName]:
+ var result: Array[StringName]=[]
+ if journey.data.get("phase")!="browsing":return result
+ var selected_route: Dictionary=_config.routes[journey.data.route_id]
+ if selected_route.kind!="shop" or _pose.location_id!=StringName(selected_route.destination):return result
+ for id in selected_route.get("shop_ids",[selected_route.get("shop_id","")]):result.append(StringName(id))
+ return result
 func can_shop(shop_id: StringName) -> bool:
- if journey.data.get("phase")!="browsing":return false
- var route: Dictionary=_config.routes[journey.data.route_id]
- return route.kind=="shop" and str(route.get("shop_id",""))==str(shop_id) and _pose.location_id==StringName(route.destination)
+ return shop_id in available_shops()
 func active() -> bool:
  return journey.data.get("phase","") in ["outbound","browsing","returning"]
 func route() -> Dictionary:
@@ -102,12 +150,17 @@ func restore(data: Dictionary) -> ActionResult:
   if not record.get("id") is String or not _config.routes.has(str(record.get("route_id",""))) or not record.get("phase") in ["outbound","browsing","returning","completed"] or not record.get("origin_pose") is Dictionary or not _locations.is_physical(StringName(str(record.get("return_location","")))) or not record.get("purchase_container_id") is String:return _fail("invalid_journey")
   for key in ["started_at","due_at"]:
    if not ContentValidation.number(record.get(key)) or record[key]<0:return _fail("invalid_journey")
-  if record.due_at<record.started_at or record.origin_pose.get("location_id")!=record.return_location:return _fail("invalid_journey")
+  if record.due_at<record.started_at:return _fail("invalid_journey")
   var suffix := str(record.id).trim_prefix("journey_")
   if not str(record.id).begins_with("journey_") or not suffix.is_valid_int() or int(suffix)<1 or int(suffix)>=int(data.next_id):return _fail("invalid_journey_counter")
   var origin := ActorPose.new()
   if not origin.restore(record.origin_pose).ok:return _fail("invalid_journey")
   var selected_route: Dictionary=_config.routes[record.route_id]
+  var origin_id := str(origin.location_id)
+  if not origin_id in selected_route.from_locations or not _locations.is_physical(origin.location_id):return _fail("invalid_journey_origin")
+  if record.phase in ["outbound","browsing"] and record.return_location!=origin_id:return _fail("invalid_journey_return")
+  var allowed_returns: Dictionary=selected_route.get("return_destinations",{origin_id:selected_route.return_minutes})
+  if not allowed_returns.has(record.return_location):return _fail("invalid_journey_return")
   if selected_route.kind=="shop" and _inventory.items.get_container(StringName(record.purchase_container_id)).get("kind")!="purchase_bag":return _fail("missing_purchase_bag")
  journey.data=record.duplicate(true)
  _next_id=int(data.next_id)

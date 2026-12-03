@@ -14,4 +14,14 @@ static func validate(bundle: Dictionary) -> ActionResult:
     if not part is Dictionary or not shop.stock.has(str(part.get("definition_id",""))) or not ContentValidation.integer(part.get("quantity")) or part.quantity<1:return ContentValidation.fail("shops.contents")
    if offer.has("required_fact") and not offer.required_fact in bundle.social.facts:return ContentValidation.fail("shops.fact")
    if offer.has("unique_owned_definition") and not bundle.items.has(offer.unique_owned_definition):return ContentValidation.fail("shops.unique")
+ # A market route may grant access to several actual catalogs; a typo in
+ # authored data must never grant an arbitrary store or open an empty route.
+ for route in bundle.get("travel",{}).get("routes",{}).values():
+  if not route is Dictionary or route.get("kind")!="shop":continue
+  var ids: Variant=route.get("shop_ids",[route.get("shop_id","")])
+  if not ids is Array or ids.is_empty() or not route.get("shop_id","") in ids:return ContentValidation.fail("travel.shop_ids")
+  var seen := {}
+  for id in ids:
+   if not id is String or not bundle.shops.shops.has(id) or seen.has(id):return ContentValidation.fail("travel.shop_ids")
+   seen[id]=true
  return ActionResult.success()

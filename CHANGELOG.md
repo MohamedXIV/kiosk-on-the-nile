@@ -5,6 +5,12 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — six-shop market hub (#50)
+
+- One market trip with six independent shop catalogs, an illustrated bilingual storefront selector and a lightweight non-interactive backdrop. Per-shop baskets retain their drafts when returning to the hub, but reviewed quotes are invalidated.
+- Choose return to kiosk or rooftop; deliver purchased items and hosted furniture containers to the selected destination. Unpaid quotes cannot cross journey boundaries. Independent appliance/homewares routes remain available.
+- Save revision 22 retained. The exact former three-shop stock layout gains only the three new merchants' initial stock; depleted stock and receipts remain unchanged. Legacy quantities and equipment semantics stay intact pending #51/#52. Older binaries are not guaranteed to read new saves.
+
 ### Added — shopping basket
 
 - Add a temporary per-shop basket for one outing, with multiple offers, quantity changes, removal, search continuity, a full-width review page and one authoritative quote/checkout. Closing or editing invalidates confirmation; no payment until explicit confirmation. Existing product units remain until #51. No save format or version change.

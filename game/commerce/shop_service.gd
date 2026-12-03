@@ -40,6 +40,7 @@ func quote(shop_id: StringName, lines: Array[Dictionary]) -> ActionResult:
  var quote := ShopQuote.new()
  quote.id="quote_%d" % _next_quote
  quote.shop_id=str(shop_id)
+ quote.journey_id=str(_travel.journey.data.id)
  quote.offer_revision=_revision
  var demand: Dictionary={}
  var seen: Dictionary={}
@@ -62,7 +63,7 @@ func purchase(quote: ShopQuote, request_id: StringName) -> ActionResult:
   var receipt: Dictionary=_receipts[str(request_id)]
   if receipt.quote!=quote.snapshot():return _fail("reused_purchase_id")
   return ActionResult.success({"receipt":receipt.duplicate(true),"duplicate":true})
- if quote.offer_revision!=_revision or not _travel.can_shop(StringName(quote.shop_id)):return _fail("stale_shop_quote")
+ if quote.journey_id!=str(_travel.journey.data.get("id","")) or quote.offer_revision!=_revision or not _travel.can_shop(StringName(quote.shop_id)):return _fail("stale_shop_quote")
  var lines: Array[Dictionary]=[]
  for line in quote.lines:lines.append({"offer_id":line.offer_id,"quantity":line.quantity})
  var validation := self.quote(StringName(quote.shop_id),lines)
@@ -132,7 +133,10 @@ func _return_purchases(journey_id: StringName, bag_id: StringName, location_id: 
  var change := _items.candidate()
  var store_id := str(location_id)+"_furniture"
  for item in _items.items_in(bag_id):
-  if item.kind in ["equipment","furniture"]:change.state.items[item.id].container_id=store_id
+  if item.kind in ["equipment","furniture"]:
+   change.state.items[item.id].container_id=store_id
+   for hosted in change.state.containers.values():
+    if hosted.host_id==item.id:hosted.location_id=str(location_id)
  var result := _items.commit(change,false)
  if not result.ok:return
  _delivered[str(journey_id)]=true
@@ -144,11 +148,25 @@ func restore(data: Dictionary) -> ActionResult:
  if not data.get("stock") is Dictionary or not data.get("receipts") is Dictionary or not data.get("delivered") is Dictionary or not ContentValidation.number(data.get("next_restock_at")):return _fail("invalid_shop_save")
  for key in ["revision","next_quote","next_receipt"]:
   if not ContentValidation.integer(data.get(key)) or data[key]<1:return _fail("invalid_shop_save")
- if data.stock.size()!=_data.shops.size():return _fail("invalid_shop_stock")
+ # Revision 22 additive catalog expansion: only the exact old shop set
+ # may receive the three newly authored merchant stocks. Never refill an
+ # existing shop or accept an incomplete new-layout snapshot.
+ var stock: Dictionary=data.stock.duplicate(true)
+ const LEGACY := ["market","appliances","homewares"]
+ const ADDED := ["attar","cookware","second_hand"]
+ if stock.size()==LEGACY.size() and _data.shops.size()==LEGACY.size()+ADDED.size():
+  var legacy_layout := true
+  for id in LEGACY:
+   if not stock.has(id) or not _data.shops.has(id):legacy_layout=false
+  for id in ADDED:
+   if not _data.shops.has(id) or stock.has(id):legacy_layout=false
+  if legacy_layout:
+   for id in ADDED:stock[id]=_data.shops[id].stock.duplicate(true)
+ if stock.size()!=_data.shops.size():return _fail("invalid_shop_stock")
  for shop_id in _data.shops:
-  if not data.stock.get(shop_id) is Dictionary or data.stock[shop_id].size()!=_data.shops[shop_id].stock.size():return _fail("invalid_shop_stock")
+  if not stock.get(shop_id) is Dictionary or stock[shop_id].size()!=_data.shops[shop_id].stock.size():return _fail("invalid_shop_stock")
   for id in _data.shops[shop_id].stock:
-   if not ContentValidation.integer(data.stock[shop_id].get(id)) or data.stock[shop_id][id]<0 or data.stock[shop_id][id]>1000000000:return _fail("invalid_shop_stock")
+   if not ContentValidation.integer(stock[shop_id].get(id)) or stock[shop_id][id]<0 or stock[shop_id][id]>1000000000:return _fail("invalid_shop_stock")
  for id in data.receipts:
   var receipt: Variant=data.receipts[id]
   if not receipt is Dictionary or receipt.get("request_id")!=id or not receipt.get("quote") is Dictionary or not receipt.get("journey_id") is String or not receipt.get("bag_id") is String or not ContentValidation.integer(receipt.get("total_minor")) or receipt.total_minor<1:return _fail("invalid_shop_receipt")
@@ -164,7 +182,7 @@ func restore(data: Dictionary) -> ActionResult:
   if not str(receipt.get("id","")).begins_with("receipt_") or not suffix.is_valid_int() or int(suffix)<1 or int(suffix)>=int(data.next_receipt):return _fail("invalid_receipt_counter")
  for value in data.delivered.values():
   if value!=true:return _fail("invalid_shop_delivery")
- _stock=data.stock.duplicate(true)
+ _stock=stock
  _receipts=data.receipts.duplicate(true)
  _delivered=data.delivered.duplicate(true)
  _revision=int(data.revision)
