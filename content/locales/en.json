@@ -2,6 +2,11 @@
   "locale": "en",
   "direction": "ltr",
   "messages": {
+    "pan.start": "Start cooking",
+    "pan.stir": "Stir the pan",
+    "pan.load": "Add ingredients to the pan · {count}/{total}",
+    "pan.turns": "Stir · {count}/{target}",
+    "pan.hold": "Ready to serve · {count} portions",
     "chopping.hint": "Slice through each ingredient, or use the buttons.",
     "chopping.cut": "Cut {item} · {count}/{goal}",
     "ui.title": "Kiosk on the Nile",

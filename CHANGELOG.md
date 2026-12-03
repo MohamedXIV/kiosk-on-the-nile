@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — interactive pan (#52-D)
+
+- Stage each measured, reserved ingredient onto the illustrated pan using drag/drop or presses; start cooking only with all ingredients loaded. Consume them atomically at the preparation commit. Stir during active heating using circular gestures or a press alternative; completed turns influence intrinsic quality. Heat controls share the workspace, and the holding view depicts the remaining portions.
+
 ### Added — interactive chopping (#52-D)
 
 - Slice the reserved liver, onion and green pepper on an illustrated chopping board using continuous strokes or press alternatives. Actual cut progress is owned by the cooking job; the existing preparation command consumes the measured ingredients once and incomplete cutting lowers technique quality without blocking cooking.

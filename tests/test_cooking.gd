@@ -72,6 +72,7 @@ func run(check, tree) -> void:
  check.equal(_snapshot(batch),before)
  for material in kebda.chopping:
   for n in range(int(kebda.chopping[material])):check.is_true(batch.workflow.act(StringName(job.id),&"chop",{"material":material}).ok)
+ for input in kebda.inputs:check.is_true(batch.workflow.act(job_id,&"pan_add",{"material":input.definition_id}).ok)
  _advance(batch,float(kebda.steps[0].duration)/float(kebda.presentation_minutes_per_second))
  check.is_true(batch.cooking.act(&"kebda").ok)
  check.equal(batch.workflow.job(job_id).step_index,1)
@@ -80,6 +81,7 @@ func run(check, tree) -> void:
  _advance(batch,float(kebda.steps[1].duration))
  check.near(float(batch.workflow.job(job_id).elapsed),elapsed)
  check.is_true(batch.workflow.act(job_id,&"heat:medium").ok)
+ for n in range(int(kebda.pan_workspace.stir_target)):check.is_true(batch.workflow.act(job_id,&"pan_stir").ok)
  _advance(batch,float(kebda.steps[1].duration))
  check.equal(batch.workflow.job(job_id).step_index,2)
  var vessel_id := StringName(batch.workflow.job(job_id).bowl_id)

@@ -83,6 +83,7 @@
     }
   },
   "kebda": {
+    "pan_workspace": {"stir_target": 3, "stir_penalty": 8},
     "chopping": {"kebda_portion": 3, "onion": 3, "green_pepper": 3},
     "version": 2,
     "process_version": 2,

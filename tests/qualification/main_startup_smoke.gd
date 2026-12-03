@@ -285,6 +285,43 @@ func _run() -> void:
    root.size=extent
    for frame in range(8):await process_frame
    if not _require(root.get_visible_rect().grow(1).encloses(main._recipe_panel.get_global_rect()),"chopping workbench bounds "+language+str(extent)):return
+  var pan_workbench:=main._recipe_panel.find_child("PanWorkspace",true,false) as PanWorkspace
+  if not _require(pan_workbench!=null and pan_workbench._start.disabled,"pan load available "+language):return
+  var surface:=pan_workbench._art
+  var target: Vector2=(surface.size-PanWorkspaceArt.SURFACE*surface._factor())*0.5+PanWorkspaceArt.CENTER*surface._factor()
+  var oil: CookingDragButton=pan_workbench._buttons["oil"]
+  if not _require(surface._can_drop_data(target,oil.payload),"pan drop target "+language):return
+  surface._drop_data(target,oil.payload)
+  if not _require(session.workflow.progress_view(id).pan_loaded==["oil"] and oil.disabled,"pan oil loaded "+language):return
+  for input in kebda.inputs:
+   if input.definition_id!="oil":pan_workbench._buttons[input.definition_id].pressed.emit()
+  var prep_seconds:=float(kebda.steps[0].duration)/float(kebda.presentation_minutes_per_second)
+  session.clock.advance(prep_seconds);session.workflow.tick(session.clock.frame(prep_seconds))
+  pan_workbench.update_active(session.workflow.progress_view(id))
+  if not _require(not pan_workbench._start.disabled,"pan ready "+language):return
+  pan_workbench._start.pressed.emit()
+  for frame in range(12):await process_frame
+  pan_workbench=main._recipe_panel.find_child("PanWorkspace",true,false) as PanWorkspace
+  if not _require(pan_workbench!=null and is_instance_valid(pan_workbench._stir),"pan stirring available "+language):return
+  surface=pan_workbench._art
+  var pan_transform:=surface.get_global_transform_with_canvas()
+  var pan_origin: Vector2=(surface.size-PanWorkspaceArt.SURFACE*surface._factor())*0.5
+  var start_point: Vector2=pan_transform*(pan_origin+(PanWorkspaceArt.CENTER+Vector2(36,0))*surface._factor())
+  press=InputEventMouseButton.new();press.button_index=MOUSE_BUTTON_LEFT;press.pressed=true;press.position=start_point;press.global_position=start_point;root.push_input(press,true)
+  for index in range(1,17):
+   var point: Vector2=pan_transform*(pan_origin+(PanWorkspaceArt.CENTER+Vector2.from_angle(TAU*float(index)/16.0)*36)*surface._factor())
+   motion=InputEventMouseMotion.new();motion.position=point;motion.global_position=point;motion.button_mask=MOUSE_BUTTON_MASK_LEFT;root.push_input(motion,true)
+  release=InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_LEFT;release.pressed=false;release.position=start_point;release.global_position=start_point;root.push_input(release,true)
+  if not _require(session.workflow.progress_view(id).pan_turns==1,"pan circular pointer "+language):return
+  pan_workbench._stir.pressed.emit()
+  if not _require(session.workflow.progress_view(id).pan_turns==2,"pan accessible stir "+language):return
+  await _tea_capture("pan-"+language)
+  var cook_seconds:=float(kebda.steps[1].duration)
+  session.clock.advance(cook_seconds);session.workflow.tick(session.clock.frame(cook_seconds))
+  for frame in range(12):await process_frame
+  pan_workbench=main._recipe_panel.find_child("PanWorkspace",true,false) as PanWorkspace
+  if not _require(pan_workbench!=null and session.workflow.progress_view(id).heat=="low","pan holding "+language):return
+  await _tea_capture("pan-hold-"+language)
   if not _require(session.workflow.act(id,&"cancel").ok,"cancel chopping"):return
   if not _require(session.workflow.unmount_cookware(stove,&"kiosk").ok,"remove pan"):return
   main._recipe_panel.hide();await process_frame

@@ -2,6 +2,11 @@
   "locale": "ar_EG",
   "direction": "rtl",
   "messages": {
+    "pan.start": "ابدأ التسوية",
+    "pan.stir": "قلّب الكبدة",
+    "pan.load": "حط المكونات في الطاسة · {count}/{total}",
+    "pan.turns": "التقليب · {count}/{target}",
+    "pan.hold": "جاهز للتقديم · {count} حصص",
     "chopping.hint": "قطّع المكونات بالسحب من فوق لتحت، أو استخدم الأزرار.",
     "chopping.cut": "قطّع {item} · {count}/{goal}",
     "ui.title": "كشك ع النيل",

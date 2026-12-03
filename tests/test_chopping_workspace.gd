@@ -51,6 +51,7 @@ func run(check,tree) -> void:
   check.equal(session.items.snapshot(),before)
   var seconds:=float(recipe.steps[0].duration)/float(recipe.presentation_minutes_per_second)
   session.clock.advance(seconds);session.workflow.tick(session.clock.frame(seconds))
+  for input in recipe.inputs:check.is_true(session.workflow.act(id,&"pan_add",{"material":input.definition_id}).ok)
   check.is_true(session.workflow.act(id,&"prepare_batch").ok)
   var job:=session.workflow.job(id)
   check.equal(job.step_results[0].chop_counts,job.chop_counts)

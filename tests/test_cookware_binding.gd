@@ -114,6 +114,7 @@ func run(check, tree) -> void:
  if not started.ok:session.queue_free();store.free();return
  id=StringName(started.details.job_id)
  _advance(session,float(recipe.steps[0].duration)/float(recipe.presentation_minutes_per_second))
+ for input in recipe.inputs:check.is_true(session.workflow.act(id,&"pan_add",{"material":input.definition_id}).ok)
  check.is_true(session.workflow.act(id,&"prepare_batch").ok)
  var batch_id := StringName(session.workflow.job(id).bowl_id)
  check.is_true(batch_id!=pan)

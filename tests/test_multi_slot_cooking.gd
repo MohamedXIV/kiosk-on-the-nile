@@ -93,6 +93,8 @@ func run(check,tree) -> void:
  check.equal(session.workflow.active_at(right).id,str(second))
  check.equal(session.workflow.active_at(oven).id,str(baked))
  _advance(session,maxf(float(recipe.steps[0].duration),float(bake.steps[0].duration)))
+ for id in [first,second]:
+  for input in recipe.inputs:check.is_true(session.workflow.act(id,&"pan_add",{"material":input.definition_id}).ok)
  for id in [first,second,baked]:check.is_true(session.workflow.act(id,&"prepare_batch").ok)
  check.is_true(session.workflow.act(first,&"heat:off").ok)
  check.equal(session.workflow.job(first).heat,"off")

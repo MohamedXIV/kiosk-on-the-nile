@@ -1,0 +1,57 @@
+class_name PanWorkspace
+extends VBoxContainer
+var _art: PanWorkspaceArt
+var _session: GameSession
+var _job_id: StringName
+var _materials: Array=[]
+var _buttons: Dictionary={}
+var _status: Label
+var _start: Button
+var _stir: Button
+var _portions_total:=0
+var _heat_buttons: Dictionary={}
+func configure(session: GameSession,job: Dictionary,advance: Callable, change_heat: Callable) -> void:
+ name="PanWorkspace";_session=session;_job_id=StringName(job.id);_portions_total=int(job.definition.portions)
+ var step: Dictionary=job.definition.steps[int(job.step_index)]
+ _art=PanWorkspaceArt.new();add_child(_art)
+ _status=SheetControls.label();add_child(_status)
+ var row:=HFlowContainer.new();add_child(row)
+ for input in job.definition.inputs:
+  var material: String=input.definition_id;_materials.append(material)
+  if step.kind!="prepare":continue
+  var button:=CookingDragButton.new();button.text=ItemText.definition(session,material)+" · "+ItemText.quantity(session,material,int(input.quantity))
+  button.payload={"kind":"pan_input","job":str(_job_id),"definition_id":material};button.preview_definition=session.items.definition(StringName(material))
+  button.pressed.connect(func():_add(material));row.add_child(button);_buttons[material]=button
+ if step.kind=="prepare":
+  _art.accepts=func(data):return data is Dictionary and data.get("kind")=="pan_input" and data.get("job")==str(_job_id) and _buttons.has(data.get("definition_id")) and not _buttons[data.definition_id].disabled
+  _art.transfer=func(data):_add(str(data.definition_id))
+  _start=SheetControls.button(UiText.localized("pan.start",{},"Start cooking"),advance);SheetControls.primary(_start);add_child(_start)
+ elif step.kind=="passive_heat":
+  _art.stir=_turn
+  _stir=SheetControls.button(UiText.localized("pan.stir",{},"Stir"),_turn);add_child(_stir)
+ if step.kind in ["passive_heat","batch_hold"]:
+  var heat_row:=HBoxContainer.new();add_child(heat_row)
+  for heat in RecipeProcesses.HEATS:
+   var heat_id: String=heat
+   var heat_button:=SheetControls.button(UiText.localized("cooking.heat."+heat_id,{},heat_id),func():change_heat.call(heat_id))
+   heat_button.custom_minimum_size.x=0;heat_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;heat_row.add_child(heat_button);_heat_buttons[heat_id]=heat_button
+ update_active(session.workflow.progress_view(_job_id))
+func _add(material: String) -> void:
+ var result:=_session.workflow.act(_job_id,&"pan_add",{"material":material})
+ if result.ok:update_active(_session.workflow.progress_view(_job_id))
+func _turn() -> void:
+ var result:=_session.workflow.act(_job_id,&"pan_stir")
+ if result.ok:update_active(_session.workflow.progress_view(_job_id))
+func update_active(progress: Dictionary) -> void:
+ if progress.is_empty():return
+ var value:={"pan_loaded":progress.pan_loaded,"pan_turns":progress.pan_turns,"pan_target":progress.pan_target,"kind":progress.kind,"heat":progress.heat,"portions":progress.portions,"pan_portions_total":_portions_total,"elapsed":progress.elapsed if progress.kind=="passive_heat" else 0.0,"duration":progress.duration}
+ for heat in _heat_buttons:_heat_buttons[heat].disabled=progress.heat==heat
+ _art.update_state(value,_materials)
+ for material in _buttons:_buttons[material].disabled=material in progress.pan_loaded
+ if is_instance_valid(_start):
+  _start.disabled=progress.pan_loaded.size()!=_materials.size() or float(progress.elapsed)<float(progress.duration)
+  _status.text=UiText.localized("pan.load",{"count":progress.pan_loaded.size(),"total":_materials.size()},"Add ingredients")
+ elif is_instance_valid(_stir):
+  _stir.disabled=progress.heat=="off" or progress.pan_turns>=progress.pan_target
+  _status.text=UiText.localized("pan.turns",{"count":progress.pan_turns,"target":progress.pan_target},"Stir")
+ else:_status.text=UiText.localized("pan.hold",{"count":progress.portions},"Portions ready")

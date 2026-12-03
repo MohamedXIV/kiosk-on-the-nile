@@ -5,6 +5,7 @@ const HEATS := ["off","low","medium","high"]
 const METHODS := ["saute","fry","grill","boil","simmer","roast","brew","mix"]
 static func supports(definition: Dictionary) -> bool:return definition.get("process_version",1)==2
 static func validate(definition: Dictionary, items: ItemStore) -> ActionResult:
+ if not PanPreparation.valid_spec(definition):return _fail("pan_workspace")
  if not ChoppingPreparation.valid_spec(definition):return _fail("chopping")
  if not supports(definition):return ActionResult.success()
  if not ContentValidation.integer(definition.get("portions")) or not ContentValidation.bounded(definition.portions,1,12) or items.definition(StringName(str(definition.get("vessel_definition","")))).get("kind")!="batch":return _fail("batch")
@@ -19,6 +20,7 @@ static func validate(definition: Dictionary, items: ItemStore) -> ActionResult:
  return ActionResult.success()
 static func initialise(job: Dictionary) -> void:
  ChoppingPreparation.initialise(job)
+ PanPreparation.initialise(job)
  job["heat"]=str(job.definition.default_heat)
  job["heat_error"]=0.0;job["heat_history"]=[]
  job["portion_results"]={};job["portions_served"]=0
@@ -50,6 +52,7 @@ static func prepare_action(owner: RecipeWorkflow, original: Dictionary, action: 
  if elapsed<float(step.duration) and not step.get("allow_early",false):return ActionResult.failure(ActionResult.Code.TOO_EARLY,&"too_early")
  var grade := 3 if elapsed>=float(step.duration) else 1
  if step.kind=="prepare":
+  if not PanPreparation.all_loaded(job):return owner._fail("invalid_cooking_stage")
   grade=mini(grade,ChoppingPreparation.grade(job))
   if step.get("consume_inputs",true):owner._consume_all(change,job)
   var created := _vessel(owner,job,change,device,str(step.get("vessel_after","hand")))
@@ -73,6 +76,7 @@ static func prepare_action(owner: RecipeWorkflow, original: Dictionary, action: 
   if not loaded.ok:return loaded
  else:return owner._fail("invalid_cooking_stage")
  job.step_results.append({"step_id":step.id,"grade":grade,"elapsed":elapsed,"assess":step.get("assess",true),"hygiene_evidence":job.get("current_hygiene_evidence",{})})
+ if step.kind=="prepare" and job.has("pan_loaded"):job.step_results[-1]["pan_loaded"]=job.pan_loaded.duplicate(true)
  if step.kind=="prepare" and job.has("chop_counts"):job.step_results[-1]["chop_counts"]=job.chop_counts.duplicate(true)
  job.step_index=int(job.step_index)+1;job.elapsed=0.0;job.last_world_minutes=owner._clock.world_minutes
  var next: Dictionary=job.definition.steps[int(job.step_index)]
@@ -102,7 +106,8 @@ static func prepare_tick(owner: RecipeWorkflow, job: Dictionary, frame: Dictiona
    for result in candidate.step_results:
     if result.get("assess",true):grade=mini(grade,int(result.grade))
    candidate.step_results.append({"step_id":step.id,"grade":grade,"elapsed":float(step.duration),"assess":true,"hygiene_evidence":candidate.get("current_hygiene_evidence",{})})
-   candidate.initial_quality=initial_quality(candidate,grade)
+   if candidate.has("pan_turns"):candidate.step_results[-1]["pan_turns"]=candidate.pan_turns
+   candidate.initial_quality=PanPreparation.quality(candidate,initial_quality(candidate,grade))
    candidate.step_index=int(candidate.step_index)+1
    candidate.elapsed=maxf(0,now-float(candidate.ready_at));candidate.last_world_minutes=now
    candidate.heat=str(candidate.definition.hold_heat)
@@ -190,6 +195,7 @@ static func _rate(heat: String, ideal: String) -> float:
  if heat==ideal:return 1
  return 1.0+0.3*float(HEATS.find(heat)-HEATS.find(ideal))
 static func validate_saved(job: Dictionary, items: ItemStore, now: float) -> ActionResult:
+ if not PanPreparation.valid_saved(job):return _fail("saved_pan_workspace")
  if not ChoppingPreparation.valid_saved(job):return _fail("saved_chopping")
  if not job.get("heat") in HEATS or not ContentValidation.bounded(job.get("heat_error"),0,maxf(1,(now-float(job.started_at))*3.0)) or not job.get("heat_history") is Array or job.heat_history.size()>32 or not job.get("portion_results") is Dictionary or not ContentValidation.integer(job.get("portions_served")) or job.portions_served!=job.portion_results.size() or job.portions_served<0 or job.portions_served>int(job.definition.portions):return _fail("saved_shape")
  var previous := float(job.started_at)
