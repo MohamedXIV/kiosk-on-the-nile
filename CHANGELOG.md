@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — independent cooking slots (#52-A)
+
+- Buy and place a two-burner gas range with a built-in oven. Each burner and oven has its own recipe, cookware/batch slot and heat control. Select a station from its localized cooking panel; simultaneous cooking does not duplicate the physical appliance or allow one utensil to occupy two burners.
+
 ### Added — portable cookware (#52-A)
 
 - Own and purchase a ful pot. Place it on a free preparation counter, soak a measured batch, carry the same full pot to a free burner, and serve from it. The empty pot remains on the burner. The pot and food stay linked through transfer and current-version save/restore.
@@ -13,7 +17,7 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - Replace the starter liver griddle with a single-burner gas stove. The pan mounts on compatible gas or electric burners and remains independent of the food. Liver and ful use burner heat; a direct griddle is not a vessel host.
 - Add purchasable electric hotplate, gas oven and traditional gas-fired baladi oven; existing oven is electric. All three ovens use the real bake workflow. Electric kettle is sold by the appliances shop. Energy source is authored metadata, not a fuel or electricity simulation.
-- Keep griddle definition distinct but defer its sale until a direct-surface recipe is available. Stove visual follows actual mounted cookware. Multi-burner ranges, combined stove/oven, general filled-vessel movement, microwave/reheating and differentiated oven thermal behavior remain future work.
+- Keep griddle definition distinct but defer its sale until a direct-surface recipe is available. Stove visual follows actual mounted cookware. General filled-vessel movement, microwave/reheating and differentiated oven thermal behavior remain future work.
 
 ### Added — interactive cooking foundation (#52)
 

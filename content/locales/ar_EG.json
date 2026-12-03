@@ -1409,6 +1409,12 @@
     "shop.appliances.offer.baladi_oven.label": "فرن بلدي",
     "shop.appliances.offer.baladi_oven.description": "فرن بلدي بالغاز للخبز والتسوية؛ يوضع على الأرض.",
     "shop.appliances.offer.kettle.label": "غلاية كهربائية",
-    "shop.appliances.offer.kettle.description": "غلاية مستقلة لتسخين المية."
+    "shop.appliances.offer.kettle.description": "غلاية مستقلة لتسخين المية.",
+    "item.gas_range": "بوتاجاز عينين وفرن",
+    "shop.appliances.offer.gas_range.label": "بوتاجاز عينين وفرن",
+    "shop.appliances.offer.gas_range.description": "عينين مستقلتين وفرن للخبز؛ يوضع على الأرض.",
+    "cooking.slot.left": "العين اليسار",
+    "cooking.slot.right": "العين اليمين",
+    "cooking.slot.oven": "الفرن"
   }
 }

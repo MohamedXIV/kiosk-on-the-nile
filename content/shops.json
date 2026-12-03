@@ -384,7 +384,8 @@
         "electric_hotplate": 3,
         "gas_oven": 3,
         "baladi_oven": 3,
-        "kettle": 4
+        "kettle": 4,
+        "gas_range": 3
       },
       "offers": {
         "fridge": {
@@ -495,6 +496,17 @@
           "contents": [
             {
               "definition_id": "kettle",
+              "quantity": 1
+            }
+          ]
+        },
+        "gas_range": {
+          "label": "بوتاجاز عينين وفرن",
+          "description": "عينين مستقلتين وفرن للخبز؛ يوضع على الأرض.",
+          "price_minor": 11500,
+          "contents": [
+            {
+              "definition_id": "gas_range",
               "quantity": 1
             }
           ]

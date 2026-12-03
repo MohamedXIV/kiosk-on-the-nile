@@ -89,7 +89,8 @@
     "gas_burner": "surface",
     "electric_hotplate": "surface",
     "gas_oven": "oven",
-    "baladi_oven": "oven"
+    "baladi_oven": "oven",
+    "gas_range": "oven"
   },
   "thresholds": {
     "wipe": 60,

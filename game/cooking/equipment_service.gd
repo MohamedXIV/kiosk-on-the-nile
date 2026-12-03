@@ -16,14 +16,17 @@ func configure(definitions: Dictionary, items: ItemStore, spaces: SpaceService) 
  _spaces=spaces
  return ActionResult.success()
 func is_usable(id: StringName, location_id: StringName, capability: StringName, job_id: StringName = &"") -> bool:
- var item := _items.get_item(id)
- var placement := _spaces.placement(id)
+ var item := _items.station_record(id)
+ var parent := StringName(CookingSlots.parent_id(str(id)))
+ var placement := _spaces.placement(parent)
  if item.is_empty() or placement.is_empty() or placement.location_id!=str(location_id):return false
  if capability==&"prep_surface":
   for p in _spaces.snapshot().placements.values():
    if p.host_id==str(id):return false
   if not _items.items_in(StringName(str(id)+":top")).is_empty():return false
  var definition: Dictionary=_definitions.get(item.definition_id,{})
+ var item_definition := _items.definition(StringName(item.definition_id))
+ if item_definition.has("cooking_slots") and CookingSlots.capability(str(id),item_definition)!=str(capability):return false
  return not definition.is_empty() and item.attributes.get("enabled",definition.get("enabled_by_default",true)) and (str(capability) in definition.capabilities or (str(capability) in definition.get("retired_capabilities",[]) and str(capability) in _frozen_capabilities.get(str(job_id),{}).get(str(id),[])))
 func set_enabled(id: StringName, enabled: bool) -> ActionResult:
  var item := _items.get_item(id)
@@ -43,7 +46,8 @@ func enabled(id: StringName) -> bool:
 func candidates(location_id: StringName, capability: StringName) -> PackedStringArray:
  var result := PackedStringArray()
  for id in _spaces.snapshot().placements:
-  if is_usable(StringName(id),location_id,capability):result.append(id)
+  for station in _items.station_ids(StringName(id)):
+   if is_usable(StringName(station),location_id,capability):result.append(station)
  result.sort()
  return result
 func reserve(job_id: StringName, instance_id: StringName, requirements: Dictionary) -> ActionResult:
@@ -55,11 +59,11 @@ func prepare_reservations(job_id: StringName, requirements: Array[Dictionary], r
  var lines: Array=candidate.get(str(job_id),[])
  for requirement in requirements:
   var id := StringName(str(requirement.get("instance_id","")))
-  var placement := _spaces.placement(id)
+  var placement := _spaces.placement(StringName(CookingSlots.parent_id(str(id))))
   if placement.is_empty() or not ContentValidation.integer(requirement.get("units",1)) or requirement.get("units",1)<1:return _fail("equipment_unavailable")
   var capability := StringName(str(requirement.get("capability","")))
   if not is_usable(id,StringName(placement.location_id),capability,job_id) or (external_busy.is_valid() and external_busy.call(id)):return _fail("equipment_busy")
-  var item := _items.get_item(id)
+  var item := _items.station_record(id)
   var definition: Dictionary=_definitions[item.definition_id]
   var group := str(definition.resource_group)
   var units := int(requirement.get("units",1))
@@ -67,7 +71,7 @@ func prepare_reservations(job_id: StringName, requirements: Array[Dictionary], r
   for job_lines in candidate.values():
    for line in job_lines:
     if line.instance_id==str(id) and line.resource_group==group:used+=int(line.units)
-  if used+units>int(definition.capacity):return _fail("equipment_busy")
+  if used+units>(1 if str(id).contains(CookingSlots.SEPARATOR) else int(definition.capacity)):return _fail("equipment_busy")
   lines.append({"instance_id":str(id),"resource_group":group,"capability":str(capability),"units":units})
   candidate[str(job_id)]=lines
  return ActionResult.success({"state":{"reservations":candidate,"revision":_revision}})
@@ -85,7 +89,7 @@ func release(job_id: StringName) -> ActionResult:
 func is_busy(instance_id: StringName) -> bool:
  for lines in _reservations.values():
   for line in lines:
-   if line.instance_id==str(instance_id):return true
+   if line.instance_id==str(instance_id) or (not str(instance_id).contains(CookingSlots.SEPARATOR) and CookingSlots.parent_id(str(line.instance_id))==str(instance_id)):return true
  return false
 func snapshot() -> Dictionary:
  return {"reservations":_reservations.duplicate(true),"revision":_revision}
@@ -97,14 +101,14 @@ func restore(data: Dictionary) -> ActionResult:
   for line in data.reservations[job_id]:
    if not line is Dictionary or not line.get("instance_id") is String or not line.get("capability") is String or not ContentValidation.integer(line.get("units")) or line.units<1:return _fail("invalid_equipment")
    var id := StringName(line.instance_id)
-   var item := _items.get_item(id)
-   var placement := _spaces.placement(id)
+   var item := _items.station_record(id)
+   var placement := _spaces.placement(StringName(CookingSlots.parent_id(str(id))))
    if item.is_empty() or placement.is_empty() or not _definitions.has(item.definition_id) or not is_usable(id,StringName(placement.location_id),StringName(line.capability),StringName(job_id)):return _fail("orphan_equipment")
    var definition: Dictionary=_definitions[item.definition_id]
    if line.get("resource_group")!=definition.resource_group:return _fail("invalid_resource_group")
    var key := str(id)+":"+str(line.resource_group)
    occupied[key]=int(occupied.get(key,0))+int(line.units)
-   if occupied[key]>int(definition.capacity):return _fail("equipment_over_capacity")
+   if occupied[key]>(1 if str(id).contains(CookingSlots.SEPARATOR) else int(definition.capacity)):return _fail("equipment_over_capacity")
  _reservations=data.reservations.duplicate(true)
  _revision=int(data.revision)
  return ActionResult.success()

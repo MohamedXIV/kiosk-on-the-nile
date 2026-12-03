@@ -535,7 +535,8 @@
     "cookware": true,
     "cookware_hosts": [
       "gas_burner",
-      "electric_hotplate"
+      "electric_hotplate",
+      "gas_range"
     ],
     "footprint": [
       2,
@@ -866,13 +867,39 @@
     "cookware_hosts": [
       "counter",
       "gas_burner",
-      "electric_hotplate"
+      "electric_hotplate",
+      "gas_range"
     ],
     "footprint": [
       2,
       2
     ],
     "movable": false,
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
+  },
+  "gas_range": {
+    "kind": "equipment",
+    "label": "بوتاجاز عينين وفرن",
+    "footprint": [
+      4,
+      3
+    ],
+    "height": 1.1,
+    "movable": true,
+    "mountable": false,
+    "visual": {
+      "kind": "burner",
+      "body": "#acb0ae",
+      "energy_source": "gas"
+    },
+    "cooking_slots": {
+      "left": "burner",
+      "right": "burner",
+      "oven": "bake"
+    },
     "placement": {
       "environment": "interior",
       "allowed_locations": []

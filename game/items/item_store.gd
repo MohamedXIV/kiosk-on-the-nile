@@ -33,6 +33,12 @@ func container_load(records: Dictionary, container_id: String) -> int:
  return total
 func get_item(id: StringName) -> Dictionary:
  return _state.items.get(str(id),{}).duplicate(true)
+func station_record(id: StringName) -> Dictionary:
+ return CookingSlots.resolve(str(id),_state.items,_definitions).duplicate(true)
+func station_ids(id: StringName) -> PackedStringArray:
+ var item := get_item(id)
+ if item.is_empty():return PackedStringArray()
+ return CookingSlots.stations(str(id),_definitions[item.definition_id])
 func get_container(id: StringName) -> Dictionary:
  return _state.containers.get(str(id),{}).duplicate(true)
 func items_in(container_id: StringName) -> Array[Dictionary]:
@@ -95,6 +101,7 @@ func prepare_grants(grants: Array[Dictionary]) -> ActionResult:
   var definition_id := str(grant.get("definition_id",""))
   if not _definitions.has(definition_id): return _fail("unknown_item")
   var id := str(grant.get("id","item_%d" % int(change.state.next_id)))
+  if id.contains(CookingSlots.SEPARATOR):return _fail("invalid_item_id")
   if change.state.items.has(id): return _fail("duplicate_item")
   granted_ids.append(id)
   change.state.next_id = int(change.state.next_id)+1
@@ -161,6 +168,7 @@ func _validate_state(data: Dictionary) -> ActionResult:
  var used: Dictionary = {}
  for id in data.items:
   var item: Variant = data.items[id]
+  if str(id).contains(CookingSlots.SEPARATOR):return _fail("invalid_item_id")
   if not item is Dictionary or item.get("id")!=id or not _definitions.has(str(item.get("definition_id",""))) or not ContentValidation.integer(item.get("quantity")) or item.quantity<1 or not item.get("attributes") is Dictionary: return _fail("invalid_item")
   if str(id).begins_with("food_") or str(id).begins_with("item_"):
    var suffix := str(id).substr(str(id).find("_")+1)
@@ -179,6 +187,12 @@ func _validate_state(data: Dictionary) -> ActionResult:
   if load<0:return _fail("invalid_item_quantity")
   used[item.container_id] = int(used.get(item.container_id,0))+load
   if int(used[item.container_id])>int(container.capacity): return _fail("container_full")
+ for slot in data.containers.values():
+  if slot.kind!="appliance" or not str(slot.id).contains(CookingSlots.SEPARATOR):continue
+  var endpoint: String=str(slot.id).trim_suffix(":batch")
+  var host := CookingSlots.resolve(endpoint,data.items,_definitions)
+  if host.is_empty() or slot.host_id!=CookingSlots.parent_id(endpoint) or not str(slot.id).ends_with(":batch") or slot.capacity!=1 or slot.allowed_tags!=["batch"]:return _fail("invalid_appliance_slot")
+  if int(used.get(slot.id,0))>0 and host.container_id!=slot.location_id+"_world":return _fail("invalid_appliance_slot")
  var cookware := CookwareBinding.validate_slots(_definitions,data,used)
  if not cookware.ok:return cookware
  var reserved: Dictionary = {}

@@ -157,7 +157,7 @@ static func _vessel(owner: RecipeWorkflow, job: Dictionary, change: ItemChangeSe
  job["bowl_id"]=id
  return ActionResult.success()
 static func _slot(change: ItemChangeSet, device: String, location: String) -> void:
- change.state.containers[device+":batch"]={"id":device+":batch","location_id":location,"kind":"appliance","capacity":1,"allowed_tags":["batch"],"host_id":device}
+ change.state.containers[device+":batch"]={"id":device+":batch","location_id":location,"kind":"appliance","capacity":1,"allowed_tags":["batch"],"host_id":CookingSlots.parent_id(device)}
 static func _move_vessel(job: Dictionary, change: ItemChangeSet, destination: String) -> ActionResult:
  var id := str(job.get("bowl_id",""))
  if not change.state.items.has(id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"missing_batch")

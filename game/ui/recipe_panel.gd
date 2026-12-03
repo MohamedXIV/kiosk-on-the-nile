@@ -3,6 +3,8 @@ extends PanelContainer
 var _session: GameSession
 var _text: UiText
 var _instance_id: StringName
+var _host_id: StringName
+var _slot_picker := OptionButton.new()
 var _heading := SheetControls.label()
 var _held := SheetControls.label()
 var _station_art: ItemGlyph
@@ -56,6 +58,9 @@ func configure(text: UiText, session: GameSession) -> void:
  resized.connect(_fit_station_art)
  resized.connect(_fit_action_pages)
  station_row.add_child(_held)
+ _slot_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;_slot_picker.fit_to_longest_item=false;_slot_picker.clip_text=true;column.add_child(_slot_picker)
+ _slot_picker.item_selected.connect(_choose_slot)
+ _slot_picker.hide()
  _tabs.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(_tabs)
  _tabs.get_tab_bar().theme_type_variation="NotebookTabs"
  for rows in [_care,_active,_recipes]:
@@ -133,8 +138,10 @@ func _refresh_language() -> void:
  _manage.text=UiText.localized("cozy.station_management_short")
  _dirty=true
 func present(instance_id: StringName, _unused_recipes: Array[Dictionary] = []) -> void:
- var changed_target := _instance_id!=instance_id
- _instance_id=instance_id
+ var changed_target := _host_id!=instance_id
+ _host_id=instance_id
+ var stations := _session.items.station_ids(instance_id)
+ if changed_target or not str(_instance_id) in stations:_instance_id=StringName(stations[0]) if not stations.is_empty() else instance_id
  if changed_target:
   _action_pages.clear()
   _last_result=null
@@ -144,6 +151,24 @@ func present(instance_id: StringName, _unused_recipes: Array[Dictionary] = []) -
  elif changed_target:_tabs.current_tab=2 if _recipes.has_meta("has_recipes") and _recipes.get_meta("has_recipes") else 0
  _sync_surface()
  show()
+func _sync_slots() -> void:
+ _slot_picker.clear()
+ var stations := _session.items.station_ids(_host_id)
+ _slot_picker.visible=stations.size()>1
+ for station in stations:
+  var slot := CookingSlots.slot_id(station)
+  var label := UiText.localized("cooking.slot."+slot,{},slot)
+  var job := _session.workflow.active_at(StringName(station))
+  if not job.is_empty():label+=" · "+ItemText.recipe(str(job.recipe_id),str(job.definition.label))
+  _slot_picker.add_item(label);_slot_picker.set_item_metadata(_slot_picker.item_count-1,station)
+  if station==str(_instance_id):_slot_picker.select(_slot_picker.item_count-1)
+func _choose_slot(index: int) -> void:
+ if index<0 or index>=_slot_picker.item_count:return
+ _instance_id=StringName(_slot_picker.get_item_metadata(index))
+ _last_result=null
+ _refresh()
+ _tabs.current_tab=1 if not _progress.is_empty() else 2 if _recipes.get_meta("has_recipes",false) else 0
+ _sync_surface()
 func _sync_surface() -> void:
  # Explicit management tabs may be large. The active-job tab never is.
  _gameplay_mode=_tabs.current_tab==1
@@ -159,10 +184,10 @@ func _sync_surface() -> void:
   if child is TextureRect:child.visible=not _gameplay_mode
  if _gameplay_mode:
   _heading.add_theme_font_size_override("font_size",16)
-  _heading.text=ItemText.definition(_session,str(_session.items.get_item(_instance_id).get("definition_id","")))
+  _heading.text=ItemText.definition(_session,str(_session.items.get_item(_host_id).get("definition_id","")))
  else:
   _heading.remove_theme_font_size_override("font_size")
-  _heading.text=_text.text("item_actions_title",{"item":ItemText.definition(_session,str(_session.items.get_item(_instance_id).get("definition_id","")))})
+  _heading.text=_text.text("item_actions_title",{"item":ItemText.definition(_session,str(_session.items.get_item(_host_id).get("definition_id","")))})
  _feedback.visible=not _gameplay_mode and not _feedback.text.is_empty()
  if is_instance_valid(_active_feedback):_active_feedback.visible=_gameplay_mode and not _active_feedback.text.is_empty()
  _fit_station_art()
@@ -171,6 +196,7 @@ func _sync_surface() -> void:
 
 func _refresh() -> void:
  _dirty=false
+ _sync_slots()
  var focus_key := _focused_key()
  var offsets: Array=[]
  for scroll in _scrolls:offsets.append(scroll.get_v_scroll_bar().value)
@@ -181,8 +207,8 @@ func _refresh() -> void:
  _recipes.set_meta("has_recipes",false)
  for rows in [_care,_active,_recipes]:SheetControls.clear(rows)
  _cleanliness=null;_clean_progress=null;_clean_button=null;_stop_button=null;_active_feedback=null
- var instance := _session.items.get_item(_instance_id)
- var placement := _session.spaces.placement(_instance_id)
+ var instance := _session.items.get_item(_host_id)
+ var placement := _session.spaces.placement(_host_id)
  var definition_id := str(instance.get("definition_id",""))
  _station_art.visible=not instance.is_empty()
  _station_art.configure(_session.items.definition(StringName(definition_id)),definition_id)
@@ -217,13 +243,13 @@ func _render_care(instance: Dictionary) -> void:
    if str(sugar.id)==str(station.sugar_id):sugar_source=str(sugar.label)
   _care.add_child(SheetControls.label(ItemText.t("sugar",{"name":ItemText.source("food.tea.sugar."+str(station.sugar_id),sugar_source)})))
   _care.add_child(_action(_text.text("change_sugar"),"sugar",func():_apply(_session.cooking.cycle_sugar(_instance_id))))
- var hygiene := _session.hygiene.state(_instance_id)
+ var hygiene := _session.hygiene.state(_host_id)
  if not hygiene.is_empty():
   var card := SheetControls.card(_care)
   _cleanliness=SheetControls.label();SheetControls.title(_cleanliness);card.add_child(_cleanliness)
   _clean_progress=SheetControls.label();SheetControls.muted(_clean_progress);card.add_child(_clean_progress)
   var actions := SheetControls.columns(card,540)
-  _clean_button=_action(_text.text("clean_item"),"clean",func():_apply(_session.hygiene.begin_clean(_instance_id)));SheetControls.primary(_clean_button);actions.add_child(_clean_button)
+  _clean_button=_action(_text.text("clean_item"),"clean",func():_apply(_session.hygiene.begin_clean(_host_id)));SheetControls.primary(_clean_button);actions.add_child(_clean_button)
   _stop_button=_action(_text.text("clean_stop"),"stop_clean",func():_session.hygiene.interrupt_clean());actions.add_child(_stop_button)
  if _care.get_child_count()==0:_care.add_child(SheetControls.label(ItemText.t("care_empty")))
 func _render_jobs() -> void:
@@ -446,9 +472,9 @@ func _update_progress() -> void:
   if not str(value.get("freshness_stage","")).is_empty():line+=" · "+UiText.localized("freshness."+str(value.freshness_stage),{},str(value.freshness_stage))
   entry.label.text=line
  if is_instance_valid(_cleanliness):
-  var state := _session.hygiene.state(_instance_id)
+  var state := _session.hygiene.state(_host_id)
   _cleanliness.text=ItemText.hygiene(_hygiene_data,state)
-  var cleaning := _session.hygiene.is_cleaning(_instance_id)
+  var cleaning := _session.hygiene.is_cleaning(_host_id)
   _clean_button.disabled=cleaning or float(state.get("cleanliness",100))>=100
   _stop_button.visible=cleaning
   _clean_progress.visible=cleaning

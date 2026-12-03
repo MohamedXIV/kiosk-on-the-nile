@@ -39,6 +39,13 @@ func _draw() -> void:
    for angle in [0.0,PI*0.5,PI,PI*1.5]:draw_line(Vector2(30,32)+Vector2.from_angle(angle)*8,Vector2(30,32)+Vector2.from_angle(angle)*17,ink,3,true)
   else:draw_arc(Vector2(30,32),10,0,TAU,24,Color("#d1c4a7"),2,true)
   draw_circle(Vector2(47,46),3,ink)
+ elif id=="gas_range":
+  _shape(Rect2(8,12,48,43),tint,4)
+  for x in [21,43]:
+   draw_circle(Vector2(x,20),9,ink);draw_circle(Vector2(x,20),5,Color("#989991"))
+  _shape(Rect2(15,34,34,16),Color("#55514a"),3)
+  draw_line(Vector2(19,36),Vector2(45,36),Color("#d3c9b3"),2,true)
+  for x in [21,32,43]:draw_circle(Vector2(x,29),2,ink)
  elif "oven" in id:
   _shape(Rect2(10,11,44,43),tint,4)
   _shape(Rect2(16,24,32,24),Color("#55514a"),3)

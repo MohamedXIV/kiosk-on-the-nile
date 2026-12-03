@@ -16,15 +16,15 @@ static func mounted(items: ItemStore, device: StringName) -> Dictionary:
 
 static func mount(items: ItemStore, device: StringName, utensil: StringName, location: StringName) -> ActionResult:
  var item := items.get_item(utensil)
- var host := items.get_item(device)
+ var host := items.station_record(device)
  if item.is_empty() or host.is_empty():return _fail("missing_cookware")
  var definition := items.definition(StringName(item.definition_id))
- if not definition.get("cookware",false) or not host.definition_id in definition.get("cookware_hosts",[]):return _fail("invalid_cookware_slot")
+ if not _compatible_host(items._definitions,definition,host,str(device)):return _fail("invalid_cookware_slot")
  if not available(items,str(item.definition_id),str(location)).any(func(candidate):return candidate.id==str(utensil)):return _fail("missing_cookware")
  var slot := str(device)+":cookware"
  var change := items.candidate()
  if change.state.containers.has(slot):return _fail("equipment_busy")
- change.state.containers[slot]={"id":slot,"kind":"cookware","location_id":str(location),"host_id":str(device),"capacity":1,"allowed_tags":["equipment"],"return_to":item.container_id,"job_id":""}
+ change.state.containers[slot]={"id":slot,"kind":"cookware","location_id":str(location),"host_id":CookingSlots.parent_id(str(device)),"capacity":1,"allowed_tags":["equipment"],"return_to":item.container_id,"job_id":""}
  change.state.items[str(utensil)].container_id=slot
  return items.commit(change)
 
@@ -57,14 +57,14 @@ static func transfer(items: ItemStore, change: ItemChangeSet, job: Dictionary, h
  if not job.has("cookware_id"):return ActionResult.success()
  var item: Dictionary=change.state.items.get(str(job.cookware_id),{})
  var previous: Dictionary=change.state.containers.get(str(item.get("container_id","")),{})
- var host: Dictionary=change.state.items.get(host_id,{})
+ var host: Dictionary=CookingSlots.resolve(host_id,change.state.items,items._definitions)
  var target := host_id+":cookware"
  if previous.get("job_id")!=job.id or host.is_empty() or change.state.containers.has(target):return _fail("equipment_busy")
  if host_id==job.bowl_id:
   if host.get("container_id")!="player_hand" or host.attributes.get("cookware_id")!=item.id:return _fail("missing_cookware")
- elif not host.definition_id in items.definition(StringName(item.definition_id)).get("cookware_hosts",[]):return _fail("invalid_cookware_slot")
+ elif not _compatible_host(items._definitions,items.definition(StringName(item.definition_id)),host,host_id):return _fail("invalid_cookware_slot")
  var slot := previous.duplicate(true)
- slot.id=target;slot.host_id=host_id
+ slot.id=target;slot.host_id=CookingSlots.parent_id(host_id)
  change.state.containers.erase(previous.id)
  change.state.containers[target]=slot
  item.container_id=target
@@ -107,18 +107,24 @@ static func validate_slots(definitions: Dictionary, state: Dictionary, used: Dic
  for slot in state.containers.values():
   if slot.kind!="cookware":continue
   var origin: Dictionary=state.containers.get(str(slot.get("return_to","")),{})
-  var host: Dictionary=state.items.get(slot.host_id,{})
-  if slot.id!=slot.host_id+":cookware" or slot.capacity!=1 or slot.allowed_tags!=["equipment"] or not slot.get("job_id") is String or origin.get("id")!=slot.location_id+"_furniture" or origin.get("kind")!="storage" or origin.get("location_id")!=slot.location_id or int(used.get(slot.id,0))!=1:return _fail("invalid_cookware_slot")
+  var station: String=slot.id.trim_suffix(":cookware")
+  var host: Dictionary=CookingSlots.resolve(station,state.items,definitions)
+  if slot.host_id!=CookingSlots.parent_id(station) or not slot.id.ends_with(":cookware") or slot.capacity!=1 or slot.allowed_tags!=["equipment"] or not slot.get("job_id") is String or origin.get("id")!=slot.location_id+"_furniture" or origin.get("kind")!="storage" or origin.get("location_id")!=slot.location_id or int(used.get(slot.id,0))!=1:return _fail("invalid_cookware_slot")
   for item in state.items.values():
    if item.container_id!=slot.id:continue
    var definition: Dictionary=definitions[item.definition_id]
    if not definition.get("cookware",false):return _fail("invalid_cookware_slot")
    if host.get("kind")=="batch":
     if host.container_id!="player_hand" or slot.job_id=="" or host.attributes.get("source_job_id")!=slot.job_id or host.attributes.get("cookware_id")!=item.id:return _fail("invalid_cookware_slot")
-   elif host.get("container_id")!=slot.location_id+"_world" or not host.get("definition_id","") in definition.get("cookware_hosts",[]):return _fail("invalid_cookware_slot")
+   elif host.get("container_id")!=slot.location_id+"_world" or not _compatible_host(definitions,definition,host,station):return _fail("invalid_cookware_slot")
   used[origin.id]=int(used.get(origin.id,0))+1
   if used[origin.id]>int(origin.capacity):return _fail("container_full")
  return ActionResult.success()
+
+static func _compatible_host(definitions: Dictionary, utensil: Dictionary, host: Dictionary, station: String) -> bool:
+ var definition: Dictionary=definitions.get(host.get("definition_id",""),{})
+ if not utensil.get("cookware",false) or not host.get("definition_id","") in utensil.get("cookware_hosts",[]):return false
+ return not definition.has("cooking_slots") or CookingSlots.capability(station,definition)=="burner"
 
 static func missing(required: String) -> ActionResult:
  return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"missing_cookware",{"definition_id":required,"missing":1})

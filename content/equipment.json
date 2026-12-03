@@ -117,5 +117,15 @@
     "capacity": 1,
     "enabled_by_default": true,
     "energy_source": "gas"
+  },
+  "gas_range": {
+    "capabilities": [
+      "burner",
+      "bake"
+    ],
+    "resource_group": "heat_zone",
+    "capacity": 1,
+    "enabled_by_default": true,
+    "energy_source": "gas"
   }
 }

@@ -129,6 +129,56 @@ func _run() -> void:
   if not _require(main._rooms.kiosk._surface_foods["counter_2:top"]._raw.is_empty(),"counter visual cleared "+language):return
   main._recipe_panel.hide()
   await process_frame
+ # A range is one physical object with separately selectable working slots.
+ var range_id := &"smoke_range"
+ var range_grant := session.items.prepare_grants([{"id":str(range_id),"definition_id":"gas_range","quantity":1,"container_id":"kiosk_furniture","attributes":{}}])
+ if not _require(range_grant.ok,"range grant"):return
+ if not _require(session.items.commit(range_grant.details.change).ok,"range grant commit"):return
+ if not _require(_place_range(session,range_id),"range placement"):return
+ for frame in range(8):await process_frame
+ var range_ground := session.spaces.ground(range_id)
+ for direction in [Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2.UP]:
+  var point: Vector2=range_ground+direction
+  if not FootprintGeometry.blocked(point,session.spaces.solids(&"kiosk"),0.18):
+   session.player_ground=point;break
+ var range_view: Variant=main._rooms.kiosk._item_visuals.get(str(range_id))
+ if not _require(range_view is BurnerView,"world range visual"):return
+ for language in ["en","ar_EG"]:
+  if not _require(main._locale.set_locale(language).ok,"range locale "+language):return
+  main._recipe_panel.present(range_id)
+  for frame in range(5):await process_frame
+  var picker := main._recipe_panel._slot_picker
+  if not _require(picker.visible and picker.item_count==3,"range slot selector "+language):return
+  if not _require(picker.get_item_text(0)==UiText.localized("cooking.slot.left") and picker.get_item_text(1)==UiText.localized("cooking.slot.right") and picker.get_item_text(2)==UiText.localized("cooking.slot.oven"),"localized range slots "+language):return
+  picker.select(1);picker.item_selected.emit(1)
+  for frame in range(5):await process_frame
+  if not _require(main._recipe_panel._instance_id==&"smoke_range@right","right burner selection "+language):return
+  var source := _cookware_control(main._recipe_panel,"cookware:mount:starter_frying_pan")
+  var target := _cookware_control(main._recipe_panel,"cookware:drop_stove")
+  if not _require(source!=null and target!=null and target._can_drop_data(Vector2.ZERO,source.payload),"right burner drag "+language):return
+  target._drop_data(Vector2.ZERO,source.payload)
+  for frame in range(5):await process_frame
+  if not _require(session.items.get_item(pan).container_id=="smoke_range@right:cookware","right burner mounted "+language):return
+  if not _require(range_view._range_utensils.get("right")=="frying_pan" and range_view._range_utensils.get("left")=="","right burner visual "+language):return
+  picker.select(2);picker.item_selected.emit(2)
+  for frame in range(5):await process_frame
+  if not _require(main._recipe_panel._instance_id==&"smoke_range@oven" and _cookware_control(main._recipe_panel,"cookware:mounted")==null,"oven selection "+language):return
+  for extent in [Vector2i(844,390),Vector2i(640,540),Vector2i(1280,720)]:
+   root.size=extent
+   for frame in range(8):await process_frame
+   if not _require(root.get_visible_rect().grow(1).encloses(main._recipe_panel.get_global_rect()),"range panel bounds "+language+str(extent)):return
+   if not _require(main._recipe_panel.get_global_rect().grow(1).encloses(picker.get_global_rect()),"range picker bounds "+language+str(extent)):return
+  picker.select(1);picker.item_selected.emit(1)
+  for frame in range(5):await process_frame
+  var remove := _cookware_control(main._recipe_panel,"cookware:remove")
+  if not _require(remove!=null,"remove right pan "+language):return
+  remove.pressed.emit()
+  for frame in range(5):await process_frame
+  if not _require(range_view._range_utensils.get("right")=="" and session.items.get_item(pan).container_id=="kiosk_furniture","right burner cleared "+language):return
+  main._recipe_panel.hide()
+  await process_frame
+ if not _require(session.spaces.store(range_id).ok,"empty range stored"):return
+ print("MULTISLOT_RANGE_MAIN_SMOKE_PASS")
  print("PORTABLE_COOKWARE_MAIN_SMOKE_PASS")
  print("COOKWARE_MAIN_SMOKE_PASS")
  # Exercise the real Main route and storefront wiring on the production
@@ -198,3 +248,10 @@ func _cookware_control(panel: RecipePanel,key: String) -> CookingDragButton:
  for button in panel.find_children("*","Button",true,false):
   if button.get_meta("recipe_focus","")==key and button is CookingDragButton:return button
  return null
+
+func _place_range(session: GameSession,id: StringName) -> bool:
+ for y in range(-12,12):
+  for x in range(-12,12):
+   var request := PlacementRequest.from_dict({"instance_id":str(id),"location_id":"kiosk","cell":[x,y],"rotation":0,"host_id":"","slot_id":""})
+   if session.spaces.can_place(request).ok:return session.spaces.place(request).ok
+ return false

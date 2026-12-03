@@ -12,6 +12,10 @@ static func validate(definitions: Dictionary, containers: Dictionary) -> ActionR
    for host in hosts:
     if not host is String or not (definitions.get(host,{}).get("kind")=="equipment" or definitions.get(host,{}).get("surface",false)) or definitions.get(host,{}).get("cookware",false):return ContentValidation.fail("items.cookware_hosts")
   elif value.has("cookware_hosts"):return ContentValidation.fail("items.cookware_hosts")
+  if value.has("cooking_slots"):
+   if value.kind!="equipment" or value.get("cookware",false) or not value.cooking_slots is Dictionary or value.cooking_slots.is_empty():return ContentValidation.fail("items.cooking_slots")
+   for slot in value.cooking_slots:
+    if not slot is String or not slot.is_valid_identifier() or not value.cooking_slots[slot] in ["burner","bake"]:return ContentValidation.fail("items.cooking_slot")
   if value.has("brand") and (not value.has("material") or not value.brand is String or value.brand.is_empty()):return ContentValidation.fail("items.brand")
   if value.has("measurement") and (value.kind!="ingredient" or not value.has("material") or not MaterialQuantity.valid_measurement(value.measurement)):return ContentValidation.fail("items.measurement")
   if value.kind in ["furniture","equipment"]:

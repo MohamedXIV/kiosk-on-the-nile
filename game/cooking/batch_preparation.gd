@@ -13,7 +13,7 @@ static func load_vessel(job: Dictionary, change: ItemChangeSet, device_id: Strin
  var id := str(job.get("bowl_id",""))
  if not change.state.items.has(id) or change.state.items[id].container_id!="player_hand":return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"carry_marinated_bowl")
  var slot_id := device_id+":batch"
- change.state.containers[slot_id]={"id":slot_id,"location_id":job.location_id,"kind":"appliance","capacity":1,"allowed_tags":["batch"],"host_id":device_id}
+ change.state.containers[slot_id]={"id":slot_id,"location_id":job.location_id,"kind":"appliance","capacity":1,"allowed_tags":["batch"],"host_id":CookingSlots.parent_id(device_id)}
  change.state.items[id].container_id=slot_id
  change.state.items[id].attributes.state="roasting"
  job["heat_on"]=true

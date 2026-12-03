@@ -29,7 +29,7 @@ func configure(recipes: Dictionary, inventory: InventoryService, equipment: Equi
  return ActionResult.success()
 func available_recipes(location_id: StringName, instance_id: StringName, selections: Dictionary={}) -> Array[Dictionary]:
  var result: Array[Dictionary]=[]
- var item := _inventory.items.get_item(instance_id)
+ var item := _inventory.items.station_record(instance_id)
  if item.is_empty():return result
  for id in _recipes:
   var chosen := _selected_definition(_with_sugar(_recipes[id],instance_id),selections.get(id,{}))
@@ -45,7 +45,7 @@ func available_recipes(location_id: StringName, instance_id: StringName, selecti
 func mount_cookware(device: StringName, utensil: StringName, location: StringName) -> ActionResult:
  if not _near(device,location):return _fail("equipment_out_of_reach")
  if _equipment.is_busy(device) or (_equipment.external_busy.is_valid() and _equipment.external_busy.call(device)):return _fail("equipment_busy")
- if _inventory.items.definition(StringName(_inventory.items.get_item(device).get("definition_id",""))).get("surface",false) and not _equipment.is_usable(device,location,&"prep_surface"):return _fail("equipment_busy")
+ if _inventory.items.definition(StringName(_inventory.items.station_record(device).get("definition_id",""))).get("surface",false) and not _equipment.is_usable(device,location,&"prep_surface"):return _fail("equipment_busy")
  return CookwareBinding.mount(_inventory.items,device,utensil,location)
 
 func unmount_cookware(device: StringName, location: StringName) -> ActionResult:
@@ -216,6 +216,7 @@ func _requirements(definition: Dictionary, location_id: StringName, preferred: P
  var fact := StringName(str(definition.get("learning_fact","")))
  if not fact.is_empty() and not _knowledge.has(fact):return _fail("recipe_unknown")
  var devices: Dictionary={}
+ if not preferred.is_empty() and _equipment.is_busy(StringName(preferred[0])):return _fail("equipment_busy")
  for step in definition.steps:
   var capability := StringName(str(step.capability))
   if devices.has(str(capability)):continue
@@ -286,7 +287,7 @@ func _prepared_output(job: Dictionary, change: ItemChangeSet, options: Dictionar
  change.state.items[str(item.id)]={"id":str(item.id),"definition_id":"prepared_food","kind":"prepared","quantity":1,"container_id":"player_hand","attributes":attributes}
  return ActionResult.success({"item":item})
 func _hygiene_evidence(job: Dictionary, step: Dictionary) -> Dictionary:
- return hygiene_provider.call(PackedStringArray([str(job.devices[step.capability])])) if hygiene_provider.is_valid() else {}
+ return hygiene_provider.call(PackedStringArray([CookingSlots.parent_id(str(job.devices[step.capability]))])) if hygiene_provider.is_valid() else {}
 func _commit(change: ItemChangeSet, equipment_state: Dictionary, job: Dictionary, record_use: bool=true) -> ActionResult:
  if job.status!="active":
   var released := CookwareBinding.release(change,job)
@@ -306,7 +307,7 @@ func _commit(change: ItemChangeSet, equipment_state: Dictionary, job: Dictionary
  if record_use and job.status!="cancelled" and use_provider.is_valid() and int(job.get("use_recorded_step",-1))!=int(job.step_index):
   _jobs[job.id]["use_recorded_step"]=int(job.step_index)
   var step: Dictionary=job.definition.steps[int(job.step_index)]
-  use_provider.call(StringName(job.id),int(job.step_index),StringName(job.devices[step.capability]),StringName(step.kind))
+  use_provider.call(StringName(job.id),int(job.step_index),StringName(CookingSlots.parent_id(str(job.devices[step.capability]))),StringName(step.kind))
  _inventory.items.changed.emit(_inventory.items.revision)
  changed.emit()
  return ActionResult.success()
@@ -319,6 +320,8 @@ func _cancel(job: Dictionary) -> ActionResult:
  job.status="cancelled"
  return _commit(change,equipment.details.state,job)
 func _near(id: StringName, location_id: StringName) -> bool:
+ if _inventory.items.station_record(id).is_empty():return false
+ id=StringName(CookingSlots.parent_id(str(id)))
  return _inventory.player_pose!=null and _inventory.player_pose.location_id==location_id and _inventory.spaces.placement(id).get("location_id")==str(location_id) and _inventory.spaces.ground(id).distance_to(_inventory.player_pose.ground)<=1.6
 func snapshot() -> Dictionary:
  return {"jobs":_jobs.duplicate(true),"next_id":_next_id}
@@ -372,9 +375,9 @@ func restore(data: Dictionary) -> ActionResult:
   if job.has("pending_slice"):
    if not job.pending_slice is Dictionary or not ContentValidation.number(job.pending_slice.get("elapsed")) or job.pending_slice.elapsed<0 or job.pending_slice.get("duration")!=job.definition.get("slice_minutes"):return _fail("invalid_slice")
   for instance_id in job.devices.values():
-   if _inventory.items.get_item(StringName(instance_id)).is_empty():return _fail("orphan_workflow_device")
+   if _inventory.items.station_record(StringName(instance_id)).is_empty():return _fail("orphan_workflow_device")
    var step: Dictionary=job.definition.steps[int(job.step_index)]
-   if job.status=="active" and str(job.devices[step.capability])==str(instance_id) and _inventory.spaces.placement(StringName(instance_id)).get("location_id")!=job.get("location_id"):return _fail("orphan_workflow_device")
+   if job.status=="active" and str(job.devices[step.capability])==str(instance_id) and _inventory.spaces.placement(StringName(CookingSlots.parent_id(str(instance_id)))).get("location_id")!=job.get("location_id"):return _fail("orphan_workflow_device")
  for slot in item_state.containers.values():
   if slot.kind=="cookware":
    if item_state.items.get(slot.host_id,{}).get("kind")!="batch" and _inventory.spaces.placement(StringName(slot.host_id)).get("location_id")!=slot.location_id:return _fail("orphan_cookware")
