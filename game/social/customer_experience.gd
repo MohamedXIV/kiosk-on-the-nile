@@ -5,6 +5,7 @@ var visit_provider: Callable
 var profile_provider: Callable
 var suggestion_available: Callable
 var order_provider: Callable
+var preparation_provider: Callable
 var relationship_provider: Callable
 var _tastes: Dictionary={}
 var _palates: Dictionary={}
@@ -266,8 +267,34 @@ func _taste_scores(order: OrderState, quality: float, life: CharacterLife, foods
  var middle := (float(p.spice_preference[0])+float(p.spice_preference[1]))*0.5
  var fit := clampf(float(p.food_weights.get(str(order.food_id),maximum*0.35))/maximum*100.0,0,100)
  fit*=clampf(float(p.temperature_weights[food.temperature]),0,1)*clampf(1.0-absf(clampf(spice,0,1)-middle)*0.65,0,1)
+ # Soft personal preferences use actual preparation, never the requested quote.
+ # The existing strict handover check remains independent of this score.
+ var preference := _personal_fit(order)
+ if preference>=0:fit=lerpf(fit,preference*100.0,float(_data.personal_taste_weight))
  var value := 50.0 if order.settlement==&"gift" else clampf(quality*float(food.price_minor)/maxf(1,float(order.payment)),0,100)
  return {"fit":fit,"value":value,"score":clampf(quality*0.65+fit*0.25+value*0.10,0,100)}
+func _personal_fit(order: OrderState) -> float:
+ var reaction := _preference_reaction(order)
+ if reaction.is_empty():return -1.0
+ return 1.0 if reaction.ends_with("_matched") else float(_data.personal_taste_mismatch)
+func _preference_reaction(order: OrderState) -> String:
+ var preference: Dictionary=_data.personal_tastes.get(str(order.character_id),{})
+ if order.food_id==&"tea" and preference.has("tea_grams") and preparation_provider.is_valid():
+  var job: Dictionary=preparation_provider.call(StringName(str(order.source_item.get("source_job_id",""))))
+  if job.get("recipe_id")!="tea" or job.get("status")!="completed" or job.get("result_item_id")!=str(order.delivered_item_id):return ""
+  var grams := 0
+  for input in job.definition.inputs:
+   if input.definition_id=="tea_portion":grams+=int(input.quantity)
+  if grams<=0:return ""
+  if grams<int(preference.tea_grams[0]):return "tea_stronger"
+  if grams>int(preference.tea_grams[1]):return "tea_lighter"
+  return "tea_matched"
+ if order.food_id==&"kebda" and preference.has("filling_units") and order.served_item.get("serving_format") in ["sandwich","sandwich_fino"]:
+  var units := int(order.served_item.get("filling_units",1))
+  if units<int(preference.filling_units):return "filling_more"
+  if units>int(preference.filling_units):return "filling_less"
+  return "filling_matched"
+ return ""
 func _remember(taste: Dictionary) -> void:
  var own: Dictionary=_palates.get(taste.actor,{})
  var previous: Dictionary=own.get(taste.food_id,{})
@@ -328,7 +355,7 @@ func comment_sources(actor: String, kind: String, food: String="") -> Array[Dict
  elif kind=="taste":
   for memory in _palates.get(actor,{}).values():
    var taste: Dictionary=_tastes[memory.source]
-   if food.is_empty() or taste.food_id==food:result.append({"id":taste.id,"kind":kind,"actor":actor,"at":taste.at,"food_id":taste.food_id,"quality":taste.quality,"score":taste.score})
+   if food.is_empty() or taste.food_id==food:result.append(comment_source(kind,taste.id))
  else:
   for id in _source_candidates.get(actor,{}).get(kind,{}).values():
    result.append(_comment_sources[str(id)].duplicate(true))
@@ -340,7 +367,10 @@ func comment_source(kind: String, id: String) -> Dictionary:
   return _suggestion(str(parts[1]),str(parts[2])) if parts.size()==3 and parts[0]=="suggestion" else {}
  if kind=="taste":
   var taste: Dictionary=_tastes.get(id,{})
-  return {} if taste.is_empty() else {"id":id,"kind":kind,"actor":taste.actor,"at":taste.at,"food_id":taste.food_id,"quality":taste.quality,"score":taste.score}
+  if taste.is_empty():return {}
+  var order: OrderState=order_provider.call(StringName(taste.order_id)) if order_provider.is_valid() else null
+  var reaction := _preference_reaction(order) if order!=null else ""
+  return {"id":id,"kind":kind,"actor":taste.actor,"at":taste.at,"food_id":taste.food_id,"quality":taste.quality,"score":taste.score,"preference_reaction":reaction}
  var source: Dictionary=_comment_sources.get(id,{})
  return source.duplicate(true) if source.get("kind")==kind else {}
 func comment_qualified(actor: String, kind: String, id: String) -> bool:

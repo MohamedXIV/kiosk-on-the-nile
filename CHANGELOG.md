@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — personal tastes
+
+- Four initial customer profiles express soft preferences for tea strength or sandwich filling. Actual measured tea and served filling influence taste fit, not strict order acceptance or intrinsic food quality. Existing remembered taste comments now include localized, concrete personal feedback.
+
 ### Added — holding heat
 
 - Alexandrian liver held on high or medium heat accumulates irreversible quality damage; low heat avoids extra damage while ordinary freshness still declines. Turning heat off cools the batch and reheating restores warmth, not lost quality. Each served portion freezes its own heat damage, and a burnt batch cannot be served. The pan shows warmth, drying and burning. Thermal rates are provisional gameplay values.

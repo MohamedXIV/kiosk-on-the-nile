@@ -235,6 +235,7 @@ func configure(source: SessionConfig) -> ActionResult:
  customer_experience.profile_provider=character_life.profile
  customer_experience.suggestion_available=func(food):return not menu._data.foods.has(food)
  customer_experience.order_provider=service.order
+ customer_experience.preparation_provider=workflow.job
  customer_experience.relationship_provider=func(actor):return relationships.value(actor,&"player",&"familiarity")
  visitors.return_provider=customer_experience.return_factor
  visitors.service_presence=func():return location_id==&"kiosk"

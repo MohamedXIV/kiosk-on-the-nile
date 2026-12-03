@@ -29,4 +29,17 @@ static func validate(data: Dictionary, bundle: Dictionary) -> ActionResult:
   if not bundle.visitors.characters.has(id) or not data.sensitivities[id] is Dictionary:return ContentValidation.fail("customer_experience.person")
   for key in data.sensitivities[id]:
    if not data.weights.has(key) or not ContentValidation.bounded(data.sensitivities[id][key],0.01,5):return ContentValidation.fail("customer_experience.sensitivity")
+ if not ContentValidation.bounded(data.get("personal_taste_weight"),0,1) or not ContentValidation.bounded(data.get("personal_taste_mismatch"),0,1) or not data.get("personal_tastes") is Dictionary:return ContentValidation.fail("customer_experience.personal_tastes")
+ var profiles: Dictionary=bundle.get("character_life",{}).get("profiles",{})
+ var doses: Dictionary=bundle.get("recipe_workflows",{}).get("tea",{}).get("measurement_workspace",{}).get("tea_grades",{})
+ for actor in data.personal_tastes:
+  var taste: Variant=data.personal_tastes[actor]
+  if not profiles.has(actor) or not taste is Dictionary or taste.is_empty():return ContentValidation.fail("customer_experience.personal_taste_actor")
+  for key in taste:
+   if key=="tea_grams":
+    var range_value: Variant=taste[key]
+    if not range_value is Array or range_value.size()!=2 or not range_value.all(func(d):return ContentValidation.integer(d) and doses.has(str(int(d)))) or int(range_value[0])>int(range_value[1]):return ContentValidation.fail("customer_experience.tea_preference")
+   elif key=="filling_units":
+    if not ContentValidation.integer(taste[key]) or not int(taste[key]) in [1,2]:return ContentValidation.fail("customer_experience.filling_preference")
+   else:return ContentValidation.fail("customer_experience.personal_taste_field")
  return ActionResult.success()

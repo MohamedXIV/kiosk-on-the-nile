@@ -422,6 +422,8 @@ func _context_for(conversation: ConversationSession) -> Dictionary:
    projected["comment_item"]=label
    captures["comment_item"]=LocaleService.current.captured_reference("item."+str(source.definition_id),label) if LocaleService.current else label
   if source.get("kind")=="taste":
+   var reaction := str(source.get("preference_reaction",""))
+   captures["comment_preference"]={"text_ref":"comment.preference."+reaction} if not reaction.is_empty() else ""
    var key := "comment.food."+str(source.food_id)
    if _session.config.data.locale_ar.messages.has(key):
     projected["comment_food"]=str(_session.config.data.locale_ar.messages[key]);captures["comment_food"]={"text_ref":key}
