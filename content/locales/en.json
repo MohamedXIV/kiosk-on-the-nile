@@ -2,6 +2,8 @@
   "locale": "en",
   "direction": "ltr",
   "messages": {
+    "chopping.hint": "Slice through each ingredient, or use the buttons.",
+    "chopping.cut": "Cut {item} · {count}/{goal}",
     "ui.title": "Kiosk on the Nile",
     "ui.subtitle": "A quiet spot, a good cup of tea, and stories by the Nile.",
     "ui.new_game": "A new day",

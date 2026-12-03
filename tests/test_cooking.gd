@@ -70,6 +70,8 @@ func run(check, tree) -> void:
  before=_snapshot(batch)
  check.equal(batch.cooking.act(&"kebda").code,ActionResult.Code.TOO_EARLY)
  check.equal(_snapshot(batch),before)
+ for material in kebda.chopping:
+  for n in range(int(kebda.chopping[material])):check.is_true(batch.workflow.act(StringName(job.id),&"chop",{"material":material}).ok)
  _advance(batch,float(kebda.steps[0].duration)/float(kebda.presentation_minutes_per_second))
  check.is_true(batch.cooking.act(&"kebda").ok)
  check.equal(batch.workflow.job(job_id).step_index,1)

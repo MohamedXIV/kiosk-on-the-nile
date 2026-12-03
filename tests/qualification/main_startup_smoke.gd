@@ -248,6 +248,47 @@ func _run() -> void:
   if not _require(session.cooking.take_held(drink.id)!=null,"clear tea for next fixture "+language):return
   main._recipe_panel.hide();await process_frame
  print("TEA_WORKSPACE_MAIN_SMOKE_PASS")
+ var kebda: Dictionary=session.config.section("recipe_workflows").kebda
+ for language in ["en","ar_EG"]:
+  if not _require(main._locale.set_locale(language).ok,"chopping locale "+language):return
+  session.location_id=&"kiosk"
+  for direction in [Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2.UP]:
+   var point: Vector2=ground+direction
+   if not FootprintGeometry.blocked(point,session.spaces.solids(&"kiosk"),0.18):session.player_ground=point;break
+  var grants:={}
+  for input in kebda.inputs:
+   var missing:=maxi(0,int(input.quantity)-session.inventory.stock_count(&"kiosk",StringName(input.definition_id)))
+   if missing>0:grants[input.definition_id]=missing
+  if not _require(session.inventory.restock_legacy(grants,"starter").ok,"chopping stock"):return
+  if not _require(session.workflow.mount_cookware(stove,pan,&"kiosk").ok,"chopping mount"):return
+  var started:=session.workflow.start(&"kebda",&"kiosk",PackedStringArray([str(stove)]))
+  if not _require(started.ok,"chopping start"):return
+  var id:=StringName(started.details.job_id)
+  main._recipe_panel.present(stove)
+  for frame in range(10):await process_frame
+  var workspace:=main._recipe_panel.find_child("ChoppingWorkspace",true,false) as ChoppingWorkspace
+  if not _require(workspace!=null and workspace.is_visible_in_tree(),"chopping workspace visible "+language):return
+  var board:=workspace._board
+  var material: String=board.materials[0];var lane:=board.cut_lane(0)
+  var transform:=board.get_global_transform_with_canvas()
+  var origin: Vector2=(board.size-ChoppingBoard.BOARD*board._factor())*0.5
+  var first: Vector2=transform*(origin+Vector2(lane.get_center().x,lane.position.y+8)*board._factor())
+  var last: Vector2=transform*(origin+Vector2(lane.get_center().x,lane.end.y-8)*board._factor())
+  var press:=InputEventMouseButton.new();press.button_index=MOUSE_BUTTON_LEFT;press.pressed=true;press.position=first;press.global_position=first;root.push_input(press,true)
+  var motion:=InputEventMouseMotion.new();motion.position=last;motion.global_position=last;motion.button_mask=MOUSE_BUTTON_MASK_LEFT;root.push_input(motion,true)
+  var release:=InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_LEFT;release.pressed=false;release.position=last;release.global_position=last;root.push_input(release,true)
+  if not _require(session.workflow.progress_view(id).chop_counts[material]==1,"pointer cut "+language):return
+  workspace._buttons[material].pressed.emit()
+  if not _require(session.workflow.progress_view(id).chop_counts[material]==2,"accessible cut "+language):return
+  await _tea_capture("chopping-"+language)
+  for extent in [Vector2i(844,390),Vector2i(640,540),Vector2i(1280,720)]:
+   root.size=extent
+   for frame in range(8):await process_frame
+   if not _require(root.get_visible_rect().grow(1).encloses(main._recipe_panel.get_global_rect()),"chopping workbench bounds "+language+str(extent)):return
+  if not _require(session.workflow.act(id,&"cancel").ok,"cancel chopping"):return
+  if not _require(session.workflow.unmount_cookware(stove,&"kiosk").ok,"remove pan"):return
+  main._recipe_panel.hide();await process_frame
+ print("CHOPPING_WORKSPACE_MAIN_SMOKE_PASS")
  # Exercise the real Main route and storefront wiring on the production
  # canvas, not only the isolated panel fixtures. Freeze ticks and advance
  # finite journey deadlines explicitly for deterministic time assertions.

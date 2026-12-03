@@ -83,6 +83,7 @@
     }
   },
   "kebda": {
+    "chopping": {"kebda_portion": 3, "onion": 3, "green_pepper": 3},
     "version": 2,
     "process_version": 2,
     "label": "دفعة كبدة إسكندراني",

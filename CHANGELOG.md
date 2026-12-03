@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — interactive chopping (#52-D)
+
+- Slice the reserved liver, onion and green pepper on an illustrated chopping board using continuous strokes or press alternatives. Actual cut progress is owned by the cooking job; the existing preparation command consumes the measured ingredients once and incomplete cutting lowers technique quality without blocking cooking.
+
 ### Added — interactive tea workbench (#52-B/C)
 
 - Measure tea and sugar in a 2D workspace, drag the ingredients onto the illustrated saucers or use button alternatives, heat water, pour over the measured ingredients and serve the cup. Draft quantities reserve real ingredient lots when heating begins and consume them only at the validated pour action. Actual tea strength and brew timing affect quality; sugar is derived from the measured dose. The electric kettle heats water, not the tea itself. The final serving consumes existing packaging through MenuService.

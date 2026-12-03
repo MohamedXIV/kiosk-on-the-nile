@@ -113,6 +113,13 @@ func act(job_id: StringName, action_id: StringName, options: Dictionary={}) -> A
   if not synced.ok:return synced
   candidate=_jobs[str(job_id)].duplicate(true)
  var step: Dictionary=candidate.definition.steps[int(candidate.step_index)]
+ if action_id==&"chop":
+  var material: Variant=options.get("material")
+  var spec:=ChoppingPreparation.targets(candidate.definition)
+  if step.kind!="prepare" or candidate.inputs_consumed or options.size()!=1 or not material is String or not spec.has(material) or int(candidate.get("chop_counts",{}).get(material,0))>=int(spec[material]):return _fail("invalid_cooking_stage")
+  if not _near(StringName(candidate.devices[step.capability]),StringName(candidate.location_id)):return _fail("equipment_out_of_reach")
+  _jobs[str(job_id)].chop_counts[material]=int(candidate.chop_counts[material])+1
+  return ActionResult.success({"chop_counts":_jobs[str(job_id)].chop_counts.duplicate(true)})
  if RecipeProcesses.supports(candidate.definition):return _publish_process(RecipeProcesses.prepare_action(self,candidate,action_id,options))
  if step.kind=="batch_heat":return _batch_action(candidate,action_id)
  var action_device := str(candidate.devices[step.capability])
@@ -209,7 +216,7 @@ func progress_view(id: StringName) -> Dictionary:
  if step.kind=="batch_hold":
   var batch := _inventory.items.get_item(StringName(str(record.get("bowl_id",""))))
   if not batch.is_empty():freshness_stage=str(FoodFreshness.view(batch.attributes,_clock.world_minutes,_inventory.items.food_definitions).stage)
- return {"stir_turns":int(record.get("stir_turns",0)),"stir_target":TeaMeasurement.stir_target(record.definition),"freshness_stage":freshness_stage,"step_id":str(step.id),"kind":str(step.kind),"elapsed":float(record.elapsed),"duration":float(step.duration),"portions":portions,"heat_on":bool(record.get("heat_on",true)),"slicing":record.has("pending_slice"),"heat":str(record.get("heat","medium")),"process":RecipeProcesses.supports(record.definition)}
+ return {"chop_counts":record.get("chop_counts",{}).duplicate(true),"stir_turns":int(record.get("stir_turns",0)),"stir_target":TeaMeasurement.stir_target(record.definition),"freshness_stage":freshness_stage,"step_id":str(step.id),"kind":str(step.kind),"elapsed":float(record.elapsed),"duration":float(step.duration),"portions":portions,"heat_on":bool(record.get("heat_on",true)),"slicing":record.has("pending_slice"),"heat":str(record.get("heat","medium")),"process":RecipeProcesses.supports(record.definition)}
 func active_at(instance_id: StringName) -> Dictionary:
  for id in _active_jobs:
   var record: Dictionary=_jobs[id]

@@ -124,7 +124,7 @@ func _fit_job_summaries() -> void:
   if heading.text!=heading_text:heading.text=heading_text
   heading.tooltip_text=str(entry.recipe_name)+" · "+str(entry.step_text)
   stage.visible=not duplicate
-  track.visible=not compact and not entry.has("tea_workspace")
+  track.visible=not compact and not entry.has("tea_workspace") and not entry.has("chopping_workspace")
   # Put live timer and meter before less-frequent reading details, rather
   # than wasting the short work area on a repeated instruction and markers.
   if compact:
@@ -175,7 +175,7 @@ func _sync_surface() -> void:
  # Explicit management tabs may be large. The active-job tab never is.
  _gameplay_mode=_tabs.current_tab==1
  # Tea uses a full work surface instead of the small action overlay.
- var tea_workspace := _progress.any(func(entry):return entry.has("tea_workspace"))
+ var tea_workspace := _progress.any(func(entry):return entry.has("tea_workspace") or entry.has("chopping_workspace"))
  set_meta("gameplay_overlay",_gameplay_mode and not tea_workspace)
  _tabs.tabs_visible=not _gameplay_mode
  _station_summary.visible=not _gameplay_mode and not (_tabs.current_tab==2 and _recipes.get_meta("has_tea_workspace",false))
@@ -283,6 +283,11 @@ func _render_jobs() -> void:
    var workspace := TeaWorkspace.new();card.add_child(workspace)
    workspace.configure_active(_session,job,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
    presentation["tea_workspace"]=workspace
+  elif step.kind=="prepare" and not ChoppingPreparation.targets(job.definition).is_empty():
+   var workspace := ChoppingWorkspace.new();card.add_child(workspace);card.move_child(workspace,0);workspace.configure(_session,job)
+   presentation["chopping_workspace"]=workspace
+   var advance := _action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
+   SheetControls.primary(advance);commands.add_child(advance)
   elif step.kind!="passive_heat":
    var advance := _action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
    SheetControls.primary(advance);commands.add_child(advance)
@@ -488,6 +493,7 @@ func _update_progress() -> void:
   if not str(value.get("freshness_stage","")).is_empty():line+=" · "+UiText.localized("freshness."+str(value.freshness_stage),{},str(value.freshness_stage))
   entry.label.text=line
   if entry.has("tea_workspace") and is_instance_valid(entry.tea_workspace):entry.tea_workspace.update_active(value)
+  if entry.has("chopping_workspace") and is_instance_valid(entry.chopping_workspace):entry.chopping_workspace.update_active(value)
  if is_instance_valid(_cleanliness):
   var state := _session.hygiene.state(_host_id)
   _cleanliness.text=ItemText.hygiene(_hygiene_data,state)

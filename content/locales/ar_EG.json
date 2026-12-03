@@ -2,6 +2,8 @@
   "locale": "ar_EG",
   "direction": "rtl",
   "messages": {
+    "chopping.hint": "قطّع المكونات بالسحب من فوق لتحت، أو استخدم الأزرار.",
+    "chopping.cut": "قطّع {item} · {count}/{goal}",
     "ui.title": "كشك ع النيل",
     "ui.subtitle": "قعدة هادية، شاي مظبوط، وحكايات ع الكورنيش",
     "ui.new_game": "يوم جديد",

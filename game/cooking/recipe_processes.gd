@@ -5,6 +5,7 @@ const HEATS := ["off","low","medium","high"]
 const METHODS := ["saute","fry","grill","boil","simmer","roast","brew","mix"]
 static func supports(definition: Dictionary) -> bool:return definition.get("process_version",1)==2
 static func validate(definition: Dictionary, items: ItemStore) -> ActionResult:
+ if not ChoppingPreparation.valid_spec(definition):return _fail("chopping")
  if not supports(definition):return ActionResult.success()
  if not ContentValidation.integer(definition.get("portions")) or not ContentValidation.bounded(definition.portions,1,12) or items.definition(StringName(str(definition.get("vessel_definition","")))).get("kind")!="batch":return _fail("batch")
  if not definition.get("method") in METHODS or not definition.get("default_heat") in HEATS.slice(1) or not definition.get("ideal_heat") in HEATS.slice(1) or not definition.get("hold_heat") in ["off","low"]:return _fail("method")
@@ -17,6 +18,7 @@ static func validate(definition: Dictionary, items: ItemStore) -> ActionResult:
  if cooking!=1 or holding!=1 or definition.steps[-1].kind!="batch_hold" or definition.steps[0].kind!="prepare":return _fail("phases")
  return ActionResult.success()
 static func initialise(job: Dictionary) -> void:
+ ChoppingPreparation.initialise(job)
  job["heat"]=str(job.definition.default_heat)
  job["heat_error"]=0.0;job["heat_history"]=[]
  job["portion_results"]={};job["portions_served"]=0
@@ -48,6 +50,7 @@ static func prepare_action(owner: RecipeWorkflow, original: Dictionary, action: 
  if elapsed<float(step.duration) and not step.get("allow_early",false):return ActionResult.failure(ActionResult.Code.TOO_EARLY,&"too_early")
  var grade := 3 if elapsed>=float(step.duration) else 1
  if step.kind=="prepare":
+  grade=mini(grade,ChoppingPreparation.grade(job))
   if step.get("consume_inputs",true):owner._consume_all(change,job)
   var created := _vessel(owner,job,change,device,str(step.get("vessel_after","hand")))
   if not created.ok:return created
@@ -70,6 +73,7 @@ static func prepare_action(owner: RecipeWorkflow, original: Dictionary, action: 
   if not loaded.ok:return loaded
  else:return owner._fail("invalid_cooking_stage")
  job.step_results.append({"step_id":step.id,"grade":grade,"elapsed":elapsed,"assess":step.get("assess",true),"hygiene_evidence":job.get("current_hygiene_evidence",{})})
+ if step.kind=="prepare" and job.has("chop_counts"):job.step_results[-1]["chop_counts"]=job.chop_counts.duplicate(true)
  job.step_index=int(job.step_index)+1;job.elapsed=0.0;job.last_world_minutes=owner._clock.world_minutes
  var next: Dictionary=job.definition.steps[int(job.step_index)]
  job["current_hygiene_evidence"]=owner._hygiene_evidence(job,next)
@@ -186,6 +190,7 @@ static func _rate(heat: String, ideal: String) -> float:
  if heat==ideal:return 1
  return 1.0+0.3*float(HEATS.find(heat)-HEATS.find(ideal))
 static func validate_saved(job: Dictionary, items: ItemStore, now: float) -> ActionResult:
+ if not ChoppingPreparation.valid_saved(job):return _fail("saved_chopping")
  if not job.get("heat") in HEATS or not ContentValidation.bounded(job.get("heat_error"),0,maxf(1,(now-float(job.started_at))*3.0)) or not job.get("heat_history") is Array or job.heat_history.size()>32 or not job.get("portion_results") is Dictionary or not ContentValidation.integer(job.get("portions_served")) or job.portions_served!=job.portion_results.size() or job.portions_served<0 or job.portions_served>int(job.definition.portions):return _fail("saved_shape")
  var previous := float(job.started_at)
  for event in job.heat_history:
