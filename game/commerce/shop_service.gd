@@ -40,6 +40,7 @@ func quote(shop_id: StringName, lines: Array[Dictionary]) -> ActionResult:
  var quote := ShopQuote.new()
  quote.id="quote_%d" % _next_quote
  quote.shop_id=str(shop_id)
+ quote.journey_id=str(_travel.journey.data.id)
  quote.offer_revision=_revision
  var demand: Dictionary={}
  var seen: Dictionary={}
@@ -62,7 +63,7 @@ func purchase(quote: ShopQuote, request_id: StringName) -> ActionResult:
   var receipt: Dictionary=_receipts[str(request_id)]
   if receipt.quote!=quote.snapshot():return _fail("reused_purchase_id")
   return ActionResult.success({"receipt":receipt.duplicate(true),"duplicate":true})
- if quote.offer_revision!=_revision or not _travel.can_shop(StringName(quote.shop_id)):return _fail("stale_shop_quote")
+ if quote.journey_id!=str(_travel.journey.data.get("id","")) or quote.offer_revision!=_revision or not _travel.can_shop(StringName(quote.shop_id)):return _fail("stale_shop_quote")
  var lines: Array[Dictionary]=[]
  for line in quote.lines:lines.append({"offer_id":line.offer_id,"quantity":line.quantity})
  var validation := self.quote(StringName(quote.shop_id),lines)
@@ -132,7 +133,10 @@ func _return_purchases(journey_id: StringName, bag_id: StringName, location_id: 
  var change := _items.candidate()
  var store_id := str(location_id)+"_furniture"
  for item in _items.items_in(bag_id):
-  if item.kind in ["equipment","furniture"]:change.state.items[item.id].container_id=store_id
+  if item.kind in ["equipment","furniture"]:
+   change.state.items[item.id].container_id=store_id
+   for hosted in change.state.containers.values():
+    if hosted.host_id==item.id:hosted.location_id=str(location_id)
  var result := _items.commit(change,false)
  if not result.ok:return
  _delivered[str(journey_id)]=true

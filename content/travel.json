@@ -3,6 +3,8 @@
     "market": {
       "kind": "shop",
       "shop_id": "market",
+      "shop_ids": ["market", "appliances", "homewares"],
+      "return_destinations": {"kiosk": 10, "rooftop": 10},
       "label": "السوق",
       "destination": "market",
       "from_locations": [

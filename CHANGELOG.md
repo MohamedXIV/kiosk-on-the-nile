@@ -5,6 +5,11 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### In progress — market journey foundation (#50)
+
+- Extend the existing market route to authorize the three current store catalogs within one outing; allow an explicit kiosk/home return, preserve the purchase bag and deliver furniture and its hosted containers to the chosen destination. Unpaid quotes cannot cross journey boundaries. The six-shop selection screen and remaining catalogs are not delivered in this checkpoint.
+- Save records retain their existing shape and revision 22; existing default return-to-origin and independent shop routes are preserved. New alternate-return states require this implementation; no historical migration or release is claimed.
+
 ### Added — shopping basket
 
 - Add a temporary per-shop basket for one outing, with multiple offers, quantity changes, removal, search continuity, a full-width review page and one authoritative quote/checkout. Closing or editing invalidates confirmation; no payment until explicit confirmation. Existing product units remain until #51. No save format or version change.
