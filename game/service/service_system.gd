@@ -8,6 +8,7 @@ var quote_provider: Callable
 var personal_item: Callable
 var gift_allowed: Callable
 var recipient_for: Callable
+var substitution_allowed: Callable
 var receipt_recipes: Dictionary={}
 var _foods: FoodRegistry
 var _clock: GameClock
@@ -71,11 +72,15 @@ func unsettled_for(visit_id: StringName) -> OrderState:
  for value in _orders.values():
   if value.visit_id==visit_id and value.status==&"delivered" and value.settlement==&"pending":return value
  return null
-func _check_handover(value: OrderState) -> ActionResult:
+func can_substitute(value: OrderState, item: PreparedItem) -> bool:
+ return value!=null and value.status==&"pending" and menu!=null and menu.bread_alternative(item,value.quote) and substitution_allowed.is_valid() and substitution_allowed.call(value.character_id)
+func _check_handover(value: OrderState, offer_alternative: bool=false) -> ActionResult:
  if value==null or value.status!=&"pending" or not _available.call(value.visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
  var item := _cooking.held_item()
  if item==null or item.food_id!=value.food_id:return ActionResult.failure(ActionResult.Code.WRONG_ORDER,&"wrong_order")
- if menu==null or not menu.matches(item,value.quote):return ActionResult.failure(ActionResult.Code.WRONG_ORDER,&"wrong_order")
+ if menu==null:return ActionResult.failure(ActionResult.Code.WRONG_ORDER,&"wrong_order")
+ if not menu.matches(item,value.quote):
+  if not offer_alternative or not can_substitute(value,item):return ActionResult.failure(ActionResult.Code.WRONG_ORDER,&"wrong_order")
  if not _cooking.freshness(item).sellable:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"food_unservable")
  if personal_item.is_valid() and personal_item.call(item.id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"personal_food")
  if policy!=null and policy.business_allowed.is_valid() and not policy.business_allowed.call():return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"business_suspended")
@@ -87,11 +92,12 @@ func _check_settlement(value: OrderState, mode: StringName) -> ActionResult:
   return ActionResult.success({"duplicate":true}) if value.settlement==mode else ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_already_settled")
  if mode==&"gift" and not value.gift_promised and (not gift_allowed.is_valid() or not gift_allowed.call(value.visit_id)):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"hospitality_unavailable")
  return ActionResult.success()
-func _handover(value: OrderState) -> PreparedItem:
+func _handover(value: OrderState, accepted_alternative: bool=false) -> PreparedItem:
  var held := _cooking.held_item()
  var original := _cooking.held_record()
  var item := _cooking.take_held(held.id,false)
  if item==null:return null
+ value.accepted_substitution=accepted_alternative
  value.source_item=original.attributes.duplicate(true)
  value.status=&"delivered";value.delivered_item_id=item.id
  value.served_at=_clock.world_minutes if _clock!=null else -1.0
@@ -119,7 +125,7 @@ func settle(order_id: StringName, mode: StringName) -> ActionResult:
  _settle(value,mode)
  settled.emit(value.id,value.visit_id,PreparedItem.from_dict(value.served_item),value.payment)
  return ActionResult.success({"payment":value.payment,"settlement":str(mode),"visit_id":str(value.visit_id),"cue":"coin" if mode==&"paid" else ""})
-func complete(order_id: StringName, mode: StringName) -> ActionResult:
+func complete(order_id: StringName, mode: StringName, offer_alternative: bool=false) -> ActionResult:
  # Production chooses disposition before handover; validate both, then commit
  # both owners before any callback can observe or save a partial transaction.
  var value := order(order_id)
@@ -129,9 +135,9 @@ func complete(order_id: StringName, mode: StringName) -> ActionResult:
  var item: PreparedItem
  var handover := value.status==&"pending"
  if handover:
-  checked=_check_handover(value)
+  checked=_check_handover(value,offer_alternative)
   if not checked.ok:return checked
-  item=_handover(value)
+  item=_handover(value,not menu.matches(_cooking.held_item(),value.quote))
   if item==null:return ActionResult.failure(ActionResult.Code.WRONG_ORDER,&"wrong_order")
  else:item=PreparedItem.from_dict(value.served_item)
  _settle(value,mode)
@@ -139,7 +145,7 @@ func complete(order_id: StringName, mode: StringName) -> ActionResult:
   _cooking.held_changed.emit()
   handed_over.emit(value.id,value.visit_id,item)
  settled.emit(value.id,value.visit_id,item,value.payment)
- return ActionResult.success({"payment":value.payment,"settlement":str(mode),"visit_id":str(value.visit_id),"cue":"coin" if mode==&"paid" else ""})
+ return ActionResult.success({"accepted_substitution":value.accepted_substitution,"payment":value.payment,"settlement":str(mode),"visit_id":str(value.visit_id),"cue":"coin" if mode==&"paid" else ""})
 func cancel_visit(visit_id: StringName) -> void:
  var value := pending_for(visit_id)
  if value:
@@ -162,7 +168,7 @@ func restore(data: Dictionary) -> ActionResult:
    if not ContentValidation.integer(tip) or tip<0: return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_quote")
   var suffix: String = str(id).trim_prefix("order_")
   if not str(id).begins_with("order_") or not suffix.is_valid_int() or int(suffix)<1 or int(suffix)>=int(data.next_id): return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_order_identity")
-  if not ServiceReceiptValidation.valid(record,_foods,receipt_recipes,menu):return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_service_receipt")
+  if not ServiceReceiptValidation.valid(record,_foods,receipt_recipes,menu,substitution_allowed):return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_service_receipt")
   if record.status=="pending" or (record.status=="delivered" and record.settlement=="pending"):
    if visits.has(record.visit_id): return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"duplicate_order")
    visits[record.visit_id] = true
@@ -177,6 +183,7 @@ func restore(data: Dictionary) -> ActionResult:
   value.food_id = StringName(record.food_id)
   value.status = StringName(record.status)
   value.delivered_item_id = StringName(record.delivered_item_id)
+  value.accepted_substitution=record.get("accepted_substitution",false)
   value.quote=record.quote.duplicate(true);value.source_item=record.source_item.duplicate(true)
   value.gift_promised=record.gift_promised;value.settlement=StringName(record.settlement);value.payment=int(record.payment);value.served_item=record.served_item.duplicate(true)
   if record.has("timing_known") and not record.timing_known is bool:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_order_timing")

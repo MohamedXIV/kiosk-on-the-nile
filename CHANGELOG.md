@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — consensual bread alternatives
+
+- Ask a customer whether the other bread type is acceptable when the same liver sandwich was prepared. Authored customer willingness, explicit consent before settlement, original quote and actual served variant remain distinct. Refusal leaves both food and pending order unchanged; no automatic substitution or price increase.
+
 ### Added — personal tastes
 
 - Four initial customer profiles express soft preferences for tea strength or sandwich filling. Actual measured tea and served filling influence taste fit, not strict order acceptance or intrinsic food quality. Existing remembered taste comments now include localized, concrete personal feedback.

@@ -225,6 +225,8 @@ func configure(source: SessionConfig) -> ActionResult:
  visitors.character_life=character_life
  visitors.food_selector=_choose_food
  service.configure(wallet,cooking,visitors.is_available,balance,foods,clock)
+ var flexible_bread: Array=source.section("customer_experience").get("bread_substitution_actors",[])
+ service.substitution_allowed=func(actor):return str(actor) in flexible_bread
  visitors.configure(source.section("visitors"),source.section("locations").kiosk.markers,clock,service,func():return kiosk_open)
  seat_use=SeatUse.new();seat_use.configure(self)
  visitors.seating.external_owner=seat_use.external_owner
@@ -519,7 +521,7 @@ func can_offer_hospitality(visit_id: StringName) -> bool:
  var visit: VisitState=visitors.visits.get(str(visit_id))
  if visit==null:return false
  return visit.needs_hospitality or relationships.value(&"player",visit.character_id,&"familiarity")>=float(config.section("social").conversation_familiarity_threshold)
-func complete_service(order_id: StringName, mode: StringName, expected_item: StringName=&"") -> ActionResult:
+func complete_service(order_id: StringName, mode: StringName, expected_item: StringName=&"", offer_alternative: bool=false) -> ActionResult:
  var order := service.order(order_id)
  if order==null or not visitors.is_available(order.visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
  var visit: VisitState=visitors.visits[str(order.visit_id)]
@@ -527,7 +529,7 @@ func complete_service(order_id: StringName, mode: StringName, expected_item: Str
  if order.status==&"pending" and expected_item!=&"":
   var item := cooking.held_item()
   if item==null or item.id!=expected_item:return ActionResult.failure(ActionResult.Code.WRONG_ORDER,&"wrong_order")
- return service.complete(order_id,mode)
+ return service.complete(order_id,mode,offer_alternative)
 func _apply_tuning() -> void:
  clock.set_speed(tuning.value("clock_speed"))
  needs.apply_tuning(tuning)

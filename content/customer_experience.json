@@ -66,6 +66,7 @@
     "nadia": {"filling_units": 1},
     "farid": {"filling_units": 2}
   },
+  "bread_substitution_actors": ["farid", "amgad"],
   "personal_taste_weight": 0.35,
   "personal_taste_mismatch": 0.2,
   "taste_delay_minutes": 3,

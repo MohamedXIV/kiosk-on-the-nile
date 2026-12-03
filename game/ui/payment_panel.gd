@@ -10,6 +10,7 @@ var _description := SheetControls.label()
 var _feedback := SheetControls.label()
 var _choices := VBoxContainer.new()
 var _elapsed: float=0
+var _alternative_accepted: bool=false
 func configure(text: UiText, session: GameSession) -> void:
  _session=session;_text=text;theme=text.make_theme()
  SheetControls.shell(self,720)
@@ -26,7 +27,7 @@ func configure(text: UiText, session: GameSession) -> void:
  hide()
 func present(order_id: StringName) -> void:
  _session.service.end_decision(_order_id)
- _order_id=order_id;_feedback.text="";_feedback.visible=false
+ _order_id=order_id;_feedback.text="";_feedback.visible=false;_alternative_accepted=false
  var item := _session.cooking.held_item()
  _item_id=item.id if item!=null else &""
  if not _valid():hide();return
@@ -55,6 +56,18 @@ func _refresh() -> void:
  _description.text=_text.text(description,{"food":OutingText.serving(_session,order.quote)})
  SheetControls.clear(_choices)
  var item := _session.cooking.held_item()
+ var mismatch := not already_served and item!=null and not _session.menu.matches(item,order.quote)
+ if mismatch:
+  _description.text+="\n"+_text.text("payment_actual_food",{"food":OutingText.serving(_session,item.snapshot())})
+  if not _session.menu.bread_alternative(item,order.quote):
+   _description.text+="\n"+_text.text("payment_alternative_wrong")
+   _choices.add_child(SheetControls.button(_text.text("payment_remake"),hide))
+   UiText.refresh_tree(self);return
+  if not _alternative_accepted:
+   _choices.add_child(SheetControls.button(_text.text("payment_offer_alternative"),_ask_alternative))
+   _choices.add_child(SheetControls.button(_text.text("payment_remake"),hide))
+   UiText.refresh_tree(self);return
+  _description.text+="\n"+_text.text("payment_alternative_accepted",{"name":actor_name})
  var quality: int=int(_session.cooking.freshness(item).grade) if order.status==&"pending" and item!=null else order.served_quality
  var amount: int=order.base_price+int(order.tips[clampi(quality,0,3)])
  if not order.gift_promised:
@@ -64,8 +77,16 @@ func _refresh() -> void:
  var later := SheetControls.button(_text.text("payment_later"),hide);later.theme_type_variation="QuietButton";_choices.add_child(later)
  for button in _choices.get_children():button.custom_minimum_size=Vector2(0,44)
  UiText.refresh_tree(self)
+func _ask_alternative() -> void:
+ if not _valid():hide();return
+ var order := _session.service.order(_order_id)
+ var item := _session.cooking.held_item()
+ if item==null or item.id!=_item_id:hide();return
+ if not _session.service.can_substitute(order,item):
+  _feedback.text=_text.text("payment_alternative_declined");_feedback.visible=true;return
+ _alternative_accepted=true;_feedback.visible=false;_refresh()
 func _choose(mode: StringName) -> void:
  if not _valid():hide();return
- var result := _session.complete_service(_order_id,mode,_item_id)
+ var result := _session.complete_service(_order_id,mode,_item_id,_alternative_accepted)
  if not result.ok:_feedback.text=_text.outcome(result);_feedback.visible=true;return
  hide();completed.emit(result)

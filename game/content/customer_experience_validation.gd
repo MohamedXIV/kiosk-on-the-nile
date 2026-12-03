@@ -31,6 +31,12 @@ static func validate(data: Dictionary, bundle: Dictionary) -> ActionResult:
    if not data.weights.has(key) or not ContentValidation.bounded(data.sensitivities[id][key],0.01,5):return ContentValidation.fail("customer_experience.sensitivity")
  if not ContentValidation.bounded(data.get("personal_taste_weight"),0,1) or not ContentValidation.bounded(data.get("personal_taste_mismatch"),0,1) or not data.get("personal_tastes") is Dictionary:return ContentValidation.fail("customer_experience.personal_tastes")
  var profiles: Dictionary=bundle.get("character_life",{}).get("profiles",{})
+ var flexible: Variant=data.get("bread_substitution_actors")
+ if not flexible is Array:return ContentValidation.fail("customer_experience.bread_substitution_actors")
+ var seen: Dictionary={}
+ for actor in flexible:
+  if not actor is String or not profiles.has(actor) or seen.has(actor):return ContentValidation.fail("customer_experience.bread_substitution_actor")
+  seen[actor]=true
  var doses: Dictionary=bundle.get("recipe_workflows",{}).get("tea",{}).get("measurement_workspace",{}).get("tea_grades",{})
  for actor in data.personal_tastes:
   var taste: Variant=data.personal_tastes[actor]

@@ -96,6 +96,12 @@ func valid_quote(quote: Variant) -> bool:
  return total==int(quote.price_minor)
 func matches(item: PreparedItem, quote: Dictionary) -> bool:
  return str(item.food_id)==str(quote.food_id) and str(item.variant_id)==str(quote.variant_id) and str(item.serving_format)==str(quote.serving_format) and str(item.consumption_mode)==str(quote.consumption_mode) and Array(item.additions)==quote.additions
+## A narrow, explicitly offered alternative; never silently relax exact matching.
+func bread_alternative(item: PreparedItem, quote: Dictionary) -> bool:
+ if item==null or item.food_id!=&"kebda" or quote.get("food_id")!="kebda":return false
+ var requested: String=str(quote.get("serving_format",""))
+ if not requested in ["sandwich","sandwich_fino"] or not str(item.serving_format) in ["sandwich","sandwich_fino"] or str(item.serving_format)==requested:return false
+ return str(item.variant_id)==variant_id("kebda",str(item.serving_format),str(item.consumption_mode)) and str(item.consumption_mode)==quote.get("consumption_mode") and Array(item.additions)==quote.get("additions")
 func offers(available: PackedStringArray, preparable: PackedStringArray=[]) -> Array[Dictionary]:
  var result: Array[Dictionary]=[]
  # Only cache within this synchronous query: prices, stock and freshness may change
