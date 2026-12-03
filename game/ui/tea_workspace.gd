@@ -17,6 +17,9 @@ var _active_target: CookingDragButton
 var _art: TeaWorkspaceArt
 var _status: Label
 var _job_id: String
+var _stir_button: Button
+var _stir_status: Label
+var _stir_action: Callable
 
 static func tr_key(key: String,args: Dictionary={}) -> String:
  return UiText.localized("tea_workspace."+key,args,key)
@@ -93,6 +96,14 @@ func configure_active(session: GameSession, job: Dictionary, advance: Callable) 
  _active_target.pressed.connect(advance);row.add_child(_active_target)
  _art.accepts=_active_target.accepts;_art.transfer=_active_target.transfer
  _art.drag_source=_active_source
+ if not adding and TeaMeasurement.stir_target(job.definition)>0:
+  _stir_action=func():
+   var result := session.workflow.act(StringName(_job_id),&"stir")
+   if result.ok:update_active(session.workflow.progress_view(StringName(_job_id)))
+  _art.stir_action=_stir_action
+  var stirring := HBoxContainer.new();add_child(stirring);move_child(stirring,row.get_index())
+  _stir_button=SheetControls.button(tr_key("stir"),_stir_action);_stir_button.name="StirTea";_stir_button.custom_minimum_size.x=0;_stir_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;stirring.add_child(_stir_button)
+  _stir_status=SheetControls.label();_stir_status.size_flags_horizontal=Control.SIZE_EXPAND_FILL;stirring.add_child(_stir_status)
  update_active(session.workflow.progress_view(StringName(_job_id)))
 
 func update_active(progress: Dictionary) -> void:
@@ -101,4 +112,9 @@ func update_active(progress: Dictionary) -> void:
  _active_source.disabled=not ready;_active_target.disabled=not ready
  var adding: bool=progress.kind=="heat"
  _status.text=tr_key(("boiled" if ready else "heating") if adding else ("ready" if ready else "brewing"))
+ if is_instance_valid(_stir_button):
+  var turns:=int(progress.get("stir_turns",0));var goal:=int(progress.get("stir_target",0))
+  _stir_button.disabled=turns>=goal
+  _stir_status.text=tr_key("stir_done" if turns>=goal else "stir_hint",{"count":turns,"target":goal})
+  _art.set_stir_progress(turns,goal)
  _art.set_state("heat" if adding else "brew",int(_doses.tea),int(_doses.sugar),clampf(float(progress.elapsed)/maxf(0.001,float(progress.duration)),0.0,1.0),ready)

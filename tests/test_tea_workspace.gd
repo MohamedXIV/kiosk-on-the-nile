@@ -65,6 +65,47 @@ func run(check,tree) -> void:
     check.equal(resumed.items.get_item(food.id).attributes.personal_use,true)
   check.equal(_quantity(resumed,&"tea_portion"),tea_before-10)
   check.equal(_quantity(resumed,&"sugar"),sugar_before-12)
+ check.case("stirring_is_optional_and_affects_actual_quality")
+ if resumed.cooking.held_item()!=null:check.is_true(resumed.cooking.take_held(resumed.cooking.held_item().id)!=null)
+ var qualities: Array[float]=[]
+ for stirred in [false,true]:
+  start=resumed.workflow.start(&"tea",&"kiosk",PackedStringArray(["tea"]),false,{}, {"tea":4,"sugar":8})
+  check.is_true(start.ok)
+  if not start.ok:break
+  id=StringName(start.details.job_id)
+  check.is_true(not resumed.workflow.act(id,&"stir").ok)
+  _advance(resumed,float(recipe.steps[0].duration)/speed);check.is_true(resumed.workflow.act(id,&"add_tea").ok)
+  var before_stir := resumed.items.snapshot()
+  if stirred:
+   check.is_true(not resumed.workflow.act(id,&"stir",{"turns":999}).ok)
+   check.is_true(resumed.workflow.act(id,&"stir").ok)
+   check.equal(resumed.workflow.progress_view(id).stir_turns,1)
+   var invalid := resumed.workflow.snapshot();invalid.jobs[str(id)].stir_turns=999
+   check.is_true(not resumed.workflow.restore(invalid).ok)
+   invalid=resumed.workflow.snapshot();invalid.jobs[str(id)].stir_turns=0.5
+   check.is_true(not resumed.workflow.restore(invalid).ok)
+   var carried := await codec.create_candidate(codec.encode(resumed),config,tree.root)
+   check.is_true(carried.ok)
+   if carried.ok:
+    resumed.queue_free();resumed=carried.details.session
+    check.equal(resumed.workflow.progress_view(id).stir_turns,1)
+   check.is_true(resumed.workflow.act(id,&"stir").ok)
+   check.equal(resumed.workflow.progress_view(id).stir_turns,2)
+   check.is_true(not resumed.workflow.act(id,&"stir").ok)
+  check.equal(resumed.items.snapshot(),before_stir)
+  _advance(resumed,float(recipe.steps[1].duration)/speed)
+  check.is_true(resumed.workflow.act(id,&"pour").ok)
+  food=resumed.cooking.held_item();check.is_true(food!=null)
+  if food!=null:
+   var attrs: Dictionary=resumed.items.get_item(food.id).attributes
+   check.equal(attrs.technique_grade,3 if stirred else 2)
+   check.equal(attrs.step_evidence[-1].stir_turns,2 if stirred else 0)
+   qualities.append(food.initial_quality)
+   var invalid := resumed.workflow.snapshot();invalid.jobs[str(id)].stir_turns=1
+   check.is_true(not resumed.workflow.restore(invalid).ok)
+   check.is_true(not resumed.workflow.act(id,&"stir").ok)
+   check.is_true(resumed.cooking.take_held(food.id)!=null)
+ if qualities.size()==2:check.is_true(qualities[1]>qualities[0])
  check.case("cancel_before_add_releases_measured_stock")
  start=session.workflow.start(&"tea",&"kiosk",PackedStringArray(["tea"]),false,{}, {"tea":4,"sugar":4})
  check.is_true(not start.ok) # previous job still owns kettle

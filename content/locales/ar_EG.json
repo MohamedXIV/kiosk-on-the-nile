@@ -1433,6 +1433,9 @@
     "tea_workspace.brewing": "الشاي بيتحضر…",
     "tea_workspace.stock": "المتاح: {tea} جم شاي · {sugar} جم سكر",
     "tea_workspace.brewed_cup": "كوباية الشاي",
+    "tea_workspace.stir": "قلّب بالمعلقة",
+    "tea_workspace.stir_hint": "لف المعلقة في الكوباية · {count}/{target}",
+    "tea_workspace.stir_done": "السكر داب",
     "tea_workspace.serve_cup": "قدّم الكوباية"
   }
 }

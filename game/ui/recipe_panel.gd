@@ -1,5 +1,6 @@
 class_name RecipePanel
 extends PanelContainer
+signal action_feedback(result: ActionResult)
 var _session: GameSession
 var _text: UiText
 var _instance_id: StringName
@@ -463,6 +464,7 @@ func _ingredient_strip(parent: VBoxContainer,definition: Dictionary) -> void:
 
 func _apply(result: ActionResult) -> void:
  _last_result=result;_dirty=true
+ action_feedback.emit(result)
  if result.ok:
   _action_pages.clear()
   if result.details.has("job_id"):_tabs.current_tab=1

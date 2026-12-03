@@ -120,6 +120,13 @@ func act(job_id: StringName, action_id: StringName, options: Dictionary={}) -> A
   var next_step: Dictionary=candidate.definition.steps[int(candidate.step_index)+1]
   action_device=str(candidate.devices[next_step.capability])
  if not _near(StringName(action_device),StringName(candidate.location_id)):return _fail("equipment_out_of_reach")
+ if action_id==&"stir":
+  var target := TeaMeasurement.stir_target(candidate.definition)
+  if candidate.recipe_id!="tea" or step.kind!="brew" or not candidate.inputs_consumed or target<=0 or int(candidate.get("stir_turns",0))>=target or not options.is_empty():return _fail("invalid_cooking_stage")
+  # Like elapsed progress, this is job-owned state, not a new inventory transaction.
+  # Do not rebuild the workbench mid-gesture; progress_view observes this immediately.
+  _jobs[str(job_id)]["stir_turns"]=int(candidate.get("stir_turns",0))+1
+  return ActionResult.success({"stir_turns":_jobs[str(job_id)].stir_turns})
  var result := RecipeStepHandlers.apply(step,candidate,action_id,{})
  if not result.ok:return result
  var change := _inventory.items.candidate()
@@ -131,6 +138,8 @@ func act(job_id: StringName, action_id: StringName, options: Dictionary={}) -> A
   if not loaded.ok:return loaded
  if step.get("consume_inputs",false):_consume_all(change,candidate)
  candidate.step_results.append({"step_id":step.id,"grade":int(result.details.grade),"elapsed":candidate.elapsed,"assess":step.get("assess",true),"hygiene_evidence":candidate.get("current_hygiene_evidence",{})})
+ if step.kind=="brew" and TeaMeasurement.stir_target(candidate.definition)>0:
+  candidate.step_results[-1]["stir_turns"]=int(candidate.get("stir_turns",0))
  var output: PreparedItem
  var resource_lines: Array[Dictionary]=[]
  if int(candidate.step_index)+1>=candidate.definition.steps.size():
@@ -158,7 +167,7 @@ func act(job_id: StringName, action_id: StringName, options: Dictionary={}) -> A
  if output!=null:
   item_completed.emit(job_id,output.id,output.quality_score)
   return ActionResult.success({"completed":true,"item":output,"score":output.quality_score,"mood_penalty":candidate.quality_penalty,"cue":"chime"})
- return ActionResult.success({"cue":"chime"})
+ return ActionResult.success({"cue":"pour" if candidate.recipe_id=="tea" and step.kind=="heat" else "chime"})
 func tick(frame: Dictionary) -> void:
  for id in _active_jobs.keys():
   var job: Dictionary=_jobs[id]
@@ -200,7 +209,7 @@ func progress_view(id: StringName) -> Dictionary:
  if step.kind=="batch_hold":
   var batch := _inventory.items.get_item(StringName(str(record.get("bowl_id",""))))
   if not batch.is_empty():freshness_stage=str(FoodFreshness.view(batch.attributes,_clock.world_minutes,_inventory.items.food_definitions).stage)
- return {"freshness_stage":freshness_stage,"step_id":str(step.id),"kind":str(step.kind),"elapsed":float(record.elapsed),"duration":float(step.duration),"portions":portions,"heat_on":bool(record.get("heat_on",true)),"slicing":record.has("pending_slice"),"heat":str(record.get("heat","medium")),"process":RecipeProcesses.supports(record.definition)}
+ return {"stir_turns":int(record.get("stir_turns",0)),"stir_target":TeaMeasurement.stir_target(record.definition),"freshness_stage":freshness_stage,"step_id":str(step.id),"kind":str(step.kind),"elapsed":float(record.elapsed),"duration":float(step.duration),"portions":portions,"heat_on":bool(record.get("heat_on",true)),"slicing":record.has("pending_slice"),"heat":str(record.get("heat","medium")),"process":RecipeProcesses.supports(record.definition)}
 func active_at(instance_id: StringName) -> Dictionary:
  for id in _active_jobs:
   var record: Dictionary=_jobs[id]
@@ -342,6 +351,7 @@ func restore(data: Dictionary) -> ActionResult:
   if not job.get("recipe_id") is String:return _fail("invalid_recipe_version")
   var result := CookingWorkflowValidation.validate_recipes({str(job.recipe_id):job.definition},_inventory.items)
   if not result.ok or job.step_index<0 or job.step_index>=job.definition.steps.size():return _fail("invalid_workflow_definition")
+  if not TeaMeasurement.valid_stir_state(job):return _fail("invalid_workflow_quality")
   if job.get("recipe_version")!=job.definition.version:return _fail("invalid_recipe_version")
   if job.definition.has("sugar_amounts") and job.definition.get("selected_sugar")!=job.sugar_id:return _fail("invalid_workflow_sugar")
   if not job.get("input_evidence") is Array or not ContentValidation.bounded(job.get("started_at"),0,float(job.last_world_minutes)):return _fail("invalid_workflow_inputs")

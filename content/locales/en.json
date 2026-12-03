@@ -1433,6 +1433,9 @@
     "tea_workspace.brewing": "Brewing…",
     "tea_workspace.stock": "Available: {tea} g tea · {sugar} g sugar",
     "tea_workspace.brewed_cup": "Cup of tea",
+    "tea_workspace.stir": "Stir once",
+    "tea_workspace.stir_hint": "Stir in circles · {count}/{target}",
+    "tea_workspace.stir_done": "Sugar dissolved",
     "tea_workspace.serve_cup": "Serve cup"
   }
 }

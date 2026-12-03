@@ -216,6 +216,22 @@ func _run() -> void:
   for frame in range(5):await process_frame
   workspace=main._recipe_panel.find_child("TeaActiveWorkspace",true,false) as TeaWorkspace
   if not _require(workspace!=null and workspace._active_source.disabled,"brewing visual "+language):return
+  if not _require(is_instance_valid(workspace._stir_button) and not workspace._stir_button.disabled,"stirring available "+language):return
+  # Dispatch synthetic mouse events via the shipping Viewport input path.
+  var art := workspace._art
+  var initial := art.get_global_transform_with_canvas()*_tea_point(art,TeaWorkspaceArt.CUP_CENTER+Vector2(20,0))
+  var press := InputEventMouseButton.new();press.button_index=MOUSE_BUTTON_LEFT;press.pressed=true;press.position=initial;press.global_position=initial
+  root.push_input(press,true)
+  for i in range(1,33):
+   var pos := art.get_global_transform_with_canvas()*_tea_point(art,TeaWorkspaceArt.CUP_CENTER+Vector2.from_angle(TAU*i/32.0)*20)
+   var motion := InputEventMouseMotion.new();motion.position=pos;motion.global_position=pos;motion.button_mask=MOUSE_BUTTON_MASK_LEFT
+   root.push_input(motion,true)
+  var release := InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_LEFT;release.pressed=false;release.position=initial;release.global_position=initial
+  root.push_input(release,true)
+  if not _require(session.workflow.progress_view(StringName(job.id)).stir_turns==1,"pointer stir turn "+language):return
+  await _tea_capture("stir-"+language)
+  workspace._stir_button.pressed.emit()
+  if not _require(session.workflow.progress_view(StringName(job.id)).stir_turns==2 and workspace._stir_button.disabled,"accessible stir alternative "+language):return
   seconds=float(tea.steps[1].duration)/float(tea.presentation_minutes_per_second)
   session.clock.advance(seconds);session.workflow.tick(session.clock.frame(seconds));main._recipe_panel._update_progress()
   for extent in [Vector2i(844,390),Vector2i(640,540),Vector2i(1280,720)]:

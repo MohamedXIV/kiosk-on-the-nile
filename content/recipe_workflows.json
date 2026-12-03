@@ -64,6 +64,7 @@
     },
     "default_sugar": "regular",
     "measurement_workspace": {
+      "stir_turns": 2,
       "tea_step": 2,
       "sugar_step": 4,
       "tea_grades": {
