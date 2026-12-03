@@ -458,6 +458,99 @@
           ]
         }
       }
+    },
+    "attar": {
+      "label": "العطار",
+      "stock": {
+        "tea_portion_good": 16,
+        "liver_seasoning": 18
+      },
+      "offers": {
+        "tea_portion_good": {
+          "label": "شاي سائب",
+          "description": "شاي سائب بجودة أعلى.",
+          "price_minor": 160,
+          "contents": [
+            {
+              "definition_id": "tea_portion_good",
+              "quantity": 1
+            }
+          ]
+        },
+        "liver_seasoning": {
+          "label": "خلطة بهارات",
+          "description": "بهارات للتحضير.",
+          "price_minor": 120,
+          "contents": [
+            {
+              "definition_id": "liver_seasoning",
+              "quantity": 1
+            }
+          ]
+        }
+      }
+    },
+    "cookware": {
+      "label": "أواني الطبخ",
+      "stock": {
+        "kettle": 4,
+        "griddle": 3
+      },
+      "offers": {
+        "kettle": {
+          "label": "براد شاي",
+          "description": "براد للطبخ على سطح مناسب.",
+          "price_minor": 1800,
+          "contents": [
+            {
+              "definition_id": "kettle",
+              "quantity": 1
+            }
+          ]
+        },
+        "griddle": {
+          "label": "جريل",
+          "description": "سطح للشوي على سطح مناسب.",
+          "price_minor": 3200,
+          "contents": [
+            {
+              "definition_id": "griddle",
+              "quantity": 1
+            }
+          ]
+        }
+      }
+    },
+    "second_hand": {
+      "label": "المستعمل",
+      "stock": {
+        "chair": 3,
+        "radio": 2
+      },
+      "offers": {
+        "chair": {
+          "label": "كرسي مستعمل",
+          "description": "كرسي بسيط قابل للترتيب.",
+          "price_minor": 500,
+          "contents": [
+            {
+              "definition_id": "chair",
+              "quantity": 1
+            }
+          ]
+        },
+        "radio": {
+          "label": "راديو مستعمل",
+          "description": "راديو يعمل على سطح مناسب.",
+          "price_minor": 1700,
+          "contents": [
+            {
+              "definition_id": "radio",
+              "quantity": 1
+            }
+          ]
+        }
+      }
     }
   }
 }

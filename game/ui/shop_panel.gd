@@ -1,5 +1,8 @@
 class_name ShopPanel
 extends PanelContainer
+signal market_closed
+var _hub_navigation: bool=false
+var _back: Button
 var _session: GameSession
 var _text: UiText
 var _shop_id: StringName
@@ -96,7 +99,7 @@ func configure(text: UiText, session: GameSession) -> void:
  column.add_child(_feedback);_feedback.hide()
  var footer := HBoxContainer.new();column.add_child(footer)
  var time_hint := SheetControls.label(OutingText.t("world_continues"));UiText.bind_control(time_hint,"outings.world_continues");SheetControls.muted(time_hint);footer.add_child(time_hint)
- var back := SheetControls.key_button(text,"journey_return",_return);back.custom_minimum_size.x=130;back.theme_type_variation="QuietButton";footer.add_child(back)
+ var back := SheetControls.key_button(text,"journey_return",_return);_back=back;back.custom_minimum_size.x=130;back.theme_type_variation="QuietButton";footer.add_child(back)
  # Hiding a shop may retain its draft, but never its confirmation authority.
  visibility_changed.connect(func():
   if not visible:_invalidate();_update_feedback())
@@ -118,12 +121,18 @@ func configure(text: UiText, session: GameSession) -> void:
  resized.connect(fit)
  _basket_page.visibility_changed.connect(fit)
  hide()
-func present() -> void:
+func present(market_selection: Variant=null) -> void:
  var route := _session.travel.route()
- var shop_id := StringName(str(route.get("shop_id","")))
+ var hub_navigation := market_selection!=null and MarketHub.browsing(_session)
+ if _hub_navigation!=hub_navigation:
+  _hub_navigation=hub_navigation
+  UiText.bind_control(_back,"market.back" if _hub_navigation else "ui.journey_return")
+ var shop_id := StringName(str(market_selection)) if _hub_navigation else StringName(str(route.get("shop_id","")))
+ var journey_id := str(_session.travel.journey.data.get("id",""))
+ if _session.travel.journey.data.get("phase")!="browsing":
+  _baskets.clear();_basket={};_known_offers.clear();_shop_id=&"";_revision=-1
  visible=_session.travel.can_shop(shop_id)
  if not visible:_invalidate();return
- var journey_id := str(_session.travel.journey.data.get("id",""))
  if journey_id!=_journey_id:
   _journey_id=journey_id;_baskets.clear();_known_offers.clear();_shop_id=&"";_revision=-1
  if shop_id!=_shop_id:
@@ -139,7 +148,7 @@ func present() -> void:
  if locale_revision!=_locale_revision:
   _quantity.tooltip_text=_text.text("shop_quantity")
   _locale_revision=locale_revision;_search.placeholder_text=OutingText.t("search");_render_cards();_update_details();_render_basket();UiText.refresh_tree(self)
- _heading.text=OutingText.route(route,str(_session.travel.journey.data.get("route_id","")))
+ _heading.text=MarketHub.shop_title(_shop_id) if _hub_navigation else OutingText.route(route,str(_session.travel.journey.data.get("route_id","")))
  _wallet.text=OutingText.t("wallet",{"amount":"%.2f" % (_session.wallet.balance/100.0)})
  _update_total()
 func _refresh_selection() -> void:
@@ -301,6 +310,8 @@ func _purchase() -> void:
 
 func _return() -> void:
  _invalidate()
+ if _hub_navigation:
+  hide();market_closed.emit();return
  var result := _session.travel.begin_return()
  if result.ok:_baskets.clear();_basket={};_known_offers.clear();hide()
  else:_last_result=result;_update_feedback()

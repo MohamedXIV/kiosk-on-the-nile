@@ -5,10 +5,11 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
-### In progress — market journey foundation (#50)
+### Added — six-shop market hub (#50)
 
-- Extend the existing market route to authorize the three current store catalogs within one outing; allow an explicit kiosk/home return, preserve the purchase bag and deliver furniture and its hosted containers to the chosen destination. Unpaid quotes cannot cross journey boundaries. The six-shop selection screen and remaining catalogs are not delivered in this checkpoint.
-- Save records retain their existing shape and revision 22; existing default return-to-origin and independent shop routes are preserved. New alternate-return states require this implementation; no historical migration or release is claimed.
+- One market trip with six independent shop catalogs, an illustrated bilingual storefront selector and a lightweight non-interactive backdrop. Per-shop baskets retain their drafts when returning to the hub, but reviewed quotes are invalidated.
+- Choose return to kiosk or rooftop; deliver purchased items and hosted furniture containers to the selected destination. Unpaid quotes cannot cross journey boundaries. Independent appliance/homewares routes remain available.
+- Save revision 22 retained. The exact former three-shop stock layout gains only the three new merchants' initial stock; depleted stock and receipts remain unchanged. Legacy quantities and equipment semantics stay intact pending #51/#52. Older binaries are not guaranteed to read new saves.
 
 ### Added — shopping basket
 

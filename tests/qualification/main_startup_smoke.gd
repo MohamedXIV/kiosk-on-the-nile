@@ -67,6 +67,52 @@ func _run() -> void:
  main._modals.close_active()
  await process_frame
  if not _require(not main._modals.blocking(),"responsive modal close"):return
+ # Exercise the real Main route and storefront wiring on the production
+ # canvas, not only the isolated panel fixtures. Freeze ticks and advance
+ # finite journey deadlines explicitly for deterministic time assertions.
+ main._session.running=false
+ var travel := main._session.travel
+ var start_minutes := main._session.clock.world_minutes
+ var balance := main._session.wallet.balance
+ main._hud.travel_requested.emit(&"market")
+ for frame in range(4):await process_frame
+ if not _require(travel.journey.data.get("phase")=="outbound" and main._journey_panel.visible and not main._market_hub.visible,"market outbound"):return
+ main._session.clock.elapse_minutes(float(travel.journey.data.due_at)-main._session.clock.world_minutes)
+ travel.tick({})
+ for frame in range(8):await process_frame
+ if not _require(main._market_hub.visible and main._market_backdrop.visible and not main._shop_panel.visible and not main._journey_panel.visible,"market hub arrival"):return
+ for extent in [Vector2i(844,390),Vector2i(640,540),Vector2i(1280,720)]:
+  root.size=extent
+  for frame in range(8):await process_frame
+  if not _require(root.get_visible_rect().grow(1).encloses(main._market_hub.get_global_rect()),"market hub resize "+str(extent)):return
+  if not _require(main._market_backdrop.get_global_rect().size.is_equal_approx(Vector2(extent)),"market backdrop resize "+str(extent)):return
+  for button in main._market_hub._buttons.values():
+   if not _require(not button.disabled and main._market_hub.get_global_rect().grow(1).encloses(button.get_global_rect()),"market storefront "+str(extent)):return
+ for id in [&"market",&"attar"]:
+  main._market_hub._buttons[id].pressed.emit()
+  for frame in range(8):await process_frame
+  if not _require(main._shop_panel.visible and main._shop_panel._shop_id==id and not main._market_hub.visible and main._market_backdrop.visible,"open market shop "+str(id)):return
+  main._shop_panel._quantity.value=1
+  main._shop_panel._add.pressed.emit()
+  main._shop_panel._switch_page.pressed.emit()
+  main._shop_panel._review_button.pressed.emit()
+  if not _require(main._shop_panel._quote!=null,"market review "+str(id)):return
+  main._shop_panel._confirm.pressed.emit()
+  if not _require(main._shop_panel._bought,"market purchase "+str(id)):return
+  main._shop_panel._back.pressed.emit()
+  for frame in range(4):await process_frame
+  if not _require(main._market_hub.visible and not main._shop_panel.visible,"back to market "+str(id)):return
+ if not _require(main._session.shops.snapshot().receipts.size()==2 and main._session.wallet.balance<balance,"two market receipts"):return
+ if not _require(is_equal_approx(main._session.clock.world_minutes-start_minutes,10.0),"one outbound market leg"):return
+ main._market_hub._return_buttons[&"kiosk"].pressed.emit()
+ for frame in range(4):await process_frame
+ if not _require(travel.journey.data.phase=="returning" and not main._market_backdrop.visible and main._journey_panel.visible,"market return begins"):return
+ main._session.clock.elapse_minutes(float(travel.journey.data.due_at)-main._session.clock.world_minutes)
+ travel.tick({})
+ for frame in range(8):await process_frame
+ if not _require(main._session.location_id==&"kiosk" and not main._market_hub.visible and not main._shop_panel.visible and not main._market_backdrop.visible and not main._journey_panel.visible,"market return completes"):return
+ if not _require(is_equal_approx(main._session.clock.world_minutes-start_minutes,20.0),"one market return leg"):return
+ print("MARKET_MAIN_SMOKE_PASS")
  # Stop simulation and presentation before explicitly draining session resources.
  # Keep the completion marker after cleanup; the shell also requires exit zero.
  main.set_process(false)

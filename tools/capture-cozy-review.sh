@@ -27,7 +27,7 @@ if rg -q 'SCRIPT ERROR:|Parse Error:|Compile Error:' "$PREFLIGHT"; then
 fi
 MANIFEST="$OUT/matrix.tsv"
 printf 'viewport\tlocale\tarea\tresult\texit_code\n' > "$MANIFEST"
-primary=(title hud inventory shop shop_basket recipe notes dialogue build)
+primary=(title hud inventory shop shop_basket market_hub recipe notes dialogue build)
 secondary=(recipe_v2 people history accounts receipts visitor payment supplier district sleep journey menu)
 failed=0
 capture_case() {

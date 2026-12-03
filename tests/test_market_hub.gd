@@ -33,7 +33,7 @@ func run(check, tree) -> void:
  _finish_leg(session)
  check.equal(session.location_id,&"market")
  check.near(session.clock.world_minutes-initial_time,10.0)
- check.equal(session.travel.available_shops(),[&"market",&"appliances",&"homewares"])
+ check.equal(session.travel.available_shops(),[&"market",&"attar",&"cookware",&"homewares",&"appliances",&"second_hand"])
  check.is_true(not session.travel.can_shop(&"unknown_store"))
  check.is_true(not session.travel.depart(&"homewares").ok)
  var bag_id := StringName(session.travel.journey.data.purchase_container_id)
@@ -109,6 +109,56 @@ func run(check, tree) -> void:
  check.is_true(active.travel.begin_return().ok)
  _finish_leg(active)
  check.equal(active.location_id,target)
+ check.case("additive_catalog_save_compatibility_and_purchase")
+ # Model the exact prior stock shape while preserving its actual depleted
+ # stock and receipts. Do not recreate a missing individual new catalog.
+ var old_save := codec.encode(active)
+ var prior_stock: Dictionary=old_save.state.shops.stock
+ for merchant in ["attar","cookware","second_hand"]:prior_stock.erase(merchant)
+ var original_stock := prior_stock.duplicate(true)
+ var original_receipts: Dictionary=old_save.state.shops.receipts.duplicate(true)
+ old_save.erase("checksum")
+ old_save["checksum"]=StableJson.stringify(old_save).sha256_text()
+ var upgraded := await codec.create_candidate(old_save,config,tree.root)
+ check.is_true(upgraded.ok)
+ if upgraded.ok:
+  var expanded: GameSession=upgraded.details.session
+  var snapshot := expanded.shops.snapshot()
+  check.equal(snapshot.stock.size(),6)
+  for merchant in original_stock:check.equal(snapshot.stock[merchant],original_stock[merchant])
+  check.equal(snapshot.receipts,original_receipts)
+  for merchant in ["attar","cookware","second_hand"]:check.equal(snapshot.stock[merchant],config.section("shops").shops[merchant].stock)
+  var malformed := snapshot.duplicate(true);malformed.stock.erase("attar")
+  check.is_true(not expanded.shops.restore(malformed).ok)
+  check.equal(expanded.shops.snapshot(),snapshot)
+  expanded.start_new()
+  check.is_true(expanded.travel.depart(&"market").ok)
+  _finish_leg(expanded)
+  var purchase_balance := expanded.wallet.balance
+  var purchase_time := expanded.clock.world_minutes
+  var purchase_bag := str(expanded.travel.journey.data.purchase_container_id)
+  for merchant in ["attar","cookware","second_hand"]:
+   var offers := expanded.shops.offers(StringName(merchant))
+   check.is_true(not offers.is_empty())
+   if offers.is_empty():continue
+   var offer: Dictionary=offers[0]
+   var quoted := expanded.shops.quote(StringName(merchant),[{"offer_id":offer.id,"quantity":1}])
+   check.is_true(quoted.ok)
+   if quoted.ok:
+    var purchased_result := expanded.shops.purchase(quoted.details.quote,StringName("test_"+merchant))
+    check.is_true(purchased_result.ok)
+    if purchased_result.ok:
+     purchase_balance-=int(offer.price_minor)
+     check.equal(purchased_result.details.receipt.bag_id,purchase_bag)
+     check.equal(purchased_result.details.receipt.quote.shop_id,merchant)
+  check.equal(expanded.wallet.balance,purchase_balance)
+  check.near(expanded.clock.world_minutes,purchase_time)
+  check.is_true(expanded.travel.begin_return().ok)
+  _finish_leg(expanded)
+  var expanded_resume := await codec.create_candidate(codec.encode(expanded),config,tree.root)
+  check.is_true(expanded_resume.ok)
+  if expanded_resume.ok:expanded_resume.details.session.queue_free()
+  expanded.queue_free()
  if active!=session:active.queue_free()
  session.queue_free();codec.queue_free();store.free()
  await tree.process_frame
