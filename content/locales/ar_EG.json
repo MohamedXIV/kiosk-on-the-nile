@@ -2,6 +2,13 @@
   "locale": "ar_EG",
   "direction": "rtl",
   "messages": {
+    "pan.holding_unservable": "الدفعة دي ما تنفعش للتقديم.",
+    "pan.temperature.hot": "سخنة",
+    "pan.temperature.warm": "دافية",
+    "pan.temperature.cold": "باردة",
+    "pan.holding_burnt": "محروقة",
+    "pan.holding_dry": "ناشفة",
+    "pan.holding_overheat": "النار عالية للحفظ",
     "cooking.batch_size": "حجم الدفعة",
     "cooking.batch_count": "عدد الحصص: {count}",
     "ui.error.invalid_batch_size": "حجم الدفعة ده مش متاح.",

@@ -52,6 +52,7 @@ func _draw() -> void:
   var material: String=_materials[index]
   if not material in loaded or material=="oil":continue
   var color:=Color("#9e4942").lerp(Color("#74472c"),progress) if material=="kebda_portion" else Color("#eee0c8").lerp(Color("#d2b387"),progress) if material=="onion" else Color("#70a24d").lerp(Color("#58763d"),progress) if material=="green_pepper" else Color("#9a6133")
+  if kind=="batch_hold":color=color.lerp(Color("#382b24"),clampf(float(_state.get("holding",{}).get("damage",0))/100.0,0,1))
   for n in range(ceili((12 if material=="kebda_portion" else 7)*remaining*fill_ratio)):
    var offset:=Vector2.from_angle((n*2.39996+index*1.7)+float(_state.get("pan_turns",0))*0.43)*sqrt(float(n+1))*11
    var point:=CENTER+offset.limit_length(40)

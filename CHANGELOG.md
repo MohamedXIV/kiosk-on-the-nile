@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — holding heat
+
+- Alexandrian liver held on high or medium heat accumulates irreversible quality damage; low heat avoids extra damage while ordinary freshness still declines. Turning heat off cools the batch and reheating restores warmth, not lost quality. Each served portion freezes its own heat damage, and a burnt batch cannot be served. The pan shows warmth, drying and burning. Thermal rates are provisional gameplay values.
+
 ### Added — adjustable sandwich filling
 
 - Scoop an extra portion into a baladi or fino liver sandwich. The draft is reversible; serving consumes the chosen one or two filling units from the real batch, one bread and the selected extras. Finished food and its source evidence retain the amount. Extra filling is a voluntary generous portion at the existing menu price, not a new quoted size.

@@ -2,6 +2,13 @@
   "locale": "en",
   "direction": "ltr",
   "messages": {
+    "pan.holding_unservable": "This batch is no longer servable.",
+    "pan.temperature.hot": "Hot",
+    "pan.temperature.warm": "Warm",
+    "pan.temperature.cold": "Cold",
+    "pan.holding_burnt": "Burnt",
+    "pan.holding_dry": "Drying out",
+    "pan.holding_overheat": "Too much heat for holding",
     "cooking.batch_size": "Batch size",
     "cooking.batch_count": "Portions: {count}",
     "ui.error.invalid_batch_size": "This batch size is not available.",

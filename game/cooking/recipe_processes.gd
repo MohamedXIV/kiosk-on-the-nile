@@ -5,6 +5,7 @@ const HEATS := ["off","low","medium","high"]
 const METHODS := ["saute","fry","grill","boil","simmer","roast","brew","mix"]
 static func supports(definition: Dictionary) -> bool:return definition.get("process_version",1)==2
 static func validate(definition: Dictionary, items: ItemStore) -> ActionResult:
+ if not HoldingHeat.valid_spec(definition):return _fail("holding_heat")
  if not FillingSize.valid_spec(definition):return _fail("filling_sizes")
  if not PanPreparation.valid_spec(definition):return _fail("pan_workspace")
  if not ChoppingPreparation.valid_spec(definition):return _fail("chopping")
@@ -38,6 +39,7 @@ static func prepare_action(owner: RecipeWorkflow, original: Dictionary, action: 
   job.heat=heat
   if step.kind=="batch_hold" and change.state.items.has(str(job.bowl_id)):
    var attributes: Dictionary=change.state.items[str(job.bowl_id)].attributes
+   if attributes.has("holding"):attributes.holding=HoldingHeat.transition(attributes.holding,owner._clock.world_minutes,heat)
    attributes.freshness=FoodFreshness.transition(attributes.freshness,"ambient" if heat=="off" else "warm",owner._clock.world_minutes)
   var record := {"at":owner._clock.world_minutes,"heat":heat}
   if job.heat_history.size()>=32:job.heat_history.remove_at(1)
@@ -118,6 +120,7 @@ static func prepare_tick(owner: RecipeWorkflow, job: Dictionary, frame: Dictiona
    var bowl: Dictionary=change.state.items.get(str(candidate.get("bowl_id","")),{})
    if bowl.is_empty():return owner._fail("missing_batch")
    bowl.attributes.merge({"state":"ready","ready_at":candidate.ready_at,"initial_quality":candidate.initial_quality,"heat":candidate.heat,"food_id":str(candidate.definition.output.food_id),"prepared_at":candidate.ready_at,"freshness":FoodFreshness.begin(float(candidate.ready_at),"ambient" if candidate.heat=="off" else "warm")},true)
+   if candidate.definition.has("holding_heat"):bowl.attributes["holding"]=HoldingHeat.begin(candidate.definition.holding_heat,float(candidate.ready_at),candidate.heat)
    var prepared := _prepared(owner,candidate,change)
    if prepared.ok:prepared.details["automatic"]=true
    return prepared
@@ -141,7 +144,8 @@ static func _serve(owner: RecipeWorkflow, job: Dictionary, change: ItemChangeSet
  var output := PreparedItem.new()
  output.id=StringName("food_%d" % int(change.state.next_id));change.state.next_id=int(change.state.next_id)+1
  output.recipe_id=StringName(job.recipe_id);output.food_id=StringName(job.definition.output.food_id)
- output.initial_quality=float(job.initial_quality);output.prepared_at=float(job.ready_at)
+ var hold_damage:=HoldingHeat.damage(batch.attributes,owner._clock.world_minutes)
+ output.initial_quality=HoldingHeat.quality(float(job.initial_quality),hold_damage);output.prepared_at=float(job.ready_at)
  output.freshness=FoodFreshness.transition(batch.attributes.freshness,"ambient",owner._clock.world_minutes)
  output.batch_id=StringName(job.bowl_id);output.method=StringName(job.definition.method)
  output.heat=StringName(job.heat)
@@ -152,6 +156,7 @@ static func _serve(owner: RecipeWorkflow, job: Dictionary, change: ItemChangeSet
  var attributes := output.snapshot()
  job.portions_served=int(job.portions_served)+1
  attributes.merge({"source_job_id":job.id,"portion_index":job.portions_served,"personal_use":bool(job.get("personal_use",false)),"serving_plan":plan.details.plan.duplicate(true),"serving_evidence":serving,"portioned_at":owner._clock.world_minutes})
+ if job.definition.has("holding_heat"):attributes["holding_damage"]=hold_damage
  change.state.items[str(output.id)]={"id":str(output.id),"definition_id":"prepared_food","kind":"prepared","quantity":1,"container_id":"player_hand","attributes":attributes}
  batch.attributes.portions_remaining=int(batch.attributes.portions_remaining)-int(units)
  job.portion_results[str(output.id)]=attributes.duplicate(true)
@@ -216,8 +221,11 @@ static func validate_saved(job: Dictionary, items: ItemStore, now: float) -> Act
  var used := 0
  for id in job.portion_results:
   var r: Variant=job.portion_results[id]
-  if not r is Dictionary or r.get("id")!=id or r.get("recipe_id")!=job.recipe_id or r.get("food_id")!=job.definition.output.food_id or r.get("batch_id")!=job.get("bowl_id") or not ContentValidation.bounded(r.get("initial_quality"),0,100) or not is_equal_approx(float(r.initial_quality),float(job.initial_quality)) or not ContentValidation.bounded(r.get("prepared_at"),float(job.started_at),now) or not is_equal_approx(float(r.prepared_at),float(job.ready_at)) or not ContentValidation.integer(r.get("quality_score")) or r.quality_score!=grade_for(float(r.initial_quality)) or r.get("quality_key")!=job.definition.quality_keys[int(r.quality_score)]:return _fail("saved_portion")
+  if not r is Dictionary or r.get("id")!=id or r.get("recipe_id")!=job.recipe_id or r.get("food_id")!=job.definition.output.food_id or r.get("batch_id")!=job.get("bowl_id") or not ContentValidation.bounded(r.get("initial_quality"),0,100) or not ContentValidation.bounded(r.get("prepared_at"),float(job.started_at),now) or not is_equal_approx(float(r.prepared_at),float(job.ready_at)) or not ContentValidation.integer(r.get("quality_score")) or r.quality_score!=grade_for(float(r.initial_quality)) or r.get("quality_key")!=job.definition.quality_keys[int(r.quality_score)]:return _fail("saved_portion")
   if not ContentValidation.integer(r.get("portion_index")) or r.portion_index<1 or r.portion_index>job.portions_served or seen.has(int(r.portion_index)) or not ContentValidation.bounded(r.get("portioned_at"),float(job.ready_at),now) or not r.get("serving_evidence") is Array:return _fail("saved_portion_source")
+  var damage: Variant=r.get("holding_damage",0)
+  var profile: Dictionary=job.definition.get("holding_heat",{})
+  if not ContentValidation.bounded(damage,0,minf(100,(float(r.portioned_at)-float(job.ready_at))*float(profile.get("high_damage",0))+0.001)) or (profile.is_empty() and r.has("holding_damage")) or (not profile.is_empty() and not r.has("holding_damage")) or not is_equal_approx(float(r.initial_quality),HoldingHeat.quality(float(job.initial_quality),float(damage))):return _fail("saved_holding_damage")
   if r.get("method")!=job.definition.method or not r.get("heat") in HEATS or r.get("sugar_id")!="" or r.get("source_job_id")!=job.id or r.get("personal_use")!=job.personal_use:return _fail("saved_portion_recipe")
   if not FillingSize.allowed(job.definition,str(r.get("serving_format","")),r.get("filling_units",1)):return _fail("saved_filling_size")
   used+=int(r.get("filling_units",1))
@@ -226,11 +234,21 @@ static func validate_saved(job: Dictionary, items: ItemStore, now: float) -> Act
   if not FoodFreshness.valid(r.get("freshness"),float(job.ready_at),float(r.portioned_at)):return _fail("saved_portion_freshness")
   var serving_check := validate_serving(r,items,now)
   if not serving_check.ok:return serving_check
+ var previous_damage:=0.0;var previous_portioned_at:=float(job.ready_at)
+ var records: Array=job.portion_results.values()
+ records.sort_custom(func(a,b):return int(a.portion_index)<int(b.portion_index))
+ for record in records:
+  if float(record.get("holding_damage",0))+0.001<previous_damage or float(record.portioned_at)<previous_portioned_at or float(record.get("holding_damage",0))-previous_damage>(float(record.portioned_at)-previous_portioned_at)*float(job.definition.get("holding_heat",{}).get("high_damage",0))+0.001:return _fail("saved_holding_order")
+  previous_damage=float(record.get("holding_damage",0));previous_portioned_at=float(record.portioned_at)
  if job.status=="active" and int(job.step_index)>0:
   var batch := items.get_item(StringName(str(job.get("bowl_id",""))))
   if batch.get("kind")!="batch" or batch.get("definition_id")!=job.definition.vessel_definition or batch.attributes.get("source_job_id")!=job.id or batch.attributes.get("portions_total")!=job.definition.portions or batch.attributes.get("portions_remaining")!=int(job.definition.portions)-used:return _fail("saved_batch")
   if step.kind in ["passive_heat","batch_hold","soak"] and batch.container_id!=str(job.devices[step.capability])+":batch":return _fail("saved_batch_device")
   if step.kind=="batch_hold" and not FoodFreshness.valid(batch.attributes.get("freshness"),float(job.ready_at),now):return _fail("saved_batch_freshness")
+  if step.kind=="batch_hold" and job.definition.has("holding_heat"):
+   var holding: Variant=batch.attributes.get("holding")
+   if not HoldingHeat.valid(holding,float(job.ready_at),now) or holding.profile!=job.definition.holding_heat or holding.heat!=job.heat or batch.attributes.get("heat")!=job.heat or not is_equal_approx(float(holding.at),float(batch.attributes.freshness.at)) or HoldingHeat.damage(batch.attributes,now)+0.001<previous_damage:return _fail("saved_holding_state")
+  elif batch.attributes.has("holding"):return _fail("saved_holding_state")
   if step.kind=="batch_hold" and (not is_equal_approx(float(batch.attributes.get("ready_at",-1)),float(job.ready_at)) or not is_equal_approx(float(batch.attributes.get("initial_quality",-1)),float(job.initial_quality))):return _fail("saved_batch_quality")
  if job.status=="completed" and used!=int(job.definition.portions):return _fail("saved_yield")
  return ActionResult.success()

@@ -13,6 +13,9 @@ static func view(item: Dictionary, now: float, definitions: Dictionary) -> Dicti
  if data.is_empty() or not ContentValidation.bounded(item.get("initial_quality"),0,100) or not ContentValidation.number(item.get("prepared_at")) or not valid(item.get("freshness"),float(item.get("prepared_at",-1)),now):return {"sellable":false,"stage":"unservable","initial_quality":0.0,"present_quality":0.0,"grade":0,"age":0.0}
  var age := exposure(item.freshness,now)
  var initial := float(item.initial_quality)
+ if item.has("holding"):
+  if not HoldingHeat.valid(item.holding,float(item.prepared_at),now):return {"sellable":false,"stage":"unservable","initial_quality":0.0,"present_quality":0.0,"grade":0,"age":age}
+  initial=HoldingHeat.quality(initial,HoldingHeat.damage(item,now))
  var factor := 1.0
  if age>float(data.fresh_until):factor=lerpf(1.0,0.88,clampf((age-float(data.fresh_until))/(float(data.declined_after)-float(data.fresh_until)),0,1))
  if age>float(data.declined_after):factor=lerpf(0.88,0.60,clampf((age-float(data.declined_after))/(float(data.unservable_after)-float(data.declined_after)),0,1))

@@ -45,7 +45,7 @@ func _turn() -> void:
  if result.ok:update_active(_session.workflow.progress_view(_job_id))
 func update_active(progress: Dictionary) -> void:
  if progress.is_empty():return
- var value:={"pan_loaded":progress.pan_loaded,"pan_turns":progress.pan_turns,"pan_target":progress.pan_target,"kind":progress.kind,"heat":progress.heat,"portions":progress.portions,"pan_portions_total":_portions_total,"pan_portions_reference":_portions_reference,"elapsed":progress.elapsed if progress.kind=="passive_heat" else 0.0,"duration":progress.duration}
+ var value:={"holding":progress.get("holding",{}),"pan_loaded":progress.pan_loaded,"pan_turns":progress.pan_turns,"pan_target":progress.pan_target,"kind":progress.kind,"heat":progress.heat,"portions":progress.portions,"pan_portions_total":_portions_total,"pan_portions_reference":_portions_reference,"elapsed":progress.elapsed if progress.kind=="passive_heat" else 0.0,"duration":progress.duration}
  for heat in _heat_buttons:_heat_buttons[heat].disabled=progress.heat==heat
  _art.update_state(value,_materials)
  for material in _buttons:_buttons[material].disabled=material in progress.pan_loaded
@@ -55,4 +55,12 @@ func update_active(progress: Dictionary) -> void:
  elif is_instance_valid(_stir):
   _stir.disabled=progress.heat=="off" or progress.pan_turns>=progress.pan_target
   _status.text=UiText.localized("pan.turns",{"count":progress.pan_turns,"target":progress.pan_target},"Stir")
- else:_status.text=UiText.localized("pan.hold",{"count":progress.portions},"Portions ready")
+ else:
+  _status.text=UiText.localized("pan.hold",{"count":progress.portions},"Portions ready")
+  var holding: Dictionary=progress.get("holding",{})
+  if not holding.is_empty():
+   var temperature: String="hot" if float(holding.warmth)>=0.7 else "warm" if float(holding.warmth)>=0.25 else "cold"
+   _status.text+=" · "+UiText.localized("pan.temperature."+temperature,{},temperature)
+   if holding.burnt:_status.text+=" · "+UiText.localized("pan.holding_burnt",{},"Burnt")
+   elif holding.dry:_status.text+=" · "+UiText.localized("pan.holding_dry",{},"Drying out")
+   elif progress.heat in ["medium","high"]:_status.text+=" · "+UiText.localized("pan.holding_overheat",{},"Too much heat for holding")

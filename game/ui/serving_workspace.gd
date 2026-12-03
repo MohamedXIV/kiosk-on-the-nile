@@ -82,7 +82,7 @@ func update_active(progress: Dictionary) -> void:
   button.text=label+" ✓" if staged else label
  _art.update_state(_draft)
  var complete: bool=_ready and _draft.scooped and not _draft.format.is_empty()
- _serve.disabled=not complete or int(_draft.get("filling_units",1))>int(progress.get("portions",0)) or not FillingSize.allowed(_definition,_draft.format,_draft.get("filling_units",1)) or not _session.inventory.held_id().is_empty()
+ _serve.disabled=not progress.get("sellable",true) or not complete or int(_draft.get("filling_units",1))>int(progress.get("portions",0)) or not FillingSize.allowed(_definition,_draft.format,_draft.get("filling_units",1)) or not _session.inventory.held_id().is_empty()
  var line:=UiText.localized("assembly.choose",{},"Choose bread or a plate.") if _draft.format.is_empty() else UiText.localized("assembly.fill",{},"Scoop a portion from the pan.") if not _draft.scooped else UiText.localized("assembly.extras",{},"Add extras or wrap, then finish.")
  if complete:
   var planned:=_session.menu.plan(StringName(_food),_options())
@@ -93,6 +93,7 @@ func update_active(progress: Dictionary) -> void:
   else:_serve.disabled=true
   if not _session.inventory.held_id().is_empty():line=UiText.localized("assembly.hands",{},"Free your hands before finishing.")
  if complete and _definition.get("filling_sizes",{}).has(_draft.format):line+=" · "+UiText.localized("assembly.filling_amount",{"count":int(_draft.get("filling_units",1))},"Filling portions: {count}")
+ if not progress.get("sellable",true):line=UiText.localized("pan.holding_unservable",{},"This batch is no longer servable.")
  _status.text=line
  var orders: PackedStringArray=[]
  for order in _session.service.pending_orders(StringName(_food)):

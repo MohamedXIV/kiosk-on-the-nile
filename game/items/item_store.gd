@@ -141,6 +141,11 @@ func validate_change(change: ItemChangeSet) -> ActionResult:
    var after: Dictionary=change.state.items[id].attributes
    if not after.has("freshness") or after.get("prepared_at")!=before.get("prepared_at") or after.get("initial_quality")!=before.get("initial_quality"):return _fail("immutable_food_origin")
    if not is_equal_approx(FoodFreshness.exposure(before.freshness,world_clock.world_minutes),FoodFreshness.exposure(after.freshness,world_clock.world_minutes)):return _fail("food_rejuvenation")
+   if before.has("holding")!=after.has("holding"):return _fail("immutable_holding_origin")
+   if before.has("holding"):
+    var old_heat:=HoldingHeat.view(before.holding,world_clock.world_minutes)
+    var new_heat:=HoldingHeat.view(after.holding,world_clock.world_minutes)
+    if before.holding.profile!=after.holding.profile or not is_equal_approx(float(old_heat.damage),float(new_heat.damage)) or not is_equal_approx(float(old_heat.warmth),float(new_heat.warmth)):return _fail("food_rejuvenation")
  return ActionResult.success()
 func commit(change: ItemChangeSet, notify: bool = true) -> ActionResult:
  if change==null or change.revision!=revision: return _fail("stale_item_change")
@@ -176,6 +181,7 @@ func _validate_state(data: Dictionary) -> ActionResult:
   if item.attributes.has("material_quality") and not ContentValidation.bounded(item.attributes.material_quality,0,1):return _fail("invalid_material_quality")
   if item.attributes.has("freshness") and (not ContentValidation.bounded(item.attributes.get("initial_quality"),0,100) or not ContentValidation.number(item.attributes.get("prepared_at"))):return _fail("invalid_food_origin")
   if item.attributes.has("freshness") and not FoodFreshness.valid(item.attributes.freshness,float(item.attributes.get("prepared_at",-1)),world_clock.world_minutes if world_clock!=null else INF):return _fail("invalid_food_freshness")
+  if item.attributes.has("holding") and (item.get("kind")!="batch" or not item.attributes.has("freshness") or not HoldingHeat.valid(item.attributes.holding,float(item.attributes.get("prepared_at",-1)),world_clock.world_minutes if world_clock!=null else INF)):return _fail("invalid_holding_state")
   if item.get("kind")=="prepared" and not item.attributes.has("freshness"):return _fail("missing_food_freshness")
   var lot_result := IngredientLots.validate(item,_definitions,world_clock.world_minutes if world_clock!=null else INF)
   if not lot_result.ok:return lot_result

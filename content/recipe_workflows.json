@@ -83,6 +83,13 @@
     }
   },
   "kebda": {
+    "holding_heat": {
+      "medium_damage": 0.25,
+      "high_damage": 1.25,
+      "cool_minutes": 30,
+      "reheat_minutes": 10,
+      "dry_at": 20
+    },
     "filling_sizes": {"sandwich": [1, 2], "sandwich_fino": [1, 2]},
     "default_batch_size": 3,
     "batch_sizes": {
