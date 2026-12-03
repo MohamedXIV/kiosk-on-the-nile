@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed — interface copy
+
+- Remove repetitive time-continuity reminders from storage, accounts, arrangement, shops and travel in both languages. Actual time and simulation behavior are unchanged.
+
 ### Added — six-shop market hub (#50)
 
 - One market trip with six independent shop catalogs, an illustrated bilingual storefront selector and a lightweight non-interactive backdrop. Per-shop baskets retain their drafts when returning to the hub, but reviewed quotes are invalidated.

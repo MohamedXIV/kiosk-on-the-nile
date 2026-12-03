@@ -98,7 +98,6 @@ func configure(text: UiText, session: GameSession) -> void:
  _basket_page.hide()
  column.add_child(_feedback);_feedback.hide()
  var footer := HBoxContainer.new();column.add_child(footer)
- var time_hint := SheetControls.label(OutingText.t("world_continues"));UiText.bind_control(time_hint,"outings.world_continues");SheetControls.muted(time_hint);footer.add_child(time_hint)
  var back := SheetControls.key_button(text,"journey_return",_return);_back=back;back.custom_minimum_size.x=130;back.theme_type_variation="QuietButton";footer.add_child(back)
  # Hiding a shop may retain its draft, but never its confirmation authority.
  visibility_changed.connect(func():
@@ -108,7 +107,6 @@ func configure(text: UiText, session: GameSession) -> void:
   column.add_theme_constant_override("separation",5 if compact else 12)
   var short_landscape := CozyTheme.short_landscape_for(get_viewport_rect().size)
   quantity_label.visible=size.x>=800 and not short_landscape
-  time_hint.visible=size.y>=500
   # Keep the same return command but remove a full fixed footer in short landscape.
   var return_parent: Control=footer
   if short_landscape:return_parent=basket_actions if _basket_page.visible else checkout_row
