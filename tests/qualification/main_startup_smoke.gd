@@ -404,10 +404,34 @@ func _run() -> void:
   for frame in range(10):await process_frame
   assembly=main._recipe_panel.find_child("ServingWorkspace",true,false) as ServingWorkspace
   var bread: CookingDragButton=assembly._buttons["format:sandwich"]
-  var board_target: Vector2=(assembly._art.size-ServingWorkspaceArt.SURFACE*assembly._art._factor())*0.5+ServingWorkspaceArt.CENTER*assembly._art._factor()
+  var board_target: Vector2=assembly._art.surface_position(ServingWorkspaceArt.CENTER)
   if not _require(assembly._art._can_drop_data(board_target,bread.payload),"assembly bread drop "+language):return
   assembly._art._drop_data(board_target,bread.payload)
-  assembly._buttons["scoop"].pressed.emit()
+  await _tea_capture("scoop-ready-"+language)
+  var pan_target: Vector2=assembly._art.surface_position(ServingWorkspaceArt.PAN_CENTER)
+  var before_scoop:=session.items.snapshot()
+  if DisplayServer.get_name()=="headless":
+   # Headless DisplayServer cannot reliably complete the native GUI drag.
+   # The rendered run exercises Viewport pointer events and the actual drag.
+   var scoop:=assembly._art._scoop_payload_at(pan_target)
+   if not _require(not scoop.is_empty() and assembly._art._can_drop_data(board_target,scoop),"headless pan scoop endpoints "+language):return
+   assembly._art._drop_data(board_target,scoop)
+  else:
+   var pan_global: Vector2=assembly._art.get_global_transform_with_canvas()*pan_target
+   var board_global: Vector2=assembly._art.get_global_transform_with_canvas()*board_target
+   press=InputEventMouseButton.new();press.button_index=MOUSE_BUTTON_LEFT;press.pressed=true;press.position=pan_global;press.global_position=pan_global;root.push_input(press,true)
+   var previous:=pan_global
+   for fraction in [0.15,0.5,1.0]:
+    var point: Vector2=pan_global.lerp(board_global,fraction)
+    motion=InputEventMouseMotion.new();motion.position=point;motion.global_position=point;motion.button_mask=MOUSE_BUTTON_MASK_LEFT;motion.relative=point-previous;root.push_input(motion,true)
+    previous=point
+    await process_frame
+   if not _require(root.gui_is_dragging(),"direct pan scoop drag active "+language):return
+   release=InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_LEFT;release.pressed=false;release.position=board_global;release.global_position=board_global;root.push_input(release,true)
+   await process_frame
+   if not _require(root.gui_is_drag_successful(),"direct pan scoop drag accepted "+language):return
+  if not _require(assembly._draft.scooped and session.items.snapshot()==before_scoop,"direct pan scoop draft only "+language):return
+  await _tea_capture("scoop-staged-"+language)
   assembly._buttons["addition:chili"].pressed.emit()
   assembly._buttons["wrap"].pressed.emit()
   if not _require(not assembly._serve.disabled and assembly._draft.takeaway,"assembly portion ready "+language):return

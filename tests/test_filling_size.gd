@@ -43,7 +43,17 @@ func run(check,tree) -> void:
  check.is_true(workspace._buttons["extra_scoop"].disabled)
  workspace._buttons["format:plate"].pressed.emit();workspace._buttons["scoop"].pressed.emit();check.is_true(workspace._buttons["extra_scoop"].disabled)
  workspace._reset();workspace._buttons["format:sandwich"].pressed.emit();workspace._buttons["scoop"].pressed.emit();check.is_true(not workspace._buttons["extra_scoop"].disabled)
- workspace._buttons["extra_scoop"].pressed.emit();check.equal(state.draft.filling_units,2);check.is_true(workspace._buttons["extra_scoop"].disabled)
+ workspace.size=Vector2(800,600)
+ await tree.process_frame
+ var origin:=workspace._art.surface_position(ServingWorkspaceArt.PAN_CENTER)
+ var target:=workspace._art.surface_position(ServingWorkspaceArt.CENTER)
+ var extra:=workspace._art._scoop_payload_at(origin)
+ check.equal(extra,workspace._buttons["extra_scoop"].payload)
+ check.is_true(workspace._art._can_drop_data(target,extra))
+ workspace._art._drop_data(target,extra)
+ check.equal(state.draft.filling_units,2);check.is_true(workspace._buttons["extra_scoop"].disabled)
+ check.is_true(workspace._art._scoop_payload_at(origin).is_empty())
+ workspace._art._drop_data(target,extra);check.equal(state.draft.filling_units,2)
  check.equal(session.items.snapshot(),before)
  var fresh: ServingWorkspace=make.call(state.draft);workspace.free();workspace=fresh
  check.equal(workspace._draft.filling_units,2);check.equal(workspace._options().filling_units,2)

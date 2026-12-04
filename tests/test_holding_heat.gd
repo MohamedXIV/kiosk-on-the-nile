@@ -66,10 +66,22 @@ func run(check,tree) -> void:
  check.is_true(session.workflow.act(id,&"heat:medium").ok)
  session.workflow.tick(session.clock.elapse_minutes(20));check.near(session.workflow.progress_view(id).holding.damage,25+20*float(profile.medium_damage))
  check.is_true(session.workflow.act(id,&"heat:high").ok)
+ var workspace:=ServingWorkspace.new();tree.root.add_child(workspace)
+ var draft: Dictionary={}
+ workspace.configure(session,session.workflow.job(id),{},func(d):draft.merge(d,true),func(_options):pass)
+ workspace._buttons["format:sandwich"].pressed.emit()
+ var scoop:=workspace._scoop_payload();check.is_true(not scoop.is_empty())
+ check.is_true(workspace._accepts(scoop))
  session.workflow.tick(session.clock.elapse_minutes(100))
  progress=session.workflow.progress_view(id);check.is_true(progress.holding.burnt);check.is_true(not progress.sellable)
  check.is_true(not &"kebda" in session.workflow.available_foods(&"kiosk"))
  var before:=session.items.snapshot();check.is_true(not session.workflow.act(id,&"serve").ok);check.equal(session.items.snapshot(),before)
+ # The drag began while the food was servable; reject it against the current
+ # batch before any UI refresh, not just the last rendered button state.
+ check.is_true(not workspace._accepts(scoop));check.is_true(workspace._scoop_payload().is_empty())
+ workspace._stage("scoop");check.is_true(not workspace._draft.scooped);check.equal(session.items.snapshot(),before)
+ workspace.update_active(progress);check.is_true(workspace._buttons["scoop"].disabled);check.is_true(workspace._serve.disabled)
+ workspace.free()
  check.is_true(session.workflow.act(id,&"heat:low").ok);check.is_true(not session.workflow.progress_view(id).sellable)
  check.is_true(session.workflow.act(id,&"cancel").ok);check.is_true(session.workflow.restore(session.workflow.snapshot()).ok)
  session.queue_free();store.free();await tree.process_frame

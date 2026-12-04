@@ -24,7 +24,8 @@ func configure(session: GameSession,job: Dictionary,draft: Dictionary,changed: C
  if draft.get("portion")==_portion:_draft=draft.duplicate(true)
  var heading:=SheetControls.label(UiText.localized("assembly.title",{},"Assemble a portion"));SheetControls.title(heading);add_child(heading)
  _orders=SheetControls.label();add_child(_orders)
- _art=ServingWorkspaceArt.new();_art.food_id=_food;add_child(_art);_art.accepts=_accepts;_art.transfer=func(data):_stage(str(data.action))
+ _art=ServingWorkspaceArt.new();_art.food_id=_food;add_child(_art);_art.accepts=_accepts;_art.scoop_payload=_scoop_payload
+ _art.transfer=func(data):_stage(str(data.action))
  var row:=HFlowContainer.new();add_child(row)
  var formats: Array=[]
  for variant in session.menu.variants(_food):
@@ -47,43 +48,62 @@ func configure(session: GameSession,job: Dictionary,draft: Dictionary,changed: C
  update_active(session.workflow.progress_view(_job_id))
 func _source(row: HFlowContainer,action: String,material: String,label: String) -> void:
  var button:=CookingDragButton.new();button.text=label;button.set_meta("source_label",label);button.payload={"kind":"assembly","job":str(_job_id),"portion":_portion,"action":action,"definition_id":material};button.preview_definition=_session.items.definition(StringName(material));button.pressed.connect(func():_stage(action));row.add_child(button);_buttons[action]=button
+func _live() -> bool:
+ return is_inside_tree() and is_visible_in_tree() and not is_queued_for_deletion() and _session.location_id==_location
+func _action_allowed(action: String,progress: Dictionary) -> bool:
+ var allowed: bool=not progress.is_empty() and progress.kind=="batch_hold" and progress.portions>0 and int(progress.get("portions_served",-1))==_portion and progress.get("sellable",true) and not _draft.takeaway
+ if not allowed:return false
+ if action.begins_with("format:"):return _draft.format.is_empty()
+ if action=="scoop":return not _draft.format.is_empty() and not _draft.scooped
+ if action=="extra_scoop":return _draft.scooped and FillingSize.next_amount(_definition,_draft.format,int(_draft.get("filling_units",1)),int(progress.portions))>int(_draft.get("filling_units",1))
+ if action.begins_with("addition:"):return _draft.scooped and not action.trim_prefix("addition:") in _draft.additions
+ if action=="wrap":return _draft.scooped
+ return false
 func _accepts(data: Variant) -> bool:
- return data is Dictionary and data.get("kind")=="assembly" and data.get("job")==str(_job_id) and data.get("portion")==_portion and _buttons.has(data.get("action")) and not _buttons[data.action].disabled
+ if not _live() or not data is Dictionary or data.get("kind")!="assembly" or data.get("job")!=str(_job_id) or data.get("portion")!=_portion or not _buttons.has(data.get("action")):return false
+ return _action_allowed(str(data.action),_session.workflow.progress_view(_job_id))
+func _scoop_payload() -> Dictionary:
+ if not _live():return {}
+ var progress:=_session.workflow.progress_view(_job_id)
+ for action in ["scoop","extra_scoop"]:
+  if _buttons.has(action) and _action_allowed(action,progress):return _buttons[action].payload.duplicate(true)
+ return {}
 func _stage(action: String) -> void:
- update_active(_session.workflow.progress_view(_job_id))
- if not _buttons.has(action) or _buttons[action].disabled:return
+ if not _live() or not _buttons.has(action):return
+ var progress:=_session.workflow.progress_view(_job_id)
+ if not _action_allowed(action,progress):return
  if action.begins_with("format:"):_draft.format=action.trim_prefix("format:")
  elif action=="scoop":_draft.scooped=true
- elif action=="extra_scoop":_draft.filling_units=FillingSize.next_amount(_definition,_draft.format,int(_draft.get("filling_units",1)),int(_session.workflow.progress_view(_job_id).portions))
+ elif action=="extra_scoop":_draft.filling_units=FillingSize.next_amount(_definition,_draft.format,int(_draft.get("filling_units",1)),int(progress.portions))
  elif action.begins_with("addition:"):_draft.additions.append(action.trim_prefix("addition:"));_draft.additions.sort()
  elif action=="wrap":_draft.takeaway=true
  _changed.call(_draft.duplicate(true));update_active(_session.workflow.progress_view(_job_id))
 func _reset() -> void:
+ if not _live():return
  _draft={"portion":_portion,"format":"","scooped":false,"filling_units":1,"additions":[],"takeaway":false};_changed.call(_draft.duplicate(true));update_active(_session.workflow.progress_view(_job_id))
 func _options() -> Dictionary:
  return {"variant_id":MenuService.variant_id(_food,_draft.format,"takeaway" if _draft.takeaway else "here"),"additions":_draft.additions.duplicate(),"filling_units":int(_draft.get("filling_units",1))}
 func _finish() -> void:
+ if not _live():return
  update_active(_session.workflow.progress_view(_job_id))
  if _serve.disabled:return
  _commit.call(_options())
 func update_active(progress: Dictionary) -> void:
  _ready=not progress.is_empty() and progress.kind=="batch_hold" and progress.portions>0 and int(progress.get("portions_served",-1))==_portion
  for action in _buttons:
-  var allowed: bool=_ready and not _draft.takeaway
-  if action.begins_with("format:"):allowed=allowed and _draft.format.is_empty()
-  elif action=="scoop":allowed=allowed and not _draft.format.is_empty() and not _draft.scooped
-  elif action=="extra_scoop":allowed=allowed and _draft.scooped and FillingSize.next_amount(_definition,_draft.format,int(_draft.get("filling_units",1)),int(progress.get("portions",0)))>int(_draft.get("filling_units",1))
-  elif action.begins_with("addition:"):allowed=allowed and _draft.scooped and not action.trim_prefix("addition:") in _draft.additions
-  elif action=="wrap":allowed=allowed and _draft.scooped
   var button: Button=_buttons[action]
-  button.disabled=not allowed
+  button.disabled=not _action_allowed(action,progress)
   var staged: bool=(action=="format:"+str(_draft.format)) or (action=="scoop" and _draft.scooped) or (action=="extra_scoop" and int(_draft.get("filling_units",1))>1) or (action=="wrap" and _draft.takeaway) or (action.begins_with("addition:") and action.trim_prefix("addition:") in _draft.additions)
   var label: String=button.get_meta("source_label",button.text)
   button.text=label+" ✓" if staged else label
- _art.update_state(_draft)
+ var scoop_action: String=""
+ for action in ["scoop","extra_scoop"]:
+  if _buttons.has(action) and not _buttons[action].disabled:scoop_action=action;break
+ _art.update_state(_draft,int(progress.get("portions",0)) if _ready else 0,scoop_action)
  var complete: bool=_ready and _draft.scooped and not _draft.format.is_empty()
  _serve.disabled=not progress.get("sellable",true) or not complete or int(_draft.get("filling_units",1))>int(progress.get("portions",0)) or not FillingSize.allowed(_definition,_draft.format,_draft.get("filling_units",1)) or not _session.inventory.held_id().is_empty()
- var line:=UiText.localized("assembly.choose",{},"Choose bread or a plate.") if _draft.format.is_empty() else UiText.localized("assembly.fill",{},"Scoop a portion from the pan.") if not _draft.scooped else UiText.localized("assembly.extras",{},"Add extras or wrap, then finish.")
+ var line:=UiText.localized("assembly.choose",{},"Choose bread or a plate.") if _draft.format.is_empty() else UiText.localized("assembly.fill",{},"Drag a scoop from the pan or press Scoop.") if not _draft.scooped else UiText.localized("assembly.extras",{},"Add extras or wrap, then finish.")
+ if scoop_action=="extra_scoop":line=UiText.localized("assembly.fill_extra",{},"Drag again for extra filling, or add extras and finish.")
  if complete:
   var planned:=_session.menu.plan(StringName(_food),_options())
   if planned.ok:
