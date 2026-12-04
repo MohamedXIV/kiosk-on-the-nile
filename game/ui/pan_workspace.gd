@@ -1,5 +1,6 @@
 class_name PanWorkspace
 extends VBoxContainer
+signal cooking_feedback(kind: String)
 var _art: PanWorkspaceArt
 var _session: GameSession
 var _job_id: StringName
@@ -15,6 +16,7 @@ func configure(session: GameSession,job: Dictionary,advance: Callable, change_he
  name="PanWorkspace";_session=session;_job_id=StringName(job.id);_portions_total=int(job.definition.portions);_portions_reference=int(job.definition.get("default_batch_size",_portions_total))
  var step: Dictionary=job.definition.steps[int(job.step_index)]
  _art=PanWorkspaceArt.new();add_child(_art)
+ _art.feedback_started.connect(cooking_feedback.emit)
  _status=SheetControls.label();add_child(_status)
  var row:=HFlowContainer.new();add_child(row)
  for input in job.definition.inputs:

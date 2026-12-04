@@ -7,6 +7,8 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed — tactile cooking feedback
 
+- Quiet original one-shot cues accompany changed measures and accepted cuts, stirs and pan additions. The existing Soundscape owns playback and mute; no per-frame sound triggers or new ambient loops.
+
 - Measured tea and sugar respond to real dose changes; accepted stirring, chopping and pan additions animate briefly. Kettle and pan heat show restrained animated steam and pan bubbles. Feedback follows the existing action and heat state, stops when hidden or no longer relevant, and never changes stock, recipe quality, timing or saved data.
 
 ### Added — oven workbench

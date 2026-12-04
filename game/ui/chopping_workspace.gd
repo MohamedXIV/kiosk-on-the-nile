@@ -1,5 +1,6 @@
 class_name ChoppingWorkspace
 extends VBoxContainer
+signal cooking_feedback(kind: String)
 var _board: ChoppingBoard
 var _buttons: Dictionary={}
 var _spec: Dictionary
@@ -10,6 +11,7 @@ func configure(session: GameSession,job: Dictionary) -> void:
  _session=session;_id=StringName(job.id);_spec=ChoppingPreparation.targets(job.definition)
  add_child(SheetControls.label(UiText.localized("chopping.hint",{},"Slice through each ingredient")))
  _board=ChoppingBoard.new();add_child(_board);_board.configure(_spec,_cut)
+ _board.feedback_started.connect(cooking_feedback.emit)
  var row:=HBoxContainer.new();add_child(row)
  for key in _spec:
   var material: String=key

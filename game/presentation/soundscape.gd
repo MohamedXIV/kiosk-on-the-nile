@@ -5,6 +5,8 @@ var _players: Dictionary = {}
 var _targets: Dictionary = {}
 var _cues: Dictionary = {}
 var _muted: bool = false
+var _cooking_cues: Dictionary = {}
+var _cooking_player: AudioStreamPlayer
 func configure(data: Dictionary) -> void:
  _data = data.duplicate(true)
  for id in data.layers:
@@ -23,6 +25,11 @@ func configure(data: Dictionary) -> void:
   player.stream = load(data.cues[id])
   add_child(player)
   _cues[id] = player
+ _cooking_cues=CookingFeedbackAudio.build()
+ _cooking_player=AudioStreamPlayer.new()
+ _cooking_player.name="CookingFeedbackPlayer"
+ _cooking_player.volume_db=CookingFeedbackAudio.GAIN_DB
+ add_child(_cooking_player)
 func present(location: StringName, cooking: CookingService, home: HomeService, items: ItemStore = null, spaces: SpaceService = null, workflow: RecipeWorkflow = null) -> void:
  var active_grill := false
  var active_tea := false
@@ -59,8 +66,14 @@ func present(location: StringName, cooking: CookingService, home: HomeService, i
   _targets[id] = 0.0 if _muted else gain
 func play_action(result: ActionResult) -> void:
  if result.ok and not _muted and _cues.has(result.details.get("cue","")): _cues[result.details.cue].play()
+func play_cooking_feedback(kind: String) -> void:
+ if _muted or not is_instance_valid(_cooking_player) or not _cooking_cues.has(kind):return
+ _cooking_player.stop()
+ _cooking_player.stream=_cooking_cues[kind]
+ _cooking_player.play()
 func set_muted(value: bool) -> void:
  _muted = value
+ if value and is_instance_valid(_cooking_player):_cooking_player.stop()
 func _process(delta: float) -> void:
  for id in _players:
   var current := db_to_linear(float(_players[id].volume_db))
@@ -74,3 +87,5 @@ func _exit_tree() -> void:
  for player in _cues.values(): player.stop()
  _players.clear()
  _cues.clear()
+ if is_instance_valid(_cooking_player):_cooking_player.stop()
+ _cooking_cues.clear()

@@ -202,6 +202,7 @@ func _install(candidate: GameSession) -> void:
  _hud.add_child(_recipe_panel)
  _recipe_panel.configure(_text,_session)
  _recipe_panel.action_feedback.connect(_sound.play_action)
+ _recipe_panel.cooking_feedback.connect(_sound.play_cooking_feedback)
  _visitor_panel=VisitorPanel.new()
  _hud.add_child(_visitor_panel)
  _visitor_panel.configure(_text,_session)

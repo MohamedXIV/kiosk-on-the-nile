@@ -1,6 +1,7 @@
 class_name RecipePanel
 extends PanelContainer
 signal action_feedback(result: ActionResult)
+signal cooking_feedback(kind: String)
 var _session: GameSession
 var _text: UiText
 var _instance_id: StringName
@@ -306,10 +307,12 @@ func _render_jobs() -> void:
    presentation["pot_workspace"]=workspace
   elif job.recipe_id=="tea":
    var workspace := TeaWorkspace.new();card.add_child(workspace)
+   workspace.cooking_feedback.connect(cooking_feedback.emit)
    workspace.configure_active(_session,job,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
    presentation["tea_workspace"]=workspace
   elif step.kind=="prepare" and not ChoppingPreparation.targets(job.definition).is_empty():
    var workspace := ChoppingWorkspace.new();card.add_child(workspace);card.move_child(workspace,0);workspace.configure(_session,job)
+   workspace.cooking_feedback.connect(cooking_feedback.emit)
    presentation["chopping_workspace"]=workspace
    var advance := _action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
    if PanPreparation.spec(job.definition).is_empty():SheetControls.primary(advance);commands.add_child(advance)
@@ -322,6 +325,7 @@ func _render_jobs() -> void:
    SheetControls.primary(serve);commands.add_child(serve)
   if not PanPreparation.spec(job.definition).is_empty():
    var pan_workspace:=PanWorkspace.new();card.add_child(pan_workspace)
+   pan_workspace.cooking_feedback.connect(cooking_feedback.emit)
    if step.kind!="prepare":card.move_child(pan_workspace,0)
    pan_workspace.configure(_session,job,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))),func(heat):_apply(_session.workflow.act(id,StringName("heat:"+heat))))
    presentation["pan_workspace"]=pan_workspace
@@ -430,6 +434,7 @@ func _render_recipes() -> void:
   if definition.has("measurement_workspace"):
    var station := str(_instance_id)
    var workspace := TeaWorkspace.new();card.add_child(workspace)
+   workspace.cooking_feedback.connect(cooking_feedback.emit)
    workspace.configure_draft(_session,station,definition,_tea_drafts.get(station,{"tea":0,"sugar":0}),func(doses):_tea_drafts[station]=doses,func(doses,personal):
     var result := _session.workflow.start(id,_session.location_id,PackedStringArray([station]),personal,_selected_ingredients.get(str(id),{}),doses)
     if result.ok:_tea_drafts.erase(station)

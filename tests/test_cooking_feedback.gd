@@ -33,6 +33,8 @@ func run(check,tree) -> void:
  var recipe: Dictionary=store.section("recipe_workflows").tea
  var draft:=TeaWorkspace.new();tree.root.add_child(draft)
  var notifications: Array=[]
+ var events: Array=[]
+ draft.cooking_feedback.connect(func(kind):events.append(kind))
  draft.configure_draft(session,"tea",recipe,{"tea":6,"sugar":8},func(doses):notifications.append(doses),func(_doses,_personal):pass)
  var stock:=session.items.snapshot()
  draft._adjust("tea",1);check.equal(draft._art.feedback_subject,"tea");check.near(draft._art.pulse_fraction("measure"),1.0)
@@ -41,7 +43,7 @@ func run(check,tree) -> void:
  draft._refresh_draft();check.near(draft._art.pulse_fraction("measure"),fraction)
  check.equal(session.items.snapshot(),stock)
  tree.root.remove_child(draft);draft._adjust("sugar",1)
- check.equal(notifications.size(),1);draft.free()
+ check.equal(notifications.size(),1);check.equal(events,["measure"]);draft.free()
  var start:=session.workflow.start(&"tea",&"kiosk",PackedStringArray(["tea"]),false,{}, {"tea":4,"sugar":8})
  check.is_true(start.ok)
  if start.ok:
@@ -52,6 +54,7 @@ func run(check,tree) -> void:
   session.clock.advance(seconds);session.workflow.tick(session.clock.frame(seconds))
   check.is_true(session.workflow.act(id,&"add_tea").ok);heater.queue_free()
   var brew:=TeaWorkspace.new();tree.root.add_child(brew);brew.configure_active(session,session.workflow.job(id),func():pass)
+  events.clear();brew.cooking_feedback.connect(func(kind):events.append(kind))
   check.is_true(not brew._art.ambient_heat);check.equal(brew._art.feedback_kind,"")
   stock=session.items.snapshot()
   brew._stir_action.call();check.equal(session.workflow.progress_view(id).stir_turns,1);check.near(brew._art.pulse_fraction("stir"),1.0)
@@ -61,5 +64,5 @@ func run(check,tree) -> void:
   brew._art._process(0.1);fraction=brew._art.pulse_fraction("stir")
   brew._stir_action.call();brew.update_active(session.workflow.progress_view(id))
   check.near(brew._art.pulse_fraction("stir"),fraction);check.equal(session.workflow.progress_view(id).stir_turns,2)
-  check.equal(session.items.snapshot(),stock);brew.queue_free()
+  check.equal(session.items.snapshot(),stock);check.equal(events,["stir","stir"]);brew.queue_free()
  session.queue_free();store.free();await tree.process_frame

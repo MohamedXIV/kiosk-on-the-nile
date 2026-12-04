@@ -1,5 +1,6 @@
 class_name TeaWorkspace
 extends VBoxContainer
+signal cooking_feedback(kind: String)
 ## A measured draft is presentation-only until start reserves the exact lots.
 ## After start the workbench observes the frozen job and dispatches real actions.
 var _doses: Dictionary
@@ -29,6 +30,7 @@ func configure_draft(session: GameSession,station: String,definition: Dictionary
  _station=station;_spec=definition.measurement_workspace;_doses=doses.duplicate(true);_changed=changed
  var title := SheetControls.label(tr_key("measure"));SheetControls.title(title);add_child(title)
  _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=146;add_child(_art)
+ _art.feedback_started.connect(cooking_feedback.emit)
  var row := HBoxContainer.new();add_child(row)
  for kind in ["tea","sugar"]:
   var column := VBoxContainer.new();column.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(column)
@@ -83,6 +85,7 @@ func configure_active(session: GameSession, job: Dictionary, advance: Callable) 
    elif input.definition_id=="sugar":doses.sugar+=int(input.quantity)
  _doses=doses.duplicate(true)
  _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=146;add_child(_art)
+ _art.feedback_started.connect(cooking_feedback.emit)
  add_child(SheetControls.label(tr_key("amounts",{"tea":_doses.tea,"sugar":_doses.sugar})))
  _status=SheetControls.label();add_child(_status)
  var row := HBoxContainer.new();add_child(row)

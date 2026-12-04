@@ -1,6 +1,7 @@
 class_name CookingFeedbackSurface
 extends Control
 ## Ephemeral presentation only. No simulation clocks, inventory or input ownership.
+signal feedback_started(kind: String)
 const PULSE_SECONDS := 0.32
 const REDRAW_INTERVAL := 1.0 / 12.0
 var feedback_kind := ""
@@ -25,6 +26,7 @@ func pulse(kind: String, subject: String = "") -> void:
  if not is_visible_in_tree() or is_queued_for_deletion():return
  feedback_kind=kind;feedback_subject=subject;feedback_remaining=PULSE_SECONDS
  _redraw_elapsed=0.0;queue_redraw();_sync_feedback_processing()
+ feedback_started.emit(kind)
 
 func set_ambient_heat(enabled: bool) -> void:
  if enabled==ambient_heat:return
