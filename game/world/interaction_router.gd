@@ -38,6 +38,7 @@ func nearest() -> InteractionTarget:
    var unsettled := _session.service.unsettled_for(visit.id)
    if not (item and order and order.food_id==item.food_id) and order==null and unsettled==null and not _session.narrative.can_talk(visit.id) and not _session.personal.can_open(visit.id): continue
    target.primary = _text.text("serve",{"item":ItemText.instance(_session,_session.items.get_item(StringName(item.id))),"name":display_name}) if item and order and order.food_id==item.food_id else _text.text("talk",{"name":display_name})
+   if item and order and item.food_id!=order.food_id and _payment_order(visit.id)!=null:target.primary=_text.text("payment_review_order",{"name":display_name})
    if unsettled!=null:target.primary=_text.text("payment_recover",{"name":display_name})
    targets.append(target)
  for point in _session.contact.points():
@@ -64,10 +65,17 @@ func nearest() -> InteractionTarget:
   selected.secondary=person.primary
   selected.secondary_visit_id=person.visit_id
  return selected
+func _payment_order(visit_id: StringName) -> OrderState:
+ var pending := _session.service.pending_for(visit_id)
+ var item := _session.cooking.held_item()
+ if pending!=null and item!=null and (item.food_id==pending.food_id or not _session.service.personal_item.call(item.id)):return pending
+ return _session.service.unsettled_for(visit_id)
 func execute(secondary: bool) -> ActionResult:
  var target := nearest()
  if secondary and target!=null and not target.secondary_visit_id.is_empty():
   _session.hygiene.interrupt_clean()
+  var payment := _payment_order(target.secondary_visit_id)
+  if payment!=null:return ActionResult.success({"show_payment":str(payment.id)})
   return await _session.person_interaction(target.secondary_visit_id)
  if secondary and _session.cooking.held_item() and (target==null or target.secondary.is_empty()): return _session.life.consume_held()
  if target==null: return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"no_target")
@@ -78,11 +86,8 @@ func execute(secondary: bool) -> ActionResult:
  if str(target.id).begins_with("phone:") and not secondary:return await _session.contact.begin(str(target.id).trim_prefix("phone:"))
  if not target.visit_id.is_empty():
   if secondary: return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"no_secondary")
-  var item := _session.cooking.held_item()
-  var order := _session.service.pending_for(target.visit_id)
-  if item and order and item.food_id==order.food_id:return ActionResult.success({"show_payment":str(order.id)})
-  var unsettled := _session.service.unsettled_for(target.visit_id)
-  if unsettled!=null:return ActionResult.success({"show_payment":str(unsettled.id)})
+  var payment := _payment_order(target.visit_id)
+  if payment!=null:return ActionResult.success({"show_payment":str(payment.id)})
   return await _session.person_interaction(target.visit_id)
  var record: Dictionary = {}
  for data in _room.definition.data.interactions:

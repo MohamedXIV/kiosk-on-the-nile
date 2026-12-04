@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — service recovery
+
+- When the held food differs from a pending order or cannot be served, apologize and return to preparation after a short contextual customer reply. Different dishes can now reach the order review. Refusal of a bread alternative leaves the original order and held food untouched, and the player can apologize without settling or consuming anything. Replies account for familiarity; no new relationship points, discounts or receipt changes.
+
 ### Added — consensual bread alternatives
 
 - Ask a customer whether the other bread type is acceptable when the same liver sandwich was prepared. Authored customer willingness, explicit consent before settlement, original quote and actual served variant remain distinct. Refusal leaves both food and pending order unchanged; no automatic substitution or price increase.

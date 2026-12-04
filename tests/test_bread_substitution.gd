@@ -67,12 +67,74 @@ func run(check,tree) -> void:
   panel._choices.get_child(0).pressed.emit()
   check.is_true(panel._feedback.visible);check.is_true(not panel._alternative_accepted)
   check.equal(session.items.snapshot(),before);check.equal(session.wallet.balance,money)
-  panel.hide();panel.present(flexible.id)
+  var order_before:=session.service.snapshot();var social_before:=session.relationships.snapshot()
+  check.equal(panel._choices.get_child(0).text,text.text("payment_apologize_remake"))
+  panel._choices.get_child(0).pressed.emit()
+  check.is_true(panel.visible and panel._feedback.visible);check.equal(panel._choices.get_child_count(),1)
+  check.equal(panel._choices.get_child(0).text,text.text("payment_remake"))
+  check.equal(session.service.snapshot(),order_before);check.equal(session.relationships.snapshot(),social_before)
+  check.equal(session.items.snapshot(),before);check.equal(session.wallet.balance,money)
+  panel._choose(&"paid");check.equal(session.service.snapshot(),order_before)
+  panel._choices.get_child(0).pressed.emit();check.is_true(not panel.visible)
+  check.equal(session.service.decision_visit(),&"")
+  panel.present(flexible.id)
   check.is_true(panel.visible);check.equal(panel._choices.get_child_count(),2)
   panel._choices.get_child(0).pressed.emit()
   check.is_true(panel._alternative_accepted);check.is_true(panel._description.text.contains(text.text("payment_alternative_accepted",{"name":NotebookView.name("farid",str(session.visitors.character(&"farid").name))})))
   check.equal(session.items.snapshot(),before);check.equal(session.wallet.balance,money)
   if language=="ar_EG":panel.hide()
+ # An entirely different dish reaches the same real interaction route.
+ check.case("wrong_dish_recovery_and_stale_actions_leave_authoritative_state_unchanged")
+ panel.hide()
+ var tea_visit:=session.visitors.spawn(&"amgad");check.is_true(tea_visit!=null)
+ if tea_visit==null:panel.queue_free();session.queue_free();store.free();return
+ tea_visit.phase=&"staying";tea_visit.pose.ground=session.player_ground
+ session.service.quote_provider=func(_visit,food):return session.menu.quote(StringName(session.menu.default_variant(str(food))))
+ var tea_order:=session.service.place_order(tea_visit.id,&"tea");check.is_true(tea_order!=null)
+ if tea_order==null:panel.queue_free();session.queue_free();store.free();return
+ tea_visit.order_id=tea_order.id
+ var original_ground:=session.player_ground
+ strict_visit.pose.ground+=Vector2(100,100);flexible_visit.pose.ground+=Vector2(100,100)
+ var room:=LocationView.new();room.session=session;room.definition=LocationDefinition.new(&"kiosk",{"interactions":[]})
+ var router:=InteractionRouter.new(session,room,text)
+ var routed:=await router.execute(false);check.is_true(routed.ok);check.equal(routed.details.get("show_payment"),str(tea_order.id))
+ check.equal(router.nearest().primary,text.text("payment_review_order",{"name":NotebookView.name("amgad",str(session.visitors.character(&"amgad").name))}))
+ room.free()
+ var service_before:=session.service.snapshot();var social_before:=session.relationships.snapshot()
+ check.is_true(not session.apologize_and_remake(tea_order.id,&"wrong_item").ok)
+ session.player_ground+=Vector2(100,100);check.is_true(not session.apologize_and_remake(tea_order.id,held.id).ok);session.player_ground=original_ground
+ tea_visit.phase=&"leaving";check.is_true(not session.apologize_and_remake(tea_order.id,held.id).ok);tea_visit.phase=&"staying"
+ for language in ["en","ar_EG"]:
+  locale.set_locale(language);panel.present(tea_order.id)
+  check.equal(panel._choices.get_child_count(),2);check.equal(panel._choices.get_child(0).text,text.text("payment_apologize_remake"))
+  check.is_true(panel._description.text.contains(text.text("payment_requested_food",{"food":OutingText.serving(session,tea_order.quote)})))
+  panel._choices.get_child(0).pressed.emit();check.equal(panel._choices.get_child_count(),1)
+  var name:=NotebookView.name("amgad",str(session.visitors.character(&"amgad").name))
+  check.equal(panel._feedback.text,text.text("payment_remake_reply",{"name":name}))
+  locale.set_locale("ar_EG" if language=="en" else "en")
+  check.equal(panel._feedback.text,text.text("payment_remake_reply",{"name":NotebookView.name("amgad",str(session.visitors.character(&"amgad").name))}))
+  panel._choices.get_child(0).pressed.emit();check.is_true(not panel.visible)
+ check.equal(session.service.snapshot(),service_before);check.equal(session.relationships.snapshot(),social_before)
+ check.equal(session.items.snapshot(),before);check.equal(session.wallet.balance,money)
+ # Familiarity changes only the line, not social state or service accounting.
+ check.is_true(session.relationships.adjust(&"player",&"amgad",&"familiarity",100).ok)
+ check.is_true(session.apologize_and_remake(tea_order.id,held.id).details.get("familiar",false));check.is_true(session.relationships.restore(social_before).ok)
+ # Simulate a spoiled proposed dish on this isolated fixture and restore clock.
+ var time_before:=session.clock.snapshot()
+ session.clock.elapse_minutes(float(session.foods.definition(held.food_id).freshness.unservable_after)+1)
+ panel.present(tea_order.id);check.equal(session.service.recovery_reason(tea_order,session.cooking.held_item()),&"food_unservable")
+ check.equal(panel._choices.get_child(0).text,text.text("payment_apologize_remake"))
+ check.is_true(not session.complete_service(tea_order.id,&"paid",held.id).ok)
+ panel._choices.get_child(0).pressed.emit();check.equal(panel._remake_reply,"payment_remake_reply_fresh");panel.hide()
+ flexible_visit.pose.ground=original_ground
+ panel.present(flexible.id);check.equal(panel._choices.get_child(0).text,text.text("payment_apologize_remake"))
+ panel._ask_alternative();check.is_true(not panel._alternative_accepted)
+ check.is_true(not session.complete_service(flexible.id,&"paid",held.id,true).ok);panel.hide()
+ check.is_true(session.clock.restore(time_before).ok)
+ check.equal(session.service.snapshot(),service_before);check.equal(session.items.snapshot(),before);check.equal(session.wallet.balance,money)
+ tea_visit.phase=&"leaving";session.service.cancel_visit(tea_visit.id)
+ strict_visit.pose.ground=original_ground;flexible_visit.pose.ground=original_ground
+ locale.set_locale("en");panel.present(flexible.id);panel._choices.get_child(0).pressed.emit()
  var result: Array[ActionResult]=[];panel.completed.connect(func(r):result.append(r))
  panel._choices.get_child(0).pressed.emit()
  check.equal(result.size(),1)
@@ -82,6 +144,7 @@ func run(check,tree) -> void:
  check.is_true(done.ok);check.is_true(done.details.get("accepted_substitution",false));check.equal(flexible.quote,original)
  check.equal(flexible.served_item.variant_id,"kebda/sandwich_fino/here");check.equal(flexible.status,&"delivered")
  check.equal(session.wallet.balance,money+flexible.base_price);check.is_true(session.cooking.held_item()==null)
+ check.is_true(not session.apologize_and_remake(flexible.id,held.id).ok)
  check.is_true(session.service.complete(flexible.id,&"paid",true).details.get("duplicate",false));check.equal(session.wallet.balance,money+flexible.base_price)
  var saved:=session.service.snapshot();check.is_true(session.service.restore(saved).ok)
  var forged:=saved.duplicate(true);forged.orders[str(flexible.id)].accepted_substitution=false
@@ -98,4 +161,21 @@ func run(check,tree) -> void:
  var memories:=session.customer_experience.snapshot()
  check.equal(memories.tastes["taste/"+str(flexible.id)].variant_id,"kebda/sandwich_fino/here")
  check.is_true(session.customer_experience.validate_tastes(session).ok)
+ # Finish the original strict order using a real newly assembled baladi portion.
+ check.case("remade_exact_order_uses_normal_receipt_and_cannot_apologize_again")
+ var remade:=session.workflow.act(id,&"serve",{"variant_id":"kebda/sandwich/here"})
+ check.is_true(remade.ok)
+ var correct:=session.cooking.held_item();check.is_true(correct!=null)
+ if correct!=null:
+  var strict_pending:=session.service.order(strict.id)
+  check.equal(session.service.recovery_reason(strict_pending,correct),&"")
+  check.is_true(not session.apologize_and_remake(strict.id,correct.id).ok)
+  var balance_before:=session.wallet.balance
+  check.is_true(session.complete_service(strict.id,&"paid",correct.id).ok)
+  check.equal(strict_pending.served_item.variant_id,"kebda/sandwich/here")
+  check.equal(session.wallet.balance,balance_before+strict_pending.base_price)
+  check.is_true(session.cooking.held_item()==null)
+  check.is_true(session.service.complete(strict.id,&"paid").details.get("duplicate",false))
+  check.equal(session.wallet.balance,balance_before+strict_pending.base_price)
+  check.is_true(session.service.restore(session.service.snapshot()).ok)
  session.queue_free();store.free();await tree.process_frame

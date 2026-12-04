@@ -74,6 +74,12 @@ func unsettled_for(visit_id: StringName) -> OrderState:
  return null
 func can_substitute(value: OrderState, item: PreparedItem) -> bool:
  return value!=null and value.status==&"pending" and menu!=null and menu.bread_alternative(item,value.quote) and substitution_allowed.is_valid() and substitution_allowed.call(value.character_id)
+## Describe the real problem without changing food, order or payment.
+func recovery_reason(value: OrderState, item: PreparedItem) -> StringName:
+ if value==null or value.status!=&"pending" or item==null or menu==null or not _available.is_valid() or not _available.call(value.visit_id):return &""
+ if personal_item.is_valid() and personal_item.call(item.id):return &"personal_food"
+ if not _cooking.freshness(item).sellable:return &"food_unservable"
+ return &"wrong_order" if not menu.matches(item,value.quote) else &""
 func _check_handover(value: OrderState, offer_alternative: bool=false) -> ActionResult:
  if value==null or value.status!=&"pending" or not _available.call(value.visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
  var item := _cooking.held_item()

@@ -9,39 +9,48 @@ var _heading := SheetControls.label()
 var _description := SheetControls.label()
 var _feedback := SheetControls.label()
 var _choices := VBoxContainer.new()
+var _scroll: ScrollContainer
 var _elapsed: float=0
 var _alternative_accepted: bool=false
+var _alternative_declined: bool=false
+var _remake_reply: String=""
+var _problem: StringName
 func configure(text: UiText, session: GameSession) -> void:
  _session=session;_text=text;theme=text.make_theme()
  SheetControls.shell(self,720)
  theme_type_variation="ReceiptSheet"
  var box := VBoxContainer.new();box.add_theme_constant_override("separation",14);add_child(box)
  SheetControls.header(box,_heading,text,hide)
- var summary := VBoxContainer.new();box.add_child(summary)
+ var summary := VBoxContainer.new()
  var emblem := TextureRect.new();emblem.texture=CozyTheme.icon_texture("money");emblem.custom_minimum_size=Vector2(44,44);emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;emblem.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;summary.add_child(emblem)
  summary.add_child(_description)
- var scroll := SheetControls.scroll(_choices);scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;box.add_child(scroll)
- _feedback.visible=false;box.add_child(_feedback)
+ _feedback.visible=false;summary.add_child(_feedback);summary.add_child(_choices)
+ _scroll=SheetControls.scroll(summary);_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;box.add_child(_scroll)
  visibility_changed.connect(func():if not visible:_session.service.end_decision(_order_id))
  LocaleService.current.changed.connect(func():if visible:_refresh())
  hide()
 func present(order_id: StringName) -> void:
  _session.service.end_decision(_order_id)
- _order_id=order_id;_feedback.text="";_feedback.visible=false;_alternative_accepted=false
+ _order_id=order_id;_feedback.text="";_feedback.visible=false;_alternative_accepted=false;_alternative_declined=false;_remake_reply="";_problem=&""
  var item := _session.cooking.held_item()
  _item_id=item.id if item!=null else &""
  if not _valid():hide();return
  _session.service.begin_decision(_order_id)
- _refresh();show()
+ _refresh();show();_scroll.scroll_vertical=0
 func _process(delta: float) -> void:
  if not visible:return
  _elapsed+=delta
  if _elapsed<0.25:return
  _elapsed=0
- if not _valid():hide()
+ if not _valid():hide();return
+ var order := _session.service.order(_order_id)
+ if _session.service.recovery_reason(order,_session.cooking.held_item())!=_problem:_refresh()
 func _valid() -> bool:
  var order := _session.service.order(_order_id)
  if order==null or not order.status in [&"pending",&"delivered"] or order.settlement!=&"pending" or not _session.visitors.is_available(order.visit_id):return false
+ if order.status==&"pending":
+  var item := _session.cooking.held_item()
+  if (item.id if item!=null else &"")!=_item_id:return false
  var visit: VisitState=_session.visitors.visits[str(order.visit_id)]
  return _session.location_id==visit.pose.location_id and _session.player_ground.distance_to(visit.pose.ground)<=float(_session.config.section("visitors").interaction_radius)
 func _refresh() -> void:
@@ -56,16 +65,29 @@ func _refresh() -> void:
  _description.text=_text.text(description,{"food":OutingText.serving(_session,order.quote)})
  SheetControls.clear(_choices)
  var item := _session.cooking.held_item()
- var mismatch := not already_served and item!=null and not _session.menu.matches(item,order.quote)
- if mismatch:
+ var problem := _session.service.recovery_reason(order,item)
+ if problem!=_problem:
+  _alternative_accepted=false;_alternative_declined=false;_remake_reply="";_feedback.visible=false
+  _problem=problem
+ if problem!=&"":
+  _description.text=_text.text("payment_requested_food",{"food":OutingText.serving(_session,order.quote)})
   _description.text+="\n"+_text.text("payment_actual_food",{"food":OutingText.serving(_session,item.snapshot())})
-  if not _session.menu.bread_alternative(item,order.quote):
-   _description.text+="\n"+_text.text("payment_alternative_wrong")
+  if not _remake_reply.is_empty():
+   _description.text+="\n"+_text.text("payment_remake_keep_food")
+   _feedback.text=_text.text(_remake_reply,{"name":actor_name});_feedback.visible=true
    _choices.add_child(SheetControls.button(_text.text("payment_remake"),hide))
-   UiText.refresh_tree(self);return
-  if not _alternative_accepted:
-   _choices.add_child(SheetControls.button(_text.text("payment_offer_alternative"),_ask_alternative))
-   _choices.add_child(SheetControls.button(_text.text("payment_remake"),hide))
+   UiText.refresh_tree(self);_scroll.ensure_control_visible.call_deferred(_feedback);return
+  var bread_offer := problem==&"wrong_order" and _session.menu.bread_alternative(item,order.quote)
+  if not (_alternative_accepted and bread_offer and _session.service.can_substitute(order,item)):
+   _alternative_accepted=false
+   if problem==&"food_unservable":_description.text+="\n"+_text.text("payment_recovery_unservable")
+   elif problem==&"personal_food":_description.text+="\n"+_text.text("payment_recovery_personal")
+   elif not bread_offer:_description.text+="\n"+_text.text("payment_alternative_wrong")
+   if _alternative_declined and bread_offer:
+    _feedback.text=_text.text("payment_alternative_declined");_feedback.visible=true
+   if bread_offer and not _alternative_declined:_choices.add_child(SheetControls.button(_text.text("payment_offer_alternative"),_ask_alternative))
+   _choices.add_child(SheetControls.button(_text.text("payment_apologize_remake"),_apologize_remake))
+   if not bread_offer or _alternative_declined:_choices.add_child(SheetControls.button(_text.text("payment_later"),hide))
    UiText.refresh_tree(self);return
   _description.text+="\n"+_text.text("payment_alternative_accepted",{"name":actor_name})
  var quality: int=int(_session.cooking.freshness(item).grade) if order.status==&"pending" and item!=null else order.served_quality
@@ -79,14 +101,27 @@ func _refresh() -> void:
  UiText.refresh_tree(self)
 func _ask_alternative() -> void:
  if not _valid():hide();return
+ if not _remake_reply.is_empty() or _alternative_declined:return
  var order := _session.service.order(_order_id)
  var item := _session.cooking.held_item()
  if item==null or item.id!=_item_id:hide();return
+ if _session.service.recovery_reason(order,item)!=&"wrong_order" or not _session.menu.bread_alternative(item,order.quote):_refresh();return
  if not _session.service.can_substitute(order,item):
-  _feedback.text=_text.text("payment_alternative_declined");_feedback.visible=true;return
+  _alternative_declined=true;_refresh();return
  _alternative_accepted=true;_feedback.visible=false;_refresh()
+func _apologize_remake() -> void:
+ if not _valid():hide();return
+ if not _remake_reply.is_empty():return
+ var result := _session.apologize_and_remake(_order_id,_item_id)
+ if not result.ok:_feedback.text=_text.outcome(result);_feedback.visible=true;return
+ _alternative_accepted=false;_alternative_declined=false
+ _problem=StringName(result.details.reason)
+ _remake_reply="payment_remake_reply_familiar" if result.details.familiar else "payment_remake_reply_fresh" if result.details.reason=="food_unservable" else "payment_remake_reply"
+ _refresh()
 func _choose(mode: StringName) -> void:
  if not _valid():hide();return
+ if not _remake_reply.is_empty() or _alternative_declined:return
  var result := _session.complete_service(_order_id,mode,_item_id,_alternative_accepted)
- if not result.ok:_feedback.text=_text.outcome(result);_feedback.visible=true;return
+ if not result.ok:
+  _refresh();_feedback.text=_text.outcome(result);_feedback.visible=true;return
  hide();completed.emit(result)
