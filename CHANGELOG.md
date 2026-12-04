@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed — customer memory
+
+- Food affinity and remembered taste dialogue now depend on the food actually tasted and personal fit, not the price paid. Commercial experience still retains the value of the sale. A previous accepted but unfulfilled order modestly affects the next purchase choice for that food only; a later visit without an order clears this hesitation. No lost relationship points, forced departure or reduction in independent visits. No save format change.
+
 ### Added — voluntary service discounts
 
 - Choose a voluntary 20% discount at service or when collecting an unsettled bill. The original quote and actual discount are retained separately, with the final payment recorded once. Discounts never replace promised hospitality, do not change menu prices and do not grant extra relationship points. Save revision24 requires a new game from previous unpublished revisions.

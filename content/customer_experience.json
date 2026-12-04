@@ -70,6 +70,7 @@
   "personal_taste_weight": 0.35,
   "personal_taste_mismatch": 0.2,
   "taste_delay_minutes": 3,
+  "unfulfilled_purchase_factor": 0.85,
   "comment_global_minutes": 120,
   "comment_actor_minutes": 360,
   "comment_topics": [
