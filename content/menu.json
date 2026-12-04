@@ -20,6 +20,10 @@
         "pickles"
       ]
     },
+    "sausage": {
+      "formats": ["sandwich", "sandwich_fino", "plate"],
+      "additions": ["chili", "tahini", "pickles"]
+    },
     "kebda_pane": {
       "formats": [
         "sandwich",

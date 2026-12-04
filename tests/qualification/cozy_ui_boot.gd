@@ -179,6 +179,38 @@ func _open_area(layer: CanvasLayer) -> void:
     if not _require(started,"measured tea preview"):return
    else:_limitations.append("V2 liver recipe shows genuine initial ingredient availability; no unearned stock or progress is injected.")
    var panel := RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
+  "sausage_prep","sausage_cook","sausage_hold":
+   var station:=&"kebda"
+   var recipe: Dictionary=_store.section("recipe_workflows").sausage
+   var cold:=session.items.prepare_grants([{"definition_id":"sausage","quantity":300,"container_id":"kiosk_fridge:cold","attributes":{"acquisition":{"source_kind":"starter","cost_known":true}}}])
+   if not _require(cold,"sausage cold ingredients"):return
+   if not _require(session.items.commit(cold.details.change),"sausage cold stock"):return
+   var grants: Dictionary={"bread":3,"bread_fino":3,"paper_plate":3,"takeaway_wrap":3,"chili_sauce":30,"tahini":60,"pickles":60}
+   for input in recipe.inputs:
+    if input.definition_id!="sausage":grants[input.definition_id]=int(input.quantity)
+   if not _require(session.inventory.restock_legacy(grants,"starter"),"sausage dry stock"):return
+   _approach_station(station)
+   if not _require(session.workflow.mount_cookware(station,&"starter_frying_pan",&"kiosk"),"sausage mount"):return
+   var started:=session.workflow.start(&"sausage",&"kiosk",PackedStringArray([str(station)]))
+   if not _require(started,"sausage start"):return
+   var id:=StringName(started.details.job_id)
+   for material in recipe.chopping:
+    for n in range(int(recipe.chopping[material])):
+     if not _require(session.workflow.act(id,&"chop",{"material":material}),"sausage chop"):return
+   for input in recipe.inputs:
+    if not _require(session.workflow.act(id,&"pan_add",{"material":input.definition_id}),"sausage add"):return
+   if _area!="sausage_prep":
+    session.clock.advance(float(recipe.steps[0].duration));session.workflow.tick(session.clock.frame(float(recipe.steps[0].duration)))
+    if not _require(session.workflow.act(id,&"prepare_batch"),"sausage cook"):return
+    for n in range(int(recipe.pan_workspace.stir_target)):
+     if not _require(session.workflow.act(id,&"pan_stir"),"sausage stir"):return
+    var seconds: float=float(recipe.steps[1].duration) if _area=="sausage_hold" else 5.0
+    session.clock.advance(seconds);session.workflow.tick(session.clock.frame(seconds))
+   var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(station)
+   if _area=="sausage_hold" and not panel._progress.is_empty():
+    var workspace:=panel._progress[0].get("serving_workspace") as ServingWorkspace
+    if is_instance_valid(workspace):
+     for action in ["format:sandwich_fino","scoop","addition:tahini"]:workspace._buttons[action].pressed.emit()
   "ful_soak","ful_transfer","ful_cook","ful_hold":
    var counter:=&"counter_2";var burner:=&"kebda"
    var recipe: Dictionary=_store.section("recipe_workflows").ful
@@ -298,7 +330,7 @@ func _visible_area_panel() -> Control:
   if _area=="inventory" and child is InventoryPanel:return child
   if _area=="market_hub" and child is MarketHub:return child
   if _area in ["shop","shop_basket"] and child is ShopPanel:return child
-  if _area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold"] and child is RecipePanel:return child
+  if _area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] and child is RecipePanel:return child
   if _area=="visitor" and child is VisitorPanel:return child
   if _area in ["payment","payment_recovery","payment_withdraw"] and child is PaymentPanel:return child
   if _area=="supplier" and child is SupplierPanel:return child
@@ -355,6 +387,14 @@ func _review_layout() -> bool:
     if not is_instance_valid(workspace) or not workspace.is_visible_in_tree():return false
     if workspace._doses!={"tea":4,"sugar":12} or not workspace._active_source.disabled or not workspace._active_target.disabled:return false
     if not is_instance_valid(workspace._art) or not workspace._art.is_visible_in_tree():return false
+   if _area.begins_with("sausage_"):
+    if compact_overlay or surface._progress.size()!=1:return false
+    var pan:=surface._progress[0].get("pan_workspace") as PanWorkspace
+    if not is_instance_valid(pan) or not pan._art.is_visible_in_tree():return false
+    if _area=="sausage_prep" and not surface._progress[0].has("chopping_workspace"):return false
+    if _area=="sausage_hold":
+     var serving:=surface._progress[0].get("serving_workspace") as ServingWorkspace
+     if not is_instance_valid(serving) or serving._food!="sausage" or not serving._art.is_visible_in_tree():return false
    if _area.begins_with("ful_"):
     if compact_overlay or surface._progress.size()!=1:return false
     var pot:=surface._progress[0].get("pot_workspace") as PotWorkspace
@@ -478,6 +518,25 @@ func _review_action_geometry() -> bool:
     print("COZY_REVIEW_CLIPPED_WORKBENCH_ACTION ",action.name," ",action.get_global_rect()," visible=",scroll.get_global_rect())
     return false
   scroll.scroll_vertical=original_scroll
+  for frame in range(4):await get_tree().process_frame
+  return true
+ if _area.begins_with("sausage_") and surface is RecipePanel:
+  var scroll: ScrollContainer=surface._scrolls[1]
+  var actions: Array[Control]=[]
+  for key in ["chopping_workspace","pan_workspace","serving_workspace"]:
+   var workspace: Control=surface._progress[0].get(key)
+   if is_instance_valid(workspace):
+    for button in workspace.find_children("*","Button",true,false):
+     if button.visible:actions.append(button)
+  for button in surface._action_pagers[0]._controls:actions.append(button)
+  var before:=session.items.snapshot();var job_before:=session.workflow.snapshot()
+  for action in actions:
+   scroll.ensure_control_visible(action)
+   for frame in range(4):await get_tree().process_frame
+   if not scroll.get_global_rect().grow(1).encloses(action.get_global_rect()):
+    print("COZY_REVIEW_CLIPPED_SAUSAGE_ACTION ",action.name," ",action.get_global_rect()," visible=",scroll.get_global_rect());return false
+  if session.items.snapshot()!=before or session.workflow.snapshot()!=job_before:return false
+  scroll.scroll_vertical=0
   for frame in range(4):await get_tree().process_frame
   return true
  if _area.begins_with("ful_") and surface is RecipePanel:

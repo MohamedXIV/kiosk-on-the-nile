@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — sausage workbench
+
+- Buy fresh sausage at the market, refrigerate it, then cut and cook a three-portion batch in the existing pan. Stir and control heat, serve in baladi or fino bread or on a plate with optional chili, tahini or pickles. Uses existing stock, cooking and receipt ownership. Save revision26 adds the market stock key; older unpublished saves are preserved and require a new game.
+
 ### Added — ful workbench
 
 - Follow the owned ful pot from measured ingredients through soaking, carrying it to its reserved burner, low-heat cooking and portioning. Drag the carried pot onto the burner illustration or use the accessible buttons; change heat and see live progress and portions. Uses the existing inventory, recipe and serving rules, with no save format change.

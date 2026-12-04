@@ -5,6 +5,7 @@ const SURFACE:=Vector2(360,136)
 const CENTER:=Vector2(180,68)
 var accepts: Callable
 var transfer: Callable
+var food_id: String=""
 var _draft: Dictionary={}
 func _init() -> void:
  custom_minimum_size.y=148;mouse_filter=Control.MOUSE_FILTER_STOP
@@ -39,7 +40,11 @@ func _draw() -> void:
   for i in range(24+12*(int(_draft.get("filling_units",1))-1)):
    var p:=CENTER+Vector2.from_angle(i*2.39996)*sqrt(float(i+1))*Vector2(12,5.5)
    draw_set_transform((size-SURFACE*factor)*0.5+p*factor,float(i)*0.71,Vector2.ONE*factor)
-   draw_rect(Rect2(-7,-4,14,8),Color("#738447" if i%5==0 else "#79452c"));draw_rect(Rect2(-7,-4,14,8),Color("#513824"),false,0.7)
+   if food_id=="sausage" and i%5!=0:
+    draw_line(Vector2(-5,0),Vector2(5,0),Color("#63351f"),9,true)
+    draw_line(Vector2(-5,0),Vector2(5,0),Color("#a45c37"),7,true)
+   else:
+    draw_rect(Rect2(-7,-4,14,8),Color("#738447" if i%5==0 else "#79452c"));draw_rect(Rect2(-7,-4,14,8),Color("#513824"),false,0.7)
   draw_set_transform((size-SURFACE*factor)*0.5,0,Vector2.ONE*factor)
   if "cheese" in _draft.get("additions",[]):
    for x in [-35,-12,12,35]:draw_line(CENTER+Vector2(x,-15),CENTER+Vector2(x+10,13),Color("#f3d58a"),4,true)

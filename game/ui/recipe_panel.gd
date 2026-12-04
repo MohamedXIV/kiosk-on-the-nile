@@ -281,7 +281,7 @@ func _render_jobs() -> void:
   if step.kind=="cold_wait":summary.add_child(SheetControls.label(ItemText.t("cold_wait")))
   var id := StringName(str(job.id));var action := StringName(str(step.action))
   var pot_workbench: bool=job.recipe_id=="ful"
-  var interactive_serving: bool=job.recipe_id=="kebda" and step.kind=="batch_hold"
+  var interactive_serving: bool=not PanPreparation.spec(job.definition).is_empty() and step.kind=="batch_hold"
   if not interactive_serving and (step.kind=="batch_hold" or not job.definition.has("vessel_definition") and int(job.step_index)==job.definition.steps.size()-1):_serving_controls(commands,job)
   if pot_workbench:
    var workspace:=PotWorkspace.new();card.add_child(workspace);card.move_child(workspace,0)

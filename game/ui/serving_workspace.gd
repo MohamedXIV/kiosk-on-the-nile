@@ -24,7 +24,7 @@ func configure(session: GameSession,job: Dictionary,draft: Dictionary,changed: C
  if draft.get("portion")==_portion:_draft=draft.duplicate(true)
  var heading:=SheetControls.label(UiText.localized("assembly.title",{},"Assemble a portion"));SheetControls.title(heading);add_child(heading)
  _orders=SheetControls.label();add_child(_orders)
- _art=ServingWorkspaceArt.new();add_child(_art);_art.accepts=_accepts;_art.transfer=func(data):_stage(str(data.action))
+ _art=ServingWorkspaceArt.new();_art.food_id=_food;add_child(_art);_art.accepts=_accepts;_art.transfer=func(data):_stage(str(data.action))
  var row:=HFlowContainer.new();add_child(row)
  var formats: Array=[]
  for variant in session.menu.variants(_food):

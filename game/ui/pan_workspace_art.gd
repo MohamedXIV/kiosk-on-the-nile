@@ -51,13 +51,18 @@ func _draw() -> void:
  for index in range(_materials.size()):
   var material: String=_materials[index]
   if not material in loaded or material=="oil":continue
-  var color:=Color("#9e4942").lerp(Color("#74472c"),progress) if material=="kebda_portion" else Color("#eee0c8").lerp(Color("#d2b387"),progress) if material=="onion" else Color("#70a24d").lerp(Color("#58763d"),progress) if material=="green_pepper" else Color("#9a6133")
+  var color:=Color("#9e4942").lerp(Color("#74472c"),progress) if material=="kebda_portion" else Color("#bd7555").lerp(Color("#8f4a2d"),progress) if material=="sausage" else Color("#eee0c8").lerp(Color("#d2b387"),progress) if material=="onion" else Color("#70a24d").lerp(Color("#58763d"),progress) if material=="green_pepper" else Color("#9a6133")
   if kind=="batch_hold":color=color.lerp(Color("#382b24"),clampf(float(_state.get("holding",{}).get("damage",0))/100.0,0,1))
-  for n in range(ceili((12 if material=="kebda_portion" else 7)*remaining*fill_ratio)):
+  for n in range(ceili((12 if material in ["kebda_portion","sausage"] else 7)*remaining*fill_ratio)):
    var offset:=Vector2.from_angle((n*2.39996+index*1.7)+float(_state.get("pan_turns",0))*0.43)*sqrt(float(n+1))*11
    var point:=CENTER+offset.limit_length(40)
    draw_set_transform((size-SURFACE*factor)*0.5+point*factor,float(n+index)*0.69,Vector2.ONE*factor)
-   draw_rect(Rect2(-6,-3,12,6),color);draw_rect(Rect2(-6,-3,12,6),color.darkened(0.3),false,0.7)
+   if material=="sausage":
+    draw_line(Vector2(-5,0),Vector2(5,0),color.darkened(0.35),8,true)
+    draw_line(Vector2(-5,0),Vector2(5,0),color,6,true)
+    draw_line(Vector2(-2,-2),Vector2(2,2),color.darkened(0.25),1,true)
+   else:
+    draw_rect(Rect2(-6,-3,12,6),color);draw_rect(Rect2(-6,-3,12,6),color.darkened(0.3),false,0.7)
  draw_set_transform((size-SURFACE*factor)*0.5,0,Vector2.ONE*factor)
  if kind=="passive_heat" and _state.get("heat")!="off" and int(_state.get("pan_turns",0))<int(_state.get("pan_target",0)):
   draw_arc(CENTER,36,0,TAU,48,Color("#e6ce9d"),1.5,true)

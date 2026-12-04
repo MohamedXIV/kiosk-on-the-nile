@@ -668,5 +668,109 @@
       "kiosk"
     ],
     "cookware_definition": "ful_pot"
+  },
+  "sausage": {
+    "holding_heat": {
+      "medium_damage": 0.25,
+      "high_damage": 1.25,
+      "cool_minutes": 30,
+      "reheat_minutes": 10,
+      "dry_at": 20
+    },
+    "pan_workspace": {
+      "stir_target": 4,
+      "stir_penalty": 8
+    },
+    "chopping": {
+      "sausage": 4,
+      "onion": 3,
+      "green_pepper": 3
+    },
+    "version": 1,
+    "process_version": 2,
+    "label": "دفعة سجق",
+    "learning_fact": "",
+    "consume_on_start": false,
+    "presentation_minutes_per_second": 1,
+    "inputs": [
+      {
+        "definition_id": "sausage",
+        "quantity": 300,
+        "required_storage": "cold",
+        "quality_weight": 3
+      },
+      {
+        "definition_id": "onion",
+        "quantity": 50,
+        "required_storage": "dry",
+        "quality_weight": 1
+      },
+      {
+        "definition_id": "green_pepper",
+        "quantity": 30,
+        "required_storage": "dry",
+        "quality_weight": 1
+      },
+      {
+        "definition_id": "oil",
+        "quantity": 20,
+        "required_storage": "dry",
+        "quality_weight": 1
+      }
+    ],
+    "steps": [
+      {
+        "id": "prep",
+        "kind": "prepare",
+        "capability": "burner",
+        "duration": 5,
+        "action": "prepare_batch",
+        "label": "جهّز السجق والبصل والفلفل في الطاسة",
+        "after": [],
+        "consume_inputs": true,
+        "vessel_after": "device"
+      },
+      {
+        "id": "cook",
+        "kind": "passive_heat",
+        "capability": "burner",
+        "duration": 20,
+        "action": "check",
+        "label": "السجق بيتسوّى",
+        "after": [
+          "prep"
+        ]
+      },
+      {
+        "id": "hold",
+        "kind": "batch_hold",
+        "capability": "burner",
+        "duration": 0,
+        "action": "serve",
+        "label": "قدّم السجق",
+        "after": [
+          "cook"
+        ]
+      }
+    ],
+    "cookware_definition": "frying_pan",
+    "vessel_definition": "cooking_vessel",
+    "portions": 3,
+    "method": "saute",
+    "default_heat": "medium",
+    "ideal_heat": "medium",
+    "hold_heat": "low",
+    "output": {
+      "food_id": "sausage"
+    },
+    "quality_keys": [
+      "burnt",
+      "okay",
+      "good",
+      "excellent"
+    ],
+    "allowed_locations": [
+      "kiosk"
+    ]
   }
 }

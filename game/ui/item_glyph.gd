@@ -27,7 +27,11 @@ func _draw() -> void:
  var tint := Color(_definition.get("color","#b69b73")).lerp(Color("#f4f1e8"),0.3)
  var id := _identity
  var kind := str(_definition.get("kind",""))
- if id=="frying_pan":
+ if family=="sausage":
+  for y in [23,35,47]:
+   draw_line(Vector2(13,y),Vector2(48,y-8),Color("#6b3927"),12,true)
+   draw_line(Vector2(13,y),Vector2(48,y-8),Color("#b56c47"),9,true)
+ elif id=="frying_pan":
   draw_line(Vector2(43,30),Vector2(60,23),ink,6,true)
   draw_circle(Vector2(29,34),20,ink)
   draw_circle(Vector2(29,34),17,Color("#929994"))

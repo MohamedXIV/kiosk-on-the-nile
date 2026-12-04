@@ -946,5 +946,19 @@
       "dimension": "mass",
       "storage_amount": 100
     }
+  },
+  "sausage": {
+    "kind": "ingredient",
+    "label": "سجق",
+    "required_storage": "cold",
+    "material": {
+      "family": "sausage",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 500
+    }
   }
 }

@@ -7,6 +7,7 @@
         "tea_portion": 2000,
         "kebda_portion": 10000,
         "chicken": 10000,
+        "sausage": 5000,
         "marinade": 2000,
         "oil": 10000,
         "bread": 100,
@@ -58,6 +59,12 @@
               "quantity": 500
             }
           ]
+        },
+        "sausage": {
+          "label": "سجق",
+          "description": "سجق طازة؛ حطه في الثلاجة بعد الرجوع.",
+          "price_minor": 500,
+          "contents": [{"definition_id": "sausage", "quantity": 500}]
         },
         "chicken": {
           "label": "فراخ",

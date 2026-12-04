@@ -49,7 +49,7 @@ func _draw() -> void:
  for y in [16,48,80,112]:draw_line(Vector2(0,y),Vector2(360,y),Color("#c2a17b"),1)
  for index in range(materials.size()):
   var key: String=materials[index];var lane:=_lane(index);var center:=lane.get_center()
-  var color:=Color("#874533") if key=="kebda_portion" else Color("#e7dfc9") if key=="onion" else Color("#659447")
+  var color:=Color("#874533") if key=="kebda_portion" else Color("#b66b48") if key=="sausage" else Color("#e7dfc9") if key=="onion" else Color("#659447")
   var amount:=int(counts.get(key,0));var goal:=int(targets[key]);var length:=lane.size.x-14
   var width:=length/(goal+1)
   for n in range(amount+1):
@@ -57,7 +57,11 @@ func _draw() -> void:
    var rect:=Rect2(center.x-length*0.5+n*width+1,center.y-23,piece_width-2,46)
    var x:=rect.position.x;var y:=rect.position.y;var w:=rect.size.x;var h:=rect.size.y
    var outline:=PackedVector2Array([Vector2(x,y+h*0.14),Vector2(x+w*0.20,y),Vector2(x+w*0.85,y+h*0.04),Vector2(x+w,y+h*0.18),Vector2(x+w,y+h*0.86),Vector2(x+w*0.76,y+h),Vector2(x+w*0.18,y+h*0.95),Vector2(x,y+h*0.78)])
-   draw_colored_polygon(outline,color);outline.append(outline[0]);draw_polyline(outline,color.darkened(0.35),1,true)
+   if key=="sausage":
+    draw_line(Vector2(x+h*0.12,y+h*0.5),Vector2(x+w-h*0.12,y+h*0.5),color.darkened(0.35),h*0.68,true)
+    draw_line(Vector2(x+h*0.12,y+h*0.5),Vector2(x+w-h*0.12,y+h*0.5),color,h*0.57,true)
+   else:
+    draw_colored_polygon(outline,color);outline.append(outline[0]);draw_polyline(outline,color.darkened(0.35),1,true)
    if key=="onion":
     for fraction in [0.35,0.65]:draw_line(Vector2(x+1,y+h*fraction),Vector2(x+w-1,y+h*fraction),Color("#c9bcae"),1,true)
    elif key=="green_pepper":
