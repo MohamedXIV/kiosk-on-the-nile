@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — voluntary service discounts
+
+- Choose a voluntary 20% discount at service or when collecting an unsettled bill. The original quote and actual discount are retained separately, with the final payment recorded once. Discounts never replace promised hospitality, do not change menu prices and do not grant extra relationship points. Save revision24 requires a new game from previous unpublished revisions.
+
 ### Added — service recovery
 
 - When the held food differs from a pending order or cannot be served, apologize and return to preparation after a short contextual customer reply. Different dishes can now reach the order review. Refusal of a bread alternative leaves the original order and held food untouched, and the player can apologize without settling or consuming anything. Replies account for familiarity; no new relationship points, discounts or receipt changes.

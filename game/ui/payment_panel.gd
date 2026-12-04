@@ -95,6 +95,9 @@ func _refresh() -> void:
  if not order.gift_promised:
   var paid := SheetControls.button(_text.text("payment_paid_settle" if already_served else "payment_paid",{"amount":NotebookView.money(amount)}),_choose.bind(&"paid"))
   SheetControls.primary(paid);_choices.add_child(paid)
+  var discount := OrderState.voluntary_discount(order.base_price)
+  if discount>0:
+   _choices.add_child(SheetControls.button(_text.text("payment_discount_settle" if already_served else "payment_discount",{"percent":OrderState.VOLUNTARY_DISCOUNT_PERCENT,"amount":NotebookView.money(amount-discount)}),_choose.bind(&"paid",true)))
  if order.gift_promised or _session.can_offer_hospitality(order.visit_id):_choices.add_child(SheetControls.button(_text.text("payment_gift_settle" if already_served else "payment_gift"),_choose.bind(&"gift")))
  var later := SheetControls.button(_text.text("payment_later"),hide);later.theme_type_variation="QuietButton";_choices.add_child(later)
  for button in _choices.get_children():button.custom_minimum_size=Vector2(0,44)
@@ -118,10 +121,10 @@ func _apologize_remake() -> void:
  _problem=StringName(result.details.reason)
  _remake_reply="payment_remake_reply_familiar" if result.details.familiar else "payment_remake_reply_fresh" if result.details.reason=="food_unservable" else "payment_remake_reply"
  _refresh()
-func _choose(mode: StringName) -> void:
+func _choose(mode: StringName, discounted: bool=false) -> void:
  if not _valid():hide();return
  if not _remake_reply.is_empty() or _alternative_declined:return
- var result := _session.complete_service(_order_id,mode,_item_id,_alternative_accepted)
+ var result := _session.complete_service(_order_id,mode,_item_id,_alternative_accepted,discounted)
  if not result.ok:
   _refresh();_feedback.text=_text.outcome(result);_feedback.visible=true;return
  hide();completed.emit(result)

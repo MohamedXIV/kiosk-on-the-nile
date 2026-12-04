@@ -91,11 +91,13 @@ func _check_handover(value: OrderState, offer_alternative: bool=false) -> Action
  if personal_item.is_valid() and personal_item.call(item.id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"personal_food")
  if policy!=null and policy.business_allowed.is_valid() and not policy.business_allowed.call():return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"business_suspended")
  return ActionResult.success()
-func _check_settlement(value: OrderState, mode: StringName) -> ActionResult:
+func _check_settlement(value: OrderState, mode: StringName, discounted: bool=false) -> ActionResult:
  if value==null or not mode in [&"paid",&"gift"]:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
  if value.gift_promised and mode!=&"gift":return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"hospitality_promised")
+ var discount := OrderState.voluntary_discount(value.base_price) if discounted else 0
+ if discounted and (mode!=&"paid" or discount<=0):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"discount_unavailable")
  if value.settlement!=&"pending":
-  return ActionResult.success({"duplicate":true}) if value.settlement==mode else ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_already_settled")
+  return ActionResult.success({"duplicate":true,"payment":value.payment,"discount_minor":value.discount_minor,"settlement":str(mode)}) if value.settlement==mode and value.discount_minor==discount else ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_already_settled")
  if mode==&"gift" and not value.gift_promised and (not gift_allowed.is_valid() or not gift_allowed.call(value.visit_id)):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"hospitality_unavailable")
  return ActionResult.success()
 func _handover(value: OrderState, accepted_alternative: bool=false) -> PreparedItem:
@@ -109,8 +111,9 @@ func _handover(value: OrderState, accepted_alternative: bool=false) -> PreparedI
  value.served_at=_clock.world_minutes if _clock!=null else -1.0
  value.served_quality=item.quality_score;value.served_item=item.snapshot()
  return item
-func _settle(value: OrderState, mode: StringName) -> void:
- value.payment=value.base_price+int(value.tips[value.served_quality]) if mode==&"paid" else 0
+func _settle(value: OrderState, mode: StringName, discounted: bool=false) -> void:
+ value.discount_minor=OrderState.voluntary_discount(value.base_price) if discounted else 0
+ value.payment=value.base_price+int(value.tips[value.served_quality])-value.discount_minor if mode==&"paid" else 0
  value.settlement=mode
  value.closed_at=_clock.world_minutes if _clock!=null else -1.0
  if value.payment>0:_wallet.credit(value.payment)
@@ -123,20 +126,20 @@ func deliver(order_id: StringName) -> ActionResult:
  _cooking.held_changed.emit()
  handed_over.emit(value.id,value.visit_id,item)
  return ActionResult.success({"handed_over":true,"order_id":str(value.id),"visit_id":str(value.visit_id)})
-func settle(order_id: StringName, mode: StringName) -> ActionResult:
+func settle(order_id: StringName, mode: StringName, discounted: bool=false) -> ActionResult:
  var value := order(order_id)
  if value==null or value.status!=&"delivered":return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
- var checked := _check_settlement(value,mode)
+ var checked := _check_settlement(value,mode,discounted)
  if not checked.ok or checked.details.get("duplicate",false):return checked
- _settle(value,mode)
+ _settle(value,mode,discounted)
  settled.emit(value.id,value.visit_id,PreparedItem.from_dict(value.served_item),value.payment)
- return ActionResult.success({"payment":value.payment,"settlement":str(mode),"visit_id":str(value.visit_id),"cue":"coin" if mode==&"paid" else ""})
-func complete(order_id: StringName, mode: StringName, offer_alternative: bool=false) -> ActionResult:
+ return ActionResult.success({"payment":value.payment,"discount_minor":value.discount_minor,"settlement":str(mode),"visit_id":str(value.visit_id),"cue":"coin" if mode==&"paid" else ""})
+func complete(order_id: StringName, mode: StringName, offer_alternative: bool=false, discounted: bool=false) -> ActionResult:
  # Production chooses disposition before handover; validate both, then commit
  # both owners before any callback can observe or save a partial transaction.
  var value := order(order_id)
  if value==null or not value.status in [&"pending",&"delivered"]:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
- var checked := _check_settlement(value,mode)
+ var checked := _check_settlement(value,mode,discounted)
  if not checked.ok or checked.details.get("duplicate",false):return checked
  var item: PreparedItem
  var handover := value.status==&"pending"
@@ -146,12 +149,12 @@ func complete(order_id: StringName, mode: StringName, offer_alternative: bool=fa
   item=_handover(value,not menu.matches(_cooking.held_item(),value.quote))
   if item==null:return ActionResult.failure(ActionResult.Code.WRONG_ORDER,&"wrong_order")
  else:item=PreparedItem.from_dict(value.served_item)
- _settle(value,mode)
+ _settle(value,mode,discounted)
  if handover:
   _cooking.held_changed.emit()
   handed_over.emit(value.id,value.visit_id,item)
  settled.emit(value.id,value.visit_id,item,value.payment)
- return ActionResult.success({"accepted_substitution":value.accepted_substitution,"payment":value.payment,"settlement":str(mode),"visit_id":str(value.visit_id),"cue":"coin" if mode==&"paid" else ""})
+ return ActionResult.success({"accepted_substitution":value.accepted_substitution,"payment":value.payment,"discount_minor":value.discount_minor,"settlement":str(mode),"visit_id":str(value.visit_id),"cue":"coin" if mode==&"paid" else ""})
 func cancel_visit(visit_id: StringName) -> void:
  var value := pending_for(visit_id)
  if value:
@@ -191,7 +194,7 @@ func restore(data: Dictionary) -> ActionResult:
   value.delivered_item_id = StringName(record.delivered_item_id)
   value.accepted_substitution=record.get("accepted_substitution",false)
   value.quote=record.quote.duplicate(true);value.source_item=record.source_item.duplicate(true)
-  value.gift_promised=record.gift_promised;value.settlement=StringName(record.settlement);value.payment=int(record.payment);value.served_item=record.served_item.duplicate(true)
+  value.gift_promised=record.gift_promised;value.settlement=StringName(record.settlement);value.payment=int(record.payment);value.discount_minor=int(record.discount_minor);value.served_item=record.served_item.duplicate(true)
   if record.has("timing_known") and not record.timing_known is bool:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_order_timing")
   if not ContentValidation.integer(record.get("served_quality",-1)) or int(record.get("served_quality",-1))< -1 or int(record.get("served_quality",-1))>3:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_order_quality")
   value.timing_known=record.get("timing_known",false)

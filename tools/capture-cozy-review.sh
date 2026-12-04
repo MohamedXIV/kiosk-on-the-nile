@@ -27,8 +27,8 @@ if grep -Eq 'SCRIPT ERROR:|Parse Error:|Compile Error:' "$PREFLIGHT"; then
 fi
 MANIFEST="$OUT/matrix.tsv"
 printf 'viewport\tlocale\tarea\tresult\texit_code\n' > "$MANIFEST"
-primary=(title hud inventory shop shop_basket market_hub recipe notes dialogue build payment_recovery)
-secondary=(recipe_v2 people history accounts receipts visitor payment supplier district sleep journey menu)
+primary=(title hud inventory shop shop_basket market_hub recipe notes dialogue build payment payment_recovery)
+secondary=(recipe_v2 people history accounts receipts visitor supplier district sleep journey menu)
 failed=0
 capture_case() {
  local area="$1" lang="$2" width="$3" height="$4"

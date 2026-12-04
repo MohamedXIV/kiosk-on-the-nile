@@ -6,6 +6,8 @@ static func valid(record: Dictionary, foods: FoodRegistry, recipes: Dictionary, 
  if not record.get("character_id") is String or record.character_id.is_empty():return false
  if not record.get("gift_promised") is bool or not record.get("settlement") in ["pending","paid","gift"] or not ContentValidation.integer(record.get("payment")) or not record.get("served_item") is Dictionary:return false
  if not record.get("accepted_substitution",false) is bool:return false
+ if not ContentValidation.integer(record.get("discount_minor")) or not int(record.discount_minor) in [0,OrderState.voluntary_discount(int(record.base_price))]:return false
+ if record.settlement!="paid" and record.discount_minor!=0:return false
  if record.status!="delivered":return not record.get("accepted_substitution",false) and record.source_item.is_empty() and record.settlement=="pending" and record.payment==-1 and record.served_item.is_empty() and record.get("served_at",-1)==-1 and record.get("served_quality",-1)==-1
  var item: Dictionary=record.served_item
  for field in ["id","recipe_id","food_id","sugar_id","quality_key"]:
@@ -28,4 +30,4 @@ static func valid(record: Dictionary, foods: FoodRegistry, recipes: Dictionary, 
  if record.gift_promised and record.settlement=="paid":return false
  if record.settlement=="pending":return record.payment==-1 and record.get("closed_at",-1)==-1
  if record.settlement=="gift":return record.payment==0
- return record.payment==int(record.base_price)+int(record.tips[item.quality_score])
+ return record.payment==int(record.base_price)+int(record.tips[item.quality_score])-int(record.discount_minor)

@@ -521,7 +521,7 @@ func can_offer_hospitality(visit_id: StringName) -> bool:
  var visit: VisitState=visitors.visits.get(str(visit_id))
  if visit==null:return false
  return visit.needs_hospitality or relationships.value(&"player",visit.character_id,&"familiarity")>=float(config.section("social").conversation_familiarity_threshold)
-func complete_service(order_id: StringName, mode: StringName, expected_item: StringName=&"", offer_alternative: bool=false) -> ActionResult:
+func complete_service(order_id: StringName, mode: StringName, expected_item: StringName=&"", offer_alternative: bool=false, discounted: bool=false) -> ActionResult:
  var order := service.order(order_id)
  if order==null or not visitors.is_available(order.visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
  var visit: VisitState=visitors.visits[str(order.visit_id)]
@@ -529,7 +529,7 @@ func complete_service(order_id: StringName, mode: StringName, expected_item: Str
  if order.status==&"pending" and expected_item!=&"":
   var item := cooking.held_item()
   if item==null or item.id!=expected_item:return ActionResult.failure(ActionResult.Code.WRONG_ORDER,&"wrong_order")
- return service.complete(order_id,mode,offer_alternative)
+ return service.complete(order_id,mode,offer_alternative,discounted)
 ## A conversational recovery, never a handover, refund or visit extension.
 func apologize_and_remake(order_id: StringName, expected_item: StringName) -> ActionResult:
  var order := service.order(order_id)

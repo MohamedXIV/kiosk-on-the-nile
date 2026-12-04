@@ -195,32 +195,25 @@ func _open_area(layer: CanvasLayer) -> void:
   "visitor":
    if _visit!=null:
     var panel := VisitorPanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(_visit.id)
-  "payment_recovery":
+  "payment", "payment_recovery":
    if _visit!=null:
-    # Make real measured tea, then review the same visitor's different order.
+    # Prepare real measured tea for both the payable and wrong-dish reviews.
     var original_ground := session.player_ground
     session.player_ground=session.spaces.ground(&"tea")+Vector2(0,0.8)
     var started := session.workflow.start(&"tea",&"kiosk",PackedStringArray(["tea"]),false,{}, {"tea":4,"sugar":8})
-    if not _require(started,"recovery tea start"):return
+    if not _require(started,"payment tea start"):return
     var id := StringName(started.details.job_id)
     var recipe: Dictionary=_store.section("recipe_workflows").tea
     for index in range(2):
      var seconds := float(recipe.steps[index].duration)/float(recipe.presentation_minutes_per_second)
      session.clock.advance(seconds);session.workflow.tick(session.clock.frame(seconds))
-     if not _require(session.workflow.act(id,&"add_tea" if index==0 else &"pour"),"recovery tea preparation"):return
+     if not _require(session.workflow.act(id,&"add_tea" if index==0 else &"pour"),"payment tea preparation"):return
     session.player_ground=original_ground
     session.service.quote_provider=func(_visit_id,food):return session.menu.quote(StringName(session.menu.default_variant(str(food))))
-    var order := session.service.place_order(_visit.id,&"kebda")
+    var order := session.service.place_order(_visit.id,&"kebda" if _area=="payment_recovery" else &"tea")
     if order!=null:
      _visit.order_id=order.id
      var panel := PaymentPanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(order.id)
-  "payment":
-   if _visit!=null:
-    # Genuine accepted quote; payment is left pending and never automatically settled.
-    var order := session.service.place_order(_visit.id,&"tea")
-    if order!=null:
-     var panel := PaymentPanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(order.id)
-    else:_limitations.append("Initial tea order unavailable.")
   "supplier":
    var points := session.contact.points()
    if not points.is_empty():
@@ -462,7 +455,12 @@ func _review_action_geometry() -> bool:
    scroll.ensure_control_visible(surface._choices.get_child(0))
    for frame in range(4):await get_tree().process_frame
    if not scroll.get_global_rect().grow(1).encloses(surface._choices.get_child(0).get_global_rect()):return false
-  else:scroll.scroll_vertical=0
+  else:
+   var order := session.service.order(surface._order_id)
+   var discount := OrderState.voluntary_discount(order.base_price)
+   var label := _text.text("payment_discount",{"percent":OrderState.VOLUNTARY_DISCOUNT_PERCENT,"amount":NotebookView.money(order.base_price-discount)})
+   if discount<=0 or order.discount_minor!=0 or order.payment!=-1 or surface._choices.get_child_count()<3 or surface._choices.get_child(1).text!=label:return false
+   scroll.scroll_vertical=0
   for frame in range(4):await get_tree().process_frame
   return true
  if not CozyTheme.compact_for(get_viewport_rect().size):return true

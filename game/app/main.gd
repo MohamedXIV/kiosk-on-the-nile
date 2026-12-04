@@ -208,7 +208,7 @@ func _install(candidate: GameSession) -> void:
  _payment_panel=PaymentPanel.new();_hud.add_child(_payment_panel);_payment_panel.configure(_text,_session)
  _payment_panel.completed.connect(func(result):
   _sound.play_action(result)
-  _hud.toast.show_message(_text.text("payment_gift_done") if result.details.get("settlement")=="gift" else _text.text("payment_paid_done",{"amount":NotebookView.money(int(result.details.get("payment",0)))})))
+  _hud.toast.show_message(_text.text("payment_gift_done") if result.details.get("settlement")=="gift" else _text.text("payment_discount_done" if int(result.details.get("discount_minor",0))>0 else "payment_paid_done",{"amount":NotebookView.money(int(result.details.get("payment",0)))})))
  _hud.inventory_requested.connect(func():_inventory_panel.open())
  _journey_panel=JourneyPanel.new()
  _hud.add_child(_journey_panel)

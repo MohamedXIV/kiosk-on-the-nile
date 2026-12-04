@@ -136,22 +136,40 @@ func run(check,tree) -> void:
  strict_visit.pose.ground=original_ground;flexible_visit.pose.ground=original_ground
  locale.set_locale("en");panel.present(flexible.id);panel._choices.get_child(0).pressed.emit()
  var result: Array[ActionResult]=[];panel.completed.connect(func(r):result.append(r))
- panel._choices.get_child(0).pressed.emit()
+ var discount:=OrderState.voluntary_discount(flexible.base_price)
+ check.is_true(discount>0)
+ check.equal(panel._choices.get_child(1).text,text.text("payment_discount",{"percent":OrderState.VOLUNTARY_DISCOUNT_PERCENT,"amount":NotebookView.money(flexible.base_price-discount)}))
+ # A later menu edit cannot change this accepted quote or discount.
+ check.is_true(session.menu.set_price(StringName(original.variant_id),flexible.base_price+999).ok)
+ panel._choices.get_child(1).pressed.emit()
  check.equal(result.size(),1)
  if result.is_empty():panel.queue_free();session.queue_free();store.free();return
  var done:=result[0]
  panel.queue_free()
  check.is_true(done.ok);check.is_true(done.details.get("accepted_substitution",false));check.equal(flexible.quote,original)
  check.equal(flexible.served_item.variant_id,"kebda/sandwich_fino/here");check.equal(flexible.status,&"delivered")
- check.equal(session.wallet.balance,money+flexible.base_price);check.is_true(session.cooking.held_item()==null)
+ check.equal(session.wallet.balance,money+flexible.base_price-discount);check.is_true(session.cooking.held_item()==null)
  check.is_true(not session.apologize_and_remake(flexible.id,held.id).ok)
- check.is_true(session.service.complete(flexible.id,&"paid",true).details.get("duplicate",false));check.equal(session.wallet.balance,money+flexible.base_price)
+ check.equal(flexible.discount_minor,discount);check.equal(done.details.discount_minor,discount)
+ check.is_true(not session.service.complete(flexible.id,&"paid",true).ok)
+ check.is_true(not session.service.complete(flexible.id,&"gift",true).ok)
+ check.is_true(session.service.complete(flexible.id,&"paid",true,true).details.get("duplicate",false));check.equal(session.wallet.balance,money+flexible.base_price-discount)
  var saved:=session.service.snapshot();check.is_true(session.service.restore(saved).ok)
  var forged:=saved.duplicate(true);forged.orders[str(flexible.id)].accepted_substitution=false
  check.is_true(not session.service.restore(forged).ok)
  forged=saved.duplicate(true);forged.orders[str(flexible.id)].character_id="nadia"
  check.is_true(not session.service.restore(forged).ok)
  forged=saved.duplicate(true);forged.orders[str(strict.id)].accepted_substitution=true
+ check.is_true(not session.service.restore(forged).ok)
+ for forged_discount in [-1,1,discount+1,flexible.base_price]:
+  forged=saved.duplicate(true);forged.orders[str(flexible.id)].discount_minor=forged_discount
+  forged.orders[str(flexible.id)].payment=flexible.base_price-forged_discount
+  check.is_true(not session.service.restore(forged).ok)
+ forged=saved.duplicate(true);forged.orders[str(flexible.id)].erase("discount_minor")
+ check.is_true(not session.service.restore(forged).ok)
+ forged=saved.duplicate(true);forged.orders[str(flexible.id)].payment+=1
+ check.is_true(not session.service.restore(forged).ok)
+ forged=saved.duplicate(true);forged.orders[str(strict.id)].discount_minor=discount
  check.is_true(not session.service.restore(forged).ok)
  check.equal(session.service.snapshot(),saved)
  var restored_order:=session.service.order(flexible.id)
@@ -160,6 +178,7 @@ func run(check,tree) -> void:
  check.is_true(tasted.ok and tasted.details.get("tasted",false))
  var memories:=session.customer_experience.snapshot()
  check.equal(memories.tastes["taste/"+str(flexible.id)].variant_id,"kebda/sandwich_fino/here")
+ check.equal(memories.tastes["taste/"+str(flexible.id)].payment,flexible.base_price-discount)
  check.is_true(session.customer_experience.validate_tastes(session).ok)
  # Finish the original strict order using a real newly assembled baladi portion.
  check.case("remade_exact_order_uses_normal_receipt_and_cannot_apologize_again")
