@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — oven workbench
+
+- Prepare and load the existing measured baked-potato batch in an electric, gas or baladi oven, adjust heat, see the tray and readiness, and serve portions with the existing menu and freshness rules. The shared heated-batch controls also serve the fryer. The tray illustration follows the existing device-owned batch; it is not a separately carried tool or door-control mechanic. No save format change.
+
 ### Added — fryer workbench
 
 - Prepare measured potatoes directly at the fryer, or coat liver at a preparation surface and carry its bowl to the fryer. Load by dragging or pressing, adjust heat, see cooking progress and the ready batch, then use the existing serving formats and additions. The basket illustration reflects the existing automatic ready transition; it is not a separate tool or timer. Expired batches cannot be served. No save format change.

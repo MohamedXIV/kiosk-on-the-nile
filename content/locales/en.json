@@ -2,6 +2,11 @@
   "locale": "en",
   "direction": "ltr",
   "messages": {
+    "oven.prepare": "Prepare the measured potatoes and oil; load the tray when ready.",
+    "oven.passive_heat": "Baking · medium heat is ideal.",
+    "oven.paused": "Heat off · baking paused.",
+    "oven.batch_hold": "Ready to serve · {count}/{total} portions left.",
+    "oven.unservable": "This batch is no longer servable.",
     "fryer.carried": "Carried coated batch · drag or press to load",
     "fryer.prepare": "Prepare the measured potatoes and oil.",
     "fryer.coat": "Coat the liver and carry the bowl to the fryer.",

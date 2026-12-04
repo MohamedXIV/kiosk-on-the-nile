@@ -1,6 +1,7 @@
 extends Node2D
 ## Debug-only deterministic previews of production UI. Never reads or writes saves.
 ## Run this scene with -- --area history --lang ar_EG [--capture-dir /tmp/cozy].
+const OvenFixture=preload("res://tests/support/oven_fixture.gd")
 const FryerFixture=preload("res://tests/support/fryer_fixture.gd")
 const ShawarmaFixture=preload("res://tests/support/shawarma_fixture.gd")
 var session: GameSession
@@ -240,6 +241,18 @@ func _open_area(layer: CanvasLayer) -> void:
      _advance_recipe(float(recipe.steps[3].duration) if _area=="ful_hold" else float(recipe.steps[3].duration)*0.5)
    else:_advance_recipe(float(recipe.steps[1].duration)*0.5)
    var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
+  "oven_prep","oven_cook","oven_hold":
+   if not _require(OvenFixture.equip(session),"oven equipment"):return
+   var recipe: Dictionary=_store.section("recipe_workflows").potato_baked
+   var target:=OvenFixture.OVEN;_approach_station(target)
+   var started:=session.workflow.start(&"potato_baked",&"kiosk",PackedStringArray([str(target)]))
+   if not _require(started,"oven start"):return
+   var id:=StringName(started.details.job_id)
+   if _area!="oven_prep":
+    _advance_recipe(float(recipe.steps[0].duration))
+    if not _require(session.workflow.act(id,&"prepare_batch"),"oven prepare"):return
+    _advance_recipe(float(recipe.steps[1].duration)*(1.0 if _area=="oven_hold" else 0.5))
+   var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
   "fryer_potato_prep","fryer_potato_cook","fryer_potato_hold","fryer_pane_prep","fryer_pane_transfer","fryer_pane_hold":
    var portable:=_area.begins_with("fryer_pane_")
    var recipe_id: String="kebda_pane" if portable else "potato_fried"
@@ -379,7 +392,7 @@ func _visible_area_panel() -> Control:
   if _area=="inventory" and child is InventoryPanel:return child
   if _area=="market_hub" and child is MarketHub:return child
   if _area in ["shop","shop_basket"] and child is ShopPanel:return child
-  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] or _area.begins_with("shawarma_") or _area.begins_with("fryer_")) and child is RecipePanel:return child
+  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] or _area.begins_with("shawarma_") or _area.begins_with("fryer_") or _area.begins_with("oven_")) and child is RecipePanel:return child
   if _area=="visitor" and child is VisitorPanel:return child
   if _area in ["payment","payment_recovery","payment_withdraw"] and child is PaymentPanel:return child
   if _area=="supplier" and child is SupplierPanel:return child
@@ -444,9 +457,9 @@ func _review_layout() -> bool:
     if _area=="sausage_hold":
      var serving:=surface._progress[0].get("serving_workspace") as ServingWorkspace
      if not is_instance_valid(serving) or serving._food!="sausage" or not serving._art.is_visible_in_tree():return false
-   if _area.begins_with("fryer_"):
+   if _area.begins_with("fryer_") or _area.begins_with("oven_"):
     if compact_overlay or surface._progress.size()!=1:return false
-    var fryer:=surface._progress[0].get("fryer_workspace") as FryerWorkspace
+    var fryer:=surface._progress[0].get("oven_workspace" if _area.begins_with("oven_") else "fryer_workspace") as HeatedBatchWorkspace
     if not is_instance_valid(fryer) or not fryer._art.is_visible_in_tree():return false
     var expected: String="prepare" if _area.ends_with("_prep") else "transfer" if _area.ends_with("_transfer") else "batch_hold" if _area.ends_with("_hold") else "passive_heat"
     if fryer._kind!=expected:return false
@@ -602,8 +615,8 @@ func _review_action_geometry() -> bool:
   scroll.scroll_vertical=0
   for frame in range(4):await get_tree().process_frame
   return true
- if _area.begins_with("fryer_") and surface is RecipePanel:
-  var workspace:=surface._progress[0].get("fryer_workspace") as FryerWorkspace
+ if (_area.begins_with("fryer_") or _area.begins_with("oven_")) and surface is RecipePanel:
+  var workspace:=surface._progress[0].get("oven_workspace" if _area.begins_with("oven_") else "fryer_workspace") as HeatedBatchWorkspace
   var scroll: ScrollContainer=surface._scrolls[1]
   var actions: Array[Control]=[]
   for button in workspace.find_children("*","Button",true,false):
@@ -614,7 +627,7 @@ func _review_action_geometry() -> bool:
    scroll.ensure_control_visible(action)
    for frame in range(4):await get_tree().process_frame
    if not scroll.get_global_rect().grow(1).encloses(action.get_global_rect()):
-    print("COZY_REVIEW_CLIPPED_FRYER_ACTION ",action.name," ",action.get_global_rect()," visible=",scroll.get_global_rect());return false
+    print("COZY_REVIEW_CLIPPED_HEATED_BATCH_ACTION ",action.name," ",action.get_global_rect()," visible=",scroll.get_global_rect());return false
   if session.items.snapshot()!=before or session.workflow.snapshot()!=job_before:return false
   scroll.scroll_vertical=0
   for frame in range(4):await get_tree().process_frame
