@@ -38,14 +38,15 @@ static func validate(data: Dictionary, bundle: Dictionary) -> ActionResult:
  for actor in flexible:
   if not actor is String or not profiles.has(actor) or seen.has(actor):return ContentValidation.fail("customer_experience.bread_substitution_actor")
   seen[actor]=true
- var doses: Dictionary=bundle.get("recipe_workflows",{}).get("tea",{}).get("measurement_workspace",{}).get("tea_grades",{})
+ var doses: Variant=bundle.get("recipe_workflows",{}).get("tea",{}).get("measurement_workspace",{}).get("tea_doses",[])
+ if not doses is Array:return ContentValidation.fail("customer_experience.tea_preference")
  for actor in data.personal_tastes:
   var taste: Variant=data.personal_tastes[actor]
   if not profiles.has(actor) or not taste is Dictionary or taste.is_empty():return ContentValidation.fail("customer_experience.personal_taste_actor")
   for key in taste:
    if key=="tea_grams":
     var range_value: Variant=taste[key]
-    if not range_value is Array or range_value.size()!=2 or not range_value.all(func(d):return ContentValidation.integer(d) and doses.has(str(int(d)))) or int(range_value[0])>int(range_value[1]):return ContentValidation.fail("customer_experience.tea_preference")
+    if not range_value is Array or range_value.size()!=2 or not range_value.all(func(d):return ContentValidation.integer(d) and TeaMeasurement.contains_dose(doses,int(d))) or int(range_value[0])>int(range_value[1]):return ContentValidation.fail("customer_experience.tea_preference")
    elif key=="filling_units":
     if not ContentValidation.integer(taste[key]) or not int(taste[key]) in [1,2]:return ContentValidation.fail("customer_experience.filling_preference")
    else:return ContentValidation.fail("customer_experience.personal_taste_field")

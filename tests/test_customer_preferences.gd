@@ -19,6 +19,7 @@ func run(check,tree) -> void:
  check.is_true(not CustomerExperienceValidation.validate(bad,store.bundle()).ok)
  var recipe: Dictionary=store.section("recipe_workflows").tea
  var comparison: Dictionary={}
+ var intrinsic: Dictionary={}
  for grams in [2,6]:
   var start:=session.workflow.start(&"tea",&"kiosk",PackedStringArray(["tea"]),false,{}, {"tea":grams,"sugar":0})
   check.is_true(start.ok)
@@ -32,10 +33,12 @@ func run(check,tree) -> void:
   var quote: Dictionary=session.menu.quote(&"tea/cup/here").details.quote
   var probe:=OrderState.new();probe.food_id=&"tea";probe.delivered_item_id=held.id;probe.served_item=held.snapshot();probe.source_item=session.items.get_item(held.id).attributes;probe.quote=quote;probe.settlement=&"paid";probe.payment=int(quote.price_minor)
   check.is_true(session.menu.matches(held,quote))
+  check.equal(probe.source_item.technique_grade,3)
+  intrinsic[grams]=held.initial_quality
   var values: Dictionary={}
   for actor in [&"amgad",&"mahmoud",&"nadia"]:
    probe.character_id=actor
-   values[str(actor)]=experience._taste_scores(probe,80,session.character_life,session.foods,session.menu)
+   values[str(actor)]=experience._taste_scores(probe,held.initial_quality,session.character_life,session.foods,session.menu)
   comparison[grams]=values
   check.equal(experience._personal_fit(probe),-1.0)
   probe.character_id=&"amgad";check.near(experience._personal_fit(probe),1.0 if grams==2 else float(authored.personal_taste_mismatch))
@@ -63,6 +66,7 @@ func run(check,tree) -> void:
       check.is_true(line.contains("أخف شوية") if language=="ar_EG" else line.contains("a little lighter"))
   else:check.is_true(session.cooking.take_held(held.id)!=null)
  if comparison.size()==2:
+  check.near(intrinsic[2],intrinsic[6])
   check.is_true(comparison[2].amgad.score>comparison[6].amgad.score)
   check.is_true(comparison[6].mahmoud.score>comparison[2].mahmoud.score)
   check.near(comparison[2].nadia.score,comparison[6].nadia.score)

@@ -53,14 +53,14 @@ func configure_draft(session: GameSession,station: String,definition: Dictionary
 
 func _adjust(kind: String,direction: int) -> void:
  var step := int(_spec[kind+"_step"])
- var choices: Dictionary=_spec.tea_grades if kind=="tea" else _spec.sugar_labels
+ var choices: Variant=_spec.tea_doses if kind=="tea" else _spec.sugar_labels
  _doses[kind]=clampi(int(_doses.get(kind,0))+step*direction,0,TeaMeasurement.max_dose(choices))
  _changed.call(_doses.duplicate(true));_refresh_draft()
 
 func _refresh_draft() -> void:
  _amount.text=tr_key("amounts",{"tea":_doses.tea,"sugar":_doses.sugar})
  for kind in ["tea","sugar"]:
-  var choices: Dictionary=_spec.tea_grades if kind=="tea" else _spec.sugar_labels
+  var choices: Variant=_spec.tea_doses if kind=="tea" else _spec.sugar_labels
   _sources[kind].disabled=int(_doses[kind])>=TeaMeasurement.max_dose(choices)
   _remove[kind].disabled=int(_doses[kind])==0
  var valid := TeaMeasurement.valid_doses(_spec,_doses)

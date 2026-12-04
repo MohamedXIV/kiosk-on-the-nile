@@ -67,12 +67,7 @@
       "stir_turns": 2,
       "tea_step": 2,
       "sugar_step": 4,
-      "tea_grades": {
-        "2": 2,
-        "4": 3,
-        "6": 2,
-        "8": 1
-      },
+      "tea_doses": [2, 4, 6, 8],
       "sugar_labels": {
         "0": "none",
         "4": "regular",

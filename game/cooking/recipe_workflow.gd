@@ -385,6 +385,7 @@ func restore(data: Dictionary) -> ActionResult:
   if job.definition.get("filling_sizes",{})!=_recipes.get(str(job.recipe_id),{}).get("filling_sizes",{}):return _fail("incompatible_serving")
   if job.definition.get("holding_heat",{})!=_recipes.get(str(job.recipe_id),{}).get("holding_heat",{}):return _fail("invalid_holding_state")
   if not BatchSizing.matches_authored(job.definition,_recipes.get(str(job.recipe_id),{})):return _fail("invalid_batch_size")
+  if job.definition.get("measurement_workspace",{})!=_recipes.get(str(job.recipe_id),{}).get("measurement_workspace",{}):return _fail("invalid_workflow_measurement")
   if not TeaMeasurement.valid_stir_state(job):return _fail("invalid_workflow_quality")
   if job.get("recipe_version")!=job.definition.version:return _fail("invalid_recipe_version")
   if job.definition.has("sugar_amounts") and job.definition.get("selected_sugar")!=job.sugar_id:return _fail("invalid_workflow_sugar")
@@ -413,6 +414,7 @@ func restore(data: Dictionary) -> ActionResult:
    if not process_result.ok:return process_result
   if job.status=="completed" and not RecipeProcesses.supports(job.definition) and not job.definition.has("vessel_definition"):
    if not job.get("result_snapshot") is Dictionary:return _fail("invalid_result_snapshot")
+   if job.recipe_id=="tea" and not RecipeStepHandlers.valid_tea_result(job):return _fail("invalid_workflow_quality")
    var serving_check := RecipeProcesses.validate_serving(job.result_snapshot,_inventory.items,_clock.world_minutes)
    if not serving_check.ok:return serving_check
   if job.status=="active" and job.definition.has("vessel_definition") and job.step_index>=1:

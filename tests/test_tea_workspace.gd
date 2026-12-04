@@ -26,7 +26,11 @@ func run(check,tree) -> void:
  check.equal(_quantity(session,&"sugar"),sugar_before)
  check.equal(session.workflow.act(id,&"add_tea").code,ActionResult.Code.TOO_EARLY)
  check.equal(session.workflow.job(id),job)
- var bad_state := session.workflow.snapshot();bad_state.jobs[str(id)].definition.measured_doses.tea=4
+ var bad_state := session.workflow.snapshot();bad_state.jobs[str(id)].definition.measurement_workspace.tea_doses=[2,4,6,8,10]
+ check.is_true(not session.workflow.restore(bad_state).ok)
+ bad_state=session.workflow.snapshot();bad_state.jobs[str(id)].definition.erase("measurement_workspace");bad_state.jobs[str(id)].definition.erase("measured_doses")
+ check.is_true(not session.workflow.restore(bad_state).ok)
+ bad_state=session.workflow.snapshot();bad_state.jobs[str(id)].definition.measured_doses.tea=4
  check.is_true(not session.workflow.restore(bad_state).ok)
  check.equal(session.workflow.job(id),job)
  var codec := SaveCodec.new();tree.root.add_child(codec)
@@ -48,9 +52,9 @@ func run(check,tree) -> void:
  if food!=null:
   check.equal(food.sugar_id,&"extra")
   check.equal(resumed.items.get_item(food.id).attributes.technique_grade,2)
-  var strong_quality:=food.initial_quality
+  var unstirred_quality:=food.initial_quality
   check.is_true(resumed.cooking.take_held(food.id)!=null)
-  check.case("balanced_dose_and_no_sugar_are_reflected_in_output")
+  check.case("no_sugar_needs_no_stirring")
   start=resumed.workflow.start(&"tea",&"kiosk",PackedStringArray(["tea"]),true,{}, {"tea":4,"sugar":0})
   check.is_true(start.ok)
   if start.ok:
@@ -61,7 +65,7 @@ func run(check,tree) -> void:
    if food!=null:
     check.equal(food.sugar_id,&"none")
     check.equal(resumed.items.get_item(food.id).attributes.technique_grade,3)
-    check.is_true(food.initial_quality>strong_quality)
+    check.is_true(food.initial_quality>unstirred_quality)
     check.equal(resumed.items.get_item(food.id).attributes.personal_use,true)
   check.equal(_quantity(resumed,&"tea_portion"),tea_before-10)
   check.equal(_quantity(resumed,&"sugar"),sugar_before-12)
@@ -118,6 +122,52 @@ func run(check,tree) -> void:
   check.equal(session.workflow.job(StringName(start.details.job_id)).sugar_id,"regular")
   check.is_true(session.workflow.act(StringName(start.details.job_id),&"cancel").ok)
  check.equal(_quantity(session,&"sugar"),sugar_before)
+ check.case("all_authored_strengths_share_technique_and_real_timing_still_matters")
+ var reference_quality := -1.0
+ for trial in [{"grams":2,"late":false},{"grams":4,"late":false},{"grams":6,"late":false},{"grams":8,"late":false},{"grams":8,"late":true}]:
+  var tasting:=GameSession.new();tree.root.add_child(tasting);check.is_true(tasting.configure(config).ok);tasting.start_new();_approach(tasting)
+  var measured:=tasting.workflow.start(&"tea",&"kiosk",PackedStringArray(["tea"]),false,{}, {"tea":trial.grams,"sugar":8})
+  check.is_true(measured.ok)
+  if not measured.ok:tasting.queue_free();continue
+  var job_id:=StringName(measured.details.job_id)
+  var stock_before:=_quantity(tasting,&"tea_portion")
+  _advance(tasting,float(recipe.steps[0].duration)/speed);check.is_true(tasting.workflow.act(job_id,&"add_tea").ok)
+  check.equal(_quantity(tasting,&"tea_portion"),stock_before-int(trial.grams))
+  for turn in range(int(recipe.measurement_workspace.stir_turns)):check.is_true(tasting.workflow.act(job_id,&"stir").ok)
+  var brew_minutes:=float(recipe.steps[1].good_until)+1.0 if trial.late else float(recipe.steps[1].duration)
+  _advance(tasting,brew_minutes/speed);check.is_true(tasting.workflow.act(job_id,&"pour").ok)
+  var cup:=tasting.cooking.held_item();check.is_true(cup!=null)
+  if cup!=null:
+   var attributes: Dictionary=tasting.items.get_item(cup.id).attributes
+   check.equal(attributes.technique_grade,2 if trial.late else 3)
+   if trial.late:check.is_true(cup.initial_quality<reference_quality)
+   elif reference_quality<0:reference_quality=cup.initial_quality
+   else:check.near(cup.initial_quality,reference_quality)
+   if trial.grams==8 and not trial.late:
+    var envelope:=codec.encode(tasting)
+    var decoded:=SaveCodec.decode_text(StableJson.stringify(envelope))
+    check.is_true(decoded.ok)
+    var current:=await codec.create_candidate(decoded.details.get("data",{}),config,tree.root)
+    check.is_true(current.ok)
+    if current.ok:
+     var candidate: GameSession=current.details.session
+     check.equal(candidate.cooking.held_item().snapshot(),cup.snapshot())
+     check.equal(int(candidate.workflow.job(job_id).definition.measured_doses.tea),8)
+     check.equal(int(candidate.workflow.job(job_id).definition.measured_doses.sugar),8)
+     candidate.queue_free()
+    var old:=envelope.duplicate(true);old.schema_revision=24;old.erase("checksum");old.checksum=StableJson.stringify(old).sha256_text()
+    var rejected:=await codec.create_candidate(old,config,tree.root);check.is_true(not rejected.ok);check.equal(rejected.message_key,&"complete_preview_requires_new_game")
+    var altered:=tasting.workflow.snapshot();altered.jobs[str(job_id)].result_snapshot.technique_grade=1
+    check.is_true(not tasting.workflow.restore(altered).ok)
+    altered=tasting.workflow.snapshot();altered.jobs[str(job_id)].step_results[-1].grade=1
+    check.is_true(not tasting.workflow.restore(altered).ok)
+    altered=tasting.workflow.snapshot();altered.jobs[str(job_id)].step_results[-1].hygiene_evidence="bad"
+    check.is_true(not tasting.workflow.restore(altered).ok)
+  tasting.queue_free();await tree.process_frame
+ check.case("invalid_authored_strength_ranges_are_rejected")
+ for invalid_doses in [[],[2,2,6,8],[2,4,7,8],[2,4,6.5,8],[0,2,4,6],[2,4,6,"8"]]:
+  var altered:=recipe.duplicate(true);altered.measurement_workspace.tea_doses=invalid_doses
+  check.is_true(not TeaMeasurement.valid_spec(altered.measurement_workspace,altered))
  session.queue_free();resumed.queue_free();codec.queue_free();store.free();await tree.process_frame
 
 func _approach(session: GameSession) -> void:

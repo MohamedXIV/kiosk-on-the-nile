@@ -201,6 +201,13 @@ func _run() -> void:
   source.pressed.emit()
   workspace._sources.sugar.pressed.emit();workspace._sources.sugar.pressed.emit();workspace._sources.sugar.pressed.emit()
   if not _require(workspace._doses=={"tea":4,"sugar":12} and not workspace._start.disabled,"tea measured draft "+language):return
+  var limit_stock:=session.items.snapshot()
+  var max_tea:=TeaMeasurement.max_dose(tea.measurement_workspace.tea_doses)
+  var tea_step:=int(tea.measurement_workspace.tea_step)
+  for extra in range(int((max_tea-int(workspace._doses.tea))/float(tea_step))):source.pressed.emit()
+  if not _require(workspace._doses.tea==max_tea and source.disabled and not workspace._start.disabled and not workspace._art._can_drop_data(target,source.payload),"tea maximum dose "+language):return
+  for extra in range(int((max_tea-4)/float(tea_step))):workspace._remove.tea.pressed.emit()
+  if not _require(workspace._doses.tea==4 and not source.disabled and session.items.snapshot()==limit_stock,"tea draft reversible "+language):return
   await _tea_capture("measure-"+language)
   workspace._start.pressed.emit()
   for frame in range(5):await process_frame

@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed — tea preparation quality
+
+- Light and strong measured tea are equally valid when prepared with the same technique and ingredients. Brewing time, stirring sweet tea, ingredient quality, hygiene and fatigue still affect the cup; personal strength preferences affect the customer's taste, not the intrinsic quality grade. Frozen tea recipes now store permitted doses rather than dose grades. Save revision25 requires a new game from earlier unpublished revisions; old files are preserved.
+
 ### Added — voluntary order withdrawal
 
 - Review an ordinary accepted order even with empty hands, apologize and confirm cancellation, or keep it unchanged. No food is consumed or money collected. Promised hospitality and delivered bills cannot be cancelled this way. The customer returns to independent leisure; their original stay clock is not extended or reset. Wait memory records the cancellation time separately from the later departure. No save format change.
