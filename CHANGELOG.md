@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — shawarma workbench
+
+- Follow the existing shawarma bowl through preparation, real cold storage, carrying and loading the rotisserie, roasting, slicing one portion and assembling a sandwich. Drag the actual held bowl to the illustrated fridge or spit, or use buttons. The marinade timer only advances in usable cold storage; the spit still stops heating automatically at readiness. Real batch freshness prevents slicing expired food. Existing learned recipe, equipment, assembly choices and save rules are unchanged.
+
 ### Added — sausage workbench
 
 - Buy fresh sausage at the market, refrigerate it, then cut and cook a three-portion batch in the existing pan. Stir and control heat, serve in baladi or fino bread or on a plate with optional chili, tahini or pickles. Uses existing stock, cooking and receipt ownership. Save revision26 adds the market stock key; older unpublished saves are preserved and require a new game.

@@ -1,6 +1,7 @@
 extends Node2D
 ## Debug-only deterministic previews of production UI. Never reads or writes saves.
 ## Run this scene with -- --area history --lang ar_EG [--capture-dir /tmp/cozy].
+const ShawarmaFixture=preload("res://tests/support/shawarma_fixture.gd")
 var session: GameSession
 var hud: Hud
 var _store := ContentStore.new()
@@ -36,6 +37,7 @@ func _ready() -> void:
  if not _require(_locale.set_locale(language),"language"):return
  _text=UiText.new(_store.section("ui"))
  var fixture := _store.bundle()
+ if _area.begins_with("shawarma_"):fixture=ShawarmaFixture.known_bundle(fixture)
  fixture.visitors.seed=1703
  session=GameSession.new();add_child(session)
  if not _require(session.configure(SessionConfig.new(fixture,_store.fingerprint,_store.source_root)),"session"):return
@@ -237,6 +239,31 @@ func _open_area(layer: CanvasLayer) -> void:
      _advance_recipe(float(recipe.steps[3].duration) if _area=="ful_hold" else float(recipe.steps[3].duration)*0.5)
    else:_advance_recipe(float(recipe.steps[1].duration)*0.5)
    var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
+  "shawarma_prep","shawarma_cold","shawarma_load","shawarma_roast","shawarma_assemble":
+   if not _require(ShawarmaFixture.equip(session),"shawarma fixture equipment"):return
+   var counter:=ShawarmaFixture.COUNTER;var fridge:=ShawarmaFixture.FRIDGE;var spit:=ShawarmaFixture.SPIT
+   _approach_station(counter)
+   var started:=session.workflow.start(&"shawarma_batch",&"kiosk",PackedStringArray([str(counter),str(fridge),str(spit)]))
+   if not _require(started,"shawarma start"):return
+   var id:=StringName(started.details.job_id);var target:=counter
+   if _area!="shawarma_prep":
+    _advance_recipe(3)
+    if not _require(session.workflow.act(id,&"refrigerate"),"shawarma bowl"):return
+    target=fridge;_approach_station(fridge)
+    if not _require(session.inventory.store_held(&"kiosk_fridge:cold"),"shawarma cold storage"):return
+    _advance_recipe(7 if _area=="shawarma_cold" else 15)
+    if _area!="shawarma_cold":
+     if not _require(session.inventory.pick_up_storage(StringName(session.workflow.job(id).bowl_id)),"shawarma take bowl"):return
+     target=spit;_approach_station(spit)
+     if _area!="shawarma_load":
+      if not _require(session.workflow.act(id,&"load_spit"),"shawarma load spit"):return
+      _advance_recipe(10 if _area=="shawarma_roast" else 20)
+      if _area=="shawarma_assemble":
+       if not _require(session.workflow.act(id,&"slice"),"shawarma slice"):return
+       _advance_recipe(1);target=counter;_approach_station(counter)
+       if not _require(session.workflow.start(&"shawarma_assemble",&"kiosk",PackedStringArray([str(counter)])),"shawarma assembly"):return
+       _advance_recipe(2)
+   var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
   "dialogue":
    hud.dialogue.choice_selected.connect(func(id,choice):session.narrative.choose(id,choice);hud.present(null))
    hud.dialogue.advance_requested.connect(func():session.personal.advance();hud.present(null))
@@ -330,7 +357,7 @@ func _visible_area_panel() -> Control:
   if _area=="inventory" and child is InventoryPanel:return child
   if _area=="market_hub" and child is MarketHub:return child
   if _area in ["shop","shop_basket"] and child is ShopPanel:return child
-  if _area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] and child is RecipePanel:return child
+  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] or _area.begins_with("shawarma_")) and child is RecipePanel:return child
   if _area=="visitor" and child is VisitorPanel:return child
   if _area in ["payment","payment_recovery","payment_withdraw"] and child is PaymentPanel:return child
   if _area=="supplier" and child is SupplierPanel:return child
@@ -395,6 +422,12 @@ func _review_layout() -> bool:
     if _area=="sausage_hold":
      var serving:=surface._progress[0].get("serving_workspace") as ServingWorkspace
      if not is_instance_valid(serving) or serving._food!="sausage" or not serving._art.is_visible_in_tree():return false
+   if _area.begins_with("shawarma_"):
+    if compact_overlay or surface._progress.size()!=1:return false
+    var shawarma:=surface._progress[0].get("shawarma_workspace") as ShawarmaWorkspace
+    if not is_instance_valid(shawarma) or not shawarma._art.is_visible_in_tree():return false
+    if shawarma._kind!={"shawarma_prep":"prepare","shawarma_cold":"cold_wait","shawarma_load":"cold_wait","shawarma_roast":"batch_heat","shawarma_assemble":"assemble"}[_area]:return false
+    if _area=="shawarma_load" and (shawarma._transfer_kind!="load" or shawarma._advance.disabled):return false
    if _area.begins_with("ful_"):
     if compact_overlay or surface._progress.size()!=1:return false
     var pot:=surface._progress[0].get("pot_workspace") as PotWorkspace
@@ -535,6 +568,23 @@ func _review_action_geometry() -> bool:
    for frame in range(4):await get_tree().process_frame
    if not scroll.get_global_rect().grow(1).encloses(action.get_global_rect()):
     print("COZY_REVIEW_CLIPPED_SAUSAGE_ACTION ",action.name," ",action.get_global_rect()," visible=",scroll.get_global_rect());return false
+  if session.items.snapshot()!=before or session.workflow.snapshot()!=job_before:return false
+  scroll.scroll_vertical=0
+  for frame in range(4):await get_tree().process_frame
+  return true
+ if _area.begins_with("shawarma_") and surface is RecipePanel:
+  var workspace:=surface._progress[0].get("shawarma_workspace") as ShawarmaWorkspace
+  var scroll: ScrollContainer=surface._scrolls[1]
+  var actions: Array[Control]=[]
+  for button in workspace.find_children("*","Button",true,false):
+   if button.visible:actions.append(button)
+  for button in surface._action_pagers[0]._controls:actions.append(button)
+  var before:=session.items.snapshot();var job_before:=session.workflow.snapshot()
+  for action in actions:
+   scroll.ensure_control_visible(action)
+   for frame in range(4):await get_tree().process_frame
+   if not scroll.get_global_rect().grow(1).encloses(action.get_global_rect()):
+    print("COZY_REVIEW_CLIPPED_SHAWARMA_ACTION ",action.name," ",action.get_global_rect()," visible=",scroll.get_global_rect());return false
   if session.items.snapshot()!=before or session.workflow.snapshot()!=job_before:return false
   scroll.scroll_vertical=0
   for frame in range(4):await get_tree().process_frame

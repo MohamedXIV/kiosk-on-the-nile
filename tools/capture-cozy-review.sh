@@ -27,7 +27,7 @@ if grep -Eq 'SCRIPT ERROR:|Parse Error:|Compile Error:' "$PREFLIGHT"; then
 fi
 MANIFEST="$OUT/matrix.tsv"
 printf 'viewport\tlocale\tarea\tresult\texit_code\n' > "$MANIFEST"
-primary=(title hud inventory shop shop_basket market_hub recipe ful_soak ful_transfer ful_cook ful_hold sausage_prep sausage_cook sausage_hold notes dialogue build payment payment_recovery payment_withdraw)
+primary=(title hud inventory shop shop_basket market_hub recipe ful_soak ful_transfer ful_cook ful_hold sausage_prep sausage_cook sausage_hold shawarma_prep shawarma_cold shawarma_load shawarma_roast shawarma_assemble notes dialogue build payment payment_recovery payment_withdraw)
 secondary=(recipe_v2 people history accounts receipts visitor supplier district sleep journey menu)
 failed=0
 capture_case() {

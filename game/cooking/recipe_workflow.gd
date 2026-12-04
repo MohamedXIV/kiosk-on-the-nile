@@ -231,6 +231,9 @@ func progress_view(id: StringName) -> Dictionary:
  var freshness_stage := ""
  var holding: Dictionary={}
  var sellable:=true
+ if step.kind=="batch_heat" and record.has("freshness"):
+  var age:=FoodFreshness.view({"food_id":str(record.definition.get("freshness_food_id","")),"prepared_at":float(record.ready_at),"initial_quality":100.0,"freshness":record.freshness},_clock.world_minutes,_inventory.items.food_definitions)
+  freshness_stage=str(age.stage);sellable=bool(age.sellable)
  if step.kind=="batch_hold":
   var batch := _inventory.items.get_item(StringName(str(record.get("bowl_id",""))))
   if not batch.is_empty():
