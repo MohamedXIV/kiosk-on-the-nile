@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed — ful hot holding
+
+- Keep the actual cooked ful pot warm on low heat, switch off to cool, and gently reheat without restoring lost quality or freshness. Excess heat gradually thickens/dries and eventually ruins the batch; the workbench shows warmth and damage, and disables serving once the batch is unservable. Each served portion retains its own evidence. Saves with an earlier frozen ful workflow lacking the required holding profile are rejected without deleting the save; unrelated save contracts and revision26 are unchanged.
+
 ### Changed — tactile cooking feedback
 
 - Scoop filling directly from the illustrated pan onto bread or a plate, including an optional second scoop for supported filling sizes. The preview follows the staged portion; stock changes only when finishing it. Buttons remain available, and stale or unservable batch drags are rejected against live state.

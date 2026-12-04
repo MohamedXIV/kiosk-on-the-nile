@@ -164,6 +164,31 @@ func _run() -> void:
  for frame in range(5):await process_frame
  if not _require(session.items.get_item(pot).container_id=="kebda:cookware" and session.inventory.held_id().is_empty(),"ful pot actually transferred"):return
  if not _require(burner._pot_present and not burner._pan_present,"loaded pot in actual stove visual"):return
+ session.workflow.tick(session.clock.elapse_minutes(float(ful.steps[3].duration)))
+ for frame in range(5):await process_frame
+ if not _require(session.workflow.progress_view(ful_id).kind=="batch_hold","ful actual ready transition"):return
+ for language in ["en","ar_EG"]:
+  if not _require(main._locale.set_locale(language).ok,"ful holding locale "+language):return
+  main._recipe_panel.present(stove)
+  for frame in range(5):await process_frame
+  pot_workbench=main._recipe_panel._progress[0].get("pot_workspace") as PotWorkspace
+  if not _require(is_instance_valid(pot_workbench) and pot_workbench._kind=="batch_hold","ful holding workspace "+language):return
+  if not _require(pot_workbench._status.text.contains(UiText.localized("pan.temperature.hot")),"hot ful label "+language):return
+  pot_workbench._heat_buttons.off.pressed.emit()
+  for frame in range(5):await process_frame
+  session.workflow.tick(session.clock.elapse_minutes(float(ful.holding_heat.cool_minutes)))
+  main._recipe_panel._update_progress()
+  pot_workbench=main._recipe_panel._progress[0].get("pot_workspace") as PotWorkspace
+  if not _require(pot_workbench._status.text.contains(UiText.localized("pan.temperature.cold")),"cold ful label "+language):return
+  await _tea_capture("ful-cold-"+language)
+  pot_workbench._heat_buttons.low.pressed.emit()
+  for frame in range(5):await process_frame
+  session.workflow.tick(session.clock.elapse_minutes(float(ful.holding_heat.reheat_minutes)))
+  main._recipe_panel._update_progress()
+  pot_workbench=main._recipe_panel._progress[0].get("pot_workspace") as PotWorkspace
+  if not _require(pot_workbench._status.text.contains(UiText.localized("pan.temperature.hot")),"reheated ful label "+language):return
+  await _tea_capture("ful-reheated-"+language)
+ print("FUL_HOLDING_MAIN_SMOKE_PASS")
  if not _require(session.workflow.act(ful_id,&"cancel").ok,"ful fixture cancel"):return
  if not _require(session.items.get_item(pot).container_id=="kebda:cookware","ful cancelled pot preserved"):return
  if not _require(session.workflow.unmount_cookware(stove,&"kiosk").ok,"ful return pot to storage"):return

@@ -323,6 +323,8 @@ func _render_jobs() -> void:
   if pot_workbench and step.kind=="batch_hold":
    var serve:=_action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
    SheetControls.primary(serve);commands.add_child(serve)
+   serve.disabled=not _session.workflow.progress_view(id).sellable
+   presentation["pot_serve"]=serve
   if not PanPreparation.spec(job.definition).is_empty():
    var pan_workspace:=PanWorkspace.new();card.add_child(pan_workspace)
    pan_workspace.cooking_feedback.connect(cooking_feedback.emit)
@@ -561,6 +563,7 @@ func _update_progress() -> void:
   if entry.has("pan_workspace") and is_instance_valid(entry.pan_workspace):entry.pan_workspace.update_active(value)
   if entry.has("serving_workspace") and is_instance_valid(entry.serving_workspace):entry.serving_workspace.update_active(value)
   if entry.has("pot_workspace") and is_instance_valid(entry.pot_workspace):entry.pot_workspace.update_active(value)
+  if entry.has("pot_serve") and is_instance_valid(entry.pot_serve):entry.pot_serve.disabled=not value.sellable
   if entry.has("shawarma_workspace") and is_instance_valid(entry.shawarma_workspace):entry.shawarma_workspace.update_active(value)
   if entry.has("fryer_workspace") and is_instance_valid(entry.fryer_workspace):entry.fryer_workspace.update_active(value)
   if entry.has("oven_workspace") and is_instance_valid(entry.oven_workspace):entry.oven_workspace.update_active(value)

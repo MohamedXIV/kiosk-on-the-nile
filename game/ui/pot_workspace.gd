@@ -55,12 +55,21 @@ func _accepts(data: Variant) -> bool:
 func update_active(progress: Dictionary) -> void:
  if progress.is_empty() or progress.kind!=_kind:return
  var ratio:=clampf(float(progress.elapsed)/maxf(0.001,float(progress.duration)),0,1)
- _art.update_state({"kind":_kind,"ratio":ratio,"heat":str(progress.heat),"portions":int(progress.portions),"total":_total,"sellable":bool(progress.sellable)})
- _status.text=UiText.localized("pot."+_kind,{"count":progress.portions,"total":_total})
+ var holding: Dictionary=progress.get("holding",{})
+ var temperature := "hot" if float(holding.get("warmth",1))>=0.7 else "warm" if float(holding.get("warmth",1))>=0.25 else "cold"
+ _art.update_state({"kind":_kind,"ratio":ratio,"heat":str(progress.heat),"portions":int(progress.portions),"total":_total,"sellable":bool(progress.sellable),"temperature":temperature,"dry":bool(holding.get("dry",false)),"burnt":bool(holding.get("burnt",false))})
+ var status:=UiText.localized("pot."+_kind,{"count":progress.portions,"total":_total})
  if _kind=="soak":
-  _status.text=UiText.localized("pot.soaked" if ratio>=1 else "pot.soaking")
- if _kind=="passive_heat" and progress.heat=="off":_status.text=UiText.localized("pot.paused")
- if _kind=="batch_hold" and not progress.sellable:_status.text=UiText.localized("pan.holding_unservable")
+  status=UiText.localized("pot.soaked" if ratio>=1 else "pot.soaking")
+ if _kind=="passive_heat" and progress.heat=="off":status=UiText.localized("pot.paused")
+ if _kind=="batch_hold":
+  if not progress.sellable:status=UiText.localized("pan.holding_unservable")
+  if not holding.is_empty():
+   status+=" · "+UiText.localized("pan.temperature."+temperature)
+   if holding.burnt:status+=" · "+UiText.localized("pan.holding_burnt")
+   elif holding.dry:status+=" · "+UiText.localized("pot.holding_dry")
+   elif progress.heat in ["medium","high"]:status+=" · "+UiText.localized("pan.holding_overheat")
+ if _status.text!=status:_status.text=status
  if is_instance_valid(_advance):_advance.disabled=_kind=="prepare" and ratio<1
  if is_instance_valid(_target):
   var can_load:=_accepts(_source.payload)

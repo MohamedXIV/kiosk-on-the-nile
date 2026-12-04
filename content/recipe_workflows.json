@@ -571,6 +571,13 @@
     ]
   },
   "ful": {
+    "holding_heat": {
+      "medium_damage": 0.15,
+      "high_damage": 0.8,
+      "cool_minutes": 60,
+      "reheat_minutes": 20,
+      "dry_at": 20
+    },
     "version": 2,
     "process_version": 2,
     "label": "قدرة فول",

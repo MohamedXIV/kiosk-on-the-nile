@@ -46,11 +46,12 @@ func _draw() -> void:
   var ratio:=float(_state.get("ratio",0));var cooked:=1.0 if kind=="batch_hold" else ratio if kind=="passive_heat" else 0.0
   var remaining:=float(_state.get("portions",0))/maxf(1,float(_state.get("total",1))) if kind=="batch_hold" else 1.0
   var broth:=Color("#b9bca0").lerp(Color("#967045"),cooked)
+  if bool(_state.get("dry",false)):broth=broth.lerp(Color("#6c4c2d"),0.45)
   if not bool(_state.get("sellable",true)):broth=broth.darkened(0.4)
   draw_circle(Vector2.ZERO,42,broth)
   for n in range(ceili(24*remaining)):
    var p:=Vector2.from_angle(n*2.39996)*sqrt(float(n+1))*7.3
    draw_circle(p,4.5,Color("#ddc59a").lerp(Color("#745135"),cooked));draw_arc(p,4.5,0,PI,12,Color("#4b3f31"),0.9,true)
  draw_set_transform((size-SURFACE*factor)*0.5,0,Vector2.ONE*factor)
- if kind in ["passive_heat","batch_hold"] and heat!="off":
+ if heat!="off" and (kind=="passive_heat" or (kind=="batch_hold" and _state.get("temperature")=="hot")):
   for x in [164,180,196]:draw_polyline(PackedVector2Array([Vector2(x,34),Vector2(x-4,25),Vector2(x+3,16)]),Color("#f4ede0"),2,true)
