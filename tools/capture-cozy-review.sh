@@ -21,7 +21,7 @@ if ! timeout 30s "$ENGINE" --headless --path "$ROOT" --check-only --script res:/
  cat "$PREFLIGHT"
  exit 1
 fi
-if rg -q 'SCRIPT ERROR:|Parse Error:|Compile Error:' "$PREFLIGHT"; then
+if grep -Eq 'SCRIPT ERROR:|Parse Error:|Compile Error:' "$PREFLIGHT"; then
  cat "$PREFLIGHT"
  exit 1
 fi
@@ -37,7 +37,7 @@ capture_case() {
  local log="$dir/$area-$lang.log" shot="$dir/$area-$lang.png" status=0 result=pass
  rm -f "$shot"
  timeout 25s xvfb-run -a -s "-screen 0 ${width}x${height}x24" "$ROOT/.cache/bin/godot-$VERSION" --path "$ROOT" --rendering-method gl_compatibility --audio-driver Dummy res://tests/qualification/cozy_ui_boot.tscn -- --area "$area" --lang "$lang" --width "$width" --height "$height" --capture-dir "$dir" > "$log" 2>&1 || status=$?
- if rg -q 'SCRIPT ERROR:|Parse Error:|Compile Error:|Cozy UI preview rejected' "$log"; then
+ if grep -Eq 'SCRIPT ERROR:|Parse Error:|Compile Error:|Cozy UI preview rejected' "$log"; then
   result=script_or_layout_error
  elif [[ "$status" != 0 ]]; then
   result=engine_exit
@@ -60,7 +60,7 @@ PY
   cat "$log"
   failed=$((failed+1))
   # Shared compilation failures invalidate the matrix, not just one fixture.
-  if rg -q 'Parse Error:|Compile Error:' "$log"; then
+  if grep -Eq 'Parse Error:|Compile Error:' "$log"; then
    echo "Shared fixture compilation failed; aborting invalid matrix" >&2
    exit 1
   fi

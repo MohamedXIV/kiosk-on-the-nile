@@ -175,8 +175,8 @@ func _open_area(layer: CanvasLayer) -> void:
    var target: StringName=&"kebda" if _area=="recipe_v2" else &"tea"
    session.player_ground=session.spaces.ground(target)+Vector2(0,0.8)
    if _area=="recipe":
-    var started := session.workflow.start(&"tea",&"kiosk",PackedStringArray(["tea"]))
-    if not started.ok:_limitations.append("Tea active job unavailable: "+str(started.message_key))
+    var started := session.workflow.start(&"tea",&"kiosk",PackedStringArray(["tea"]),false,{},{"tea":4,"sugar":12})
+    if not _require(started,"measured tea preview"):return
    else:_limitations.append("V2 liver recipe shows genuine initial ingredient availability; no unearned stock or progress is injected.")
    var panel := RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
   "dialogue":
@@ -294,22 +294,20 @@ func _review_layout() -> bool:
  if surface is RecipePanel:
   if surface._tabs.current_tab==1:
    if not surface._gameplay_mode or surface._tabs.tabs_visible:return false
-   if SheetControls.gameplay_area_ratio(surface.get_global_rect(),bounds.size)>SheetControls.GAMEPLAY_AREA_LIMIT:return false
+   var compact_overlay: bool=bool(surface.get_meta("gameplay_overlay",false))
+   if compact_overlay and SheetControls.gameplay_area_ratio(surface.get_global_rect(),bounds.size)>SheetControls.GAMEPLAY_AREA_LIMIT:return false
    if surface._scrolls[1].size.y<44:return false
    if not surface.get_global_rect().grow(1).encloses(surface._manage.get_global_rect()):return false
-   if CozyTheme.compact_for(bounds.size):
-    # The active tea fixture must show its real step count and time without
-    # scrolling, not just the first action. Other job types may need more.
-    if _area=="recipe":
-     for entry in surface._progress:
-      var reading_bounds: Rect2=surface._scrolls[1].get_global_rect()
-      var heading: Label=entry.heading
-      var timer: Label=entry.label
-      var meter: ProgressBar=entry.meter
-      if entry.track.visible or not heading.text.contains(str(entry.step_number)+" / "+str(entry.step_count)):return false
-      if not reading_bounds.grow(1).encloses(heading.get_global_rect()):return false
-      if not reading_bounds.grow(1).encloses(timer.get_global_rect()):return false
-      if meter.visible and not reading_bounds.grow(1).encloses(meter.get_global_rect()):return false
+   if _area=="recipe":
+    # Active tea has an illustrated workbench, not the legacy compact pager.
+    # Its whole frame still has to fit; the content may scroll vertically.
+    if compact_overlay or surface._progress.size()!=1:return false
+    var workspace := surface._progress[0].get("tea_workspace") as TeaWorkspace
+    if not is_instance_valid(workspace) or not workspace.is_visible_in_tree():return false
+    if workspace._doses!={"tea":4,"sugar":12} or not workspace._active_source.disabled or not workspace._active_target.disabled:return false
+    if not is_instance_valid(workspace._art) or not workspace._art.is_visible_in_tree():return false
+   if compact_overlay and CozyTheme.compact_for(bounds.size):
+    # Compact non-workbench jobs retain the pager geometry contract.
     if surface._action_pagers.size()==1:
      for button in [surface._manage,surface._close]:
       if button.size.y>56 or button.autowrap_mode!=TextServer.AUTOWRAP_OFF:return false
@@ -412,11 +410,26 @@ func _review_layout() -> bool:
 # and check every action in the existing compact fixtures, not just page one.
 # No choice or recipe command callback is invoked by this check.
 func _review_action_geometry() -> bool:
- if not CozyTheme.compact_for(get_viewport_rect().size):return true
  var surface := _visible_area_panel()
+ if _area=="recipe" and surface is RecipePanel:
+  var workspace := surface._progress[0].get("tea_workspace") as TeaWorkspace
+  var scroll: ScrollContainer=surface._scrolls[1]
+  var original_scroll := scroll.scroll_vertical
+  # Scroll the real controls into view and reject any clipped action, rather
+  # than treating an intentionally scrollable workbench as a compact overlay.
+  for action in [workspace._active_source,workspace._active_target]:
+   scroll.ensure_control_visible(action)
+   for frame in range(4):await get_tree().process_frame
+   if not scroll.get_global_rect().grow(1).encloses(action.get_global_rect()):
+    print("COZY_REVIEW_CLIPPED_WORKBENCH_ACTION ",action.name," ",action.get_global_rect()," visible=",scroll.get_global_rect())
+    return false
+  scroll.scroll_vertical=original_scroll
+  for frame in range(4):await get_tree().process_frame
+  return true
+ if not CozyTheme.compact_for(get_viewport_rect().size):return true
  if surface is DialoguePanel:
   return await _review_pager_geometry(surface._choice_pager,surface._scroll)
- if surface is RecipePanel and surface._gameplay_mode and surface._action_pagers.size()==1:
+ if surface is RecipePanel and bool(surface.get_meta("gameplay_overlay",false)) and surface._action_pagers.size()==1:
   return await _review_pager_geometry(surface._action_pagers[0],surface._scrolls[1])
  return true
 
