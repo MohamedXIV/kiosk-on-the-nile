@@ -35,7 +35,7 @@ func configure(session: GameSession,job: Dictionary,station: StringName,command:
  if _kind=="cold_wait":_advance.text=UiText.localized("shawarma."+_transfer_kind)
  update_active(session.workflow.progress_view(_job_id))
 func _available(progress: Dictionary) -> bool:
- if progress.is_empty() or progress.kind!=_kind:return false
+ if not is_inside_tree() or is_queued_for_deletion() or not is_visible_in_tree() or progress.is_empty() or progress.kind!=_kind:return false
  var job:=_session.workflow.job(_job_id)
  if not _session.workflow._near(_station,StringName(job.location_id)):return false
  var hand:=_session.inventory.held_id()
@@ -62,8 +62,8 @@ func update_active(progress: Dictionary) -> void:
  var status:=_kind
  if _kind=="cold_wait":status=_transfer_kind if _transfer_kind!="take" else "marinated" if ratio>=1 else "marinating"
  if _kind=="cold_wait" and _transfer_kind=="take" and _session.items.get_item(_batch_id).get("container_id")!=str(_station)+":cold":status="elsewhere"
- if _kind=="batch_heat":status="slice_pending" if progress.slicing else "unservable" if not progress.sellable else "ready" if ratio>=1 else "roasting"
+ if _kind=="batch_heat":status="slice_pending" if progress.slicing else "burnt" if progress.get("roast_burnt",false) else "unservable" if not progress.sellable else "overdone" if float(progress.get("roast_overdone",0))>0 else "ready" if ratio>=1 else "roasting"
  _status.text=UiText.localized("shawarma.status."+status,{"count":progress.portions})
- _art.update_state({"kind":_kind,"transfer":_transfer_kind,"present":status!="elsewhere","ratio":ratio,"portions":progress.portions,"total":_total,"heat_on":progress.heat_on,"sellable":progress.sellable,"slicing":progress.slicing})
+ _art.update_state({"kind":_kind,"transfer":_transfer_kind,"present":status!="elsewhere","ratio":ratio,"portions":progress.portions,"total":_total,"heat_on":progress.heat_on,"overdone":progress.get("roast_overdone",0),"sellable":progress.sellable,"slicing":progress.slicing})
  _advance.disabled=not _available(progress)
  if is_instance_valid(_source):_source.disabled=_advance.disabled

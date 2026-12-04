@@ -274,7 +274,7 @@ func _open_area(layer: CanvasLayer) -> void:
     if not _area.ends_with("_transfer"):
      _advance_recipe(float(recipe.steps[-2].duration)*(1.0 if _area.ends_with("_hold") else 0.5))
    var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
-  "shawarma_prep","shawarma_cold","shawarma_load","shawarma_roast","shawarma_assemble":
+  "shawarma_prep","shawarma_cold","shawarma_load","shawarma_roast","shawarma_ready","shawarma_next","shawarma_burnt","shawarma_assemble":
    if not _require(ShawarmaFixture.equip(session),"shawarma fixture equipment"):return
    var counter:=ShawarmaFixture.COUNTER;var fridge:=ShawarmaFixture.FRIDGE;var spit:=ShawarmaFixture.SPIT
    _approach_station(counter)
@@ -293,6 +293,13 @@ func _open_area(layer: CanvasLayer) -> void:
      if _area!="shawarma_load":
       if not _require(session.workflow.act(id,&"load_spit"),"shawarma load spit"):return
       _advance_recipe(10 if _area=="shawarma_roast" else 20)
+      if _area=="shawarma_burnt":
+       _advance_recipe(float(BatchPreparation.roast_step(session.workflow.job(id)).burnt_after)-20)
+      if _area=="shawarma_next":
+       if not _require(session.workflow.act(id,&"slice"),"shawarma first layer slice"):return
+       _advance_recipe(1)
+       if not _require(session.inventory.discard_held(),"shawarma remove sliced portion"):return
+       _advance_recipe(4)
       if _area=="shawarma_assemble":
        if not _require(session.workflow.act(id,&"slice"),"shawarma slice"):return
        _advance_recipe(1);target=counter;_approach_station(counter)
@@ -469,8 +476,11 @@ func _review_layout() -> bool:
     if compact_overlay or surface._progress.size()!=1:return false
     var shawarma:=surface._progress[0].get("shawarma_workspace") as ShawarmaWorkspace
     if not is_instance_valid(shawarma) or not shawarma._art.is_visible_in_tree():return false
-    if shawarma._kind!={"shawarma_prep":"prepare","shawarma_cold":"cold_wait","shawarma_load":"cold_wait","shawarma_roast":"batch_heat","shawarma_assemble":"assemble"}[_area]:return false
+    if shawarma._kind!={"shawarma_prep":"prepare","shawarma_cold":"cold_wait","shawarma_load":"cold_wait","shawarma_roast":"batch_heat","shawarma_ready":"batch_heat","shawarma_next":"batch_heat","shawarma_burnt":"batch_heat","shawarma_assemble":"assemble"}[_area]:return false
     if _area=="shawarma_load" and (shawarma._transfer_kind!="load" or shawarma._advance.disabled):return false
+    if _area=="shawarma_ready" and (shawarma._advance.disabled or not shawarma._art._state.heat_on or shawarma._art._state.portions!=3):return false
+    if _area=="shawarma_next" and (not shawarma._advance.disabled or not shawarma._art._state.heat_on or shawarma._art._state.portions!=2):return false
+    if _area=="shawarma_burnt" and (not shawarma._advance.disabled or shawarma._art._state.heat_on or shawarma._art._state.sellable):return false
    if _area.begins_with("ful_"):
     if compact_overlay or surface._progress.size()!=1:return false
     var pot:=surface._progress[0].get("pot_workspace") as PotWorkspace

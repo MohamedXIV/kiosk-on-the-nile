@@ -29,6 +29,7 @@ func _draw() -> void:
   if _state.get("heat_on",false):
    for y in [30,54,78,102]:draw_rect(Rect2(129,y,5,15),Color("#ee9c55"))
   var meat:=Color("#e0aa91").lerp(Color("#a66838"),ratio)
+  meat=meat.darkened(float(_state.get("overdone",0))*0.35)
   if not _state.get("sellable",true):meat=meat.darkened(0.45)
   var width:=38.0*float(_state.get("portions",0))/maxf(1.0,float(_state.get("total",1)))
   for n in range(9):

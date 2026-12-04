@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed — progressive rotisserie
+
+- Roast shawarma one exposed layer at a time. Slice a ready portion, then let the newly exposed layer cook; the spit stays on until the last cut or a terminal overheat/time limit. Each portion preserves its own cooking evidence and exposure since loading. The workbench shows the shrinking cone, readiness and overheating; burnt cones cannot supply new portions. Earlier frozen shawarma jobs without the new rotisserie contract are rejected without deleting the save. Timing, three-layer yield and terminal discard policy are provisional gameplay choices.
+
 ### Changed — ful hot holding
 
 - Keep the actual cooked ful pot warm on low heat, switch off to cool, and gently reheat without restoring lost quality or freshness. Excess heat gradually thickens/dries and eventually ruins the batch; the workbench shows warmth and damage, and disables serving once the batch is unservable. Each served portion retains its own evidence. Saves with an earlier frozen ful workflow lacking the required holding profile are rejected without deleting the save; unrelated save contracts and revision26 are unchanged.

@@ -252,6 +252,10 @@
     "filling_definition": "shawarma_filling",
     "portions": 3,
     "slice_minutes": 1,
+    "rotisserie": {
+      "layer_minutes": [20, 12, 12],
+      "max_roast_minutes": 240
+    },
     "output": {
       "food_id": "shawarma_filling"
     },

@@ -137,7 +137,9 @@ func act(job_id: StringName, action_id: StringName, options: Dictionary={}) -> A
    _jobs[str(job_id)].pan_turns=int(candidate.pan_turns)+1
   return ActionResult.success()
  if RecipeProcesses.supports(candidate.definition):return _publish_process(RecipeProcesses.prepare_action(self,candidate,action_id,options))
- if step.kind=="batch_heat":return _batch_action(candidate,action_id)
+ if step.kind=="batch_heat":
+  BatchPreparation.sync_roast(_jobs[str(job_id)],_clock.world_minutes)
+  return _batch_action(_jobs[str(job_id)].duplicate(true),action_id)
  var action_device := str(candidate.devices[step.capability])
  if step.kind=="cold_wait":
   var next_step: Dictionary=candidate.definition.steps[int(candidate.step_index)+1]
@@ -159,6 +161,7 @@ func act(job_id: StringName, action_id: StringName, options: Dictionary={}) -> A
  if step.kind=="cold_wait":
   var loaded := BatchPreparation.load_vessel(candidate,change,action_device)
   if not loaded.ok:return loaded
+  BatchPreparation.begin_roast(candidate,_clock.world_minutes)
  if step.get("consume_inputs",false):_consume_all(change,candidate)
  candidate.step_results.append({"step_id":step.id,"grade":int(result.details.grade),"elapsed":candidate.elapsed,"assess":step.get("assess",true),"hygiene_evidence":candidate.get("current_hygiene_evidence",{})})
  if step.kind=="brew" and TeaMeasurement.stir_target(candidate.definition)>0:
@@ -210,15 +213,15 @@ func tick(frame: Dictionary) -> void:
     var container := _inventory.items.get_container(StringName(bowl.container_id))
     if _inventory._usable_storage(container,StringName(job.location_id),"cold"):job.elapsed=float(job.elapsed)+delta
   elif step.kind=="batch_heat":
-   if job.get("heat_on",true):job.elapsed=float(job.elapsed)+delta
+   BatchPreparation.sync_roast(job,float(frame.world_minutes))
    var slice_delta := float(frame.delta)*float(job.definition.get("presentation_minutes_per_second",1)) if job.get("reaction_time_domain","")=="simulation_seconds" else delta
    _progress_slice(job,slice_delta)
+   continue
   elif step.kind in ["heat","brew","wait"] or _near(StringName(job.devices[step.capability]),StringName(job.location_id)):job.elapsed=float(job.elapsed)+delta
-  if step.kind in ["brew","batch_heat"] and float(job.elapsed)>=float(step.duration) and not job.has("ready_at"):
+  if step.kind=="brew" and float(job.elapsed)>=float(step.duration) and not job.has("ready_at"):
    var progress := float(job.elapsed)-elapsed_before
    job["ready_at"]=float(frame.world_minutes)-world_delta*clampf((float(job.elapsed)-float(step.duration))/maxf(progress,0.001),0,1)
    job["freshness"]=FoodFreshness.begin(float(job.ready_at),"warm" if step.kind=="brew" else "ambient")
-   if step.kind=="batch_heat":job.elapsed=float(step.duration);job["heat_on"]=false
 func job(id: StringName) -> Dictionary:
  return _jobs.get(str(id),{}).duplicate(true)
 func progress_view(id: StringName) -> Dictionary:
@@ -231,9 +234,10 @@ func progress_view(id: StringName) -> Dictionary:
  var freshness_stage := ""
  var holding: Dictionary={}
  var sellable:=true
- if step.kind=="batch_heat" and record.has("freshness"):
-  var age:=FoodFreshness.view({"food_id":str(record.definition.get("freshness_food_id","")),"prepared_at":float(record.ready_at),"initial_quality":100.0,"freshness":record.freshness},_clock.world_minutes,_inventory.items.food_definitions)
-  freshness_stage=str(age.stage);sellable=bool(age.sellable)
+ var roast: Dictionary={}
+ if step.kind=="batch_heat":
+  roast=BatchPreparation.roast_view(record,_clock.world_minutes)
+  sellable=roast.sellable
  if step.kind=="batch_hold":
   var batch := _inventory.items.get_item(StringName(str(record.get("bowl_id",""))))
   if not batch.is_empty():
@@ -243,7 +247,7 @@ func progress_view(id: StringName) -> Dictionary:
     holding=HoldingHeat.view(batch.attributes.holding,_clock.world_minutes)
     holding["dry"]=float(holding.damage)>=float(batch.attributes.holding.profile.dry_at)
     holding["burnt"]=HoldingHeat.quality(float(batch.attributes.initial_quality),float(holding.damage))<=0
- return {"holding":holding,"sellable":sellable,"pan_loaded":record.get("pan_loaded",[]).duplicate(true),"pan_turns":int(record.get("pan_turns",0)),"pan_target":int(PanPreparation.spec(record.definition).get("stir_target",0)),"chop_counts":record.get("chop_counts",{}).duplicate(true),"stir_turns":int(record.get("stir_turns",0)),"stir_target":TeaMeasurement.stir_target(record.definition),"freshness_stage":freshness_stage,"step_id":str(step.id),"kind":str(step.kind),"elapsed":float(record.elapsed),"duration":float(step.duration),"portions":portions,"portions_served":int(record.get("portions_served",0)),"heat_on":bool(record.get("heat_on",true)),"slicing":record.has("pending_slice"),"heat":str(record.get("heat","medium")),"process":RecipeProcesses.supports(record.definition)}
+ return {"holding":holding,"sellable":sellable,"pan_loaded":record.get("pan_loaded",[]).duplicate(true),"pan_turns":int(record.get("pan_turns",0)),"pan_target":int(PanPreparation.spec(record.definition).get("stir_target",0)),"chop_counts":record.get("chop_counts",{}).duplicate(true),"stir_turns":int(record.get("stir_turns",0)),"stir_target":TeaMeasurement.stir_target(record.definition),"freshness_stage":freshness_stage,"step_id":str(step.id),"kind":str(step.kind),"elapsed":float(roast.get("elapsed",record.elapsed)),"duration":float(roast.get("duration",step.duration)),"roast_burnt":bool(roast.get("burnt",false)),"roast_overdone":float(roast.get("overdone",0)),"portions":portions,"portions_served":int(record.get("portions_served",0)),"heat_on":bool(roast.get("heat_on",record.get("heat_on",true))),"slicing":record.has("pending_slice"),"heat":str(record.get("heat","medium")),"process":RecipeProcesses.supports(record.definition)}
 func active_at(instance_id: StringName) -> Dictionary:
  for id in _active_jobs:
   var record: Dictionary=_jobs[id]
@@ -366,6 +370,9 @@ func _cancel(job: Dictionary) -> ActionResult:
  var equipment := _equipment.prepare_reservations(StringName(job.id),[],true)
  if not equipment.ok:return equipment
  job.status="cancelled"
+ if job.has("roast_started_at"):
+  BatchPreparation.sync_roast(job,_clock.world_minutes)
+  job.erase("pending_slice");job.heat_on=false
  return _commit(change,equipment.details.state,job)
 func _near(id: StringName, location_id: StringName) -> bool:
  if _inventory.items.station_record(id).is_empty():return false
@@ -383,6 +390,7 @@ func restore(data: Dictionary) -> ActionResult:
   if not job is Dictionary or job.get("id")!=id or not job.get("definition") is Dictionary or not job.get("status") in ["active","completed","cancelled"] or job.get("time_domain")!="world_minutes" or not ContentValidation.integer(job.get("step_index")) or not ContentValidation.number(job.get("elapsed")) or job.elapsed<0 or not ContentValidation.number(job.get("last_world_minutes")) or (job.last_world_minutes<0 or job.last_world_minutes>_clock.world_minutes+0.001) or not job.get("devices") is Dictionary or not job.get("step_results") is Array or not job.get("inputs_consumed") is bool:return _fail("invalid_workflow")
   if not ContentValidation.integer(job.get("quality_penalty")) or not ContentValidation.bounded(job.quality_penalty,0,2) or not job.get("sugar_id") is String or not job.get("personal_use") is bool or job.get("reaction_time_domain")!="simulation_seconds":return _fail("invalid_workflow_state")
   if not job.get("recipe_id") is String:return _fail("invalid_recipe_version")
+  if job.definition.get("rotisserie",{})!=_recipes.get(str(job.recipe_id),{}).get("rotisserie",{}):return _fail("incompatible_rotisserie")
   var result := CookingWorkflowValidation.validate_recipes({str(job.recipe_id):job.definition},_inventory.items)
   if not result.ok or job.step_index<0 or job.step_index>=job.definition.steps.size():return _fail("invalid_workflow_definition")
   if job.definition.get("filling_sizes",{})!=_recipes.get(str(job.recipe_id),{}).get("filling_sizes",{}):return _fail("incompatible_serving")
@@ -424,6 +432,11 @@ func restore(data: Dictionary) -> ActionResult:
    var bowl := _inventory.items.get_item(StringName(str(job.get("bowl_id",""))))
    if bowl.get("kind")!="batch" or bowl.attributes.get("source_job_id")!=id or not ContentValidation.integer(bowl.attributes.get("portions_remaining")) or bowl.attributes.portions_remaining<1 or bowl.attributes.portions_remaining>int(job.definition.portions):return _fail("invalid_batch")
    if job.definition.steps[int(job.step_index)].kind=="batch_heat" and bowl.container_id!=str(job.devices[job.definition.steps[int(job.step_index)].capability])+":batch":return _fail("batch_device")
+  if job.definition.has("rotisserie"):
+   var authored: Dictionary=_recipes[job.recipe_id]
+   for key in ["steps","slice_minutes","portions","vessel_definition","filling_definition","freshness_food_id"]:
+    if StableJson.stringify(job.definition.get(key))!=StableJson.stringify(authored.get(key)):return _fail("incompatible_rotisserie")
+   if not BatchPreparation.validate_roast(job,item_state.items):return _fail("invalid_rotisserie_state")
   if not RecipeProcesses.supports(job.definition) and job.has("ready_at"):
    if not ContentValidation.bounded(job.ready_at,float(job.started_at),_clock.world_minutes) or not FoodFreshness.valid(job.get("freshness"),float(job.ready_at),_clock.world_minutes):return _fail("invalid_workflow_freshness")
   if job.has("pending_slice"):
@@ -432,6 +445,37 @@ func restore(data: Dictionary) -> ActionResult:
    if _inventory.items.station_record(StringName(instance_id)).is_empty():return _fail("orphan_workflow_device")
    var step: Dictionary=job.definition.steps[int(job.step_index)]
    if job.status=="active" and str(job.devices[step.capability])==str(instance_id) and _inventory.spaces.placement(StringName(CookingSlots.parent_id(str(instance_id)))).get("location_id")!=job.get("location_id"):return _fail("orphan_workflow_device")
+ # Intermediate chicken must match one unique layer proof, including consumed inputs.
+ var slices: Dictionary={}
+ var derived_definitions: Dictionary={}
+ for recipe in _recipes.values():
+  if recipe.has("rotisserie"):derived_definitions[recipe.filling_definition]=true
+ for job in data.jobs.values():
+  if not job.definition.has("rotisserie"):continue
+  for proof in job.get("slice_results",[]):
+   if slices.has(proof.item_id):return _fail("invalid_rotisserie_state")
+   slices[proof.item_id]={"definition_id":job.definition.filling_definition,"attributes":proof.attributes}
+ var used: Dictionary={}
+ for item in item_state.items.values():
+  if not derived_definitions.has(item.definition_id):continue
+  var proof: Dictionary=slices.get(item.id,{})
+  if item.quantity!=1 or item.definition_id!=proof.get("definition_id") or not BatchPreparation.filling_matches(item.attributes,proof.get("attributes",{}),_clock.world_minutes):return _fail("invalid_rotisserie_state")
+  used[item.id]=true
+ for receipt in item_state.discarded.values():
+  var item: Dictionary=receipt.item
+  if not derived_definitions.has(item.definition_id):continue
+  var proof: Dictionary=slices.get(item.id,{})
+  if used.has(item.id) or item.definition_id!=proof.get("definition_id") or not BatchPreparation.filling_matches(item.attributes,proof.get("attributes",{}),float(receipt.at)):return _fail("invalid_rotisserie_state")
+  used[item.id]=true
+ for job in data.jobs.values():
+  for input in job.input_evidence:
+   if not derived_definitions.has(input.definition_id):continue
+   var proof: Dictionary=slices.get(input.id,{})
+   if input.consumed_quantity!=1 or input.definition_id!=proof.get("definition_id") or not BatchPreparation.filling_matches(input.attributes,proof.get("attributes",{}),float(job.started_at)):return _fail("invalid_rotisserie_state")
+   if job.inputs_consumed:
+    if used.has(input.id):return _fail("invalid_rotisserie_state")
+    used[input.id]=true
+ if used.size()!=slices.size():return _fail("invalid_rotisserie_state")
  for slot in item_state.containers.values():
   if slot.kind=="cookware":
    if item_state.items.get(slot.host_id,{}).get("kind")!="batch" and _inventory.spaces.placement(StringName(slot.host_id)).get("location_id")!=slot.location_id:return _fail("orphan_cookware")
@@ -460,18 +504,10 @@ func jobs_at(instance_id: StringName) -> Array[Dictionary]:
 func _batch_action(job: Dictionary, action_id: StringName) -> ActionResult:
  var step: Dictionary=job.definition.steps[int(job.step_index)]
  if not _near(StringName(job.devices[step.capability]),StringName(job.location_id)):return _fail("equipment_out_of_reach")
- if action_id==&"stop_heat":
-  if float(job.elapsed)<float(step.duration):return ActionResult.failure(ActionResult.Code.TOO_EARLY,&"too_early")
-  job["heat_on"]=false
-  if job.has("freshness"):job.freshness=FoodFreshness.transition(job.freshness,"ambient",_clock.world_minutes)
-  _jobs[job.id]=job
-  changed.emit()
-  return ActionResult.success()
  if action_id!=&"slice":return _fail("invalid_cooking_stage")
- if float(job.elapsed)<float(step.duration):return ActionResult.failure(ActionResult.Code.TOO_EARLY,&"too_early")
- if job.has("freshness"):
-  var current := {"food_id":str(job.definition.get("freshness_food_id","")),"prepared_at":float(job.ready_at),"initial_quality":100.0,"freshness":job.freshness}
-  if not FoodFreshness.view(current,_clock.world_minutes,_inventory.items.food_definitions).sellable:return _fail("food_unservable")
+ var roast:=BatchPreparation.roast_view(job,_clock.world_minutes)
+ if not roast.sellable:return _fail("food_unservable")
+ if not roast.ready:return ActionResult.failure(ActionResult.Code.TOO_EARLY,&"too_early")
  if job.has("pending_slice"):return _fail("slice_in_progress")
  if not _inventory.held_id().is_empty():return ActionResult.failure(ActionResult.Code.HANDS_BUSY,&"hands_busy")
  job["pending_slice"]={"elapsed":0.0,"duration":float(job.definition.slice_minutes)}
@@ -481,30 +517,34 @@ func _batch_action(job: Dictionary, action_id: StringName) -> ActionResult:
 func _progress_slice(job: Dictionary, delta: float) -> void:
  if not job.has("pending_slice"):return
  var step: Dictionary=job.definition.steps[int(job.step_index)]
- if not _near(StringName(job.devices[step.capability]),StringName(job.location_id)):
+ if not _near(StringName(job.devices[step.capability]),StringName(job.location_id)) or not BatchPreparation.roast_view(job,_clock.world_minutes).ready or not _inventory.held_id().is_empty():
   job.erase("pending_slice")
   changed.emit()
   return
- job.pending_slice.elapsed=float(job.pending_slice.elapsed)+delta
- if job.pending_slice.elapsed<float(job.pending_slice.duration) or not _inventory.held_id().is_empty():return
+ job.pending_slice.elapsed=minf(float(job.pending_slice.duration),float(job.pending_slice.elapsed)+maxf(0,delta))
+ if job.pending_slice.elapsed<float(job.pending_slice.duration):return
  var candidate := job.duplicate(true)
- var evidence := RecipeStepHandlers.apply(step,candidate,&"slice",{})
+ var evidence := RecipeStepHandlers.apply(BatchPreparation.roast_step(candidate),candidate,&"slice",{})
  if not evidence.ok:return
  var technique := int(evidence.details.grade)
  for result in candidate.step_results:
   if result.get("assess",true):technique=mini(technique,int(result.grade))
  var change := _inventory.items.candidate()
  var sliced := BatchPreparation.slice_portion(candidate,change,technique,_clock.world_minutes,_inventory.items.food_definitions)
- if not sliced.ok:return
+ if not sliced.ok:
+  job.erase("pending_slice");changed.emit();return
  candidate.erase("pending_slice")
+ candidate.layer_started_at=_clock.world_minutes
+ candidate.elapsed=0.0
  var lines: Array[Dictionary]=[]
  if sliced.details.empty:
   candidate.status="completed"
+  candidate.heat_on=false
   change.state.reservations.erase(candidate.id)
  else:lines.append({"instance_id":candidate.devices[step.capability],"capability":step.capability,"units":1})
  var resources := _equipment.prepare_reservations(StringName(candidate.id),lines,true)
- if not resources.ok:return
- _commit(change,resources.details.state,candidate)
+ if not resources.ok or not _commit(change,resources.details.state,candidate).ok:
+  job.erase("pending_slice");changed.emit()
 
 func available_foods(location_id: StringName, include_prepared: bool=true) -> PackedStringArray:
  var result := PackedStringArray()
@@ -555,7 +595,9 @@ func available_foods(location_id: StringName, include_prepared: bool=true) -> Pa
      if _equipment.candidates(location_id,StringName(step.capability)).is_empty():capable=false
     if capable and _inventory.available(location_id,precursor_inputs,true).ok:intermediate=true
     for job in _jobs.values():
-     if _commercial_job(job) and job.status=="active" and job.location_id==str(location_id) and job.recipe_id==precursor_id:intermediate=true
+     if not _commercial_job(job) or job.status!="active" or job.location_id!=str(location_id) or job.recipe_id!=precursor_id:continue
+     if job.definition.steps[int(job.step_index)].kind=="batch_heat" and not BatchPreparation.roast_view(job,_clock.world_minutes).sellable:continue
+     intermediate=true
    if not intermediate:usable=false
   if usable and (active or _inventory.available(location_id,inputs,true).ok) and not str(definition.output.food_id) in result:result.append(str(definition.output.food_id))
  return result
@@ -575,6 +617,7 @@ func station_status(instance_id: StringName) -> Dictionary:
   var record: Dictionary=_jobs[id]
   var step: Dictionary=record.definition.steps[int(record.step_index)]
   if str(record.devices[step.capability])!=str(instance_id):continue
+  if step.kind=="batch_heat":step=BatchPreparation.roast_step(record)
   return {"id":id,"process":RecipeProcesses.supports(record.definition),"recipe_id":record.recipe_id,"label":str(record.definition.label),"step":{"id":str(step.id),"label":str(step.label),"kind":str(step.kind),"duration":float(step.duration),"action":str(step.action)},"elapsed":float(record.elapsed),"heat":str(record.get("heat","medium"))}
  return {}
 func heating_states(location_id: StringName) -> Array[Dictionary]:
