@@ -1,0 +1,28 @@
+name: Source recovery
+on:
+  push:
+    branches: [tools/source-recovery-6d1c811]
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6d1c811c2864553daad61b35a4dc5ec1daa75b33
+          persist-credentials: false
+      - name: Archive exact tracked source
+        run: |
+          test "$(git rev-parse HEAD)" = "6d1c811c2864553daad61b35a4dc5ec1daa75b33"
+          mkdir -p "$RUNNER_TEMP/source-recovery"
+          git rev-parse HEAD HEAD^{tree} > "$RUNNER_TEMP/source-recovery/revision.txt"
+          git archive --format=zip --prefix=kiosk/ HEAD > "$RUNNER_TEMP/source-recovery/kiosk-source-6d1c811.zip"
+          cd "$RUNNER_TEMP/source-recovery"
+          sha256sum kiosk-source-6d1c811.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kiosk-source-6d1c811
+          path: ${{ runner.temp }}/source-recovery/
+          retention-days: 7
+          if-no-files-found: error
