@@ -59,7 +59,9 @@ static func prepare_action(owner: RecipeWorkflow, original: Dictionary, action: 
  if step.kind=="prepare":
   if not PanPreparation.all_loaded(job):return owner._fail("invalid_cooking_stage")
   grade=mini(grade,ChoppingPreparation.grade(job))
-  if step.get("consume_inputs",true):owner._consume_all(change,job)
+  if step.get("consume_inputs",true):
+   var consumed:=owner._consume_all(change,job)
+   if not consumed.ok:return consumed
   var created := _vessel(owner,job,change,device,str(step.get("vessel_after","hand")))
   if not created.ok:return created
  elif step.kind=="soak":

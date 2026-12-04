@@ -189,6 +189,7 @@ func _validate_state(data: Dictionary) -> ActionResult:
   if item.get("kind")!=definition.kind or (definition.kind!="ingredient" and int(item.quantity)!=1) or not data.containers.has(str(item.get("container_id",""))): return _fail("invalid_item_owner")
   var container: Dictionary = data.containers[item.container_id]
   if not str(item.kind) in container.allowed_tags: return _fail("incompatible_container")
+  if definition.kind=="ingredient" and definition.get("required_storage") in ["dry","cold"] and container.kind in ["dry","cold"] and definition.required_storage!=container.kind:return _fail("incompatible_ingredient_storage")
   var load := storage_load(StringName(item.definition_id),item.quantity)
   if load<0:return _fail("invalid_item_quantity")
   used[item.container_id] = int(used.get(item.container_id,0))+load

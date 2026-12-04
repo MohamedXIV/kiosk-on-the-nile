@@ -45,9 +45,28 @@ func debit_legacy(ingredient_id: StringName, quantity: int) -> ActionResult:
  return items.commit(change)
 func restock_legacy(stock: Dictionary, source: String="grant") -> ActionResult:
  var grants: Array[Dictionary] = []
+ var state := items.snapshot()
+ var loads: Dictionary={}
+ var containers: Array=state.containers.keys()
+ containers.sort()
  for id in stock:
   if not ContentValidation.integer(stock[id]) or stock[id]<0: return ContentValidation.fail("stock")
-  if stock[id]>0: grants.append({"definition_id":str(_aliases.get(id,id)),"quantity":int(stock[id]),"container_id":"kiosk_dry","attributes":{"acquisition":{"source_kind":source,"cost_known":source=="starter"}}})
+  if stock[id]==0:continue
+  var definition_id:=StringName(str(_aliases.get(id,id)))
+  var definition:=items.definition(definition_id)
+  if definition.get("kind")!="ingredient":return ContentValidation.fail("stock.definition")
+  var remaining:=int(stock[id])
+  for container_id in containers:
+   var container: Dictionary=state.containers[container_id]
+   if not _usable_storage(container,&"kiosk",str(definition.get("required_storage","dry"))):continue
+   var used:=int(loads.get(container_id,items.container_load(state.items,str(container_id))))
+   var fitted:=items.fit_storage(definition_id,remaining,maxi(0,int(container.capacity)-used))
+   if fitted<=0:continue
+   grants.append({"definition_id":str(definition_id),"quantity":fitted,"container_id":str(container_id),"attributes":{"acquisition":{"source_kind":source,"cost_known":source=="starter"}}})
+   loads[container_id]=used+items.storage_load(definition_id,fitted)
+   remaining-=fitted
+   if remaining==0:break
+  if remaining>0:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"container_full",{"definition_id":str(definition_id),"missing":remaining})
  if grants.is_empty(): return ActionResult.success()
  var result := items.prepare_grants(grants)
  return items.commit(result.details.change) if result.ok else result

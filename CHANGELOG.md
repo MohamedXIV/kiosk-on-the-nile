@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed — cold ingredient storage
+
+- Both raw liver grades now require real cold storage, including starter stock, market purchases, supplier capacity checks and kebda/pane ingredient reservations. Initial stock is granted after equipment initialization, and legacy grants use compatible usable storage. Cooking revalidates the reserved lot, required storage and availability before consumption; switching off a refrigerator cannot bypass the ingredient requirement. Incompatible stored ingredients and frozen reservations reject on save restoration without deleting the save. Raw ingredient aging and preparation of marinated slices ahead of frying remain separate work.
+
 ### Changed — freshly fried portions
 
 - Choose one or two measured portions of fried potatoes or breaded liver. Freshly fried food gradually loses crispness independently of its storage-adjusted freshness; plating and refrigeration do not restart its cooked age. The current eating quality is used by the existing service and taste authorities. The fryer and inventory show crisp/softening/soft status, and the finished raised basket cannot pretend to be hot-held by turning the fryer back on. Earlier frozen fried-food jobs without the authored batch profiles reject without deleting the save. Timings, quantities and quality loss are provisional. Cold raw liver preparation and dedicated reheating are not implemented in this slice.

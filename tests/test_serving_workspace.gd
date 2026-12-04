@@ -10,7 +10,8 @@ func run(check,tree) -> void:
   var point: Vector2=ground+direction
   if not FootprintGeometry.blocked(point,session.spaces.solids(&"kiosk"),0.18):session.player_ground=point;break
  var recipe: Dictionary=store.section("recipe_workflows").kebda
- var grants: Dictionary={"bread":3,"paper_plate":2,"takeaway_wrap":2,"chili_sauce":30,"cheese":60}
+ # Cheese deliberately absent: test that an unavailable staged addition cannot commit.
+ var grants: Dictionary={"bread":3,"paper_plate":2,"takeaway_wrap":2,"chili_sauce":30}
  for input in recipe.inputs:grants[input.definition_id]=int(input.quantity)
  check.is_true(session.inventory.restock_legacy(grants,"starter").ok)
  check.is_true(session.workflow.mount_cookware(&"kebda",&"starter_frying_pan",&"kiosk").ok)

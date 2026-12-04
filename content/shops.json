@@ -51,7 +51,7 @@
         },
         "kebda_portion": {
           "label": "كبدة",
-          "description": "خامات للمكان؛ فرّغها في مخزنه بعد الرجوع.",
+          "description": "كبدة طازة؛ حطها في الثلاجة بعد الرجوع.",
           "price_minor": 400,
           "contents": [
             {
@@ -173,7 +173,7 @@
         },
         "kebda_portion_good": {
           "label": "كبدة أجود",
-          "description": "خامة بجودة أعلى للتحضير.",
+          "description": "كبدة طازة؛ حطها في الثلاجة بعد الرجوع.",
           "price_minor": 650,
           "contents": [
             {

@@ -100,7 +100,9 @@ func start(recipe_id: StringName, location_id: StringName, instance_ids: PackedS
  job["personal_use"]=for_self
  job["reaction_time_domain"]="simulation_seconds"
  job["current_hygiene_evidence"]=_hygiene_evidence(job,first)
- if definition.get("consume_on_start",true):_consume_all(change,job)
+ if definition.get("consume_on_start",true):
+  var consumed:=_consume_all(change,job)
+  if not consumed.ok:return consumed
  var resources: Array[Dictionary]=[{"instance_id":devices[first.capability],"capability":first.capability,"units":1}]
  var equipment := _equipment.prepare_reservations(StringName(id),resources,true)
  if not equipment.ok:return equipment
@@ -162,7 +164,9 @@ func act(job_id: StringName, action_id: StringName, options: Dictionary={}) -> A
   var loaded := BatchPreparation.load_vessel(candidate,change,action_device)
   if not loaded.ok:return loaded
   BatchPreparation.begin_roast(candidate,_clock.world_minutes)
- if step.get("consume_inputs",false):_consume_all(change,candidate)
+ if step.get("consume_inputs",false):
+  var consumed:=_consume_all(change,candidate)
+  if not consumed.ok:return consumed
  candidate.step_results.append({"step_id":step.id,"grade":int(result.details.grade),"elapsed":candidate.elapsed,"assess":step.get("assess",true),"hygiene_evidence":candidate.get("current_hygiene_evidence",{})})
  if step.kind=="brew" and TeaMeasurement.stir_target(candidate.definition)>0:
   candidate.step_results[-1]["stir_turns"]=int(candidate.get("stir_turns",0))
@@ -296,13 +300,38 @@ func _requirements(definition: Dictionary, location_id: StringName, preferred: P
  var result := _inventory.available(location_id,inputs)
  if not result.ok:return result
  return ActionResult.success({"devices":devices})
-func _consume_all(change: ItemChangeSet, job: Dictionary) -> void:
- if job.inputs_consumed:return
+# A live reservation must agree with the frozen measured input evidence. A
+# corrupt requirement index or substituted lot must not be consumed.
+func _reserved_inputs_match(state: Dictionary, job: Dictionary) -> bool:
+ var lines: Array=state.reservations.get(job.id,[])
+ if job.inputs_consumed or job.status!="active":return lines.is_empty()
+ if lines.size()!=job.input_evidence.size():return false
+ for i in range(lines.size()):
+  var line: Dictionary=lines[i]
+  var proof: Dictionary=job.input_evidence[i]
+  var index: Variant=line.get("requirement_index")
+  if not ContentValidation.integer(index) or int(index)<0 or int(index)>=job.definition.inputs.size():return false
+  if int(index)!=int(proof.requirement_index) or line.get("item_id")!=proof.id or line.get("definition_id")!=proof.definition_id or line.get("requirement_id")!=job.definition.inputs[int(index)].definition_id or line.get("quantity")!=proof.consumed_quantity:return false
+  var live: Dictionary=state.items.get(proof.id,{})
+  if live.get("definition_id")!=proof.definition_id or not IngredientLots._same_lot(live.get("attributes",{}).get("lot",{}),proof.attributes.get("lot",{})):return false
+ return true
+func _consume_all(change: ItemChangeSet, job: Dictionary) -> ActionResult:
+ if job.inputs_consumed:return ActionResult.success()
+ if not _reserved_inputs_match(change.state,job):return _fail("invalid_reserved_inputs")
+ # Reservation is a quantity lock, not permission to use unavailable cold storage.
+ # Check the live source before consuming any ingredient.
+ for line in change.state.reservations.get(job.id,[]):
+  var item: Dictionary=change.state.items.get(line.item_id,{})
+  var requirement: Dictionary=job.definition.inputs[int(line.requirement_index)]
+  var container: Dictionary=change.state.containers.get(item.get("container_id",""),{})
+  if not _inventory._usable_storage(container,StringName(job.location_id),str(requirement.get("required_storage","dry"))):return _fail("ingredient_storage_unavailable")
+  if item.get("attributes",{}).has("freshness") and not FoodFreshness.view(item.attributes,_clock.world_minutes,_inventory.items.food_definitions).sellable:return _fail("out_of_stock")
  for line in change.state.reservations.get(job.id,[]):
   change.state.items[line.item_id].quantity-=int(line.quantity)
   if change.state.items[line.item_id].quantity==0:change.state.items.erase(line.item_id)
  change.state.reservations[job.id]=[]
  job.inputs_consumed=true
+ return ActionResult.success()
 func _prepared_output(job: Dictionary, change: ItemChangeSet, options: Dictionary={}) -> ActionResult:
  var item := PreparedItem.new()
  item.id=StringName("food_%d" % int(change.state.next_id))
@@ -393,6 +422,9 @@ func restore(data: Dictionary) -> ActionResult:
   if not ContentValidation.integer(job.get("quality_penalty")) or not ContentValidation.bounded(job.quality_penalty,0,2) or not job.get("sugar_id") is String or not job.get("personal_use") is bool or job.get("reaction_time_domain")!="simulation_seconds":return _fail("invalid_workflow_state")
   if not job.get("recipe_id") is String:return _fail("invalid_recipe_version")
   if job.definition.get("rotisserie",{})!=_recipes.get(str(job.recipe_id),{}).get("rotisserie",{}):return _fail("incompatible_rotisserie")
+  if job.definition.get("inputs") is Array:
+   for input in job.definition.inputs:
+    if input is Dictionary and input.get("definition_id")=="kebda_portion" and input.get("required_storage")!="cold":return _fail("incompatible_liver_storage")
   var result := CookingWorkflowValidation.validate_recipes({str(job.recipe_id):job.definition},_inventory.items)
   if not result.ok or job.step_index<0 or job.step_index>=job.definition.steps.size():return _fail("invalid_workflow_definition")
   if job.definition.get("filling_sizes",{})!=_recipes.get(str(job.recipe_id),{}).get("filling_sizes",{}):return _fail("incompatible_serving")
@@ -416,6 +448,7 @@ func restore(data: Dictionary) -> ActionResult:
    consumed[index]=int(consumed.get(index,0))+int(input.consumed_quantity)
   for index in range(job.definition.inputs.size()):
    if int(consumed.get(index,0))!=int(job.definition.inputs[index].quantity):return _fail("invalid_workflow_input_quantity")
+  if not _reserved_inputs_match(item_state,job):return _fail("invalid_reserved_inputs")
   for step in job.definition.steps:
    if not job.devices.get(step.capability) is String:return _fail("missing_workflow_device")
   for evidence in job.step_results:

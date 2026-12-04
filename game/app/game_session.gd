@@ -113,8 +113,6 @@ func configure(source: SessionConfig) -> ActionResult:
  var item_result := items.configure(source.section("items"),source.section("containers"))
  if not item_result.ok: return item_result
  inventory = InventoryService.new(items,{"tea":"tea_portion","kebda":"kebda_portion"})
- item_result = inventory.restock_legacy(source.section("recipes").initial_stock,"starter")
- if not item_result.ok: return item_result
  home = HomeService.new(items)
  var initial_layout := source.section("initial_layout")
  var initial_grants: Array[Dictionary] = []
@@ -146,6 +144,8 @@ func configure(source: SessionConfig) -> ActionResult:
  if not equipment_result.ok:return equipment_result
  equipment.external_busy=func(id):return cooking!=null and cooking.legacy_busy(id)
  inventory.equipment=equipment
+ item_result = inventory.restock_legacy(source.section("recipes").initial_stock,"starter")
+ if not item_result.ok: return item_result
  locations=LocationRegistry.new()
  var travel_config := source.section("travel")
  locations.configure(source.section("locations"),travel_config.routes)

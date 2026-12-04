@@ -30,7 +30,9 @@ static func validate_recipes(recipes: Dictionary, items: ItemStore) -> ActionRes
   for input in recipe.inputs:
    if not input is Dictionary or items.definition(StringName(str(input.get("definition_id","")))).is_empty() or not MaterialQuantity.valid_amount(input.get("quantity")):return ContentValidation.fail("recipe_workflows.inputs")
   for input in recipe.inputs:
-   var measured := items.definition(StringName(str(input.definition_id))).has("measurement")
+   var definition:=items.definition(StringName(str(input.definition_id)))
+   if definition.get("required_storage") in ["dry","cold","hand"] and input.get("required_storage")!=definition.required_storage:return ContentValidation.fail("recipe_workflows.input_storage")
+   var measured := definition.has("measurement")
    if measured or input.has("quality_weight"):
     if not ContentValidation.bounded(input.get("quality_weight"),0.001,1000000):return ContentValidation.fail("recipe_workflows.quality_weight")
    if input.has("grade"):

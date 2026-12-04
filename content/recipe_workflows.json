@@ -104,7 +104,7 @@
       {
         "definition_id": "kebda_portion",
         "quantity": 300,
-        "required_storage": "dry",
+        "required_storage": "cold",
         "quality_weight": 3
       },
       {
@@ -482,7 +482,7 @@
       {
         "definition_id": "kebda_portion",
         "quantity": 200,
-        "required_storage": "dry",
+        "required_storage": "cold",
         "quality_weight": 2
       },
       {

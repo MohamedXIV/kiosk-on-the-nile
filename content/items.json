@@ -17,7 +17,7 @@
   "kebda_portion": {
     "kind": "ingredient",
     "label": "كبدة",
-    "required_storage": "dry",
+    "required_storage": "cold",
     "material": {
       "family": "kebda_portion",
       "grade": "standard",
@@ -504,7 +504,7 @@
   "kebda_portion_good": {
     "kind": "ingredient",
     "label": "كبدة أجود",
-    "required_storage": "dry",
+    "required_storage": "cold",
     "material": {
       "family": "kebda_portion",
       "grade": "good",
