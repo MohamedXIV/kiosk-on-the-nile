@@ -43,9 +43,9 @@ func _ready() -> void:
  if _area not in ["title","sleep","supplier","tuning"]:
   if not _require(session.travel.depart(&"to_kiosk"),"kiosk journey"):return
   _finish_journey()
- if _area in ["dialogue","visitor","payment","payment_recovery","notes","people","history","notebook","accounts","receipts"]:
+ if _area in ["dialogue","visitor","payment","payment_recovery","payment_withdraw","notes","people","history","notebook","accounts","receipts"]:
   _spawn_social_fixture()
-  if _area not in ["visitor","payment","payment_recovery"]:await _hear_authored_conversation()
+  if _area not in ["visitor","payment","payment_recovery","payment_withdraw"]:await _hear_authored_conversation()
  if _area in ["shop","shop_basket","market_hub","district","journey"]:
   if not _require(session.travel.depart(&"district" if _area=="district" else &"market"),"outing"):return
   if _area!="journey":_finish_journey()
@@ -195,6 +195,17 @@ func _open_area(layer: CanvasLayer) -> void:
   "visitor":
    if _visit!=null:
     var panel := VisitorPanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(_visit.id)
+  "payment_withdraw":
+   if _visit!=null:
+    session.service.quote_provider=func(_visit_id,food):return session.menu.quote(StringName(session.menu.default_variant(str(food))))
+    var order := session.service.place_order(_visit.id,&"tea")
+    if order!=null:
+     _visit.order_id=order.id;_visit.food_id=order.food_id;_visit.shopping_state=&"pending"
+     if not _require(session._sync_experience(_visit.id,order.id),"withdraw order source"):return
+     if not _require(await session.personal.open_for(_visit.id),"withdraw personal hub"):return
+     var review := await session.personal.select_topic("order_review")
+     if not _require(review,"withdraw order review"):return
+     var panel := PaymentPanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(StringName(review.details.show_payment))
   "payment", "payment_recovery":
    if _visit!=null:
     # Prepare real measured tea for both the payable and wrong-dish reviews.
@@ -263,7 +274,7 @@ func _visible_area_panel() -> Control:
   if _area in ["shop","shop_basket"] and child is ShopPanel:return child
   if _area in ["recipe","recipe_v2"] and child is RecipePanel:return child
   if _area=="visitor" and child is VisitorPanel:return child
-  if _area in ["payment","payment_recovery"] and child is PaymentPanel:return child
+  if _area in ["payment","payment_recovery","payment_withdraw"] and child is PaymentPanel:return child
   if _area=="supplier" and child is SupplierPanel:return child
   if _area=="district" and child is DistrictPanel:return child
   if _area=="journey" and child is JourneyPanel:return child
@@ -445,9 +456,26 @@ func _review_action_geometry() -> bool:
    scroll.ensure_control_visible(action)
    for frame in range(4):await get_tree().process_frame
    if not scroll.get_global_rect().grow(1).encloses(action.get_global_rect()):return false
-  if _area=="payment_recovery":
+  if _area=="payment_withdraw":
+   var before := session.service.snapshot();var items := session.items.snapshot();var funds := session.wallet.balance
+   if surface._choices.get_child_count()!=2 or surface._choices.get_child(0).text!=_text.text("payment_withdraw"):return false
+   surface._choices.get_child(0).pressed.emit()
+   for frame in range(4):await get_tree().process_frame
+   if not surface._confirm_withdraw or surface._choices.get_child_count()!=2 or surface._choices.get_child(0).text!=_text.text("payment_withdraw_yes"):return false
+   for action in surface._choices.get_children():
+    if action.size.y<44:return false
+    scroll.ensure_control_visible(action)
+    for frame in range(4):await get_tree().process_frame
+    if not scroll.get_global_rect().grow(1).encloses(action.get_global_rect()):return false
+   surface._choices.get_child(1).pressed.emit()
+   for frame in range(4):await get_tree().process_frame
+   if surface._confirm_withdraw or session.service.snapshot()!=before or session.items.snapshot()!=items or session.wallet.balance!=funds:return false
+   # Capture the explicit confirmation, without cancelling the fixture order.
+   surface._choices.get_child(0).pressed.emit()
+   scroll.scroll_vertical=0
+  elif _area=="payment_recovery":
    var before := session.service.snapshot();var items := session.items.snapshot();var balance := session.wallet.balance
-   if surface._choices.get_child_count()!=2 or surface._choices.get_child(0).text!=_text.text("payment_apologize_remake"):return false
+   if surface._choices.get_child_count()!=3 or surface._choices.get_child(0).text!=_text.text("payment_apologize_remake"):return false
    surface._choices.get_child(0).pressed.emit()
    for frame in range(4):await get_tree().process_frame
    if not surface._feedback.visible or surface._remake_reply.is_empty() or surface._choices.get_child_count()!=1:return false

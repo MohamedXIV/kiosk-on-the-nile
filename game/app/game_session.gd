@@ -490,8 +490,7 @@ func _close_experience(visit_id: StringName) -> void:
  var visit: VisitState=visitors.visits.get(str(visit_id))
  if visit==null:return
  _sync_experience(visit_id,visit.order_id)
- var order := service.order(visit.order_id)
- customer_experience.close_visit(visit_id,&"departed",order.closed_at if order!=null and order.status==&"cancelled" and order.closed_at>=0 else clock.world_minutes)
+ customer_experience.close_visit(visit_id,&"departed",clock.world_minutes)
 
 func _step_experiences(_frame: Dictionary) -> ActionResult:
  for visit in visitors.visits.values():
@@ -530,6 +529,19 @@ func complete_service(order_id: StringName, mode: StringName, expected_item: Str
   var item := cooking.held_item()
   if item==null or item.id!=expected_item:return ActionResult.failure(ActionResult.Code.WRONG_ORDER,&"wrong_order")
  return service.complete(order_id,mode,offer_alternative,discounted)
+## A confirmed withdrawal changes the pending purchase, not the visitor's stay.
+func withdraw_order(order_id: StringName) -> ActionResult:
+ var order := service.order(order_id)
+ if order==null or order.status!=&"pending" or not visitors.is_available(order.visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
+ var visit: VisitState=visitors.visits[str(order.visit_id)]
+ if location_id!=visit.pose.location_id or player_ground.distance_to(visit.pose.ground)>float(config.section("visitors").interaction_radius):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"visitor_unavailable")
+ if narrative.speech_active(visit.id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"conversation_in_progress")
+ var result := visitors.withdraw_order(order_id)
+ if not result.ok:return result
+ var familiar := relationships.value(&"player",visit.character_id,&"familiarity")>=float(config.section("social").conversation_familiarity_threshold)
+ result.details["familiar"]=familiar
+ result.details["character_id"]=str(visit.character_id)
+ return result
 ## A conversational recovery, never a handover, refund or visit extension.
 func apologize_and_remake(order_id: StringName, expected_item: StringName) -> ActionResult:
  var order := service.order(order_id)

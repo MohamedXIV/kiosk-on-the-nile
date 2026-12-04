@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — voluntary order withdrawal
+
+- Review an ordinary accepted order even with empty hands, apologize and confirm cancellation, or keep it unchanged. No food is consumed or money collected. Promised hospitality and delivered bills cannot be cancelled this way. The customer returns to independent leisure; their original stay clock is not extended or reset. Wait memory records the cancellation time separately from the later departure. No save format change.
+
 ### Changed — customer memory
 
 - Food affinity and remembered taste dialogue now depend on the food actually tasted and personal fit, not the price paid. Commercial experience still retains the value of the sale. A previous accepted but unfulfilled order modestly affects the next purchase choice for that food only; a later visit without an order clears this hesitation. No lost relationship points, forced departure or reduction in independent visits. No save format change.

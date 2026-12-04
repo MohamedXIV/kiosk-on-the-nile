@@ -1,6 +1,7 @@
 class_name PaymentPanel
 extends PanelContainer
 signal completed(result: ActionResult)
+signal withdrawn(result: ActionResult)
 var _session: GameSession
 var _text: UiText
 var _order_id: StringName
@@ -15,6 +16,7 @@ var _alternative_accepted: bool=false
 var _alternative_declined: bool=false
 var _remake_reply: String=""
 var _problem: StringName
+var _confirm_withdraw: bool=false
 func configure(text: UiText, session: GameSession) -> void:
  _session=session;_text=text;theme=text.make_theme()
  SheetControls.shell(self,720)
@@ -31,7 +33,7 @@ func configure(text: UiText, session: GameSession) -> void:
  hide()
 func present(order_id: StringName) -> void:
  _session.service.end_decision(_order_id)
- _order_id=order_id;_feedback.text="";_feedback.visible=false;_alternative_accepted=false;_alternative_declined=false;_remake_reply="";_problem=&""
+ _order_id=order_id;_feedback.text="";_feedback.visible=false;_alternative_accepted=false;_alternative_declined=false;_remake_reply="";_problem=&"";_confirm_withdraw=false
  var item := _session.cooking.held_item()
  _item_id=item.id if item!=null else &""
  if not _valid():hide();return
@@ -67,8 +69,18 @@ func _refresh() -> void:
  var item := _session.cooking.held_item()
  var problem := _session.service.recovery_reason(order,item)
  if problem!=_problem:
-  _alternative_accepted=false;_alternative_declined=false;_remake_reply="";_feedback.visible=false
+  _alternative_accepted=false;_alternative_declined=false;_remake_reply="";_feedback.visible=false;_confirm_withdraw=false
   _problem=problem
+ if _confirm_withdraw and not already_served and not order.gift_promised:
+  _description.text=_text.text("payment_withdraw_confirm",{"food":OutingText.serving(_session,order.quote)})
+  _withdraw_button("payment_withdraw_yes",_withdraw_order)
+  _withdraw_button("payment_withdraw_back",_back_from_withdraw)
+  UiText.refresh_tree(self);return
+ if not already_served and item==null:
+  _description.text=_text.text("payment_requested_food",{"food":OutingText.serving(_session,order.quote)})
+  _add_withdraw(order)
+  _choices.add_child(SheetControls.button(_text.text("payment_later"),hide))
+  UiText.refresh_tree(self);return
  if problem!=&"":
   _description.text=_text.text("payment_requested_food",{"food":OutingText.serving(_session,order.quote)})
   _description.text+="\n"+_text.text("payment_actual_food",{"food":OutingText.serving(_session,item.snapshot())})
@@ -87,6 +99,7 @@ func _refresh() -> void:
     _feedback.text=_text.text("payment_alternative_declined");_feedback.visible=true
    if bread_offer and not _alternative_declined:_choices.add_child(SheetControls.button(_text.text("payment_offer_alternative"),_ask_alternative))
    _choices.add_child(SheetControls.button(_text.text("payment_apologize_remake"),_apologize_remake))
+   _add_withdraw(order)
    if not bread_offer or _alternative_declined:_choices.add_child(SheetControls.button(_text.text("payment_later"),hide))
    UiText.refresh_tree(self);return
   _description.text+="\n"+_text.text("payment_alternative_accepted",{"name":actor_name})
@@ -99,12 +112,32 @@ func _refresh() -> void:
   if discount>0:
    _choices.add_child(SheetControls.button(_text.text("payment_discount_settle" if already_served else "payment_discount",{"percent":OrderState.VOLUNTARY_DISCOUNT_PERCENT,"amount":NotebookView.money(amount-discount)}),_choose.bind(&"paid",true)))
  if order.gift_promised or _session.can_offer_hospitality(order.visit_id):_choices.add_child(SheetControls.button(_text.text("payment_gift_settle" if already_served else "payment_gift"),_choose.bind(&"gift")))
+ _add_withdraw(order)
  var later := SheetControls.button(_text.text("payment_later"),hide);later.theme_type_variation="QuietButton";_choices.add_child(later)
  for button in _choices.get_children():button.custom_minimum_size=Vector2(0,44)
  UiText.refresh_tree(self)
+func _add_withdraw(order: OrderState) -> void:
+ if order.status==&"pending" and not order.gift_promised:
+  _withdraw_button("payment_withdraw",_ask_withdraw)
+func _withdraw_button(key: String, action: Callable) -> void:
+ var button := SheetControls.button(_text.text(key),action)
+ button.custom_minimum_size=Vector2(0,44);_choices.add_child(button)
+func _ask_withdraw() -> void:
+ if not _valid():hide();return
+ var order := _session.service.order(_order_id)
+ if order.status!=&"pending" or order.gift_promised:return
+ _confirm_withdraw=true;_feedback.visible=false;_refresh();_scroll.scroll_vertical=0
+func _back_from_withdraw() -> void:
+ _confirm_withdraw=false;_refresh();_scroll.scroll_vertical=0
+func _withdraw_order() -> void:
+ if not _valid():hide();return
+ if not _confirm_withdraw:return
+ var result := _session.withdraw_order(_order_id)
+ if not result.ok:_feedback.text=_text.outcome(result);_feedback.visible=true;return
+ _confirm_withdraw=false;hide();withdrawn.emit(result)
 func _ask_alternative() -> void:
  if not _valid():hide();return
- if not _remake_reply.is_empty() or _alternative_declined:return
+ if _confirm_withdraw or not _remake_reply.is_empty() or _alternative_declined:return
  var order := _session.service.order(_order_id)
  var item := _session.cooking.held_item()
  if item==null or item.id!=_item_id:hide();return
@@ -114,7 +147,7 @@ func _ask_alternative() -> void:
  _alternative_accepted=true;_feedback.visible=false;_refresh()
 func _apologize_remake() -> void:
  if not _valid():hide();return
- if not _remake_reply.is_empty():return
+ if _confirm_withdraw or not _remake_reply.is_empty():return
  var result := _session.apologize_and_remake(_order_id,_item_id)
  if not result.ok:_feedback.text=_text.outcome(result);_feedback.visible=true;return
  _alternative_accepted=false;_alternative_declined=false
@@ -123,7 +156,7 @@ func _apologize_remake() -> void:
  _refresh()
 func _choose(mode: StringName, discounted: bool=false) -> void:
  if not _valid():hide();return
- if not _remake_reply.is_empty() or _alternative_declined:return
+ if _confirm_withdraw or not _remake_reply.is_empty() or _alternative_declined:return
  var result := _session.complete_service(_order_id,mode,_item_id,_alternative_accepted,discounted)
  if not result.ok:
   _refresh();_feedback.text=_text.outcome(result);_feedback.visible=true;return

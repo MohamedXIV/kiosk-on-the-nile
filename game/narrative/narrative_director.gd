@@ -561,7 +561,10 @@ func manual_topics_for(visit_id: StringName) -> Array[Dictionary]:
   for topic in _definitions[encounter].get("topics",[]):
    var selected := history.select(StringName(encounter),_definitions[encounter],visit,_session,0,str(topic.id))
    if not selected.is_empty():result.append({"key":str(encounter)+"/"+str(topic.id),"label":str(topic.get("label","نكمل كلامنا")),"encounter":str(encounter),"topic":str(topic.id)})
- if _session.service.pending_for(visit_id)!=null:result.append({"key":"order_recall","label":str(_session.config.section("ui").recall_order),"encounter":"orders","topic":""})
+ var pending := _session.service.pending_for(visit_id)
+ if pending!=null:
+  result.append({"key":"order_recall","label":str(_session.config.section("ui").recall_order),"encounter":"orders","topic":""})
+  if not pending.gift_promised:result.append({"key":"order_review","label":str(_session.config.section("ui").payment_review_pending),"encounter":"","topic":""})
  return result
 func start_manual_topic(visit_id: StringName, key: String) -> ActionResult:
  for topic in manual_topics_for(visit_id):

@@ -399,6 +399,20 @@ func accept_request(id: StringName, gift: bool=false) -> ActionResult:
  if visit.needs_hospitality:history.decide_hospitality(str(visit.character_id),visit.id,"accepted",order.id,_clock)
  visit.shopping_state=&"pending"
  return ActionResult.success({"order_id":str(order.id)})
+## Keep the cancelled order as the source of this visit's history, but
+## release the purchase intention without resetting the visitor's own clock.
+func withdraw_order(order_id: StringName) -> ActionResult:
+ var order := _orders.order(order_id)
+ if order==null:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
+ var visit: VisitState=visits.get(str(order.visit_id))
+ if visit==null or visit.phase!=&"staying" or visit.shopping_state!=&"pending" or visit.order_id!=order_id or visit.food_id!=order.food_id or visit.served:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
+ var result := _orders.withdraw(order_id)
+ if not result.ok:return result
+ visit.food_id=&""
+ visit.shopping_state=&"declined"
+ visit.recall_variant=-1
+ _return_to_leisure(visit)
+ return result
 func decline_request(id: StringName) -> ActionResult:
  var visit: VisitState=visits.get(str(id))
  if visit==null or visit.shopping_state!=&"requesting":return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")

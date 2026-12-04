@@ -414,6 +414,34 @@ func _run() -> void:
  if not _require(main._session.location_id==&"kiosk" and not main._market_hub.visible and not main._shop_panel.visible and not main._market_backdrop.visible and not main._journey_panel.visible,"market return completes"):return
  if not _require(is_equal_approx(main._session.clock.world_minutes-start_minutes,20.0),"one market return leg"):return
  print("MARKET_MAIN_SMOKE_PASS")
+ # Open a live ordinary order through the actual personal topic signal,
+ # then exercise both confirmation paths on the installed Main payment panel.
+ main._session.personal.leave()
+ for chapter in main._session.narrative.sessions.keys():main._session.narrative.cancel(StringName(chapter))
+ main._session.visitors.clear_visits()
+ var guest := main._session.visitors.spawn(&"farid")
+ if not _require(guest!=null and main._session.cooking.held_item()==null,"withdrawal empty-handed fixture"):return
+ guest.phase=&"staying";guest.pose.ground=main._session.player_ground;guest.destination=guest.pose.ground
+ main._session.service.quote_provider=func(_visit,_food):return main._session.menu.quote(&"tea/cup/here")
+ var order := main._session.service.place_order(guest.id,&"tea")
+ if not _require(order!=null,"withdrawal accepted order"):return
+ guest.order_id=order.id;guest.food_id=order.food_id;guest.shopping_state=&"pending"
+ if not _require(main._session._sync_experience(guest.id,order.id).ok,"withdrawal history source"):return
+ var opened := await main._session.personal.open_for(guest.id)
+ if not _require(opened.ok,"withdrawal personal hub"):return
+ main._hud.dialogue.topic_selected.emit("order_review")
+ for frame in range(8):await process_frame
+ var payment := main._payment_panel
+ if not _require(payment.visible and not main._session.personal.active(),"withdrawal actual Main topic route"):return
+ var wallet := main._session.wallet.balance;var inventory := main._session.items.snapshot()
+ payment._choices.get_child(0).pressed.emit()
+ if not _require(payment._confirm_withdraw,"withdrawal confirmation"):return
+ payment._choices.get_child(1).pressed.emit()
+ if not _require(not payment._confirm_withdraw and order.status==&"pending","withdrawal back"):return
+ payment._choices.get_child(0).pressed.emit();payment._choices.get_child(0).pressed.emit()
+ if not _require(not payment.visible and order.status==&"cancelled" and guest.phase==&"staying" and guest.shopping_state==&"declined","withdrawal confirmed in Main"):return
+ if not _require(main._session.wallet.balance==wallet and main._session.items.snapshot()==inventory,"withdrawal finances and inventory unchanged"):return
+ print("ORDER_WITHDRAWAL_MAIN_SMOKE_PASS")
  # Stop simulation and presentation before explicitly draining session resources.
  # Keep the completion marker after cleanup; the shell also requires exit zero.
  main.set_process(false)

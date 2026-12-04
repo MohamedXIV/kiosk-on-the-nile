@@ -155,11 +155,20 @@ func complete(order_id: StringName, mode: StringName, offer_alternative: bool=fa
   handed_over.emit(value.id,value.visit_id,item)
  settled.emit(value.id,value.visit_id,item,value.payment)
  return ActionResult.success({"accepted_substitution":value.accepted_substitution,"payment":value.payment,"discount_minor":value.discount_minor,"settlement":str(mode),"visit_id":str(value.visit_id),"cue":"coin" if mode==&"paid" else ""})
+## Voluntary withdrawal is limited to an ordinary, live, unserved order.
+func withdraw(order_id: StringName) -> ActionResult:
+ var value := order(order_id)
+ if value==null or value.status!=&"pending" or value.settlement!=&"pending" or not _available.is_valid() or not _available.call(value.visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
+ if value.gift_promised:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"hospitality_promised")
+ _cancel(value)
+ return ActionResult.success({"order_id":str(value.id),"visit_id":str(value.visit_id)})
+func _cancel(value: OrderState) -> void:
+ value.status=&"cancelled"
+ value.closed_at=_clock.world_minutes if _clock!=null else -1.0
+ end_decision(value.id)
 func cancel_visit(visit_id: StringName) -> void:
  var value := pending_for(visit_id)
- if value:
-  value.status = &"cancelled"
-  value.closed_at=_clock.world_minutes if _clock!=null else -1.0
+ if value:_cancel(value)
 func snapshot() -> Dictionary:
  var records: Dictionary = {}
  for id in _orders: records[id] = _orders[id].snapshot()
@@ -206,6 +215,7 @@ func restore(data: Dictionary) -> ActionResult:
   if value.timing_known:
    if value.created_at<0 or (_clock!=null and value.created_at>_clock.world_minutes):return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_order_timing")
    if (value.status==&"cancelled" or value.settlement!=&"pending") and value.closed_at<value.created_at:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_order_timing")
+   if value.status==&"cancelled" and _clock!=null and value.closed_at>_clock.world_minutes:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_order_timing")
    if value.status==&"delivered" and (value.served_at<value.created_at or value.served_quality<0 or (value.settlement!=&"pending" and value.closed_at<value.served_at)):return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_order_timing")
   value.base_price = int(record.base_price)
   value.tips = record.tips.duplicate()

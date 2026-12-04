@@ -95,6 +95,9 @@ func close_visit(visit_id: StringName, reason: StringName, ended_at: float) -> A
   record.food["tasted_quality"]=int(tasted.quality)
   components["food"]=record.food.score
  var wait_end := float(record.food.served_at) if not record.food.is_empty() else ended_at
+ if record.food.is_empty() and record.order_id!="" and order_provider.is_valid():
+  var order: OrderState=order_provider.call(StringName(record.order_id))
+  if order!=null and order.status==&"cancelled" and order.timing_known:wait_end=order.closed_at
  if record.timing_known and record.order_id!="":components["wait"]=clampf(100.0*(1.0-maxf(0,wait_end-float(record.order_started_at))/float(record.patience)),0,100)
  var weights: Dictionary=_data.weights.duplicate(true)
  var sensitivity: Dictionary=_data.sensitivities.get(record.character_id,{})
@@ -358,7 +361,7 @@ func validate_tastes(session: GameSession) -> ActionResult:
    var source_order := session.service.order(remembered_order)
    if source_order==null or str(source_order.visit_id)!=summary.visit_id or str(source_order.character_id)!=summary.character_id or source_order.status==&"pending":return _fail("experience_order_source")
    if source_order.timing_known and (not summary.wait.timing_known or not is_equal_approx(float(summary.wait.created_at),source_order.created_at)):return _fail("experience_order_timing")
-   if source_order.status==&"cancelled" and source_order.timing_known and (not is_equal_approx(float(summary.ended_at),source_order.closed_at) or not is_equal_approx(float(summary.wait.closed_at),source_order.closed_at)):return _fail("experience_cancelled_timing")
+   if source_order.status==&"cancelled" and source_order.timing_known and (float(summary.ended_at)<source_order.closed_at or not is_equal_approx(float(summary.wait.closed_at),source_order.closed_at)):return _fail("experience_cancelled_timing")
   if summary.food.is_empty():continue
   var tasted: Dictionary=_tastes.get("taste/"+str(summary.food.get("order_id","")),{})
   if tasted.is_empty() or tasted.actor!=summary.character_id or tasted.visit!=summary.visit_id or tasted.item_id!=summary.food.get("item_id") or tasted.food_id!=summary.food.get("food_id") or not is_equal_approx(float(tasted.score),float(summary.food.get("score",-1))) or tasted.quality!=summary.food.get("tasted_quality"):return _fail("food_memory_taste_source")

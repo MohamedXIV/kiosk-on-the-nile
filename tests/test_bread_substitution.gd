@@ -63,7 +63,7 @@ func run(check,tree) -> void:
  var panel:=PaymentPanel.new();tree.root.add_child(panel);panel.configure(text,session)
  for language in ["ar_EG","en"]:
   locale.set_locale(language);panel.present(strict.id)
-  check.is_true(panel.visible);check.equal(panel._choices.get_child_count(),2)
+  check.is_true(panel.visible);check.equal(panel._choices.get_child_count(),3)
   panel._choices.get_child(0).pressed.emit()
   check.is_true(panel._feedback.visible);check.is_true(not panel._alternative_accepted)
   check.equal(session.items.snapshot(),before);check.equal(session.wallet.balance,money)
@@ -78,7 +78,7 @@ func run(check,tree) -> void:
   panel._choices.get_child(0).pressed.emit();check.is_true(not panel.visible)
   check.equal(session.service.decision_visit(),&"")
   panel.present(flexible.id)
-  check.is_true(panel.visible);check.equal(panel._choices.get_child_count(),2)
+  check.is_true(panel.visible);check.equal(panel._choices.get_child_count(),3)
   panel._choices.get_child(0).pressed.emit()
   check.is_true(panel._alternative_accepted);check.is_true(panel._description.text.contains(text.text("payment_alternative_accepted",{"name":NotebookView.name("farid",str(session.visitors.character(&"farid").name))})))
   check.equal(session.items.snapshot(),before);check.equal(session.wallet.balance,money)
@@ -106,7 +106,7 @@ func run(check,tree) -> void:
  tea_visit.phase=&"leaving";check.is_true(not session.apologize_and_remake(tea_order.id,held.id).ok);tea_visit.phase=&"staying"
  for language in ["en","ar_EG"]:
   locale.set_locale(language);panel.present(tea_order.id)
-  check.equal(panel._choices.get_child_count(),2);check.equal(panel._choices.get_child(0).text,text.text("payment_apologize_remake"))
+  check.equal(panel._choices.get_child_count(),3);check.equal(panel._choices.get_child(0).text,text.text("payment_apologize_remake"))
   check.is_true(panel._description.text.contains(text.text("payment_requested_food",{"food":OutingText.serving(session,tea_order.quote)})))
   panel._choices.get_child(0).pressed.emit();check.equal(panel._choices.get_child_count(),1)
   var name:=NotebookView.name("amgad",str(session.visitors.character(&"amgad").name))
