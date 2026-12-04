@@ -315,6 +315,8 @@
     "method": "roast"
   },
   "potato_fried": {
+    "default_batch_size": 2,
+    "batch_sizes": {"1": {"potato": 150, "oil": 15}, "2": {"potato": 300, "oil": 30}},
     "version": 2,
     "process_version": 2,
     "label": "دفعة بطاطس مقلية",
@@ -465,6 +467,11 @@
     ]
   },
   "kebda_pane": {
+    "default_batch_size": 2,
+    "batch_sizes": {
+      "1": {"kebda_portion": 100, "breadcrumbs": 25, "oil": 15, "flour": 25, "eggs": 1, "liver_seasoning": 3},
+      "2": {"kebda_portion": 200, "breadcrumbs": 50, "oil": 30, "flour": 50, "eggs": 1, "liver_seasoning": 5}
+    },
     "version": 2,
     "process_version": 2,
     "label": "دفعة كبدة بانيه",

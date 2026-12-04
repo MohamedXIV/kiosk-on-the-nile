@@ -232,6 +232,7 @@ func progress_view(id: StringName) -> Dictionary:
  var portions := 0
  if step.kind in ["batch_heat","batch_hold"]:portions=int(_inventory.items.get_item(StringName(str(record.get("bowl_id","")))).get("attributes",{}).get("portions_remaining",0))
  var freshness_stage := ""
+ var texture_stage := ""
  var holding: Dictionary={}
  var sellable:=true
  var roast: Dictionary={}
@@ -243,11 +244,12 @@ func progress_view(id: StringName) -> Dictionary:
   if not batch.is_empty():
    var age:=FoodFreshness.view(batch.attributes,_clock.world_minutes,_inventory.items.food_definitions)
    freshness_stage=str(age.stage);sellable=bool(age.sellable)
+   texture_stage=str(age.get("texture_stage",""))
    if batch.attributes.has("holding"):
     holding=HoldingHeat.view(batch.attributes.holding,_clock.world_minutes)
     holding["dry"]=float(holding.damage)>=float(batch.attributes.holding.profile.dry_at)
     holding["burnt"]=HoldingHeat.quality(float(batch.attributes.initial_quality),float(holding.damage))<=0
- return {"holding":holding,"sellable":sellable,"pan_loaded":record.get("pan_loaded",[]).duplicate(true),"pan_turns":int(record.get("pan_turns",0)),"pan_target":int(PanPreparation.spec(record.definition).get("stir_target",0)),"chop_counts":record.get("chop_counts",{}).duplicate(true),"stir_turns":int(record.get("stir_turns",0)),"stir_target":TeaMeasurement.stir_target(record.definition),"freshness_stage":freshness_stage,"step_id":str(step.id),"kind":str(step.kind),"elapsed":float(roast.get("elapsed",record.elapsed)),"duration":float(roast.get("duration",step.duration)),"roast_burnt":bool(roast.get("burnt",false)),"roast_overdone":float(roast.get("overdone",0)),"portions":portions,"portions_served":int(record.get("portions_served",0)),"heat_on":bool(roast.get("heat_on",record.get("heat_on",true))),"slicing":record.has("pending_slice"),"heat":str(record.get("heat","medium")),"process":RecipeProcesses.supports(record.definition)}
+ return {"texture_stage":texture_stage,"holding":holding,"sellable":sellable,"pan_loaded":record.get("pan_loaded",[]).duplicate(true),"pan_turns":int(record.get("pan_turns",0)),"pan_target":int(PanPreparation.spec(record.definition).get("stir_target",0)),"chop_counts":record.get("chop_counts",{}).duplicate(true),"stir_turns":int(record.get("stir_turns",0)),"stir_target":TeaMeasurement.stir_target(record.definition),"freshness_stage":freshness_stage,"step_id":str(step.id),"kind":str(step.kind),"elapsed":float(roast.get("elapsed",record.elapsed)),"duration":float(roast.get("duration",step.duration)),"roast_burnt":bool(roast.get("burnt",false)),"roast_overdone":float(roast.get("overdone",0)),"portions":portions,"portions_served":int(record.get("portions_served",0)),"heat_on":bool(roast.get("heat_on",record.get("heat_on",true))),"slicing":record.has("pending_slice"),"heat":str(record.get("heat","medium")),"process":RecipeProcesses.supports(record.definition)}
 func active_at(instance_id: StringName) -> Dictionary:
  for id in _active_jobs:
   var record: Dictionary=_jobs[id]
@@ -395,7 +397,8 @@ func restore(data: Dictionary) -> ActionResult:
   if not result.ok or job.step_index<0 or job.step_index>=job.definition.steps.size():return _fail("invalid_workflow_definition")
   if job.definition.get("filling_sizes",{})!=_recipes.get(str(job.recipe_id),{}).get("filling_sizes",{}):return _fail("incompatible_serving")
   if job.definition.get("holding_heat",{})!=_recipes.get(str(job.recipe_id),{}).get("holding_heat",{}):return _fail("invalid_holding_state")
-  if not BatchSizing.matches_authored(job.definition,_recipes.get(str(job.recipe_id),{})):return _fail("invalid_batch_size")
+  if not BatchSizing.matches_authored(job.definition,_recipes.get(str(job.recipe_id),{})):
+   return _fail("incompatible_fryer_batch" if str(job.recipe_id) in ["potato_fried","kebda_pane"] else "invalid_batch_size")
   if job.definition.get("measurement_workspace",{})!=_recipes.get(str(job.recipe_id),{}).get("measurement_workspace",{}):return _fail("invalid_workflow_measurement")
   if not TeaMeasurement.valid_stir_state(job):return _fail("invalid_workflow_quality")
   if job.get("recipe_version")!=job.definition.version:return _fail("invalid_recipe_version")

@@ -39,6 +39,9 @@ func _draw() -> void:
  var count:=14 if food=="potato_fried" else 6
  if ready:count=ceili(float(count)*float(_state.get("portions",0))/maxf(1,float(_state.get("total",1))))
  var color:=Color("#e6d5a1").lerp(Color("#c58b39"),ratio) if food=="potato_fried" else Color("#c6a27a").lerp(Color("#a86a35"),ratio)
+ # A categorical visual cue, not a continuously animated simulation.
+ var texture:=str(_state.get("texture_stage",""))
+ if texture in ["softening","soft"]:color=color.lerp(Color("#a99270"),0.30 if texture=="softening" else 0.65)
  if not _state.get("sellable",true):color=color.darkened(0.45)
  for i in range(count):
   var p:=Vector2(129+(i%7)*15,basket_y+8+(i/7)*23) if food=="potato_fried" else Vector2(130+(i%3)*34,basket_y+8+(i/3)*23)

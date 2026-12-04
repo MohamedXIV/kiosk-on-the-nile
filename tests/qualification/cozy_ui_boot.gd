@@ -253,7 +253,7 @@ func _open_area(layer: CanvasLayer) -> void:
     if not _require(session.workflow.act(id,&"prepare_batch"),"oven prepare"):return
     _advance_recipe(float(recipe.steps[1].duration)*(1.0 if _area=="oven_hold" else 0.5))
    var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
-  "fryer_potato_prep","fryer_potato_cook","fryer_potato_hold","fryer_pane_prep","fryer_pane_transfer","fryer_pane_hold":
+  "fryer_potato_prep","fryer_potato_cook","fryer_potato_hold","fryer_pane_prep","fryer_pane_transfer","fryer_pane_hold","fryer_pane_soft","fryer_potato_soft":
    var portable:=_area.begins_with("fryer_pane_")
    var recipe_id: String="kebda_pane" if portable else "potato_fried"
    if not _require(FryerFixture.equip(session,recipe_id),"fryer equipment"):return
@@ -272,7 +272,8 @@ func _open_area(layer: CanvasLayer) -> void:
      if not _area.ends_with("_transfer"):
       if not _require(session.workflow.act(id,&"load"),"fryer load"):return
     if not _area.ends_with("_transfer"):
-     _advance_recipe(float(recipe.steps[-2].duration)*(1.0 if _area.ends_with("_hold") else 0.5))
+     _advance_recipe(float(recipe.steps[-2].duration)*(1.0 if _area.ends_with("_hold") or _area.ends_with("_soft") else 0.5))
+     if _area.ends_with("_soft"):session.workflow.tick(session.clock.elapse_minutes(float(_store.section("foods")[recipe_id].fried_texture.soft_minutes)))
    var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
   "shawarma_prep","shawarma_cold","shawarma_load","shawarma_roast","shawarma_ready","shawarma_next","shawarma_burnt","shawarma_assemble":
    if not _require(ShawarmaFixture.equip(session),"shawarma fixture equipment"):return
@@ -468,10 +469,12 @@ func _review_layout() -> bool:
     if compact_overlay or surface._progress.size()!=1:return false
     var fryer:=surface._progress[0].get("oven_workspace" if _area.begins_with("oven_") else "fryer_workspace") as HeatedBatchWorkspace
     if not is_instance_valid(fryer) or not fryer._art.is_visible_in_tree():return false
-    var expected: String="prepare" if _area.ends_with("_prep") else "transfer" if _area.ends_with("_transfer") else "batch_hold" if _area.ends_with("_hold") else "passive_heat"
+    var expected: String="prepare" if _area.ends_with("_prep") else "transfer" if _area.ends_with("_transfer") else "batch_hold" if _area.ends_with("_hold") or _area.ends_with("_soft") else "passive_heat"
     if fryer._kind!=expected:return false
     if _area.ends_with("_transfer") and fryer._advance.disabled:return false
-    if _area.ends_with("_hold") and (not is_instance_valid(fryer._serve) or fryer._serve.disabled):return false
+    if expected=="batch_hold" and (not is_instance_valid(fryer._serve) or fryer._serve.disabled):return false
+    if _area.begins_with("fryer_") and expected=="batch_hold":
+     if fryer._art._state.get("texture_stage")!=("soft" if _area.ends_with("_soft") else "crisp") or not fryer._heat_buttons.is_empty():return false
    if _area.begins_with("shawarma_"):
     if compact_overlay or surface._progress.size()!=1:return false
     var shawarma:=surface._progress[0].get("shawarma_workspace") as ShawarmaWorkspace

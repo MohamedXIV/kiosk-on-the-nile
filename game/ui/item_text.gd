@@ -79,4 +79,7 @@ static func hygiene(data: Dictionary, state: Dictionary) -> String:
 
 static func freshness(session: GameSession, attributes: Dictionary) -> String:
  var age := FoodFreshness.view(attributes,session.clock.world_minutes,session.items.food_definitions)
- return UiText.localized("freshness."+str(age.stage),{},str(age.stage))
+ var line:=UiText.localized("freshness."+str(age.stage),{},str(age.stage))
+ var texture:=str(age.get("texture_stage",""))
+ if age.sellable and not texture.is_empty():line+=" · "+UiText.localized("fryer.texture."+texture)
+ return line

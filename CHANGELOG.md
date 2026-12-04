@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed — freshly fried portions
+
+- Choose one or two measured portions of fried potatoes or breaded liver. Freshly fried food gradually loses crispness independently of its storage-adjusted freshness; plating and refrigeration do not restart its cooked age. The current eating quality is used by the existing service and taste authorities. The fryer and inventory show crisp/softening/soft status, and the finished raised basket cannot pretend to be hot-held by turning the fryer back on. Earlier frozen fried-food jobs without the authored batch profiles reject without deleting the save. Timings, quantities and quality loss are provisional. Cold raw liver preparation and dedicated reheating are not implemented in this slice.
+
 ### Changed — progressive rotisserie
 
 - Roast shawarma one exposed layer at a time. Slice a ready portion, then let the newly exposed layer cook; the spit stays on until the last cut or a terminal overheat/time limit. Each portion preserves its own cooking evidence and exposure since loading. The workbench shows the shrinking cone, readiness and overheating; burnt cones cannot supply new portions. Earlier frozen shawarma jobs without the new rotisserie contract are rejected without deleting the save. Timing, three-layer yield and terminal discard policy are provisional gameplay choices.

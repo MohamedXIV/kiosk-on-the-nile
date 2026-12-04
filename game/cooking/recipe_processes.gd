@@ -12,6 +12,7 @@ static func validate(definition: Dictionary, items: ItemStore) -> ActionResult:
  if not supports(definition):return ActionResult.success()
  if not ContentValidation.integer(definition.get("portions")) or not ContentValidation.bounded(definition.portions,1,12) or items.definition(StringName(str(definition.get("vessel_definition","")))).get("kind")!="batch":return _fail("batch")
  if not definition.get("method") in METHODS or not definition.get("default_heat") in HEATS.slice(1) or not definition.get("ideal_heat") in HEATS.slice(1) or not definition.get("hold_heat") in ["off","low"]:return _fail("method")
+ if definition.method=="fry" and definition.hold_heat!="off":return _fail("fryer_hold_heat")
  var cooking := 0;var holding := 0
  for step in definition.steps:
   if step.kind=="passive_heat":cooking+=1
@@ -36,6 +37,7 @@ static func prepare_action(owner: RecipeWorkflow, original: Dictionary, action: 
  if str(action).begins_with("heat:"):
   var heat := str(action).trim_prefix("heat:")
   if not heat in HEATS or not step.kind in ["passive_heat","batch_hold"]:return owner._fail("invalid_cooking_stage")
+  if step.kind=="batch_hold" and job.definition.method=="fry" and heat!="off":return owner._fail("invalid_cooking_stage")
   job.heat=heat
   if step.kind=="batch_hold" and change.state.items.has(str(job.bowl_id)):
    var attributes: Dictionary=change.state.items[str(job.bowl_id)].attributes
@@ -215,6 +217,7 @@ static func validate_saved(job: Dictionary, items: ItemStore, now: float) -> Act
  var step: Dictionary=job.definition.steps[int(job.step_index)]
  if not ContentValidation.bounded(job.get("ready_at"),-1,now) or not ContentValidation.bounded(job.get("initial_quality"),-1,100):return _fail("saved_quality")
  if step.kind=="batch_hold":
+  if job.definition.method=="fry" and job.heat!="off":return _fail("saved_fryer_hold_heat")
   if float(job.ready_at)<float(job.started_at) or float(job.initial_quality)<0:return _fail("saved_ready")
  elif job.portions_served!=0 or float(job.ready_at)!=-1 or float(job.initial_quality)!=-1:return _fail("saved_early_result")
  var seen := {}

@@ -122,6 +122,7 @@
     }
   },
   "potato_fried": {
+    "fried_texture": {"crisp_minutes": 8, "soft_minutes": 45, "soft_factor": 0.72},
     "label": "بطاطس مقلية",
     "price_minor": 600,
     "nourishment": {
@@ -200,6 +201,7 @@
     }
   },
   "kebda_pane": {
+    "fried_texture": {"crisp_minutes": 12, "soft_minutes": 60, "soft_factor": 0.76},
     "label": "سندوتش كبدة بانيه",
     "price_minor": 2800,
     "nourishment": {

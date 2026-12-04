@@ -32,7 +32,7 @@ func configure_batch(session: GameSession,job: Dictionary,station: StringName,co
  if _kind in ["prepare","transfer"]:
   _advance=SheetControls.button(ItemText.step(str(job.recipe_id),step),_trigger)
   _advance.name=workspace_name.trim_suffix("Workspace")+"Advance";_advance.custom_minimum_size.y=44;_advance.set_meta("recipe_focus",str(_job_id)+":advance");SheetControls.primary(_advance);add_child(_advance)
- if _kind in ["passive_heat","batch_hold"]:
+ if _kind=="passive_heat" or (_kind=="batch_hold" and _prefix!="fryer"):
   var row:=HFlowContainer.new();row.name=workspace_name.trim_suffix("Workspace")+"Heat";add_child(row)
   for heat in RecipeProcesses.HEATS:
    var heat_id: String=heat
@@ -73,4 +73,6 @@ func update_active(progress: Dictionary) -> void:
  if _kind=="passive_heat" and progress.heat=="off":status="paused"
  if _kind=="batch_hold" and not progress.sellable:status="unservable"
  _status.text=UiText.localized(_prefix+"."+status,{"count":progress.portions,"total":_total})
- _art.update_state({"kind":_kind,"food":_food,"ratio":ratio,"heat":progress.heat,"portions":progress.portions,"total":_total,"sellable":progress.sellable,"device":str(_session.items.get_item(_station).get("definition_id",""))})
+ var texture:=str(progress.get("texture_stage",""))
+ if _prefix=="fryer" and _kind=="batch_hold" and progress.sellable and not texture.is_empty():_status.text+=" · "+UiText.localized("fryer.texture."+texture)
+ _art.update_state({"texture_stage":texture,"kind":_kind,"food":_food,"ratio":ratio,"heat":progress.heat,"portions":progress.portions,"total":_total,"sellable":progress.sellable,"device":str(_session.items.get_item(_station).get("definition_id",""))})
