@@ -47,7 +47,16 @@ func run(check,tree) -> void:
  var before:=session.items.snapshot()
  for material in recipe.chopping:
   for n in range(int(recipe.chopping[material])):chop._buttons[material].pressed.emit()
- for input in recipe.inputs:pan._buttons[input.definition_id].pressed.emit()
+  check.equal(chop._board.feedback_subject,material)
+  chop._board._process(0.1);var fraction:=chop._board.pulse_fraction("cut")
+  chop._cut(material);chop.update_active(session.workflow.progress_view(id))
+  check.near(chop._board.pulse_fraction("cut"),fraction)
+ for input in recipe.inputs:
+  pan._buttons[input.definition_id].pressed.emit()
+  check.equal(pan._art.feedback_subject,input.definition_id)
+  pan._art._process(0.1);var fraction:=pan._art.pulse_fraction("add")
+  pan._add(input.definition_id);pan.update_active(session.workflow.progress_view(id))
+  check.near(pan._art.pulse_fraction("add"),fraction)
  check.equal(session.items.snapshot(),before)
  check.equal(session.workflow.progress_view(id).pan_loaded.size(),recipe.inputs.size())
  _advance(session,float(recipe.steps[0].duration));panel._update_progress()
@@ -57,9 +66,15 @@ func run(check,tree) -> void:
  check.is_true(pan!=null)
  if pan==null:panel.queue_free();session.queue_free();store.free();return
  pan._heat_buttons.off.pressed.emit();panel._refresh();pan=panel._progress[0].get("pan_workspace") as PanWorkspace
+ check.is_true(not pan._art.ambient_heat);check.is_true(not pan._art.is_processing())
  check.is_true(pan._stir.disabled);_advance(session,10);check.equal(session.workflow.progress_view(id).elapsed,0.0)
  pan._heat_buttons.medium.pressed.emit();panel._refresh();pan=panel._progress[0].get("pan_workspace") as PanWorkspace
+ check.is_true(pan._art.ambient_heat)
  for n in range(int(recipe.pan_workspace.stir_target)):pan._stir.pressed.emit()
+ check.near(pan._art.pulse_fraction("stir"),1.0)
+ pan._art._process(0.1);var stir_fraction:=pan._art.pulse_fraction("stir")
+ pan._turn();pan.update_active(session.workflow.progress_view(id))
+ check.near(pan._art.pulse_fraction("stir"),stir_fraction)
  check.equal(session.workflow.progress_view(id).pan_turns,4)
  _advance(session,float(recipe.steps[1].duration));panel._refresh()
  check.equal(session.workflow.progress_view(id).portions,3)

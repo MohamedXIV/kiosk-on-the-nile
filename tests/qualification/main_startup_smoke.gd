@@ -238,6 +238,7 @@ func _run() -> void:
   if not _require(workspace._art._can_drop_data(target,source.payload),"tea graphical measure target "+language):return
   if not _require(not workspace._art._can_drop_data(_tea_point(workspace._art,Vector2(305,77)),source.payload),"wrong tea drop target "+language):return
   workspace._art._drop_data(target,source.payload)
+  if not _require(workspace._art.feedback_subject=="tea" and workspace._art.pulse_fraction("measure")>0.0,"measure feedback "+language):return
   source.pressed.emit()
   workspace._sources.sugar.pressed.emit();workspace._sources.sugar.pressed.emit();workspace._sources.sugar.pressed.emit()
   if not _require(workspace._doses=={"tea":4,"sugar":12} and not workspace._start.disabled,"tea measured draft "+language):return
@@ -255,6 +256,7 @@ func _run() -> void:
   if not _require(not job.is_empty() and job.definition.measured_doses=={"tea":4,"sugar":12},"measured job "+language):return
   workspace=main._recipe_panel.find_child("TeaActiveWorkspace",true,false) as TeaWorkspace
   if not _require(workspace!=null and workspace._active_source.disabled,"waiting for hot water "+language):return
+  if not _require(workspace._art.ambient_heat,"kettle heat feedback "+language):return
   var seconds := float(tea.steps[0].duration)/float(tea.presentation_minutes_per_second)
   session.clock.advance(seconds);session.workflow.tick(session.clock.frame(seconds));main._recipe_panel._update_progress()
   var kettle := _tea_point(workspace._art,Vector2(305,77))
@@ -276,6 +278,7 @@ func _run() -> void:
   var release := InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_LEFT;release.pressed=false;release.position=initial;release.global_position=initial
   root.push_input(release,true)
   if not _require(session.workflow.progress_view(StringName(job.id)).stir_turns==1,"pointer stir turn "+language):return
+  if not _require(art.pulse_fraction("stir")>0.0 and not art.ambient_heat,"tea stir feedback "+language):return
   await _tea_capture("stir-"+language)
   workspace._stir_button.pressed.emit()
   if not _require(session.workflow.progress_view(StringName(job.id)).stir_turns==2 and workspace._stir_button.disabled,"accessible stir alternative "+language):return
@@ -342,6 +345,7 @@ func _run() -> void:
   var motion:=InputEventMouseMotion.new();motion.position=last;motion.global_position=last;motion.button_mask=MOUSE_BUTTON_MASK_LEFT;root.push_input(motion,true)
   var release:=InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_LEFT;release.pressed=false;release.position=last;release.global_position=last;root.push_input(release,true)
   if not _require(session.workflow.progress_view(id).chop_counts[material]==1,"pointer cut "+language):return
+  if not _require(board.feedback_subject==material and board.pulse_fraction("cut")>0.0,"chop feedback "+language):return
   workspace._buttons[material].pressed.emit()
   if not _require(session.workflow.progress_view(id).chop_counts[material]==2,"accessible cut "+language):return
   await _tea_capture("chopping-"+language)
@@ -357,6 +361,7 @@ func _run() -> void:
   if not _require(surface._can_drop_data(target,oil.payload),"pan drop target "+language):return
   surface._drop_data(target,oil.payload)
   if not _require(session.workflow.progress_view(id).pan_loaded==["oil"] and oil.disabled,"pan oil loaded "+language):return
+  if not _require(surface.feedback_subject=="oil" and surface.pulse_fraction("add")>0.0,"pan load feedback "+language):return
   for input in kebda.inputs:
    if input.definition_id!="oil":pan_workbench._buttons[input.definition_id].pressed.emit()
   var prep_seconds:=float(kebda.steps[0].duration)/float(kebda.presentation_minutes_per_second)
@@ -377,6 +382,7 @@ func _run() -> void:
    motion=InputEventMouseMotion.new();motion.position=point;motion.global_position=point;motion.button_mask=MOUSE_BUTTON_MASK_LEFT;root.push_input(motion,true)
   release=InputEventMouseButton.new();release.button_index=MOUSE_BUTTON_LEFT;release.pressed=false;release.position=start_point;release.global_position=start_point;root.push_input(release,true)
   if not _require(session.workflow.progress_view(id).pan_turns==1,"pan circular pointer "+language):return
+  if not _require(surface.ambient_heat and surface.pulse_fraction("stir")>0.0,"pan stir feedback "+language):return
   pan_workbench._stir.pressed.emit()
   if not _require(session.workflow.progress_view(id).pan_turns==2,"pan accessible stir "+language):return
   await _tea_capture("pan-"+language)

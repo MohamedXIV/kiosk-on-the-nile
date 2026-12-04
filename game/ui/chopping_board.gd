@@ -1,5 +1,5 @@
 class_name ChoppingBoard
-extends Control
+extends CookingFeedbackSurface
 ## The board depicts reserved ingredients and actual job-owned cut counts.
 var materials: Array=[]
 var targets: Dictionary={}
@@ -71,3 +71,11 @@ func _draw() -> void:
    var x:=cut_lane(index).get_center().x
    draw_dashed_line(Vector2(x,lane.position.y+4),Vector2(x,lane.end.y-4),Color("#fff3d5"),2,5)
   for n in range(goal):draw_circle(Vector2(center.x+(n-(goal-1)*0.5)*12,120),4,Color("#52794e") if n<amount else Color("#8b7661"))
+
+  if feedback_subject==key and pulse_fraction("cut")>0.0:
+   var strength:=pulse_fraction("cut")
+   var x:=center.x-length*0.5+amount*width
+   var tip:=Vector2(x,center.y-10-24.0*(1.0-strength))
+   draw_line(Vector2(x,center.y-22),Vector2(x,center.y+22),Color(1.0,0.91,0.72,strength),2,true)
+   draw_line(tip,tip+Vector2(22,-13),Color("#c9d0ca"),9,true)
+   draw_line(tip+Vector2(22,-13),tip+Vector2(36,-21),Color("#5a4637"),7,true)

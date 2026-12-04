@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed — tactile cooking feedback
+
+- Measured tea and sugar respond to real dose changes; accepted stirring, chopping and pan additions animate briefly. Kettle and pan heat show restrained animated steam and pan bubbles. Feedback follows the existing action and heat state, stops when hidden or no longer relevant, and never changes stock, recipe quality, timing or saved data.
+
 ### Added — oven workbench
 
 - Prepare and load the existing measured baked-potato batch in an electric, gas or baladi oven, adjust heat, see the tray and readiness, and serve portions with the existing menu and freshness rules. The shared heated-batch controls also serve the fryer. The tray illustration follows the existing device-owned batch; it is not a separately carried tool or door-control mechanic. No save format change.

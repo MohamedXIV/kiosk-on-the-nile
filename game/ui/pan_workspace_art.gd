@@ -1,5 +1,5 @@
 class_name PanWorkspaceArt
-extends Control
+extends CookingFeedbackSurface
 ## Visualizes only staged or cooked ingredients; the job owns all state.
 const SURFACE:=Vector2(360,136)
 const CENTER:=Vector2(180,68)
@@ -64,7 +64,17 @@ func _draw() -> void:
    else:
     draw_rect(Rect2(-6,-3,12,6),color);draw_rect(Rect2(-6,-3,12,6),color.darkened(0.3),false,0.7)
  draw_set_transform((size-SURFACE*factor)*0.5,0,Vector2.ONE*factor)
- if kind=="passive_heat" and _state.get("heat")!="off" and int(_state.get("pan_turns",0))<int(_state.get("pan_target",0)):
+ if kind=="passive_heat" and _state.get("heat")!="off" and (int(_state.get("pan_turns",0))<int(_state.get("pan_target",0)) or pulse_fraction("stir")>0.0):
   draw_arc(CENTER,36,0,TAU,48,Color("#e6ce9d"),1.5,true)
-  var tip:=CENTER+Vector2.from_angle(_angle)*32
-  draw_line(tip,tip+Vector2.from_angle(_angle)*38,Color("#c9c9ba"),5,true);draw_circle(tip,5,Color("#c9c9ba"))
+  var angle:=_angle if _gesture.active else _angle+TAU*(1.0-pulse_fraction("stir"))
+  var tip:=CENTER+Vector2.from_angle(angle)*32
+  draw_line(tip,tip+Vector2.from_angle(angle)*38,Color("#c9c9ba"),5,true);draw_circle(tip,5,Color("#c9c9ba"))
+
+ draw_feedback_ripple(CENTER,48.0,pulse_fraction("add"))
+ if ambient_heat:
+  for n in range(4):
+   var phase:=fposmod(ambient_phase/2.0+float(n)/4.0,1.0)
+   var center:=CENTER+Vector2.from_angle(n*2.4)*26.0
+   draw_arc(center,2.0+phase*4.0,0,TAU,16,Color(1.0,0.87,0.60,(1.0-phase)*0.55),1.2,true)
+  draw_feedback_ripple(CENTER,46.0,pulse_fraction("stir"))
+  draw_feedback_steam(CENTER-Vector2(0,23),17.0)

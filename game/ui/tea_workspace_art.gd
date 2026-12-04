@@ -1,11 +1,11 @@
 class_name TeaWorkspaceArt
-extends Control
+extends CookingFeedbackSurface
 ## Compact 2D work surface. Illustration derives exclusively from draft/job state.
 var _stage := "measure"
 var _tea := 0
 var _sugar := 0
 var _fill := 0.0
-var _ready := false
+var _water_ready := false
 var accepts: Callable
 var transfer: Callable
 var drag_source: CookingDragButton
@@ -48,8 +48,8 @@ func _gui_input(event: InputEvent) -> void:
 func _init() -> void:
  mouse_filter=Control.MOUSE_FILTER_STOP
 func set_state(stage: String,tea: int,sugar: int,fill: float,ready: bool) -> void:
- if [_stage,_tea,_sugar,_fill,_ready]==[stage,tea,sugar,fill,ready]:return
- _stage=stage;_tea=tea;_sugar=sugar;_fill=fill;_ready=ready;queue_redraw()
+ if [_stage,_tea,_sugar,_fill,_water_ready]==[stage,tea,sugar,fill,ready]:return
+ _stage=stage;_tea=tea;_sugar=sugar;_fill=fill;_water_ready=ready;queue_redraw()
 func _draw() -> void:
  var scale_factor := minf(size.x/360.0,size.y/126.0)
  draw_set_transform((size-Vector2(360,126)*scale_factor)*0.5,0,Vector2.ONE*scale_factor)
@@ -64,6 +64,8 @@ func _draw() -> void:
  for index in range(2):
   if _stage=="brew":continue
   var x:=55+index*61
+  if feedback_subject==("tea" if index==0 else "sugar"):
+   draw_feedback_ripple(Vector2(x,73),31.0,pulse_fraction("measure"))
   for n in range(mini(32,amounts[index]*3)):
    var offset := Vector2.from_angle(n*2.39996)*sqrt(float(n))*2.8
    draw_circle(Vector2(x,73)+offset,2.0,Color("#674535") if index==0 else Color("#ffffff"))
@@ -73,8 +75,9 @@ func _draw() -> void:
  draw_circle(Vector2(216,66),40,ink);draw_circle(Vector2(216,66),36,metal)
  draw_circle(Vector2(216,66),29,Color("#98bbc0"))
  if _stage=="heat":
-  for n in range(5 if _ready else int(_fill*5)):
+  for n in range(5 if _water_ready else int(_fill*5)):
    draw_arc(Vector2(201+(n%3)*13,53+floori(n/3.0)*18),4+n%2,0,TAU,12,Color("#f4e8d3"),1.4,true)
+ draw_feedback_steam(Vector2(216,39),12.0)
  # Empty serving cup. Actual food is granted only on accepted pour.
  var cup_radius := 33.0 if _stage=="brew" else 24.0
  draw_arc(CUP_CENTER+Vector2(cup_radius*0.65,0),cup_radius*0.75,-PI/2,PI/2,16,ink,5,true)
@@ -82,15 +85,17 @@ func _draw() -> void:
  draw_circle(CUP_CENTER,cup_radius-7,Color("#b87c46").lerp(Color("#744021"),_fill) if _stage=="brew" else Color("#d2c5ad"))
  if _stage=="brew":
   if _stir_goal>0:
-   if _stir_turns<_stir_goal:
+   if _stir_turns<_stir_goal or pulse_fraction("stir")>0.0:
     draw_arc(CUP_CENTER,24,0,TAU,36,Color("#f3d7a4"),1.7,true)
     if _gesture.active:draw_arc(CUP_CENTER,17,_spoon_angle-1.8,_spoon_angle-0.2,18,Color("#e3ac6c"),2,true)
-    var spoon_tip := CUP_CENTER+Vector2.from_angle(_spoon_angle)*20
-    var handle := spoon_tip+Vector2.from_angle(_spoon_angle)*22
+    var angle:=_spoon_angle if _gesture.active else _spoon_angle+TAU*(1.0-pulse_fraction("stir"))
+    var spoon_tip := CUP_CENTER+Vector2.from_angle(angle)*20
+    var handle := spoon_tip+Vector2.from_angle(angle)*22
     draw_line(spoon_tip,handle,metal,4,true)
     draw_circle(spoon_tip,4,metal)
    else:
     draw_arc(CUP_CENTER,27,0,TAU,36,Color("#72996e"),2,true)
+  draw_feedback_ripple(CUP_CENTER,25.0,pulse_fraction("stir"))
   # Serving tray, revealed once the water has been poured into the cup.
   draw_rect(Rect2(28,48,98,53),Color("#908678"))
   draw_rect(Rect2(34,54,86,41),Color("#d7c9ac"))

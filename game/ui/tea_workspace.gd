@@ -52,10 +52,14 @@ func configure_draft(session: GameSession,station: String,definition: Dictionary
  _refresh_draft()
 
 func _adjust(kind: String,direction: int) -> void:
+ if not is_inside_tree() or is_queued_for_deletion():return
  var step := int(_spec[kind+"_step"])
  var choices: Variant=_spec.tea_doses if kind=="tea" else _spec.sugar_labels
+ var previous:=int(_doses.get(kind,0))
  _doses[kind]=clampi(int(_doses.get(kind,0))+step*direction,0,TeaMeasurement.max_dose(choices))
+ if int(_doses[kind])==previous:return
  _changed.call(_doses.duplicate(true));_refresh_draft()
+ _art.pulse("measure",kind)
 
 func _refresh_draft() -> void:
  _amount.text=tr_key("amounts",{"tea":_doses.tea,"sugar":_doses.sugar})
@@ -98,8 +102,13 @@ func configure_active(session: GameSession, job: Dictionary, advance: Callable) 
  _art.drag_source=_active_source
  if not adding and TeaMeasurement.stir_target(job.definition)>0:
   _stir_action=func():
+   if not is_inside_tree() or is_queued_for_deletion():return
+   var before:=int(session.workflow.progress_view(StringName(_job_id)).get("stir_turns",0))
    var result := session.workflow.act(StringName(_job_id),&"stir")
-   if result.ok:update_active(session.workflow.progress_view(StringName(_job_id)))
+   if result.ok:
+    var after:=session.workflow.progress_view(StringName(_job_id))
+    update_active(after)
+    if int(after.get("stir_turns",0))>before:_art.pulse("stir")
   _art.stir_action=_stir_action
   var stirring := HBoxContainer.new();add_child(stirring);move_child(stirring,row.get_index())
   _stir_button=SheetControls.button(tr_key("stir"),_stir_action);_stir_button.name="StirTea";_stir_button.custom_minimum_size.x=0;_stir_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;stirring.add_child(_stir_button)
@@ -117,4 +126,5 @@ func update_active(progress: Dictionary) -> void:
   _stir_button.disabled=turns>=goal
   _stir_status.text=tr_key("stir_done" if turns>=goal else "stir_hint",{"count":turns,"target":goal})
   _art.set_stir_progress(turns,goal)
+ _art.set_ambient_heat(adding and bool(progress.get("heat_on",false)) and progress.get("heat","off")!="off")
  _art.set_state("heat" if adding else "brew",int(_doses.tea),int(_doses.sugar),clampf(float(progress.elapsed)/maxf(0.001,float(progress.duration)),0.0,1.0),ready)

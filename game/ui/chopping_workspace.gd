@@ -17,8 +17,13 @@ func configure(session: GameSession,job: Dictionary) -> void:
   row.add_child(button);_buttons[material]=button
  update_active(session.workflow.progress_view(_id))
 func _cut(material: String) -> void:
+ if not is_inside_tree() or is_queued_for_deletion():return
+ var before:=int(_session.workflow.progress_view(_id).get("chop_counts",{}).get(material,0))
  var result:=_session.workflow.act(_id,&"chop",{"material":material})
- if result.ok:update_active(_session.workflow.progress_view(_id))
+ if result.ok:
+  var after:=_session.workflow.progress_view(_id)
+  update_active(after)
+  if int(after.get("chop_counts",{}).get(material,0))>before:_board.pulse("cut",material)
 func update_active(progress: Dictionary) -> void:
  var counts: Dictionary=progress.get("chop_counts",{})
  _board.update_counts(counts)

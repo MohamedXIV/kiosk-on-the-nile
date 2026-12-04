@@ -38,15 +38,26 @@ func configure(session: GameSession,job: Dictionary,advance: Callable, change_he
    heat_button.custom_minimum_size.x=0;heat_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;heat_row.add_child(heat_button);_heat_buttons[heat_id]=heat_button
  update_active(session.workflow.progress_view(_job_id))
 func _add(material: String) -> void:
+ if not is_inside_tree() or is_queued_for_deletion():return
+ var before: Array=_session.workflow.progress_view(_job_id).get("pan_loaded",[])
  var result:=_session.workflow.act(_job_id,&"pan_add",{"material":material})
- if result.ok:update_active(_session.workflow.progress_view(_job_id))
+ if result.ok:
+  var after:=_session.workflow.progress_view(_job_id)
+  update_active(after)
+  if not material in before and material in after.get("pan_loaded",[]):_art.pulse("add",material)
 func _turn() -> void:
+ if not is_inside_tree() or is_queued_for_deletion():return
+ var before:=int(_session.workflow.progress_view(_job_id).get("pan_turns",0))
  var result:=_session.workflow.act(_job_id,&"pan_stir")
- if result.ok:update_active(_session.workflow.progress_view(_job_id))
+ if result.ok:
+  var after:=_session.workflow.progress_view(_job_id)
+  update_active(after)
+  if int(after.get("pan_turns",0))>before:_art.pulse("stir")
 func update_active(progress: Dictionary) -> void:
  if progress.is_empty():return
  var value:={"holding":progress.get("holding",{}),"pan_loaded":progress.pan_loaded,"pan_turns":progress.pan_turns,"pan_target":progress.pan_target,"kind":progress.kind,"heat":progress.heat,"portions":progress.portions,"pan_portions_total":_portions_total,"pan_portions_reference":_portions_reference,"elapsed":progress.elapsed if progress.kind=="passive_heat" else 0.0,"duration":progress.duration}
  for heat in _heat_buttons:_heat_buttons[heat].disabled=progress.heat==heat
+ _art.set_ambient_heat(progress.kind in ["passive_heat","batch_hold"] and bool(progress.get("heat_on",false)) and progress.heat!="off")
  _art.update_state(value,_materials)
  for material in _buttons:_buttons[material].disabled=material in progress.pan_loaded
  if is_instance_valid(_start):
