@@ -129,6 +129,46 @@ func _run() -> void:
   if not _require(main._rooms.kiosk._surface_foods["counter_2:top"]._raw.is_empty(),"counter visual cleared "+language):return
   main._recipe_panel.hide()
   await process_frame
+ # Ful workbench uses the mounted owned vessel and real world stations.
+ var ful: Dictionary=session.workflow.recipes().ful
+ var ful_grants: Dictionary={}
+ for input in ful.inputs:ful_grants[input.definition_id]=int(input.quantity)
+ if not _require(session.inventory.restock_legacy(ful_grants,"starter").ok,"ful stock"):return
+ if not _require(session.workflow.mount_cookware(counter,pot,&"kiosk").ok,"ful workbench mount"):return
+ var ful_start:=session.workflow.start(&"ful",&"kiosk",PackedStringArray([str(counter),str(stove)]))
+ if not _require(ful_start.ok,"ful workbench start"):return
+ var ful_id:=StringName(ful_start.details.job_id)
+ main._recipe_panel.present(counter)
+ for frame in range(5):await process_frame
+ var pot_workbench:=main._recipe_panel._progress[0].get("pot_workspace") as PotWorkspace
+ if not _require(is_instance_valid(pot_workbench) and pot_workbench._kind=="prepare" and pot_workbench._advance.disabled,"ful prepare workbench"):return
+ var ful_seconds:=float(ful.steps[0].duration)
+ session.clock.advance(ful_seconds);session.workflow.tick(session.clock.frame(ful_seconds));main._recipe_panel._update_progress()
+ pot_workbench._advance.pressed.emit()
+ for frame in range(5):await process_frame
+ pot_workbench=main._recipe_panel._progress[0].get("pot_workspace") as PotWorkspace
+ if not _require(is_instance_valid(pot_workbench) and pot_workbench._kind=="soak","ful soak workbench"):return
+ # Qualify early collection as a real option; domain tests cover full soaking.
+ pot_workbench._advance.pressed.emit()
+ for frame in range(5):await process_frame
+ var carried:=session.inventory.held_id()
+ if not _require(not carried.is_empty(),"ful carried vessel"):return
+ for direction in [Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2.UP]:
+  var point: Vector2=ground+direction
+  if not FootprintGeometry.blocked(point,session.spaces.solids(&"kiosk"),0.18):session.player_ground=point;break
+ main._recipe_panel.present(stove)
+ for frame in range(5):await process_frame
+ pot_workbench=main._recipe_panel._progress[0].get("pot_workspace") as PotWorkspace
+ if not _require(is_instance_valid(pot_workbench) and pot_workbench._kind=="transfer" and pot_workbench._target._can_drop_data(Vector2.ZERO,pot_workbench._source.payload),"ful transfer workbench"):return
+ pot_workbench._target.pressed.emit()
+ for frame in range(5):await process_frame
+ if not _require(session.items.get_item(pot).container_id=="kebda:cookware" and session.inventory.held_id().is_empty(),"ful pot actually transferred"):return
+ if not _require(burner._pot_present and not burner._pan_present,"loaded pot in actual stove visual"):return
+ if not _require(session.workflow.act(ful_id,&"cancel").ok,"ful fixture cancel"):return
+ if not _require(session.items.get_item(pot).container_id=="kebda:cookware","ful cancelled pot preserved"):return
+ if not _require(session.workflow.unmount_cookware(stove,&"kiosk").ok,"ful return pot to storage"):return
+ main._recipe_panel.hide()
+ print("FUL_WORKSPACE_MAIN_SMOKE_PASS")
  # A range is one physical object with separately selectable working slots.
  var range_id := &"smoke_range"
  var range_grant := session.items.prepare_grants([{"id":str(range_id),"definition_id":"gas_range","quantity":1,"container_id":"kiosk_furniture","attributes":{}}])

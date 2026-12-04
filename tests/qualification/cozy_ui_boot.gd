@@ -179,6 +179,32 @@ func _open_area(layer: CanvasLayer) -> void:
     if not _require(started,"measured tea preview"):return
    else:_limitations.append("V2 liver recipe shows genuine initial ingredient availability; no unearned stock or progress is injected.")
    var panel := RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
+  "ful_soak","ful_transfer","ful_cook","ful_hold":
+   var counter:=&"counter_2";var burner:=&"kebda"
+   var recipe: Dictionary=_store.section("recipe_workflows").ful
+   var grants: Dictionary={}
+   for input in recipe.inputs:grants[input.definition_id]=int(input.quantity)
+   var plan:=session.menu.plan(&"ful")
+   if not _require(plan,"ful serving plan"):return
+   for input in plan.details.plan.inputs:grants[input.definition_id]=int(grants.get(input.definition_id,0))+int(input.quantity)*int(recipe.portions)
+   if not _require(session.inventory.restock_legacy(grants,"starter"),"ful fixture ingredients"):return
+   _approach_station(counter)
+   if not _require(session.workflow.mount_cookware(counter,&"starter_ful_pot",&"kiosk"),"ful mount"):return
+   var started:=session.workflow.start(&"ful",&"kiosk",PackedStringArray([str(counter),str(burner)]))
+   if not _require(started,"ful start"):return
+   var id:=StringName(started.details.job_id)
+   _advance_recipe(float(recipe.steps[0].duration))
+   if not _require(session.workflow.act(id,&"soak"),"ful soak"):return
+   var target:=counter
+   if _area!="ful_soak":
+    _advance_recipe(float(recipe.steps[1].duration))
+    if not _require(session.workflow.act(id,&"take_pot"),"ful take pot"):return
+    target=burner;_approach_station(burner)
+    if _area!="ful_transfer":
+     if not _require(session.workflow.act(id,&"load"),"ful load pot"):return
+     _advance_recipe(float(recipe.steps[3].duration) if _area=="ful_hold" else float(recipe.steps[3].duration)*0.5)
+   else:_advance_recipe(float(recipe.steps[1].duration)*0.5)
+   var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
   "dialogue":
    hud.dialogue.choice_selected.connect(func(id,choice):session.narrative.choose(id,choice);hud.present(null))
    hud.dialogue.advance_requested.connect(func():session.personal.advance();hud.present(null))
@@ -272,7 +298,7 @@ func _visible_area_panel() -> Control:
   if _area=="inventory" and child is InventoryPanel:return child
   if _area=="market_hub" and child is MarketHub:return child
   if _area in ["shop","shop_basket"] and child is ShopPanel:return child
-  if _area in ["recipe","recipe_v2"] and child is RecipePanel:return child
+  if _area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold"] and child is RecipePanel:return child
   if _area=="visitor" and child is VisitorPanel:return child
   if _area in ["payment","payment_recovery","payment_withdraw"] and child is PaymentPanel:return child
   if _area=="supplier" and child is SupplierPanel:return child
@@ -329,6 +355,11 @@ func _review_layout() -> bool:
     if not is_instance_valid(workspace) or not workspace.is_visible_in_tree():return false
     if workspace._doses!={"tea":4,"sugar":12} or not workspace._active_source.disabled or not workspace._active_target.disabled:return false
     if not is_instance_valid(workspace._art) or not workspace._art.is_visible_in_tree():return false
+   if _area.begins_with("ful_"):
+    if compact_overlay or surface._progress.size()!=1:return false
+    var pot:=surface._progress[0].get("pot_workspace") as PotWorkspace
+    if not is_instance_valid(pot) or not pot.is_visible_in_tree() or not pot._art.is_visible_in_tree():return false
+    if pot._kind!={"ful_soak":"soak","ful_transfer":"transfer","ful_cook":"passive_heat","ful_hold":"batch_hold"}[_area]:return false
    if compact_overlay and CozyTheme.compact_for(bounds.size):
     # Compact non-workbench jobs retain the pager geometry contract.
     if surface._action_pagers.size()==1:
@@ -449,6 +480,23 @@ func _review_action_geometry() -> bool:
   scroll.scroll_vertical=original_scroll
   for frame in range(4):await get_tree().process_frame
   return true
+ if _area.begins_with("ful_") and surface is RecipePanel:
+  var workspace:=surface._progress[0].get("pot_workspace") as PotWorkspace
+  var scroll: ScrollContainer=surface._scrolls[1]
+  var actions: Array[Control]=[]
+  for button in workspace.find_children("*","Button",true,false):
+   if button.visible:actions.append(button)
+  for button in surface._action_pagers[0]._controls:actions.append(button)
+  var before:=session.items.snapshot();var job_before:=session.workflow.snapshot()
+  for action in actions:
+   scroll.ensure_control_visible(action)
+   for frame in range(4):await get_tree().process_frame
+   if action.size.y<44 or not scroll.get_global_rect().grow(1).encloses(action.get_global_rect()):
+    print("COZY_REVIEW_CLIPPED_POT_ACTION ",action.name," ",action.get_global_rect()," visible=",scroll.get_global_rect());return false
+  if session.items.snapshot()!=before or session.workflow.snapshot()!=job_before:return false
+  scroll.scroll_vertical=0
+  for frame in range(4):await get_tree().process_frame
+  return true
  if surface is PaymentPanel:
   var scroll: ScrollContainer=surface._scroll
   if scroll.size.y<44:return false
@@ -562,3 +610,11 @@ func _capture(exit_code: int=0) -> void:
   player.queue_free()
  for index in range(3):await get_tree().process_frame
  get_tree().quit(exit_code)
+
+func _approach_station(station: StringName) -> void:
+ var ground:=session.spaces.ground(station)
+ for direction in [Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2.UP]:
+  var point: Vector2=ground+direction
+  if not FootprintGeometry.blocked(point,session.spaces.solids(&"kiosk"),0.18):session.player_ground=point;return
+func _advance_recipe(seconds: float) -> void:
+ session.clock.advance(seconds);session.workflow.tick(session.clock.frame(seconds))

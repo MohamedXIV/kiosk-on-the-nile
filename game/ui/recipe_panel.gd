@@ -126,7 +126,7 @@ func _fit_job_summaries() -> void:
   if heading.text!=heading_text:heading.text=heading_text
   heading.tooltip_text=str(entry.recipe_name)+" · "+str(entry.step_text)
   stage.visible=not duplicate
-  track.visible=not compact and not entry.has("tea_workspace") and not entry.has("chopping_workspace") and not entry.has("pan_workspace")
+  track.visible=not compact and not entry.has("tea_workspace") and not entry.has("chopping_workspace") and not entry.has("pan_workspace") and not entry.has("pot_workspace")
   # Put live timer and meter before less-frequent reading details, rather
   # than wasting the short work area on a repeated instruction and markers.
   if compact:
@@ -176,9 +176,9 @@ func _choose_slot(index: int) -> void:
 func _sync_surface() -> void:
  # Explicit management tabs may be large. The active-job tab never is.
  _gameplay_mode=_tabs.current_tab==1
- # Tea uses a full work surface instead of the small action overlay.
- var tea_workspace := _progress.any(func(entry):return entry.has("tea_workspace") or entry.has("chopping_workspace") or entry.has("pan_workspace"))
- set_meta("gameplay_overlay",_gameplay_mode and not tea_workspace)
+ # Interactive workspaces use a full work surface rather than the small action overlay.
+ var full_workspace := _progress.any(func(entry):return entry.has("tea_workspace") or entry.has("chopping_workspace") or entry.has("pan_workspace") or entry.has("pot_workspace"))
+ set_meta("gameplay_overlay",_gameplay_mode and not full_workspace)
  _tabs.tabs_visible=not _gameplay_mode
  _station_summary.visible=not _gameplay_mode and not (_tabs.current_tab==2 and _recipes.get_meta("has_tea_workspace",false))
  _manage.visible=_gameplay_mode
@@ -280,9 +280,14 @@ func _render_jobs() -> void:
   _progress.append(presentation)
   if step.kind=="cold_wait":summary.add_child(SheetControls.label(ItemText.t("cold_wait")))
   var id := StringName(str(job.id));var action := StringName(str(step.action))
+  var pot_workbench: bool=job.recipe_id=="ful"
   var interactive_serving: bool=job.recipe_id=="kebda" and step.kind=="batch_hold"
   if not interactive_serving and (step.kind=="batch_hold" or not job.definition.has("vessel_definition") and int(job.step_index)==job.definition.steps.size()-1):_serving_controls(commands,job)
-  if job.recipe_id=="tea":
+  if pot_workbench:
+   var workspace:=PotWorkspace.new();card.add_child(workspace);card.move_child(workspace,0)
+   workspace.configure(_session,job,_instance_id,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))),func(heat):_apply(_session.workflow.act(id,StringName("heat:"+heat))))
+   presentation["pot_workspace"]=workspace
+  elif job.recipe_id=="tea":
    var workspace := TeaWorkspace.new();card.add_child(workspace)
    workspace.configure_active(_session,job,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
    presentation["tea_workspace"]=workspace
@@ -295,6 +300,9 @@ func _render_jobs() -> void:
   elif step.kind!="passive_heat" and not interactive_serving:
    var advance := _action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
    SheetControls.primary(advance);commands.add_child(advance)
+  if pot_workbench and step.kind=="batch_hold":
+   var serve:=_action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
+   SheetControls.primary(serve);commands.add_child(serve)
   if not PanPreparation.spec(job.definition).is_empty():
    var pan_workspace:=PanWorkspace.new();card.add_child(pan_workspace)
    if step.kind!="prepare":card.move_child(pan_workspace,0)
@@ -307,10 +315,10 @@ func _render_jobs() -> void:
     if result.ok:_assembly_drafts.erase(str(id))
     _apply(result))
    presentation["serving_workspace"]=assembly
-  if step.kind=="soak":summary.add_child(SheetControls.label(ItemText.t("soak_hint")))
+  if step.kind=="soak" and not pot_workbench:summary.add_child(SheetControls.label(ItemText.t("soak_hint")))
   if RecipeProcesses.supports(job.definition):
    summary.add_child(SheetControls.label(ItemText.t("method",{"method":UiText.localized("cooking.method."+str(job.definition.method),{},str(job.definition.method))})))
-   if step.kind in ["passive_heat","batch_hold"] and PanPreparation.spec(job.definition).is_empty():
+   if step.kind in ["passive_heat","batch_hold"] and PanPreparation.spec(job.definition).is_empty() and not pot_workbench:
     for heat in RecipeProcesses.HEATS:
      var heat_id: String=heat
      var heat_button := _action(UiText.localized("cooking.heat."+heat_id,{},heat_id),str(id)+":heat:"+heat_id,func():_apply(_session.workflow.act(id,StringName("heat:"+heat_id))))
@@ -530,6 +538,7 @@ func _update_progress() -> void:
   if entry.has("chopping_workspace") and is_instance_valid(entry.chopping_workspace):entry.chopping_workspace.update_active(value)
   if entry.has("pan_workspace") and is_instance_valid(entry.pan_workspace):entry.pan_workspace.update_active(value)
   if entry.has("serving_workspace") and is_instance_valid(entry.serving_workspace):entry.serving_workspace.update_active(value)
+  if entry.has("pot_workspace") and is_instance_valid(entry.pot_workspace):entry.pot_workspace.update_active(value)
  if is_instance_valid(_cleanliness):
   var state := _session.hygiene.state(_host_id)
   _cleanliness.text=ItemText.hygiene(_hygiene_data,state)

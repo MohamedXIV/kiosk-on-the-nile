@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — ful workbench
+
+- Follow the owned ful pot from measured ingredients through soaking, carrying it to its reserved burner, low-heat cooking and portioning. Drag the carried pot onto the burner illustration or use the accessible buttons; change heat and see live progress and portions. Uses the existing inventory, recipe and serving rules, with no save format change.
+
 ### Changed — tea preparation quality
 
 - Light and strong measured tea are equally valid when prepared with the same technique and ingredients. Brewing time, stirring sweet tea, ingredient quality, hygiene and fatigue still affect the cup; personal strength preferences affect the customer's taste, not the intrinsic quality grade. Frozen tea recipes now store permitted doses rather than dose grades. Save revision25 requires a new game from earlier unpublished revisions; old files are preserved.
