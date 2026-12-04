@@ -1,6 +1,7 @@
 extends Node2D
 ## Debug-only deterministic previews of production UI. Never reads or writes saves.
 ## Run this scene with -- --area history --lang ar_EG [--capture-dir /tmp/cozy].
+const FryerFixture=preload("res://tests/support/fryer_fixture.gd")
 const ShawarmaFixture=preload("res://tests/support/shawarma_fixture.gd")
 var session: GameSession
 var hud: Hud
@@ -239,6 +240,27 @@ func _open_area(layer: CanvasLayer) -> void:
      _advance_recipe(float(recipe.steps[3].duration) if _area=="ful_hold" else float(recipe.steps[3].duration)*0.5)
    else:_advance_recipe(float(recipe.steps[1].duration)*0.5)
    var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
+  "fryer_potato_prep","fryer_potato_cook","fryer_potato_hold","fryer_pane_prep","fryer_pane_transfer","fryer_pane_hold":
+   var portable:=_area.begins_with("fryer_pane_")
+   var recipe_id: String="kebda_pane" if portable else "potato_fried"
+   if not _require(FryerFixture.equip(session,recipe_id),"fryer equipment"):return
+   var recipe: Dictionary=_store.section("recipe_workflows")[recipe_id]
+   var target: StringName=FryerFixture.COUNTER if portable else FryerFixture.FRYER
+   _approach_station(target)
+   var devices:=PackedStringArray([str(FryerFixture.COUNTER),str(FryerFixture.FRYER)] if portable else [str(FryerFixture.FRYER)])
+   var started:=session.workflow.start(StringName(recipe_id),&"kiosk",devices)
+   if not _require(started,"fryer start"):return
+   var id:=StringName(started.details.job_id)
+   if not _area.ends_with("_prep"):
+    _advance_recipe(float(recipe.steps[0].duration))
+    if not _require(session.workflow.act(id,StringName(recipe.steps[0].action)),"fryer prepare"):return
+    if portable:
+     target=FryerFixture.FRYER;_approach_station(target)
+     if not _area.ends_with("_transfer"):
+      if not _require(session.workflow.act(id,&"load"),"fryer load"):return
+    if not _area.ends_with("_transfer"):
+     _advance_recipe(float(recipe.steps[-2].duration)*(1.0 if _area.ends_with("_hold") else 0.5))
+   var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
   "shawarma_prep","shawarma_cold","shawarma_load","shawarma_roast","shawarma_assemble":
    if not _require(ShawarmaFixture.equip(session),"shawarma fixture equipment"):return
    var counter:=ShawarmaFixture.COUNTER;var fridge:=ShawarmaFixture.FRIDGE;var spit:=ShawarmaFixture.SPIT
@@ -357,7 +379,7 @@ func _visible_area_panel() -> Control:
   if _area=="inventory" and child is InventoryPanel:return child
   if _area=="market_hub" and child is MarketHub:return child
   if _area in ["shop","shop_basket"] and child is ShopPanel:return child
-  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] or _area.begins_with("shawarma_")) and child is RecipePanel:return child
+  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] or _area.begins_with("shawarma_") or _area.begins_with("fryer_")) and child is RecipePanel:return child
   if _area=="visitor" and child is VisitorPanel:return child
   if _area in ["payment","payment_recovery","payment_withdraw"] and child is PaymentPanel:return child
   if _area=="supplier" and child is SupplierPanel:return child
@@ -422,6 +444,14 @@ func _review_layout() -> bool:
     if _area=="sausage_hold":
      var serving:=surface._progress[0].get("serving_workspace") as ServingWorkspace
      if not is_instance_valid(serving) or serving._food!="sausage" or not serving._art.is_visible_in_tree():return false
+   if _area.begins_with("fryer_"):
+    if compact_overlay or surface._progress.size()!=1:return false
+    var fryer:=surface._progress[0].get("fryer_workspace") as FryerWorkspace
+    if not is_instance_valid(fryer) or not fryer._art.is_visible_in_tree():return false
+    var expected: String="prepare" if _area.ends_with("_prep") else "transfer" if _area.ends_with("_transfer") else "batch_hold" if _area.ends_with("_hold") else "passive_heat"
+    if fryer._kind!=expected:return false
+    if _area.ends_with("_transfer") and fryer._advance.disabled:return false
+    if _area.ends_with("_hold") and (not is_instance_valid(fryer._serve) or fryer._serve.disabled):return false
    if _area.begins_with("shawarma_"):
     if compact_overlay or surface._progress.size()!=1:return false
     var shawarma:=surface._progress[0].get("shawarma_workspace") as ShawarmaWorkspace
@@ -568,6 +598,23 @@ func _review_action_geometry() -> bool:
    for frame in range(4):await get_tree().process_frame
    if not scroll.get_global_rect().grow(1).encloses(action.get_global_rect()):
     print("COZY_REVIEW_CLIPPED_SAUSAGE_ACTION ",action.name," ",action.get_global_rect()," visible=",scroll.get_global_rect());return false
+  if session.items.snapshot()!=before or session.workflow.snapshot()!=job_before:return false
+  scroll.scroll_vertical=0
+  for frame in range(4):await get_tree().process_frame
+  return true
+ if _area.begins_with("fryer_") and surface is RecipePanel:
+  var workspace:=surface._progress[0].get("fryer_workspace") as FryerWorkspace
+  var scroll: ScrollContainer=surface._scrolls[1]
+  var actions: Array[Control]=[]
+  for button in workspace.find_children("*","Button",true,false):
+   if button.visible:actions.append(button)
+  for button in surface._action_pagers[0]._controls:actions.append(button)
+  var before:=session.items.snapshot();var job_before:=session.workflow.snapshot()
+  for action in actions:
+   scroll.ensure_control_visible(action)
+   for frame in range(4):await get_tree().process_frame
+   if not scroll.get_global_rect().grow(1).encloses(action.get_global_rect()):
+    print("COZY_REVIEW_CLIPPED_FRYER_ACTION ",action.name," ",action.get_global_rect()," visible=",scroll.get_global_rect());return false
   if session.items.snapshot()!=before or session.workflow.snapshot()!=job_before:return false
   scroll.scroll_vertical=0
   for frame in range(4):await get_tree().process_frame

@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — fryer workbench
+
+- Prepare measured potatoes directly at the fryer, or coat liver at a preparation surface and carry its bowl to the fryer. Load by dragging or pressing, adjust heat, see cooking progress and the ready batch, then use the existing serving formats and additions. The basket illustration reflects the existing automatic ready transition; it is not a separate tool or timer. Expired batches cannot be served. No save format change.
+
 ### Added — shawarma workbench
 
 - Follow the existing shawarma bowl through preparation, real cold storage, carrying and loading the rotisserie, roasting, slicing one portion and assembling a sandwich. Drag the actual held bowl to the illustrated fridge or spit, or use buttons. The marinade timer only advances in usable cold storage; the spit still stops heating automatically at readiness. Real batch freshness prevents slicing expired food. Existing learned recipe, equipment, assembly choices and save rules are unchanged.
