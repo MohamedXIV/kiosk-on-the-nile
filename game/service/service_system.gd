@@ -10,6 +10,63 @@ var gift_allowed: Callable
 var recipient_for: Callable
 var substitution_allowed: Callable
 var receipt_recipes: Dictionary={}
+var retail_items: ItemStore
+var retail_spaces: SpaceService
+var retail_catalog: Dictionary={}
+var retail_sales: Dictionary={}
+var retail_visit: Callable
+var retail_committed: Callable
+
+## A detached presentation view; newest receipt per physical display.
+func latest_retail_sales() -> Dictionary:
+ var result:Dictionary={}
+ for receipt in retail_sales.values():
+  var previous:Dictionary=result.get(receipt.display_id,{})
+  if previous.is_empty() or float(receipt.at)>float(previous.at) or (receipt.at==previous.at and int(str(receipt.visit_id).trim_prefix("visit_"))>int(str(previous.visit_id).trim_prefix("visit_"))):result[receipt.display_id]=receipt.duplicate(true)
+ return result
+func is_retail_product(id: StringName) -> bool:
+ return retail_catalog.has(str(id))
+func retail_offers() -> Array[Dictionary]:
+ var result: Array[Dictionary]=[]
+ if retail_items==null or retail_spaces==null:return result
+ var seen := {}
+ for item in RetailStock.available(retail_items,retail_spaces):
+  var id:String=item.definition_id
+  if seen.has(id):continue
+  seen[id]=true
+  result.append({"food_id":id,"variant_id":id,"additions":[],"price_minor":retail_catalog[id].price_minor,"spice":0.0})
+ return result
+## Atomic stock-backed settlement. The visit is the idempotency key; no
+## prepared-food order, taste, tip, or periodic income is synthesized.
+func sell_retail(visit_id: StringName, product: StringName) -> ActionResult:
+ var key:=str(visit_id)
+ if retail_sales.has(key):
+  var previous:Dictionary=retail_sales[key]
+  return ActionResult.success({"duplicate":true,"receipt":previous.duplicate(true)}) if previous.product_id==str(product) else ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_already_settled")
+ if not is_retail_product(product) or not retail_visit.is_valid() or not retail_committed.is_valid():return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
+ var visit:VisitState=retail_visit.call(visit_id,product)
+ if visit==null or visit.served or pending_for(visit_id)!=null or unsettled_for(visit_id)!=null:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
+ for order_record in _orders.values():
+  if order_record.visit_id==visit_id:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_already_settled")
+ if policy!=null and policy.business_allowed.is_valid() and not policy.business_allowed.call():return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"business_suspended")
+ for stock in RetailStock.available(retail_items,retail_spaces):
+  if stock.definition_id!=str(product):continue
+  var display:=retail_items.get_container(StringName(stock.container_id))
+  var change:=retail_items.candidate()
+  if int(stock.quantity)==1:change.state.items.erase(stock.id)
+  else:change.state.items[stock.id].quantity=int(stock.quantity)-1
+  var evidence:=stock.duplicate(true);evidence.quantity=1
+  var payment:=int(retail_catalog[str(product)].price_minor)
+  var receipt:Dictionary={"id":"retail/"+key,"visit_id":key,"character_id":str(visit.character_id),"product_id":str(product),"stock":evidence,"display_id":display.host_id,"payment":payment,"at":_clock.world_minutes}
+  if not RetailStock.valid_receipt(receipt,key,retail_items,_clock):return ActionResult.failure(ActionResult.Code.INVALID_CONTENT,&"invalid_retail_receipt")
+  var committed:=retail_items.commit(change,false)
+  if not committed.ok:return committed
+  retail_sales[key]=receipt
+  _wallet.credit(payment)
+  retail_committed.call(visit_id)
+  retail_items.changed.emit(retail_items.revision)
+  return ActionResult.success({"receipt":receipt.duplicate(true),"payment":payment})
+ return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"retail_sold_out")
 var _foods: FoodRegistry
 var _clock: GameClock
 var _wallet: WalletService
@@ -27,7 +84,7 @@ func configure(wallet: WalletService, cooking: CookingService, available: Callab
  _available = available
  _balance = balance.duplicate(true)
 func place_order(visit_id: StringName, food_id: StringName, gift_promised: bool=false) -> OrderState:
- if _foods==null or not _foods.has_food(food_id) or not _available.call(visit_id) or unsettled_for(visit_id)!=null:return null
+ if retail_sales.has(str(visit_id)) or _foods==null or not _foods.has_food(food_id) or not _available.call(visit_id) or unsettled_for(visit_id)!=null:return null
  for existing in _orders.values():
   if existing.visit_id == visit_id and existing.status == &"pending": return existing
  if gift_promised and (not gift_allowed.is_valid() or not gift_allowed.call(visit_id)):return null
@@ -172,9 +229,13 @@ func cancel_visit(visit_id: StringName) -> void:
 func snapshot() -> Dictionary:
  var records: Dictionary = {}
  for id in _orders: records[id] = _orders[id].snapshot()
- return {"orders":records,"next_id":_next_id}
+ return {"orders":records,"next_id":_next_id,"retail_sales":retail_sales.duplicate(true)}
 func restore(data: Dictionary) -> ActionResult:
  if not data.get("orders") is Dictionary or not ContentValidation.integer(data.get("next_id")) or data.next_id<1: return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_orders")
+ var sales:Variant=data.get("retail_sales")
+ if not sales is Dictionary:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_retail_receipt")
+ for visit_id in sales:
+  if retail_items==null or not RetailStock.valid_receipt(sales[visit_id],str(visit_id),retail_items,_clock):return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_retail_receipt")
  var candidate: Dictionary = {}
  var visits: Dictionary = {}
  var delivered_ids: Dictionary={}
@@ -222,5 +283,6 @@ func restore(data: Dictionary) -> ActionResult:
   candidate[id] = value
  _decision_order=&""
  _orders = candidate
+ retail_sales=sales.duplicate(true)
  _next_id = int(data.next_id)
  return ActionResult.success()

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { stoveCenter } from './qualify-market-tea.mjs';
+import { stoveCenter, assertPurchaseReceipts } from './qualify-market-tea.mjs';
 
 const width = 441, height = 27, left = 420;
 function counterStrip(...centers) {
@@ -24,4 +24,22 @@ test('missing stove is rejected', () => {
 });
 test('ambiguous stove is rejected', () => {
   assert.throws(() => stoveCenter(counterStrip(565, 687), width, height, left), /found 2/);
+});
+
+const purchase = { receipt_1: { at: 965.6833333333009, total_minor: 1600, granted: [{ item_id: 'item_25', quantity: 1 }] } };
+test('purchase receipt tolerates observed JSON timestamp rounding only', () => {
+  const actual = structuredClone(purchase);
+  actual.receipt_1.at = 965.6833333333008;
+  assertPurchaseReceipts(actual, purchase);
+});
+for (const mutate of [
+  r => { r.receipt_1.at += 0.001; },
+  r => { r.receipt_1.total_minor += 1; },
+  r => { r.receipt_1.granted[0].quantity += 1; },
+  r => { r.receipt_2 = r.receipt_1; },
+  r => { delete r.receipt_1.at; },
+]) test('purchase receipt rejects a material change', () => {
+  const actual = structuredClone(purchase);
+  mutate(actual);
+  assert.throws(() => assertPurchaseReceipts(actual, purchase));
 });
