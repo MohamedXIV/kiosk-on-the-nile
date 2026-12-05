@@ -23,5 +23,5 @@ if ! bash tools/godot.sh --headless --path "$ROOT" --export-debug 'Android Playt
   cat .cache/build-logs/android/export.log
   exit 1
 fi
-if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|^ERROR:' .cache/build-logs/android/export.log; then exit 1; fi
+python3 tools/android_preview.py check-log .cache/build-logs/android/export.log
 python3 tools/android_preview.py verify "$APK"

@@ -3,7 +3,7 @@ import io
 import json
 import unittest
 import zipfile
-from android_preview import ROOT, check_assets
+from android_preview import ROOT, check_assets, verify_export_log
 
 
 def fixture(omit=None, replace=None, architecture='arm64-v8a'):
@@ -56,6 +56,37 @@ class AndroidAssetsTest(unittest.TestCase):
         with fixture(replace={'assets/tests/fixtures/demo.json': b'{}'}) as archive:
             with self.assertRaisesRegex(ValueError, 'fixtures leaked'):
                 check_assets(archive)
+
+
+class AndroidExportLogTest(unittest.TestCase):
+    complete = 'Signed\n[  99% ] export | Verifying APK...\n[ DONE ] export\n'
+    exit_error = 'ERROR: 3 resources still in use at exit (run with --verbose for details).\n'
+
+    def test_completed(self):
+        self.assertEqual(verify_export_log(self.complete), [])
+
+    def test_known_teardown_after_completion(self):
+        self.assertEqual(verify_export_log(self.complete + self.exit_error), [self.exit_error.strip()])
+
+    def test_known_teardown_before_completion(self):
+        with self.assertRaisesRegex(ValueError, 'Android export diagnostic'):
+            verify_export_log(self.exit_error + self.complete)
+
+    def test_missing_icon_is_fatal(self):
+        with self.assertRaisesRegex(ValueError, 'No project icon'):
+            verify_export_log('ERROR: No project icon specified.\n' + self.complete)
+
+    def test_unrecognized_error_is_fatal_after_completion(self):
+        with self.assertRaisesRegex(ValueError, 'Other error'):
+            verify_export_log(self.complete + 'ERROR: Other error\n')
+
+    def test_script_error_is_fatal_after_completion(self):
+        with self.assertRaisesRegex(ValueError, 'SCRIPT ERROR'):
+            verify_export_log(self.complete + 'SCRIPT ERROR: Parse Error: invalid\n')
+
+    def test_missing_completion_is_fatal(self):
+        with self.assertRaisesRegex(ValueError, 'completion markers'):
+            verify_export_log('Signed\n')
 
 
 if __name__ == '__main__':

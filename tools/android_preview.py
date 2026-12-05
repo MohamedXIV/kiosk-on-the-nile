@@ -66,6 +66,36 @@ def check_assets(archive):
     require('lib/arm64-v8a/libgodot_android.so' in names, 'Missing Godot ARM64 runtime')
 
 
+def verify_export_log(log):
+    """Fail on export errors; only classify known engine-exit diagnostics after completion.
+
+    Export status and APK signature/content verification remain separate hard gates.
+    Preserve the original log, including the teardown diagnostics, in CI.
+    """
+    lines = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', log).splitlines()
+    complete = False
+    signed = False
+    verifying = False
+    teardown = []
+    known_exit = (
+        r'ERROR: \d+ resources? still in use at exit \(run with --verbose for details\)\.',
+        r"ERROR: \d+ RID allocations of type '(?:N16RendererViewport8ViewportE|PN13RendererDummy14TextureStorage12DummyTextureE|PN18TextServerAdvanced22ShapedTextDataAdvancedE|PN18TextServerAdvanced12FontAdvancedE)' were leaked at exit\.",
+    )
+    for raw in lines:
+        line = raw.strip()
+        signed = signed or line == 'Signed'
+        verifying = verifying or bool(re.fullmatch(r'\[\s*\d+%\s*\] export \| Verifying APK\.\.\.', line))
+        if re.fullmatch(r'\[\s*DONE\s*\] export', line) and signed and verifying:
+            complete = True
+        if 'SCRIPT ERROR:' in line or 'Parse Error:' in line or 'Compile Error:' in line or line.startswith('ERROR:'):
+            if complete and any(re.fullmatch(pattern, line) for pattern in known_exit):
+                teardown.append(line)
+            else:
+                raise ValueError('Android export diagnostic: ' + line)
+    require(complete, 'Missing signed/verified Android export completion markers')
+    return teardown
+
+
 def verify(apk):
     toolchain = verified_engine('android')
     _, sdk = sdk_paths()
@@ -97,8 +127,12 @@ if __name__ == '__main__':
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('prepare')
     sub.add_parser('verify').add_argument('apk', type=Path)
+    sub.add_parser('check-log').add_argument('log', type=Path)
     args = parser.parse_args()
     if args.command == 'prepare':
         prepare()
+    elif args.command == 'check-log':
+        for diagnostic in verify_export_log(args.log.read_text()):
+            print('Known editor-exit diagnostic (retained in export log): ' + diagnostic)
     else:
         verify(args.apk.resolve())
