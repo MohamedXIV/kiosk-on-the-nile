@@ -37,7 +37,7 @@ func run(check, tree) -> void:
  check.is_true(not phone_rule.is_empty())
  check.is_true(not session.conditions.permits(phone_rule))
  check.is_true(session.knowledge.learn(&"KNOWN_CHEAP_FAN","مصلحة مروحة","amgad"))
- check.is_true(session.conditions.permits(phone_rule))
+ check.is_true(not session.conditions.permits(phone_rule))
  check.case("stored_fan_requires_placement_before_generated_equipment_interaction")
  check.is_true(not _has_fan_target(view,session))
  check.is_true(session.home.install_fan().ok)

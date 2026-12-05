@@ -2,6 +2,7 @@ class_name ConditionEvaluator
 extends RefCounted
 ## Finite declarative queries; never invokes content-provided methods.
 var semantic: SemanticNarrative
+var referral_provider: Callable
 var presence: ActorPresence
 var social_life: SocialLife
 var social_actions: Array=[]
@@ -44,7 +45,7 @@ func validate(rule: Variant, depth: int = 0) -> bool:
   "social_action":return value is String and value in social_actions
   "social_topic":return value is String and value in social_topics
   "acquaintance":return value is Dictionary and value.get("actor") in ["farid","youssef","participant"] and value.get("profile") in ["personal","relay","home"]
-  "fact_known": return value is String and value in _facts
+  "fact_known","referral_known": return value is String and value in _facts
   "venue_observation":return value in ["dirty","improved","food"]
   "recipe_attempted","recipe_completed":return value is String and value in recipe_ids
   "home_item_owned": return value == "fan"
@@ -85,6 +86,7 @@ func permits(rule: Dictionary, participants: PackedStringArray = PackedStringArr
     actor=str(presence.record(participants[0]).character_id)
    return social_life.acquainted(actor,str(value.profile))
   "fact_known": return _knowledge.has(StringName(value))
+  "referral_known":return referral_provider.is_valid() and referral_provider.call(StringName(value))
   "venue_observation":
    if customer_experience==null or participants.is_empty():return false
    var context := customer_experience.context(StringName(participants[0]))

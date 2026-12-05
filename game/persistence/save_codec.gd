@@ -1,7 +1,7 @@
 class_name SaveCodec
 extends Node
 const SCHEMA_VERSION := 4
-const SCHEMA_REVISION := 28
+const SCHEMA_REVISION := 29
 const COMPONENTS := ["clock","items","spaces","equipment","travel","shops","routine","wallet","needs","accounts","commitments","district","contracts","deliveries","tuning","alertness","actions","fatigue","home","knowledge","relationships","effects","cooking","workflow","learning","menu","service","visitors","character_life","residential","seat_use","contact","hygiene","customer_experience","scheduler","social_life","journal","personal","inner"]
 func encode(session: GameSession) -> Dictionary:
  var state: Dictionary = {}
@@ -92,6 +92,10 @@ func create_candidate(data: Dictionary, config: SessionConfig, destination: Node
  if not result.ok:
   candidate.queue_free()
   return result
+ result = candidate.shops.validate_referral_receipts()
+ if not result.ok:
+  candidate.queue_free()
+  return ActionResult.failure(ActionResult.Code.INVALID_SAVE,result.message_key,{"component":"shops"})
  result = LivingSpacesSaveValidation.validate(candidate,restored_data)
  if not result.ok:
   candidate.queue_free()

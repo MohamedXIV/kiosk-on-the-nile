@@ -89,7 +89,7 @@ async function save(previous = null, locale = 'ar') {
     const data = JSON.parse(text);
     if (data.checksum === previous || !(await page.evaluate(() => window.__kioskSaveAckV1?.dirty === false))) return null;
     assert.equal(data.schema_version, 4);
-    assert.equal(data.schema_revision, 28);
+    assert.equal(data.schema_revision, 29);
     assert.ok(data.checksum);
     return data;
   });

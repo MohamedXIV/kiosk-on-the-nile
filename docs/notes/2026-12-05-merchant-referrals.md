@@ -1,0 +1,15 @@
+# Source-qualified merchant referral — #54A
+
+Baseline: merged `e305cbb`. A bare `KNOWN_CHEAP_FAN` record previously unlocked the offer without proving the player heard Amgad. A controlled baseline audit reproduced the gap and observed the real Ink line `story.amgad.line_017` (speech journal event and applied learn effect). It was not a player-accessible exploit demonstration.
+
+## Contract
+
+- One authored offer: `appliances/amgad_fan`, 3500 minor units; regular homewares fan remains 4500. The referral is an alternative fixed-price offer, not a discount on unrelated products. No cumulative/global relationship modifier. Existing store stock, owned-fan restriction and a lifetime one-unit referral cap all apply. The source remains valid once genuinely heard; no expiry timer or separate relationship/knowledge ledger.
+- `MerchantReferral.proof` resolves the existing player knowledge record to its conversation/beat/effect occurrence, requires that effect to be applied and the exact speech event to have been heard from the authored actor and line. The heard price parameter must equal the authored quote price. Authoring validates unique fact/line, known actor, bilingual price parameter, no initial referral fact. The phone route and the dialogue context consult the same source check; there is no unlock from merely visiting a store or seeing a badge.
+- ShopService owns eligibility, quote and revalidation at commit. The quote/receipt line freezes source (seller/offer/fact/speaker/speech/effect and price). On save restoration, after the knowledge, effects and journal have been restored, receipts must refer to valid current authored shop/offer contents and price; referred lines must also match the source and historical purchase time and lifetime cap. Current-content validation is deliberately strict for this unpublished pre-alpha; catalog contract changes may require new games, not rewriting earlier prices. No cryptographic claim against an attacker rewriting an entire save and its digest.
+- Save schema 4 revision 29: older unpublished saves are rejected and preserved. No migration, game version bump or formal release.
+- Current authored dialogue still says order via phone, while the existing phone action opens a shop trip. Copy correction needs the pinned Ink compiler (not locally available; network DNS failed); do not hand-edit compiled narrative JSON. No new discounts, referrals, seller identities or supplier credit changes in this slice.
+
+## Qualification
+
+Focused native test exercises actual Ink hearing from Amgad, wrong/unheard knowledge, source/price tampering, quote-time identity, no repeated purchase, durable JSON restore and rejection of forged receipts. Compact 844x390 production ShopPanel qualification exercises hidden/visible offer, review and purchase with synthetic native mouse and ScreenTouch events in English and Egyptian Arabic. Controlled visitor placement/time in both harnesses; not a natural full-day playthrough or actual Android test. Existing regression and startup gates retained.

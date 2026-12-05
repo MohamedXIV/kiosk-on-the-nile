@@ -163,7 +163,7 @@ func configure(source: SessionConfig) -> ActionResult:
  for i in range(social_data.initial_notes.size()): social_data.initial_notes[i] = str(social_data.initial_notes[i]).format(amounts)
  knowledge = KnowledgeBook.new(social_data)
  shops=ShopService.new()
- shops.eligibility_provider=func(fact):return knowledge.has(fact)
+ shops.referral_provider=func(shop_id,offer_id,offer,at):return MerchantReferral.proof(shop_id,offer_id,offer,knowledge,journal,effects,at)
  var shops_result := shops.configure(source.section("shops"),wallet,items,travel,clock)
  if not shops_result.ok:return shops_result
  mood_policy = MoodPolicy.new(source.section("wellbeing"))
@@ -205,7 +205,7 @@ func configure(source: SessionConfig) -> ActionResult:
  learning.configure(workflow,items,source.section("learning").families)
  workflow.attempt_started.connect(func(id,recipe,evidence):learning.record_attempt(id,recipe,evidence))
  workflow.item_completed.connect(func(id,item,quality):learning.record_result(id,item,quality))
- supplies = SupplyService.new(travel,home,knowledge)
+ supplies = SupplyService.new(travel,home,shops)
  life = LifeActions.new(self)
  service = ServiceSystem.new()
  service.menu=menu
@@ -271,6 +271,7 @@ func configure(source: SessionConfig) -> ActionResult:
  life.sleep_started.connect(social_life.before_time_jump)
  conditions = ConditionEvaluator.new(knowledge,relationships,clock,visitors,home,player_pose,source.section("social").facts,actors,locations.ids())
  conditions.presence=presence
+ conditions.referral_provider=shops.referral_known
  conditions.social_life=social_life
  conditions.social_actions=source.section("social_life").actions.keys()
  conditions.social_topics=source.section("social_life").topics.keys()

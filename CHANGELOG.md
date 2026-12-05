@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed — source-qualified merchant referrals
+
+- Uncle Amgad’s existing one-time used-fan offer now requires the actual heard conversation and applied knowledge effect. The phone shortcut and shop use the same source check; the price comes from the authored offer and the purchase receipt records its exact source. No stacking, global relationship discount or new stock/prices. Save revision29 preserves referral evidence; earlier unpublished saves are retained and require a new game.
+
 ### Added — stock-backed visitor retail sales
 
 - Existing visitor purchase choices can include displayed sealed snacks and drinks, subject to the same optional-buying intent, budget and hospitality constraints. At the existing service destination an eligible visitor buys one real unit; the ServiceSystem records the actual display, acquisition lot, buyer, time and payment and commits stock, receipt and wallet before notifying the UI. One retail sale per visit; no recurring passive income, fabricated prepared-food order or taste event. Closed/suspended kiosk, unavailable display stock and duplicate actions cannot grant income. Bilingual inventory shows unit selling prices and the latest sale for each display. Provisional prices; the customer uses the existing service destination, not a new shelf-picking animation. Save revision28 carries retail intentions and receipts; earlier unpublished saves are preserved and require a new game.
