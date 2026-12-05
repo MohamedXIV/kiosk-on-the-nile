@@ -24,6 +24,22 @@ var _prompt_panel: PanelContainer
 var _prompt: Label
 var _station: Label
 var _thought: Label
+var _touch_controls: bool=false
+var _help: Label
+func set_touch_controls(value: bool) -> void:
+ _touch_controls=value
+ if not value:return
+ UiText.bind_control(_help,"ui.touch_help")
+ _prompt_panel.anchor_left=0.5;_prompt_panel.anchor_right=0.5
+ _prompt_panel.offset_bottom=-12
+ resized.connect(_touch_prompt_layout)
+ _touch_prompt_layout()
+
+func _touch_prompt_layout() -> void:
+ # Symmetric centered lane keeps the prompt clear of both physical touch zones,
+ # even after Arabic layout mirroring.
+ var half_width:=maxf(0.0,size.x*0.5-MobileControls.ACTION_SIZE.x-MobileControls.MARGIN*2)
+ _prompt_panel.offset_left=-half_width;_prompt_panel.offset_right=half_width
 func show_save_status(key: String) -> void:
  _strip.show_save_status(key)
 func configure(text: UiText) -> void:
@@ -85,9 +101,9 @@ func configure(text: UiText) -> void:
  preference_rows.add_child(text.key_button("fatigue_accessibility",func():
   if _session!=null:_session.fatigue.visual_scale=0.35 if _session.fatigue.visual_scale>0.5 else 0.0 if _session.fatigue.visual_scale>0 else 1.0
   _menu.hide()))
- var help := text.key_label("help",{"move_keys":" / ".join([text.data.input.move_up[0],text.data.input.move_left[0],text.data.input.move_down[0],text.data.input.move_right[0]]),"primary_key":text.data.input.interact_primary[0],"secondary_key":text.data.input.interact_secondary[0],"notebook_key":text.data.input.notebook[0]})
- help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;SheetControls.muted(help)
- var help_page := PanelContainer.new();help_page.theme_type_variation="SettingsPage";settings.add_child(help_page);help_page.add_child(help)
+ _help = text.key_label("help",{"move_keys":" / ".join([text.data.input.move_up[0],text.data.input.move_left[0],text.data.input.move_down[0],text.data.input.move_right[0]]),"primary_key":text.data.input.interact_primary[0],"secondary_key":text.data.input.interact_secondary[0],"notebook_key":text.data.input.notebook[0]})
+ _help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;SheetControls.muted(_help)
+ var help_page := PanelContainer.new();help_page.theme_type_variation="SettingsPage";settings.add_child(help_page);help_page.add_child(_help)
  var developer := VBoxContainer.new();developer.name="DeveloperTools";settings.add_child(developer)
  var dev_heading := SheetControls.label(UiText.localized("cozy.developer"));UiText.bind_control(dev_heading,"cozy.developer");SheetControls.muted(dev_heading);developer.add_child(dev_heading)
  developer.add_child(text.key_button("tuning",func():_menu.hide();tuning_requested.emit()))
@@ -155,13 +171,13 @@ func present(target: InteractionTarget) -> void:
  if _session==null: return
  _strip.present(_session)
  dialogue.top_inset = _strip.position.y+_strip.size.y+float(_text.data.hud.margin)
- _prompt.text = _text.text("interaction",{"primary":target.primary}) if target else ""
+ _prompt.text = _text.text("interaction",{"primary":target.primary,"primary_key":"A"} if _touch_controls else {"primary":target.primary}) if target else ""
  var secondary: String = target.secondary if target else ""
  if secondary.is_empty() and _session.cooking.held_item(): secondary = _text.text("consume")
- if not secondary.is_empty(): _prompt.text += "\n"+_text.text("secondary",{"secondary":secondary})
+ if not secondary.is_empty(): _prompt.text += "\n"+_text.text("secondary",{"secondary":secondary,"secondary_key":"B"} if _touch_controls else {"secondary":secondary})
  var station_labels := PackedStringArray()
  for id in _session.cooking.station_ids():
-  var status := StationController.new(_session.cooking,str(_text.data.input.interact_primary[0])).status_label(StringName(id),true)
+  var status := StationController.new(_session.cooking,"A" if _touch_controls else str(_text.data.input.interact_primary[0])).status_label(StringName(id),true)
   if not status.is_empty(): station_labels.append(status)
  _station.text = "  ·  ".join(station_labels)
  var cleaning := _session.hygiene.active_action()

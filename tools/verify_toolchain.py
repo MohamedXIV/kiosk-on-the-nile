@@ -1,4 +1,4 @@
-"""Verify installed Godot/Web templates against authoritative pinned archives."""
+"""Verify installed Godot and selected templates against authoritative pinned archives."""
 import configparser
 import hashlib
 import json
@@ -15,7 +15,9 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def verified_engine():
+def verified_engine(target="web"):
+    if target not in ("web", "android"):
+        raise ValueError("Unknown export target")
     lock = json.loads((ROOT / 'tools/dependencies.lock.json').read_text())
     version = lock['godot']['version']
     if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
@@ -42,7 +44,7 @@ def verified_engine():
     with zipfile.ZipFile(archives['templates']) as archive:
         for name in archive.namelist():
             basename = Path(name).name
-            if basename == 'version.txt' or (basename.startswith('web_') and basename.endswith('.zip')):
+            if basename == 'version.txt' or (basename == 'android_debug.apk' if target == 'android' else basename.startswith('web_') and basename.endswith('.zip')):
                 expected = hashlib.sha256(archive.read(name)).hexdigest()
                 installed = template_root / basename
                 if not installed.is_file() or digest(installed) != expected:
@@ -50,6 +52,17 @@ def verified_engine():
                 templates[basename] = expected
     presets = configparser.ConfigParser(interpolation=None)
     presets.read(ROOT / 'export_presets.cfg')
+    if target == 'android':
+        if not {'version.txt', 'android_debug.apk'} <= templates.keys():
+            raise ValueError('Pinned archive missing Android debug template')
+        section = 'preset.2.options'
+        for key in ['custom_template/debug', 'custom_template/release']:
+            if presets.get(section, key, fallback='').strip('"'):
+                raise ValueError('Custom Android templates require a new verified contract')
+        if presets.get(section, 'gradle_build/use_gradle_build') != 'false':
+            raise ValueError('Only the pinned prebuilt Android template is qualified')
+        return dict(name='Godot', version=version, reported_version=reported, editor_sha256=expected_editor,
+                    templates_sha256=templates, pinned_archives={key: lock[key]['sha256'] for key in archives})
     for section in ['preset.0.options', 'preset.1.options']:
         for key in ['custom_template/debug', 'custom_template/release']:
             if presets.get(section, key, fallback='').strip('"'):
