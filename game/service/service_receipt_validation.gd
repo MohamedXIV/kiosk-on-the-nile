@@ -17,7 +17,7 @@ static func valid(record: Dictionary, foods: FoodRegistry, recipes: Dictionary, 
  if record.get("accepted_substitution",false):
   if not substitution_allowed.is_valid() or not substitution_allowed.call(StringName(record.character_id)) or not menu.bread_alternative(prepared,record.quote):return false
  elif not menu.matches(prepared,record.quote):return false
- if not RecipeProcesses.preparation_matches(item,record.source_item):return false
+ if not PreparedTemperature.valid(item,float(record.get("served_at",-1))) or not str(item.get("temperature",{}).get("active","")).is_empty() or not RecipeProcesses.preparation_matches(item,record.source_item):return false
  var recipe: Dictionary=recipes.get(item.recipe_id,{})
  var food := foods.definition(StringName(item.food_id)) if foods!=null else {}
  if recipe.get("output",{}).get("food_id")!=item.food_id or food.is_empty() or item.quality_key!=str(food.quality_keys[int(item.quality_score)]):return false

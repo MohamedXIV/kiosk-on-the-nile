@@ -111,6 +111,7 @@ func offers(available: PackedStringArray, preparable: PackedStringArray=[]) -> A
  for item in _inventory.items.instances(&"prepared_food"):
   if item.attributes.get("personal_use",false):continue
   var container := _inventory.items.get_container(StringName(item.container_id))
+  if container.get("kind")=="reheat":continue
   var local: bool=container.get("location_id")=="kiosk" or container.get("id")=="player_hand" and _inventory.player_pose.location_id==&"kiosk"
   if local and FoodFreshness.view(item.attributes,_clock.world_minutes,_inventory.items.food_definitions).sellable:prepared.append(PreparedItem.from_dict(item.attributes))
  for food in available:

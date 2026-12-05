@@ -12,6 +12,7 @@ func configure(definitions: Dictionary, items: ItemStore, spaces: SpaceService) 
   var value: Variant=definitions[id]
   if not value is Dictionary or not value.get("capabilities") is Array or not value.get("resource_group") is String or not ContentValidation.integer(value.get("capacity")) or value.capacity<1:return ContentValidation.fail("equipment."+id)
  _definitions=definitions.duplicate(true)
+ items.equipment_definitions=_definitions
  _items=items
  _spaces=spaces
  return ActionResult.success()
@@ -37,7 +38,9 @@ func set_enabled(id: StringName, enabled: bool) -> ActionResult:
  for food in change.state.items.values():
   var container: Dictionary=change.state.containers[food.container_id]
   if container.get("kind")=="cold" and container.get("host_id")==str(id):
-   if food.attributes.has("freshness"):food.attributes.freshness=FoodFreshness.transition(food.attributes.freshness,"cold" if enabled else "ambient",_items.world_clock.world_minutes)
+   if food.attributes.has("freshness"):
+    PreparedTemperature.checkpoint(food.attributes,_items.world_clock.world_minutes)
+    food.attributes.freshness=FoodFreshness.transition(food.attributes.freshness,"cold" if enabled else "ambient",_items.world_clock.world_minutes)
    _items.refresh_raw_context(change.state,food)
  return _items.commit(change)
 func enabled(id: StringName) -> bool:
@@ -63,7 +66,7 @@ func prepare_reservations(job_id: StringName, requirements: Array[Dictionary], r
   var placement := _spaces.placement(StringName(CookingSlots.parent_id(str(id))))
   if placement.is_empty() or not ContentValidation.integer(requirement.get("units",1)) or requirement.get("units",1)<1:return _fail("equipment_unavailable")
   var capability := StringName(str(requirement.get("capability","")))
-  if not is_usable(id,StringName(placement.location_id),capability,job_id) or (external_busy.is_valid() and external_busy.call(id)):return _fail("equipment_busy")
+  if not is_usable(id,StringName(placement.location_id),capability,job_id) or _reheat_busy(id) or (external_busy.is_valid() and external_busy.call(id)):return _fail("equipment_busy")
   var item := _items.station_record(id)
   var definition: Dictionary=_definitions[item.definition_id]
   var group := str(definition.resource_group)
@@ -87,7 +90,14 @@ func release(job_id: StringName) -> ActionResult:
  _reservations.erase(str(job_id))
  _revision+=1
  return ActionResult.success()
+func _reheat_busy(instance_id: StringName) -> bool:
+ if not _items.get_container(StringName(PreparedTemperature.slot(str(instance_id)))).is_empty():return true
+ if not str(instance_id).contains(CookingSlots.SEPARATOR):
+  for station in _items.station_ids(instance_id):
+   if not _items.get_container(StringName(PreparedTemperature.slot(station))).is_empty():return true
+ return false
 func is_busy(instance_id: StringName) -> bool:
+ if _reheat_busy(instance_id):return true
  for lines in _reservations.values():
   for line in lines:
    if line.instance_id==str(instance_id) or (not str(instance_id).contains(CookingSlots.SEPARATOR) and CookingSlots.parent_id(str(line.instance_id))==str(instance_id)):return true
@@ -104,7 +114,7 @@ func restore(data: Dictionary) -> ActionResult:
    var id := StringName(line.instance_id)
    var item := _items.station_record(id)
    var placement := _spaces.placement(StringName(CookingSlots.parent_id(str(id))))
-   if item.is_empty() or placement.is_empty() or not _definitions.has(item.definition_id) or not is_usable(id,StringName(placement.location_id),StringName(line.capability),StringName(job_id)):return _fail("orphan_equipment")
+   if item.is_empty() or placement.is_empty() or _reheat_busy(id) or not _definitions.has(item.definition_id) or not is_usable(id,StringName(placement.location_id),StringName(line.capability),StringName(job_id)):return _fail("orphan_equipment")
    var definition: Dictionary=_definitions[item.definition_id]
    if line.get("resource_group")!=definition.resource_group:return _fail("invalid_resource_group")
    var key := str(id)+":"+str(line.resource_group)

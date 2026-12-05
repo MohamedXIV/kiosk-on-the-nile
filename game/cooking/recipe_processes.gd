@@ -151,6 +151,8 @@ static func _serve(owner: RecipeWorkflow, job: Dictionary, change: ItemChangeSet
  var hold_damage:=HoldingHeat.damage(batch.attributes,owner._clock.world_minutes)
  output.initial_quality=HoldingHeat.quality(float(job.initial_quality),hold_damage);output.prepared_at=float(job.ready_at)
  output.freshness=FoodFreshness.transition(batch.attributes.freshness,"ambient",owner._clock.world_minutes)
+ var warmth:=float(HoldingHeat.view(batch.attributes.holding,owner._clock.world_minutes).warmth) if batch.attributes.has("holding") else PreparedTemperature.cooled(1.0,owner._clock.world_minutes-output.prepared_at)
+ output.temperature=PreparedTemperature.begin(owner._clock.world_minutes,warmth)
  output.batch_id=StringName(job.bowl_id);output.method=StringName(job.definition.method)
  output.heat=StringName(job.heat)
  output.variant_id=StringName(plan.details.plan.variant_id);output.serving_format=StringName(plan.details.plan.serving_format);output.consumption_mode=StringName(plan.details.plan.consumption_mode);output.additions=PackedStringArray(plan.details.plan.additions)
@@ -239,6 +241,7 @@ static func validate_saved(job: Dictionary, items: ItemStore, now: float) -> Act
   if not FoodFreshness.valid(r.get("freshness"),float(job.ready_at),float(r.portioned_at)):return _fail("saved_portion_freshness")
   var serving_check := validate_serving(r,items,now)
   if not serving_check.ok:return serving_check
+  if r.has("temperature") and profile.is_empty() and not is_equal_approx(float(r.temperature.warmth),PreparedTemperature.cooled(1.0,float(r.portioned_at)-float(r.prepared_at))):return _fail("saved_portion_temperature")
  var previous_damage:=0.0;var previous_portioned_at:=float(job.ready_at)
  var records: Array=job.portion_results.values()
  records.sort_custom(func(a,b):return int(a.portion_index)<int(b.portion_index))
@@ -259,6 +262,7 @@ static func validate_saved(job: Dictionary, items: ItemStore, now: float) -> Act
  return ActionResult.success()
 static func validate_serving(record: Dictionary, items: ItemStore, now: float) -> ActionResult:
  if not MenuService.validate_plan(record.get("serving_plan"),items.serving_catalog) or not record.get("serving_evidence") is Array or not ContentValidation.bounded(record.get("portioned_at"),0,now):return _fail("saved_serving_plan")
+ if record.has("temperature") and (not PreparedTemperature.valid(record,float(record.portioned_at)) or not is_equal_approx(float(record.temperature.at),float(record.portioned_at)) or not str(record.temperature.active).is_empty() or not record.temperature.cycles.is_empty()):return _fail("saved_portion_temperature")
  for key in ["variant_id","food_id","serving_format","consumption_mode","additions"]:
   if record.get(key)!=record.serving_plan.get(key):return _fail("saved_serving_identity")
  var counts := {}
@@ -282,5 +286,5 @@ static func preparation_matches(item: Dictionary, proof: Dictionary) -> bool:
  if not ContentValidation.bounded(item.freshness.get("exposure"),float(proof.freshness.exposure)+maxf(0,float(time)-float(proof.freshness.at))*0.25-0.001,float(proof.freshness.exposure)+maxf(0,float(time)-float(proof.freshness.at))+0.001):return false
  for key in ["initial_quality","prepared_at"]:
   if not ContentValidation.number(item.get(key)) or not ContentValidation.number(proof.get(key)) or not is_equal_approx(float(item[key]),float(proof[key])):return false
- return true
+ return PreparedTemperature.matches(item,proof)
 static func _fail(reason: String) -> ActionResult:return ContentValidation.fail("recipe_workflows.process."+reason)

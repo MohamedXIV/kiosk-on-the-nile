@@ -259,6 +259,27 @@ func _open_area(layer: CanvasLayer) -> void:
      _advance_recipe(float(recipe.steps[3].duration) if _area=="ful_hold" else float(recipe.steps[3].duration)*0.5)
    else:_advance_recipe(float(recipe.steps[1].duration)*0.5)
    var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
+  "reheat_cold","reheat_heating","reheat_done":
+   if not _require(FryerFixture.equip(session,"potato_fried"),"reheat fryer") or not _require(OvenFixture.equip(session),"reheat oven"):return
+   _approach_station(FryerFixture.FRYER)
+   var started:=session.workflow.start(&"potato_fried",&"kiosk",PackedStringArray([str(FryerFixture.FRYER)]),false,{},{},1)
+   if not _require(started,"reheat start portion"):return
+   var job:=StringName(started.details.job_id)
+   var recipe:Dictionary=session.workflow.job(job).definition
+   _advance_recipe(float(recipe.steps[0].duration))
+   if not _require(session.workflow.act(job,&"prepare_batch"),"reheat prep"):return
+   _advance_recipe(float(recipe.steps[1].duration))
+   if not _require(session.workflow.act(job,&"serve"),"reheat serve"):return
+   var food:=session.inventory.held_id()
+   _approach_station(&"kiosk_fridge")
+   if not _require(session.inventory.store_held(&"kiosk_fridge:cold"),"reheat chill"):return
+   session.workflow.tick(session.clock.elapse_minutes(float(_store.section("foods").potato_fried.fried_texture.soft_minutes)+1))
+   if not _require(session.inventory.pick_up_storage(food),"reheat take cold"):return
+   _approach_station(OvenFixture.OVEN)
+   if _area!="reheat_cold":
+    if not _require(session.inventory.reheat_held(OvenFixture.OVEN,food),"reheat load"):return
+    session.workflow.tick(session.clock.elapse_minutes(PreparedTemperature.OVEN_MINUTES*(0.5 if _area=="reheat_heating" else 1.0)))
+   var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(OvenFixture.OVEN)
   "oven_prep","oven_cook","oven_hold":
    if not _require(OvenFixture.equip(session),"oven equipment"):return
    var recipe: Dictionary=_store.section("recipe_workflows").potato_baked
@@ -418,7 +439,7 @@ func _visible_area_panel() -> Control:
   if _area.begins_with("inventory") and child is InventoryPanel:return child
   if _area=="market_hub" and child is MarketHub:return child
   if _area in ["shop","shop_basket"] and child is ShopPanel:return child
-  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] or _area.begins_with("shawarma_") or _area.begins_with("fryer_") or _area.begins_with("oven_") or _area.begins_with("liver_marinated") or _area=="liver_marinating") and child is RecipePanel:return child
+  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] or _area.begins_with("shawarma_") or _area.begins_with("fryer_") or _area.begins_with("oven_") or _area.begins_with("reheat_") or _area.begins_with("liver_marinated") or _area=="liver_marinating") and child is RecipePanel:return child
   if _area=="visitor" and child is VisitorPanel:return child
   if _area in ["payment","payment_recovery","payment_withdraw"] and child is PaymentPanel:return child
   if _area=="supplier" and child is SupplierPanel:return child
@@ -612,6 +633,19 @@ func _review_layout() -> bool:
 # No choice or recipe command callback is invoked by this check.
 func _review_action_geometry() -> bool:
  var surface := _visible_area_panel()
+ if _area.begins_with("reheat_") and surface is RecipePanel:
+  if surface._tabs.current_tab!=2 or not is_instance_valid(surface._reheat_button) or surface._reheat_button.disabled:return false
+  if surface._reheat_taking!=(_area!="reheat_cold"):return false
+  if _area!="reheat_cold" and not is_instance_valid(surface._reheat_meter):return false
+  if _area=="reheat_done" and not surface._reheat_label.text.contains(UiText.localized("reheat.finished")):return false
+  if not surface._reheat_label.text.contains(UiText.localized("fryer.texture.soft")):return false
+  var scroll:ScrollContainer=surface._scrolls[2]
+  scroll.ensure_control_visible(surface._reheat_button)
+  for frame in range(4):await get_tree().process_frame
+  if not scroll.get_global_rect().grow(1).encloses(surface._reheat_button.get_global_rect()):return false
+  scroll.scroll_vertical=0
+  for frame in range(4):await get_tree().process_frame
+  return true
  if _area in ["liver_marinating","liver_marinated"] and surface is RecipePanel:
   if surface._tabs.current_tab!=2:return false
   var scroll:ScrollContainer=surface._scrolls[2]

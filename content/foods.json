@@ -44,6 +44,7 @@
     }
   },
   "kebda": {
+    "oven_reheat": true,
     "label": "سندوتش كبدة إسكندراني",
     "price_minor": 2800,
     "nourishment": {
@@ -122,6 +123,7 @@
     }
   },
   "potato_fried": {
+    "oven_reheat": true,
     "fried_texture": {"crisp_minutes": 8, "soft_minutes": 45, "soft_factor": 0.72},
     "label": "بطاطس مقلية",
     "price_minor": 600,
@@ -162,6 +164,7 @@
     }
   },
   "potato_baked": {
+    "oven_reheat": true,
     "label": "بطاطس في الفرن",
     "price_minor": 600,
     "nourishment": {
@@ -201,6 +204,7 @@
     }
   },
   "kebda_pane": {
+    "oven_reheat": true,
     "fried_texture": {"crisp_minutes": 12, "soft_minutes": 60, "soft_factor": 0.76},
     "label": "سندوتش كبدة بانيه",
     "price_minor": 2800,
@@ -241,6 +245,7 @@
     }
   },
   "ful": {
+    "oven_reheat": true,
     "label": "طبق فول",
     "price_minor": 800,
     "nourishment": {
@@ -280,6 +285,7 @@
     }
   },
   "sausage": {
+    "oven_reheat": true,
     "label": "سندوتش سجق",
     "price_minor": 3000,
     "nourishment": {

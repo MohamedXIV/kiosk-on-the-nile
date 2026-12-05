@@ -10,6 +10,7 @@ static func validate(definitions: Dictionary) -> ActionResult:
  for id in definitions:
   var d: Variant=definitions[id]
   if not d is Dictionary or not d.get("label") is String or not ContentValidation.integer(d.get("price_minor")) or d.price_minor<0 or not d.get("nourishment") is Dictionary:return ContentValidation.fail("foods."+id)
+  if d.has("oven_reheat") and not d.oven_reheat is bool:return ContentValidation.fail("foods.oven_reheat")
   if not FoodFreshness.validate_curve(d.get("freshness")):return ContentValidation.fail("foods.freshness")
   if d.has("fried_texture") and not FoodFreshness.validate_texture(d.fried_texture):return ContentValidation.fail("foods.fried_texture")
   if not d.get("menu_label") is String or d.menu_label.is_empty() or not d.get("order_icon") in ["cup","sandwich","plate"]:return ContentValidation.fail("foods.order_presentation")

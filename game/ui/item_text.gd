@@ -85,6 +85,8 @@ static func freshness(session: GameSession, attributes: Dictionary) -> String:
  var line:=UiText.localized("freshness."+str(age.stage),{},str(age.stage))
  var texture:=str(age.get("texture_stage",""))
  if age.sellable and not texture.is_empty():line+=" · "+UiText.localized("fryer.texture."+texture)
+ var temperature:=PreparedTemperature.stage(attributes,session.clock.world_minutes)
+ if age.sellable and not temperature.is_empty():line+=" · "+UiText.localized("pan.temperature."+temperature)
  return line
 
 static func requirement_name(session: GameSession, input: Dictionary) -> String:

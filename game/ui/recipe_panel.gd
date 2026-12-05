@@ -40,6 +40,11 @@ var _hygiene_data: Dictionary
 var _dirty: bool=true
 var _elapsed: float=0
 var _next_raw_expiry:=INF
+var _reheat_label: Label
+var _reheat_button: Button
+var _reheat_meter: ProgressBar
+var _reheat_item_id: StringName
+var _reheat_taking:=false
 const COMPACT_WIDTH := 740.0
 const COMPACT_STATION_SIZE := 40.0
 const REGULAR_STATION_SIZE := 64.0
@@ -217,6 +222,7 @@ func _refresh() -> void:
  _recipes.set_meta("has_tea_workspace",false)
  for rows in [_care,_active,_recipes]:SheetControls.clear(rows)
  _cleanliness=null;_clean_progress=null;_clean_button=null;_stop_button=null;_active_feedback=null
+ _reheat_label=null;_reheat_button=null;_reheat_meter=null;_reheat_item_id=&""
  var instance := _session.items.get_item(_host_id)
  var placement := _session.spaces.placement(_host_id)
  var definition_id := str(instance.get("definition_id",""))
@@ -397,7 +403,8 @@ func _render_recipes() -> void:
  var station_sizes: Dictionary=_batch_drafts.get(str(_instance_id),{})
  var available := _session.workflow.available_recipes(_session.location_id,_instance_id,_selected_ingredients,station_sizes)
  var can_prepare:=_session.equipment.is_usable(_instance_id,_session.location_id,&"prep_surface") and not LiverPreparation.profile(_session.items._definitions).is_empty()
- _recipes.set_meta("has_recipes",not available.is_empty() or can_prepare)
+ var can_reheat:=_session.equipment.is_usable(_instance_id,_session.location_id,&"bake") and _render_reheat()
+ _recipes.set_meta("has_recipes",not available.is_empty() or can_prepare or can_reheat)
  if can_prepare:_render_marination()
  for recipe in available:
   var definition: Dictionary=recipe.definition
@@ -452,7 +459,46 @@ func _render_recipes() -> void:
   start.disabled=not recipe.available;actions.add_child(start)
   var personal := _action(_text.text("self_cooking"),str(id)+":personal",func():_apply(_session.workflow.start(id,_session.location_id,PackedStringArray([str(_instance_id)]),true,_selected_ingredients.get(str(id),{}),{},int(station_sizes.get(str(id),0)))))
   personal.disabled=not recipe.available;actions.add_child(personal)
- if available.is_empty() and not can_prepare:_recipes.add_child(SheetControls.label(ItemText.t("recipes_empty")))
+ if available.is_empty() and not can_prepare and not can_reheat:_recipes.add_child(SheetControls.label(ItemText.t("recipes_empty")))
+func _render_reheat() -> bool:
+ var placed:=_session.inventory.reheat_at(_instance_id)
+ var held:=_session.items.get_item(_session.inventory.held_id())
+ _reheat_taking=not placed.is_empty()
+ var item:=placed if _reheat_taking else held
+ if item.get("kind")!="prepared" or not PreparedTemperature.eligible(item.attributes,_session.items.food_definitions):return false
+ var station:=_instance_id
+ var id:=StringName(item.id)
+ _reheat_item_id=id
+ var card:=SheetControls.card(_recipes)
+ card.get_parent().theme_type_variation="RecipePaper"
+ var title:=SheetControls.label(UiText.localized("reheat.title"));SheetControls.title(title);card.add_child(title)
+ card.add_child(SheetControls.label(ItemText.instance(_session,item)))
+ _reheat_label=SheetControls.label();card.add_child(_reheat_label)
+ if _reheat_taking:
+  _reheat_meter=ProgressBar.new();_reheat_meter.show_percentage=false;_reheat_meter.custom_minimum_size.y=12;_reheat_meter.max_value=PreparedTemperature.OVEN_MINUTES;card.add_child(_reheat_meter)
+  _reheat_button=_action(UiText.localized("reheat.take"),"reheat:take",func():_apply(_session.inventory.take_reheated(station,id)))
+ else:
+  _reheat_button=_action(UiText.localized("reheat.start"),"reheat:start",func():_apply(_session.inventory.reheat_held(station,id)))
+ SheetControls.primary(_reheat_button);card.add_child(_reheat_button)
+ _update_reheat()
+ return true
+func _update_reheat() -> void:
+ if not is_instance_valid(_reheat_label) or not is_instance_valid(_reheat_button):return
+ var item:=_session.items.get_item(_reheat_item_id)
+ if item.is_empty():_dirty=true;return
+ var now:=_session.clock.world_minutes
+ var attrs: Dictionary=item.attributes
+ var line:=ItemText.freshness(_session,attrs)
+ if _reheat_taking:
+  var remaining:=maxf(0,PreparedTemperature.OVEN_MINUTES-(now-float(attrs.temperature.at)))
+  if is_instance_valid(_reheat_meter):_reheat_meter.value=PreparedTemperature.OVEN_MINUTES-remaining
+  line+="\n"+UiText.localized("reheat.heating",{"minutes":"%.1f" % remaining}) if remaining>0 else "\n"+UiText.localized("reheat.finished")
+  _reheat_button.disabled=not _session.inventory.held_id().is_empty() or not _session.inventory._reheat_reachable(_instance_id)
+ else:
+  var allowed:=_session.inventory.can_reheat(_instance_id,_reheat_item_id)
+  _reheat_button.disabled=not allowed.ok
+  line+="\n"+UiText.localized("reheat.hint",{"minutes":int(PreparedTemperature.OVEN_MINUTES)}) if allowed.ok else "\n"+_text.outcome(allowed)
+ _reheat_label.text=line
 func _render_marination() -> void:
  var card:=SheetControls.card(_recipes)
  var title:=SheetControls.label(UiText.localized("marination.title"));SheetControls.title(title);card.add_child(title)
@@ -577,6 +623,7 @@ func _process(delta: float) -> void:
  _elapsed+=delta
  if _elapsed>=0.2:_elapsed=0;_update_progress()
 func _update_progress() -> void:
+ _update_reheat()
  for entry in _progress:
   var value := _session.workflow.progress_view(StringName(entry.job_id))
   if value.is_empty() or value.step_id!=entry.step_id:_dirty=true;continue

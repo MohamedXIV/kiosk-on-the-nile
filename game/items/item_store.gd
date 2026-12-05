@@ -6,6 +6,7 @@ var _state: Dictionary = {"items":{},"containers":{},"reservations":{},"consumed
 var revision: int = 0
 var world_clock: GameClock
 var food_definitions: Dictionary={}
+var equipment_definitions: Dictionary={}
 var cold_active: Callable
 var serving_catalog: Dictionary={}
 func configure(definitions: Dictionary, containers: Dictionary) -> ActionResult:
@@ -111,11 +112,13 @@ func prepare_moves(moves: Array[Dictionary]) -> ActionResult:
   var item: Dictionary = change.state.items[id]
   if item.container_id!=str(move.get("from_container","")) or not ContentValidation.integer(move.get("quantity")) or int(move.quantity)!=int(item.quantity): return _fail("invalid_item_move")
   var destination := str(move.get("to_container",""))
+  if change.state.containers.get(item.container_id,{}).get("kind")=="reheat" or change.state.containers.get(destination,{}).get("kind")=="reheat":return _fail("equipment_busy")
   if change.state.containers.get(item.container_id,{}).get("kind")=="cookware" or change.state.containers.get(destination,{}).get("kind")=="cookware":return _fail("equipment_busy")
   if item.kind=="batch" and item.attributes.has("cookware_id"):return _fail("equipment_busy")
   if item.attributes.has("freshness"):
    var container: Dictionary=change.state.containers.get(destination,{})
    var context := "cold" if container.get("kind")=="cold" and cold_active.is_valid() and cold_active.call(StringName(str(container.host_id))) else "ambient"
+   PreparedTemperature.checkpoint(item.attributes,world_clock.world_minutes)
    item.attributes.freshness=FoodFreshness.transition(item.attributes.freshness,context,world_clock.world_minutes)
   item.container_id = destination
   refresh_raw_context(change.state,item)
@@ -165,7 +168,10 @@ func validate_change(change: ItemChangeSet) -> ActionResult:
  if not change.state.get("marinations",{}).is_empty() or not _state.get("marinations",{}).is_empty():
   var prepared:=LiverPreparation.validate_transition(_state,change.state,world_clock.world_minutes)
   if not prepared.ok:return prepared
+ for id in _state.items:
+  if not str(_state.items[id].attributes.get("temperature",{}).get("active","")).is_empty() and not change.state.items.has(id):return _fail("equipment_busy")
  for id in change.state.items:
+  if not _state.items.has(id) and not str(change.state.items[id].attributes.get("temperature",{}).get("active","")).is_empty():return _fail("invalid_food_freshness")
   if _state.items.has(id) and LiverPreparation.marker(_state.items[id])!=LiverPreparation.marker(change.state.items[id]):return _fail("invalid_liver_preparation")
   if _state.items.has(id) and _state.items[id].attributes.has("lot"):
    if not IngredientLots._same_lot(_state.items[id].attributes.lot,change.state.items[id].attributes.get("lot",{})):return _fail("immutable_ingredient_lot")
@@ -178,6 +184,8 @@ func validate_change(change: ItemChangeSet) -> ActionResult:
    var after: Dictionary=change.state.items[id].attributes
    if not after.has("freshness") or after.get("prepared_at")!=before.get("prepared_at") or after.get("initial_quality")!=before.get("initial_quality"):return _fail("immutable_food_origin")
    if not is_equal_approx(FoodFreshness.exposure(before.freshness,world_clock.world_minutes),FoodFreshness.exposure(after.freshness,world_clock.world_minutes)):return _fail("food_rejuvenation")
+   if not PreparedTemperature.transition_valid(_state.items[id],change.state.items[id],world_clock.world_minutes):return _fail("food_rejuvenation")
+   if before.has("temperature") and str(before.temperature.active).is_empty() and not str(after.temperature.active).is_empty() and not FoodFreshness.view(before,world_clock.world_minutes,food_definitions).sellable:return _fail("food_unservable")
    if before.has("holding")!=after.has("holding"):return _fail("immutable_holding_origin")
    if before.has("holding"):
     var old_heat:=HoldingHeat.view(before.holding,world_clock.world_minutes)
@@ -204,6 +212,22 @@ func restore(data: Dictionary) -> ActionResult:
 func _prepared(change: ItemChangeSet) -> ActionResult:
  var result := validate_change(change)
  return ActionResult.success({"change":change}) if result.ok else result
+func is_bake_station(data: Dictionary, endpoint: String) -> bool:
+ var host:=CookingSlots.resolve(endpoint,data.items,_definitions)
+ if host.is_empty():return false
+ var definition: Dictionary=_definitions.get(host.get("definition_id",""),{})
+ var spec: Dictionary=equipment_definitions.get(host.get("definition_id",""),{})
+ if not "bake" in spec.get("capabilities",[]):return false
+ return CookingSlots.capability(endpoint,definition)=="bake" if definition.has("cooking_slots") else endpoint==str(host.id)
+func valid_reheat_devices(data: Dictionary, attributes: Dictionary) -> bool:
+ if not attributes.has("temperature"):return true
+ var state: Dictionary=attributes.temperature
+ if state.cycles.is_empty() and str(state.active).is_empty():return true
+ if not PreparedTemperature.eligible(attributes,food_definitions):return false
+ if not str(state.active).is_empty() and not is_bake_station(data,str(state.active)):return false
+ for cycle in state.cycles:
+  if not is_bake_station(data,str(cycle.device)):return false
+ return true
 func _validate_state(data: Dictionary) -> ActionResult:
  if not data.get("items") is Dictionary or not data.get("containers") is Dictionary or not data.get("reservations") is Dictionary or not ContentValidation.integer(data.get("next_id")) or data.next_id<1: return _fail("invalid_items")
  var result := ItemContentValidation.validate(_definitions,data.containers)
@@ -221,9 +245,17 @@ func _validate_state(data: Dictionary) -> ActionResult:
   if item.attributes.has("freshness") and not FoodFreshness.valid(item.attributes.freshness,float(item.attributes.get("prepared_at",-1)),world_clock.world_minutes if world_clock!=null else INF):return _fail("invalid_food_freshness")
   if item.attributes.has("holding") and (item.get("kind")!="batch" or not item.attributes.has("freshness") or not HoldingHeat.valid(item.attributes.holding,float(item.attributes.get("prepared_at",-1)),world_clock.world_minutes if world_clock!=null else INF)):return _fail("invalid_holding_state")
   if item.get("kind")=="prepared" and not item.attributes.has("freshness"):return _fail("missing_food_freshness")
+  if item.attributes.has("temperature") and (item.get("kind")!="prepared" or not PreparedTemperature.valid(item.attributes,world_clock.world_minutes if world_clock!=null else INF) or not valid_reheat_devices(data,item.attributes)):return _fail("invalid_food_freshness")
   var definition: Dictionary = _definitions[item.definition_id]
   if item.get("kind")!=definition.kind or (definition.kind!="ingredient" and int(item.quantity)!=1) or not data.containers.has(str(item.get("container_id",""))): return _fail("invalid_item_owner")
   var container: Dictionary = data.containers[item.container_id]
+  if item.attributes.has("temperature"):
+   var active: String=item.attributes.temperature.active
+   var context:=raw_context(data,item)
+   if item.attributes.freshness.context!=context:return _fail("invalid_food_freshness")
+   if not active.is_empty() and (not PreparedTemperature.eligible(item.attributes,food_definitions) or item.container_id!=PreparedTemperature.slot(active) or container.kind!="reheat"):return _fail("invalid_food_freshness")
+   if active.is_empty() and container.kind=="reheat":return _fail("invalid_food_freshness")
+  elif container.kind=="reheat":return _fail("invalid_food_freshness")
   if not str(item.kind) in container.allowed_tags: return _fail("incompatible_container")
   if definition.kind=="ingredient" and definition.get("required_storage") in ["dry","cold"] and container.kind in ["dry","cold"] and definition.required_storage!=container.kind:return _fail("incompatible_ingredient_storage")
   var lot_result := IngredientLots.validate(item,_definitions,world_clock.world_minutes if world_clock!=null else INF)
@@ -234,6 +266,13 @@ func _validate_state(data: Dictionary) -> ActionResult:
   used[item.container_id] = int(used.get(item.container_id,0))+load
   if int(used[item.container_id])>int(container.capacity): return _fail("container_full")
  for slot in data.containers.values():
+  if slot.kind=="reheat":
+   var endpoint: String=str(slot.id).trim_suffix(":reheat")
+   var host:=CookingSlots.resolve(endpoint,data.items,_definitions)
+   var spec: Dictionary=equipment_definitions.get(host.get("definition_id",""),{})
+   if host.is_empty() or slot.id!=PreparedTemperature.slot(endpoint) or slot.host_id!=CookingSlots.parent_id(endpoint) or slot.capacity!=1 or slot.allowed_tags!=["prepared"] or int(used.get(slot.id,0))!=1:return _fail("invalid_appliance_slot")
+   if not is_bake_station(data,endpoint):return _fail("invalid_appliance_slot")
+   if host.container_id!=slot.location_id+"_world" or not host.attributes.get("enabled",spec.get("enabled_by_default",true)) or int(used.get(endpoint+":batch",0))>0:return _fail("invalid_appliance_slot")
   if slot.kind!="appliance" or not str(slot.id).contains(CookingSlots.SEPARATOR):continue
   var endpoint: String=str(slot.id).trim_suffix(":batch")
   var host := CookingSlots.resolve(endpoint,data.items,_definitions)
@@ -258,6 +297,7 @@ func _validate_state(data: Dictionary) -> ActionResult:
   if not _definitions.has(str(receipt.item.get("definition_id",""))) or _definitions[str(receipt.item.definition_id)].kind!=receipt.item.kind:return _fail("invalid_removed_definition")
   var raw: Dictionary=receipt.item.attributes
   if not ContentValidation.bounded(raw.get("initial_quality"),0,100) or not ContentValidation.number(raw.get("prepared_at")) or not FoodFreshness.valid(raw.get("freshness"),float(raw.prepared_at),float(receipt.at)):return _fail("invalid_discard_freshness")
+  if not PreparedTemperature.valid(raw,float(receipt.at)) or not valid_reheat_devices(data,raw) or not str(raw.get("temperature",{}).get("active","")).is_empty():return _fail("invalid_discard_freshness")
  if not data.get("consumed",{}) is Dictionary:return _fail("invalid_consumption_history")
  for id in data.get("consumed",{}):
   var receipt: Variant=data.consumed[id]
@@ -265,6 +305,7 @@ func _validate_state(data: Dictionary) -> ActionResult:
   if not _definitions.has(str(receipt.item.get("definition_id",""))) or _definitions[str(receipt.item.definition_id)].kind!=receipt.item.kind:return _fail("invalid_removed_definition")
   var raw: Dictionary=receipt.item.attributes
   if not ContentValidation.bounded(raw.get("initial_quality"),0,100) or not ContentValidation.number(raw.get("prepared_at")) or not FoodFreshness.valid(raw.get("freshness"),float(raw.prepared_at),float(receipt.at)):return _fail("invalid_consumed_freshness")
+  if not PreparedTemperature.valid(raw,float(receipt.at)) or not valid_reheat_devices(data,raw) or not str(raw.get("temperature",{}).get("active","")).is_empty():return _fail("invalid_consumed_freshness")
   var suffix := str(id).trim_prefix("food_")
   if not str(id).begins_with("food_") or not suffix.is_valid_int() or int(suffix)<1 or int(suffix)>=int(data.next_id):return _fail("invalid_consumption_id")
  for job_id in data.reservations:

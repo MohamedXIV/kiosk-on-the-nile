@@ -62,6 +62,7 @@ func act(station_id: StringName) -> ActionResult:
   item.initial_quality=[0.0,40.0,70.0,95.0][item.quality_score]
   item.prepared_at=_inventory.items.world_clock.world_minutes
   item.freshness=FoodFreshness.begin(item.prepared_at)
+  item.temperature=PreparedTemperature.begin(item.prepared_at)
   item.method=&"brew" if item.food_id==&"tea" else &"saute"
   item.serving_format=&"cup" if item.food_id==&"tea" else &"sandwich"
   var received := _inventory.receive_prepared(item)

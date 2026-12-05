@@ -351,3 +351,40 @@ func marinate_liver(station: StringName, item_id: StringName, amount: int) -> Ac
  change.state.marinations[prep_id]={"at":at,"source":source,"seasoning":proofs,"profile":p.duplicate(true)}
  var result:=items.commit(change)
  return ActionResult.success({"item_id":output_id,"preparation_id":prep_id,"cue":"chime"}) if result.ok else result
+
+## Oven reheating owns a real finished portion, not a second cooking batch.
+func reheat_at(device: StringName) -> Dictionary:
+ var records:=items.items_in(StringName(PreparedTemperature.slot(str(device))))
+ return records[0] if not records.is_empty() else {}
+func _reheat_reachable(device: StringName) -> bool:
+ return player_pose!=null and spaces!=null and equipment!=null and equipment.is_usable(device,player_pose.location_id,&"bake") and spaces.ground(StringName(CookingSlots.parent_id(str(device)))).distance_to(player_pose.ground)<=1.6
+func can_reheat(device: StringName, expected_id: StringName) -> ActionResult:
+ if not _reheat_reachable(device):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"equipment_out_of_reach")
+ if equipment.is_busy(device) or (equipment.external_busy.is_valid() and equipment.external_busy.call(device)):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"equipment_busy")
+ var item:=items.get_item(expected_id)
+ if expected_id.is_empty() or held_id()!=expected_id or item.get("kind")!="prepared" or not PreparedTemperature.eligible(item.attributes,items.food_definitions):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"reheat_incompatible")
+ var now:=items.world_clock.world_minutes
+ if not FoodFreshness.view(item.attributes,now,items.food_definitions).sellable:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"food_unservable")
+ if PreparedTemperature.warmth(item.attributes,now)>=PreparedTemperature.HOT_THRESHOLD:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"reheat_already_hot")
+ return ActionResult.success()
+func reheat_held(device: StringName, expected_id: StringName) -> ActionResult:
+ var allowed:=can_reheat(device,expected_id)
+ if not allowed.ok:return allowed
+ var change:=items.candidate()
+ var slot_id:=PreparedTemperature.slot(str(device))
+ change.state.containers[slot_id]={"id":slot_id,"location_id":str(player_pose.location_id),"kind":"reheat","capacity":1,"allowed_tags":["prepared"],"host_id":CookingSlots.parent_id(str(device))}
+ var item: Dictionary=change.state.items[str(expected_id)]
+ item.container_id=slot_id
+ PreparedTemperature.start(item.attributes,str(device),items.world_clock.world_minutes)
+ return items.commit(change)
+func take_reheated(device: StringName, expected_id: StringName) -> ActionResult:
+ if not _reheat_reachable(device):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"equipment_out_of_reach")
+ if not held_id().is_empty():return ActionResult.failure(ActionResult.Code.HANDS_BUSY,&"hands_busy")
+ var item:=reheat_at(device)
+ if item.is_empty() or item.id!=str(expected_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"missing_item")
+ var change:=items.candidate()
+ var stored: Dictionary=change.state.items[item.id]
+ stored.container_id="player_hand"
+ PreparedTemperature.finish(stored.attributes,items.world_clock.world_minutes)
+ change.state.containers.erase(PreparedTemperature.slot(str(device)))
+ return items.commit(change)

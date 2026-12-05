@@ -361,6 +361,7 @@ func _prepared_output(job: Dictionary, change: ItemChangeSet, options: Dictionar
   if not input.attributes.has("freshness"):continue
   item.prepared_at=minf(item.prepared_at,float(input.attributes.prepared_at))
   item.freshness.exposure=maxf(float(item.freshness.exposure),FoodFreshness.exposure(input.attributes.freshness,_clock.world_minutes))
+ item.temperature=PreparedTemperature.begin(_clock.world_minutes,PreparedTemperature.cooled(1.0,_clock.world_minutes-item.prepared_at))
  item.method=StringName(str(job.definition.get("method","mix")))
  item.heat=&"medium"
  item.serving_format=StringName(str(job.definition.get("serving_format","cup" if job.recipe_id=="tea" else "plate" if str(job.recipe_id).begins_with("potato") else "sandwich")))
@@ -616,7 +617,7 @@ func available_foods(location_id: StringName, include_prepared: bool=true) -> Pa
  for item in _inventory.items.snapshot().items.values():
   if not include_prepared or item.kind!="prepared" or item.attributes.get("personal_use",false):continue
   var container := _inventory.items.get_container(StringName(item.container_id))
-  var local: bool = container.location_id==str(location_id) and container.kind!="purchase_bag"
+  var local: bool = container.location_id==str(location_id) and not container.kind in ["purchase_bag","reheat"]
   var carried: bool = container.id=="player_hand" and _inventory.player_pose!=null and _inventory.player_pose.location_id==location_id
   var food_id := str(item.attributes.get("food_id",""))
   if (local or carried) and food_id!="" and FoodFreshness.view(item.attributes,_clock.world_minutes,_inventory.items.food_definitions).sellable and not food_id in result:result.append(food_id)

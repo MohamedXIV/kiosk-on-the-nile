@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — prepared meal reheating
+
+- Newly prepared portions retain their own lazy normalized warmth separately from freshness, texture and cooking damage. Eligible plated meals can occupy an actual available oven slot for an eight-game-minute reheating cycle and be retrieved early or after completion; the oven remains occupied until retrieval. Cooling follows storage context, and neither reheating nor refrigeration renews freshness or restores lost texture or quality. Localized station controls expose the real item and cycle progress. Older portions without temperature evidence remain servable but cannot be reheated. Timings and automatic transfer to the oven tray are provisional; no microwave or new recipe.
+
 ### Added — chilled liver preparation
 
 - Prepare 100g or 200g of actual raw liver with measured seasoning at a preparation surface, returning the marked lot to usable cold storage. Marination requires 15 accumulated chilled game minutes, preserves acquisition age and exposure, and retains the actual grade, seasoning quality and source receipt. Select the prepared-liver route to withdraw the required amount for the existing breaded-liver coat/fry workflow; the direct route remains available and seasoning is not charged twice. Preparation receipts reconcile all live, consumed and discarded quantities on restore. Localized lot readiness and preparation controls use the existing inventory and cooking owners. Timings, amounts and instant surface preparation are provisional gameplay choices; no new dish or version bump.
