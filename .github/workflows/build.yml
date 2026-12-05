@@ -58,6 +58,9 @@ jobs:
         with:
           name: godot-web-export
           path: exports/web
+      - name: Review full native UI matrix
+        if: github.event_name == 'pull_request'
+        run: bash tools/capture-cozy-review.sh
       - name: Retain tagged package
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
