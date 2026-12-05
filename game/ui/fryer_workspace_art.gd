@@ -21,9 +21,11 @@ func _draw() -> void:
  draw_rect(Rect2(Vector2.ZERO,SURFACE),Color("#d5bd98"))
  for y in [16,48,80,112]:draw_line(Vector2(0,y),Vector2(360,y),Color("#c3a77f"),1)
  var kind:=str(_state.get("kind","prepare"));var food:=str(_state.get("food","potato_fried"));var heat:=str(_state.get("heat","off"))
+ var capacity:=maxf(1,float(_state.get("capacity",_state.get("total",1))))
+ var load:=clampf(float(_state.get("portions",0) if kind=="batch_hold" else _state.get("total",1))/capacity,0,1)
  if kind=="prepare" and food=="kebda_pane":
   draw_rect(Rect2(100,31,160,90),Color("#aab0a5"));draw_rect(Rect2(109,39,142,73),Color("#ece1ba"))
-  for i in range(5):draw_rect(Rect2(117+i*25,55+(i%2)*13,22,39),Color("#bc9055"))
+  for i in range(ceili(5.0*load)):draw_rect(Rect2(117+i*25,55+(i%2)*13,22,39),Color("#bc9055"))
   return
  draw_rect(Rect2(96,28,168,103),Color("#697775"));draw_rect(Rect2(103,35,154,88),Color("#bec4b9"));draw_rect(Rect2(114,43,132,66),Color("#a87c39"))
  draw_rect(Rect2(114,43,132,66),Color("#674b2e"),false,3)
@@ -37,7 +39,7 @@ func _draw() -> void:
  for i in range(1,5):draw_line(Vector2(121,basket_y+i*12),Vector2(239,basket_y+i*12),Color("#888f84"),1)
  draw_line(Vector2(239,basket_y+22),Vector2(281,basket_y+22),Color("#3d4946"),6,true)
  var count:=14 if food=="potato_fried" else 6
- if ready:count=ceili(float(count)*float(_state.get("portions",0))/maxf(1,float(_state.get("total",1))))
+ count=ceili(float(count)*load)
  var color:=Color("#e6d5a1").lerp(Color("#c58b39"),ratio) if food=="potato_fried" else Color("#c6a27a").lerp(Color("#a86a35"),ratio)
  # A categorical visual cue, not a continuously animated simulation.
  var texture:=str(_state.get("texture_stage",""))

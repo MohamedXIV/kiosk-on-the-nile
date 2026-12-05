@@ -26,11 +26,12 @@ func _draw() -> void:
  for y in [71,97]:draw_line(Vector2(130,y),Vector2(230,y),Color("#77756a"),2)
  if active:
   for x in [140,165,190,215]:draw_arc(Vector2(x,55),6,0,PI,12,Color("#f0b266"),2,true)
- if kind=="prepare":_tray(Vector2(17,82),0.0,12,true)
- elif ready:
-  var count:=ceili(12.0*float(_state.get("portions",0))/maxf(1,float(_state.get("total",1))))
-  _tray(Vector2(257,82),1.0,count,bool(_state.get("sellable",true)))
- else:_tray(Vector2(139,79),float(_state.get("ratio",0)),12,true)
+ var capacity:=maxf(1,float(_state.get("capacity",_state.get("total",1))))
+ var portions:=float(_state.get("portions",0) if ready else _state.get("total",1))
+ var count:=clampi(ceili(12.0*portions/capacity),0,12)
+ if kind=="prepare":_tray(Vector2(17,82),0.0,count,true)
+ elif ready:_tray(Vector2(257,82),1.0,count,bool(_state.get("sellable",true)))
+ else:_tray(Vector2(139,79),float(_state.get("ratio",0)),count,true)
  if kind=="passive_heat":
   draw_rect(Rect2(122,43,116,76),Color(0.63,0.72,0.73,0.14));draw_rect(Rect2(122,43,116,76),frame.darkened(0.25),false,3)
   draw_line(Vector2(139,48),Vector2(221,48),frame.lightened(0.3),5,true)

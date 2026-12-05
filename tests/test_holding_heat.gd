@@ -21,6 +21,7 @@ func run(check,tree) -> void:
  check.is_true(started.ok)
  if not started.ok:session.queue_free();store.free();return
  var id:=StringName(started.details.job_id)
+ recipe=session.workflow.job(id).definition
  for material in recipe.chopping:
   for n in range(int(recipe.chopping[material])):check.is_true(session.workflow.act(id,&"chop",{"material":material}).ok)
  for input in recipe.inputs:check.is_true(session.workflow.act(id,&"pan_add",{"material":input.definition_id}).ok)

@@ -44,7 +44,7 @@ func _draw() -> void:
  draw_circle(Vector2.ZERO,51,Color("#b5bbb1"));draw_circle(Vector2.ZERO,45,Color("#535e59"))
  if kind!="prepare":
   var ratio:=float(_state.get("ratio",0));var cooked:=1.0 if kind=="batch_hold" else ratio if kind=="passive_heat" else 0.0
-  var remaining:=float(_state.get("portions",0))/maxf(1,float(_state.get("total",1))) if kind=="batch_hold" else 1.0
+  var remaining:=clampf(float(_state.get("portions",0) if kind=="batch_hold" else _state.get("total",1))/maxf(1,float(_state.get("capacity",_state.get("total",1)))),0,1)
   var broth:=Color("#b9bca0").lerp(Color("#967045"),cooked)
   if bool(_state.get("dry",false)):broth=broth.lerp(Color("#6c4c2d"),0.45)
   if not bool(_state.get("sellable",true)):broth=broth.darkened(0.4)

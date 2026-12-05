@@ -402,6 +402,7 @@
     }
   },
   "fryer": {
+    "batch_capacity": 2,
     "kind": "equipment",
     "label": "قلاية",
     "footprint": [
@@ -423,6 +424,7 @@
     }
   },
   "oven": {
+    "batch_capacity": 2,
     "kind": "equipment",
     "label": "فرن كهربائي",
     "footprint": [
@@ -533,6 +535,7 @@
     }
   },
   "frying_pan": {
+    "batch_capacity": 6,
     "kind": "equipment",
     "label": "طاسة",
     "cookware": true,
@@ -822,6 +825,7 @@
     }
   },
   "gas_oven": {
+    "batch_capacity": 2,
     "kind": "equipment",
     "label": "فرن غاز",
     "footprint": [
@@ -843,6 +847,7 @@
     }
   },
   "baladi_oven": {
+    "batch_capacity": 4,
     "kind": "equipment",
     "label": "فرن بلدي",
     "footprint": [
@@ -864,6 +869,7 @@
     }
   },
   "ful_pot": {
+    "batch_capacity": 4,
     "kind": "equipment",
     "label": "قدرة فول",
     "cookware": true,
@@ -884,6 +890,7 @@
     }
   },
   "gas_range": {
+    "batch_capacity": 2,
     "kind": "equipment",
     "label": "بوتاجاز عينين وفرن",
     "footprint": [

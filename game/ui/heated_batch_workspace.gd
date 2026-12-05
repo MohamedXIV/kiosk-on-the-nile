@@ -9,6 +9,8 @@ var _batch_id: StringName
 var _kind: String
 var _food: String
 var _total: int
+var _capacity: int
+var _device: String
 var _art: Control
 var _status: Label
 var _advance: Button
@@ -19,6 +21,10 @@ var _command: Callable
 func configure_batch(session: GameSession,job: Dictionary,station: StringName,command: Callable,change_heat: Callable,art_script: Script,prefix: String,workspace_name: String) -> void:
  name=workspace_name;_prefix=prefix;_session=session;_job_id=StringName(job.id);_station=station;_command=command
  _batch_id=StringName(job.get("bowl_id",""));_total=int(job.definition.portions);_food=str(job.definition.output.food_id)
+ for heating_step in job.definition.steps:
+  if heating_step.kind!="passive_heat":continue
+  _device=str(session.items.station_record(StringName(job.devices[heating_step.capability])).get("definition_id",""))
+  _capacity=int(session.items.definition(StringName(_device)).get("batch_capacity",_total));break
  var step: Dictionary=job.definition.steps[int(job.step_index)];_kind=str(step.kind)
  _art=art_script.new();add_child(_art)
  _status=SheetControls.label();add_child(_status)
@@ -75,4 +81,4 @@ func update_active(progress: Dictionary) -> void:
  _status.text=UiText.localized(_prefix+"."+status,{"count":progress.portions,"total":_total})
  var texture:=str(progress.get("texture_stage",""))
  if _prefix=="fryer" and _kind=="batch_hold" and progress.sellable and not texture.is_empty():_status.text+=" · "+UiText.localized("fryer.texture."+texture)
- _art.update_state({"texture_stage":texture,"kind":_kind,"food":_food,"ratio":ratio,"heat":progress.heat,"portions":progress.portions,"total":_total,"sellable":progress.sellable,"device":str(_session.items.get_item(_station).get("definition_id",""))})
+ _art.update_state({"texture_stage":texture,"kind":_kind,"food":_food,"ratio":ratio,"heat":progress.heat,"portions":progress.portions,"total":_total,"sellable":progress.sellable,"device":_device,"capacity":_capacity})

@@ -152,7 +152,7 @@ func run(check,tree) -> void:
   button.pressed.emit();panel._refresh()
   var job:=session.workflow.active_at(station);check.is_true(not job.is_empty())
   if job.is_empty():panel.queue_free();session.queue_free();continue
-  var id:=StringName(job.id);check.equal(job.definition.portions,1);panel.queue_free()
+  var id:=StringName(job.id);check.equal(job.definition.portions,1);recipe=job.definition;panel.queue_free()
   Fixture.advance(session,float(recipe.steps[0].duration));check.is_true(session.workflow.act(id,StringName(recipe.steps[0].action)).ok)
   for input in recipe.inputs:
    var qty:=0

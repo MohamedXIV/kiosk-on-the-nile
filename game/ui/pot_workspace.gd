@@ -14,9 +14,11 @@ var _source: CookingDragButton
 var _target: CookingDragButton
 var _heat_buttons: Dictionary={}
 var _total: int
+var _capacity: int
 func configure(session: GameSession,job: Dictionary,station: StringName,advance: Callable,change_heat: Callable) -> void:
  name="PotWorkspace";_session=session;_job_id=StringName(job.id);_station=station
  _batch_id=str(job.get("bowl_id",""));_total=int(job.definition.portions)
+ _capacity=int(session.items.definition(StringName(job.definition.cookware_definition)).batch_capacity)
  var step: Dictionary=job.definition.steps[int(job.step_index)]
  _kind=str(step.kind)
  _art=Art.new();add_child(_art)
@@ -57,7 +59,7 @@ func update_active(progress: Dictionary) -> void:
  var ratio:=clampf(float(progress.elapsed)/maxf(0.001,float(progress.duration)),0,1)
  var holding: Dictionary=progress.get("holding",{})
  var temperature := "hot" if float(holding.get("warmth",1))>=0.7 else "warm" if float(holding.get("warmth",1))>=0.25 else "cold"
- _art.update_state({"kind":_kind,"ratio":ratio,"heat":str(progress.heat),"portions":int(progress.portions),"total":_total,"sellable":bool(progress.sellable),"temperature":temperature,"dry":bool(holding.get("dry",false)),"burnt":bool(holding.get("burnt",false))})
+ _art.update_state({"kind":_kind,"ratio":ratio,"heat":str(progress.heat),"portions":int(progress.portions),"total":_total,"capacity":_capacity,"sellable":bool(progress.sellable),"temperature":temperature,"dry":bool(holding.get("dry",false)),"burnt":bool(holding.get("burnt",false))})
  var status:=UiText.localized("pot."+_kind,{"count":progress.portions,"total":_total})
  if _kind=="soak":
   status=UiText.localized("pot.soaked" if ratio>=1 else "pot.soaking")

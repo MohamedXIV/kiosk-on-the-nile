@@ -78,6 +78,47 @@
     }
   },
   "kebda": {
+    "batch_process": {
+      "1": {
+        "durations": {
+          "prep": 3,
+          "cook": 11,
+          "hold": 0
+        },
+        "chopping": {
+          "kebda_portion": 2,
+          "onion": 2,
+          "green_pepper": 2
+        },
+        "stir_target": 2
+      },
+      "3": {
+        "durations": {
+          "prep": 5,
+          "cook": 15,
+          "hold": 0
+        },
+        "chopping": {
+          "kebda_portion": 3,
+          "onion": 3,
+          "green_pepper": 3
+        },
+        "stir_target": 3
+      },
+      "6": {
+        "durations": {
+          "prep": 8,
+          "cook": 23,
+          "hold": 0
+        },
+        "chopping": {
+          "kebda_portion": 5,
+          "onion": 5,
+          "green_pepper": 5
+        },
+        "stir_target": 5
+      }
+    },
     "holding_heat": {
       "medium_damage": 0.25,
       "high_damage": 1.25,
@@ -315,6 +356,22 @@
     "method": "roast"
   },
   "potato_fried": {
+    "batch_process": {
+      "1": {
+        "durations": {
+          "prep": 2,
+          "cook": 6,
+          "hold": 0
+        }
+      },
+      "2": {
+        "durations": {
+          "prep": 3,
+          "cook": 8,
+          "hold": 0
+        }
+      }
+    },
     "default_batch_size": 2,
     "batch_sizes": {"1": {"potato": 150, "oil": 15}, "2": {"potato": 300, "oil": 30}},
     "version": 2,
@@ -392,6 +449,44 @@
     ]
   },
   "potato_baked": {
+    "default_batch_size": 2,
+    "batch_sizes": {
+      "1": {
+        "potato": 150,
+        "oil": 15
+      },
+      "2": {
+        "potato": 300,
+        "oil": 30
+      },
+      "4": {
+        "potato": 600,
+        "oil": 60
+      }
+    },
+    "batch_process": {
+      "1": {
+        "durations": {
+          "prep": 2,
+          "cook": 10,
+          "hold": 0
+        }
+      },
+      "2": {
+        "durations": {
+          "prep": 3,
+          "cook": 12,
+          "hold": 0
+        }
+      },
+      "4": {
+        "durations": {
+          "prep": 5,
+          "cook": 18,
+          "hold": 0
+        }
+      }
+    },
     "version": 2,
     "process_version": 2,
     "label": "بطاطس في الفرن",
@@ -467,6 +562,24 @@
     ]
   },
   "kebda_pane": {
+    "batch_process": {
+      "1": {
+        "durations": {
+          "coat": 3,
+          "load": 0,
+          "cook": 9,
+          "hold": 0
+        }
+      },
+      "2": {
+        "durations": {
+          "coat": 5,
+          "load": 0,
+          "cook": 12,
+          "hold": 0
+        }
+      }
+    },
     "default_batch_size": 2,
     "batch_sizes": {
       "1": {"kebda_portion": 100, "breadcrumbs": 25, "oil": 15, "flour": 25, "eggs": 1, "liver_seasoning": 3},
@@ -582,6 +695,37 @@
     ]
   },
   "ful": {
+    "default_batch_size": 4,
+    "batch_sizes": {
+      "2": {
+        "fava_beans": 100,
+        "oil": 15
+      },
+      "4": {
+        "fava_beans": 200,
+        "oil": 30
+      }
+    },
+    "batch_process": {
+      "2": {
+        "durations": {
+          "prep": 3,
+          "soak": 240,
+          "load": 0,
+          "cook": 300,
+          "hold": 0
+        }
+      },
+      "4": {
+        "durations": {
+          "prep": 4,
+          "soak": 240,
+          "load": 0,
+          "cook": 360,
+          "hold": 0
+        }
+      }
+    },
     "holding_heat": {
       "medium_damage": 0.15,
       "high_damage": 0.8,
@@ -688,6 +832,68 @@
     "cookware_definition": "ful_pot"
   },
   "sausage": {
+    "default_batch_size": 3,
+    "batch_sizes": {
+      "1": {
+        "sausage": 100,
+        "onion": 17,
+        "green_pepper": 10,
+        "oil": 7
+      },
+      "3": {
+        "sausage": 300,
+        "onion": 50,
+        "green_pepper": 30,
+        "oil": 20
+      },
+      "6": {
+        "sausage": 600,
+        "onion": 100,
+        "green_pepper": 60,
+        "oil": 40
+      }
+    },
+    "batch_process": {
+      "1": {
+        "durations": {
+          "prep": 3,
+          "cook": 15,
+          "hold": 0
+        },
+        "chopping": {
+          "sausage": 2,
+          "onion": 2,
+          "green_pepper": 2
+        },
+        "stir_target": 2
+      },
+      "3": {
+        "durations": {
+          "prep": 5,
+          "cook": 20,
+          "hold": 0
+        },
+        "chopping": {
+          "sausage": 4,
+          "onion": 3,
+          "green_pepper": 3
+        },
+        "stir_target": 4
+      },
+      "6": {
+        "durations": {
+          "prep": 8,
+          "cook": 29,
+          "hold": 0
+        },
+        "chopping": {
+          "sausage": 6,
+          "onion": 6,
+          "green_pepper": 6
+        },
+        "stir_target": 6
+      }
+    },
     "holding_heat": {
       "medium_damage": 0.25,
       "high_damage": 1.25,
@@ -792,6 +998,24 @@
     ]
   },
   "kebda_pane_marinated": {
+    "batch_process": {
+      "1": {
+        "durations": {
+          "coat": 3,
+          "load": 0,
+          "cook": 9,
+          "hold": 0
+        }
+      },
+      "2": {
+        "durations": {
+          "coat": 5,
+          "load": 0,
+          "cook": 12,
+          "hold": 0
+        }
+      }
+    },
     "default_batch_size": 2,
     "batch_sizes": {
       "1": {

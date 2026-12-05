@@ -280,6 +280,24 @@ func _open_area(layer: CanvasLayer) -> void:
     if not _require(session.inventory.reheat_held(OvenFixture.OVEN,food),"reheat load"):return
     session.workflow.tick(session.clock.elapse_minutes(PreparedTemperature.OVEN_MINUTES*(0.5 if _area=="reheat_heating" else 1.0)))
    var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(OvenFixture.OVEN)
+  "oven_capacity","oven_large_cook":
+   var large: bool=_area=="oven_large_cook"
+   if not _require(OvenFixture.equip(session,"baladi_oven" if large else "oven"),"batch capacity equipment"):return
+   var recipe: Dictionary=BatchSizing.apply(_store.section("recipe_workflows").potato_baked,4).details.definition
+   var grants: Dictionary={"paper_plate":4}
+   for input in recipe.inputs:grants[input.definition_id]=int(input.quantity)
+   if not _require(session.inventory.restock_legacy(grants,"starter"),"batch capacity ingredients"):return
+   var target:=OvenFixture.OVEN;_approach_station(target)
+   var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
+   for control in panel._recipes.find_children("*","OptionButton",true,false):
+    if control.get_meta("recipe_focus","")=="potato_baked:batch_size":control.select(2);control.item_selected.emit(2);break
+   panel._refresh()
+   if large:
+    var started:=session.workflow.start(&"potato_baked",&"kiosk",PackedStringArray([str(target)]),false,{},{},4)
+    if not _require(started,"large oven start"):return
+    var id:=StringName(started.details.job_id);_advance_recipe(float(recipe.steps[0].duration))
+    if not _require(session.workflow.act(id,&"prepare_batch"),"large oven prepare"):return
+    _advance_recipe(float(recipe.steps[1].duration)*0.5);panel.present(target)
   "oven_prep","oven_cook","oven_hold":
    if not _require(OvenFixture.equip(session),"oven equipment"):return
    var recipe: Dictionary=_store.section("recipe_workflows").potato_baked
@@ -713,6 +731,23 @@ func _review_action_geometry() -> bool:
    if not scroll.get_global_rect().grow(1).encloses(action.get_global_rect()):
     print("COZY_REVIEW_CLIPPED_SAUSAGE_ACTION ",action.name," ",action.get_global_rect()," visible=",scroll.get_global_rect());return false
   if session.items.snapshot()!=before or session.workflow.snapshot()!=job_before:return false
+  scroll.scroll_vertical=0
+  for frame in range(4):await get_tree().process_frame
+  return true
+ if _area=="oven_capacity" and surface is RecipePanel:
+  if surface._tabs.current_tab!=2 or not surface._progress.is_empty():return false
+  var picker: OptionButton=null;var start: Button=null;var reason:=false
+  for control in surface._recipes.find_children("*","OptionButton",true,false):
+   if control.get_meta("recipe_focus","")=="potato_baked:batch_size":picker=control;break
+  for control in surface._recipes.find_children("*","Button",true,false):
+   if control.get_meta("recipe_focus","")=="potato_baked:start":start=control;break
+  for label in surface._recipes.find_children("*","Label",true,false):
+   if label.text.contains(UiText.localized("cooking.capacity_limit",{"count":2})):reason=true;break
+  if picker==null or start==null or picker.get_selected_metadata()!=4 or not start.disabled or not reason:return false
+  var scroll: ScrollContainer=surface._scrolls[2]
+  scroll.ensure_control_visible(start)
+  for frame in range(4):await get_tree().process_frame
+  if not scroll.get_global_rect().grow(1).encloses(start.get_global_rect()):return false
   scroll.scroll_vertical=0
   for frame in range(4):await get_tree().process_frame
   return true

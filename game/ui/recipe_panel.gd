@@ -532,7 +532,11 @@ func _batch_picker(card: VBoxContainer, definition: Dictionary, recipe_id: Strin
  var picker := OptionButton.new();picker.name="BatchSizePicker";picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;picker.fit_to_longest_item=false;picker.clip_text=true
  picker.set_meta("recipe_focus",recipe_id+":batch_size");row.add_child(picker)
  for count in BatchSizing.sizes(definition):
-  picker.add_item(UiText.localized("cooking.batch_count",{"count":count}));picker.set_item_metadata(picker.item_count-1,count)
+  var durations: Dictionary=definition.batch_process[str(count)].durations
+  var minutes:=0.0
+  for step in definition.steps:
+   if step.kind=="passive_heat":minutes=float(durations[step.id]);break
+  picker.add_item(UiText.localized("cooking.batch_count_time",{"count":count,"minutes":str(minutes)}));picker.set_item_metadata(picker.item_count-1,count)
   if count==int(definition.portions):picker.select(picker.item_count-1)
  picker.item_selected.connect(func(index):
   var picks: Dictionary=_batch_drafts.get(station,{}).duplicate(true)

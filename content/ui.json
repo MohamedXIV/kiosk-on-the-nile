@@ -56,6 +56,8 @@
     "blocked_interaction": "لازم تسيب مساحة للوصول والاستعمال",
     "equipment_busy": "الجهاز مشغول دلوقتي",
     "invalid_liver_preparation": "بيانات الكبدة المتبلة مش سليمة.",
+    "batch_capacity_exceeded": "الدفعة دي أكبر من سعة الأداة.",
+    "incompatible_batch_process": "الدفعة المحفوظة من نظام تسوية أقدم. ملف حفظك لم يتم مسحه.",
     "invalid_batch_size": "حجم الدفعة ده مش متاح.",
     "missing_cookware": "مفيش طاسة متاحة في المخزون.",
     "cookware_not_mounted": "حط طاسة على عين البوتاجاز الأول.",

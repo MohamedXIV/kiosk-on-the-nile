@@ -5,6 +5,7 @@ static func validate_equipment(data: Dictionary, items: Dictionary) -> ActionRes
   var value: Variant=data[id]
   if not items.has(id) or not value is Dictionary or not value.get("capabilities") is Array or not value.get("resource_group") is String or not ContentValidation.integer(value.get("capacity")) or value.capacity<1 or not value.get("enabled_by_default") is bool:return ContentValidation.fail("equipment."+id)
   if not value.get("retired_capabilities",[]) is Array:return ContentValidation.fail("equipment.retired_capabilities")
+  if ("fry" in value.capabilities or "bake" in value.capabilities) and not ContentValidation.bounded(items[id].get("batch_capacity"),1,12):return ContentValidation.fail("equipment.batch_capacity")
   if value.has("energy_source") and not value.energy_source in ["gas","electric","solid_fuel"]:return ContentValidation.fail("equipment.energy_source")
   for slot in items[id].get("cooking_slots",{}).values():
    if not slot in value.capabilities:return ContentValidation.fail("equipment.slot_capability")

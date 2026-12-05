@@ -5,8 +5,10 @@ static func validate(definitions: Dictionary, containers: Dictionary) -> ActionR
  for id in definitions:
   var value: Variant = definitions[id]
   if not value is Dictionary or not value.get("kind") in ["ingredient","prepared","furniture","equipment","batch"] or not value.get("label") is String: return ContentValidation.fail("items."+str(id))
+  if value.has("batch_capacity") and (value.kind!="equipment" or not ContentValidation.integer(value.batch_capacity) or not ContentValidation.bounded(value.batch_capacity,1,12)):return ContentValidation.fail("items.batch_capacity")
   if value.has("cookware") and (value.kind!="equipment" or not value.cookware is bool or not value.cookware):return ContentValidation.fail("items.cookware")
   if value.get("cookware",false):
+   if not value.has("batch_capacity"):return ContentValidation.fail("items.batch_capacity")
    var hosts: Variant=value.get("cookware_hosts")
    if not hosts is Array or hosts.is_empty():return ContentValidation.fail("items.cookware_hosts")
    for host in hosts:

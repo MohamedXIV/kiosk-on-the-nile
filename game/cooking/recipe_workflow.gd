@@ -295,6 +295,8 @@ func _requirements(definition: Dictionary, location_id: StringName, preferred: P
    return CookwareBinding.missing(str(definition.cookware_definition))
   if _equipment.is_busy(target):return _fail("equipment_busy")
  elif not mounted.is_empty():return _fail("equipment_busy")
+ var capacity:=BatchSizing.capacity_check(definition,_inventory.items._definitions,_inventory.items._state.items,devices,str(mounted.get("id","")))
+ if not capacity.ok:return capacity
  var inputs: Array[Dictionary]=[]
  inputs.assign(definition.inputs)
  var result := _inventory.available(location_id,inputs)
@@ -434,6 +436,10 @@ func restore(data: Dictionary) -> ActionResult:
   if job.definition.get("inputs") is Array:
    for input in job.definition.inputs:
     if input is Dictionary and input.get("definition_id")=="kebda_portion" and input.get("required_storage")!="cold":return _fail("incompatible_liver_storage")
+  var batch_authority: Dictionary=_recipes.get(str(job.recipe_id),{})
+  if batch_authority.has("batch_process"):
+   if not job.definition.has("batch_sizes") and str(job.recipe_id) in ["potato_fried","kebda_pane","kebda_pane_marinated"]:return _fail("incompatible_fryer_batch")
+   if job.definition.get("batch_process",{})!=batch_authority.batch_process:return _fail("incompatible_batch_process")
   var result := CookingWorkflowValidation.validate_recipes({str(job.recipe_id):job.definition},_inventory.items)
   if not result.ok or job.step_index<0 or job.step_index>=job.definition.steps.size():return _fail("invalid_workflow_definition")
   if job.definition.get("filling_sizes",{})!=_recipes.get(str(job.recipe_id),{}).get("filling_sizes",{}):return _fail("incompatible_serving")
@@ -485,6 +491,9 @@ func restore(data: Dictionary) -> ActionResult:
   if not ContentValidation.integer(job.get("quality_penalty")) or job.quality_penalty<0 or job.quality_penalty>2 or not job.get("sugar_id") is String:return _fail("invalid_workflow_quality")
   var linked := CookwareBinding.validate_job(job,item_state)
   if not linked.ok:return linked
+  if job.status=="active":
+   var capacity:=BatchSizing.capacity_check(job.definition,_inventory.items._definitions,item_state.items,job.devices,str(job.get("cookware_id","")))
+   if not capacity.ok:return capacity
   if RecipeProcesses.supports(job.definition):
    var process_result := RecipeProcesses.validate_saved(job,_inventory.items,_clock.world_minutes)
    if not process_result.ok:return process_result

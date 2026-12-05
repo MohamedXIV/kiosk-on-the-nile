@@ -72,6 +72,7 @@ static func equipment(definition_data: Dictionary) -> String:
  return t("equipment",{"items":" · ".join(values)})
 static func missing(session: GameSession, text: UiText, result: ActionResult) -> String:
  var reason := text.outcome(result)
+ if result.message_key==&"batch_capacity_exceeded":return UiText.localized("cooking.capacity_limit",{"count":result.details.get("limit",0)})
  if result.details.has("definition_id") and result.details.has("missing"):return t("missing_item",{"reason":reason,"name":definition(session,str(result.details.definition_id)),"quantity":quantity(session,str(result.details.definition_id),result.details.missing)})
  if result.details.has("capability"):return t("missing_capability",{"reason":reason,"name":capability(str(result.details.capability))})
  return reason

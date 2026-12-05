@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed — batch sizing and physical capacity
+
+- The seven existing measured batch workflows freeze authored size-specific input amounts, preparation and cooking times, and applicable cut/stir targets. New options are one/three/six sausage portions, two/four ful portions and one/two/four baked potato portions; existing defaults are unchanged. Actual mounted pans and pots, fryer and oven endpoints enforce a portion capacity before reservations or ingredient consumption. The baladi oven holds four baked portions, conventional ovens and range oven slots hold two. The picker previews cooking time, and food art reflects the selected and remaining amount relative to capacity. Prior frozen batch jobs without the new process contract are rejected without deleting the save. Gameplay values are provisional; no new cookware SKU, dynamic volume simulation or recipe.
+
 ### Fixed — session resource lifetime
 
 - Release the old cooking, inventory, hygiene, customer-experience and related service graph when a game session is replaced or closed. Named callbacks avoid reference cycles while preserving the existing signals and sugar-selection behavior. Regression tests cover save replacement and concurrent cooking, delivery and personal consumption on the shared simulation clock. No gameplay balance or save contract change.
