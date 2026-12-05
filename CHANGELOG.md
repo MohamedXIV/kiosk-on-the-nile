@@ -5,9 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
-### Fixed — loading layout
+### Fixed — loading and basket layout
 
 - Keep the bilingual loading status on the same viewport-sized UI canvas as the title screen, so slow Web content loading no longer compresses the status into a narrow vertical strip. No save or gameplay contract change.
+- Keep the short Remove action in the market basket on one line in both languages, rather than splitting the word across lines.
 
 ### Added — stovetop tea pot
 

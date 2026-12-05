@@ -613,6 +613,8 @@ func _review_layout() -> bool:
   if _area=="shop_basket":
    if not surface._basket_page.visible or surface._basket.size()!=2 or surface._quote==null:return false
    if surface._basket_scroll.size.y<44:return false
+   for button in surface._basket_rows.find_children("*","Button",true,false):
+    if str(button.get_meta("basket_focus","")).ends_with(":remove") and button.autowrap_mode!=TextServer.AUTOWRAP_OFF:return false
   for button in surface.find_children("*","Button",true,false):
    if button.is_visible_in_tree() and button.get_meta("text_ref","") in ["ui.basket_add","ui.shop_review","ui.shop_confirm","ui.journey_return","market.back"] and not bounds.grow(1).encloses(button.get_global_rect()):return false
  # All production shortcuts must center the artwork on the face, not on

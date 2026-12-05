@@ -1,0 +1,180 @@
+// A real release-canvas route, calibrated against native Main at 1280x720.
+// No QA probe, injected game state, generated save, accelerated clock, or fixture scene.
+import assert from 'node:assert/strict';
+
+export async function qualifyMarketTea({ page, waitForColor, screenshot, save, stored, record, url }) {
+  const olive = [73, 97, 51];
+  const sand = [233, 209, 166];
+  const clay = [152, 70, 47];
+  const paper = [255, 244, 220];
+  const hud = [247, 238, 220];
+  const menu = [245, 232, 206];
+  async function click(x, y) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(600);
+  }
+  async function seen(label, x, y, color) {
+    await waitForColor(label, x, y, color);
+    record('WEB_ROUTE_STAGE', label);
+    await screenshot(`en-${label}`);
+  }
+  async function readyTitle() {
+    await page.locator('#status').waitFor({ state: 'detached', timeout: 90000 });
+    await waitForColor('English primary title action', 1110, 501, olive);
+  }
+  async function closeStation() { await click(1110, 164); }
+  async function openStation() {
+    await page.keyboard.press('e', { delay: 150 });
+    await waitForColor('station header', 125, 165, clay);
+  }
+  const quantity = (s, def) => Object.values(s.items.items)
+    .filter(i => i.definition_id === def).reduce((n, i) => n + i.quantity, 0);
+  const teaJob = s => Object.values(s.workflow.jobs).find(j => j.recipe_id === 'tea');
+  const boughtPot = s => Object.values(s.items.items).filter(i => i.definition_id === 'stovetop_tea_pot');
+  assert.equal((await page.goto(url)).status(), 200);
+  await page.locator('#status').waitFor({ state: 'detached', timeout: 90000 });
+  await waitForColor('fresh Arabic title', 70, 530, olive);
+  await click(62, 637);
+  await click(112, 692);
+  await readyTitle();
+  await seen('title', 1110, 501, olive);
+  assert.equal(await stored(page, '/saves/session.json'), null);
+  await click(1090, 509);
+  await seen('rooftop', 1040, 25, hud);
+  const initial = await save(null, 'en');
+  assert.equal(initial.state.player_pose.location_id, 'rooftop');
+  assert.equal(boughtPot(initial.state).length, 0);
+  // Use the actual market outing and the return-to-kiosk button; no teleport.
+  await click(1150, 98);
+  await seen('outings', 820, 155, menu);
+  await click(930, 340);
+  await seen('market', 220, 660, olive);
+  await click(934, 310);
+  await seen('cookware', 123, 165, olive);
+  await click(330, 465);
+  await click(370, 600);
+  await click(1100, 165);
+  await seen('basket', 660, 604, [215, 204, 186]);
+  await click(370, 608);
+  await seen('quote', 660, 604, olive);
+  await click(905, 608);
+  // A repeated confirm must not add a second receipt or charge.
+  await click(905, 608);
+  await screenshot('en-purchase');
+  await click(177, 665);
+  await seen('market-return', 220, 660, olive);
+  await click(420, 671);
+  // The physical kiosk has a dark bottom margin, unlike the journey ticket.
+  await seen('kiosk', 100, 690, [13, 12, 11]);
+  const returned = await save(initial.checksum, 'en');
+  const s = returned.state;
+  assert.equal(s.player_pose.location_id, 'kiosk');
+  assert.equal(s.travel.journey.phase, 'completed');
+  assert.equal(s.travel.journey.route_id, 'market');
+  const receipts = Object.values(s.shops.receipts);
+  assert.equal(receipts.length, 1);
+  assert.equal(receipts[0].quote.shop_id, 'cookware');
+  assert.equal(receipts[0].total_minor, 1600);
+  assert.equal(s.wallet.balance, initial.state.wallet.balance - receipts[0].total_minor);
+  const [pot] = boughtPot(s);
+  assert.equal(boughtPot(s).length, 1);
+  assert.equal(receipts[0].granted[0].item_id, pot.id);
+  assert.equal(pot.quantity, 1);
+  assert.equal(s.shops.delivered[s.travel.journey.id], true);
+  record('WEB_PURCHASE_PASS', { receipt: receipts[0].id, item: pot.id, balance: s.wallet.balance });
+  // Spawn is (-0.2,-0.2). Move right towards the actual stove interaction.
+  await page.mouse.click(640, 355);
+  await page.keyboard.down('d');
+  await page.waitForTimeout(350);
+  await page.keyboard.up('d');
+  await openStation();
+  await seen('burner', 160, 350, sand);
+  await click(380, 358);
+  await seen('mounted', 130, 333, paper);
+  // Measure twice each, while the controls are visible. Drag the actual scroll
+  // thumb to expose the start action rather than relying on wheel deltas.
+  await click(290, 586); await click(290, 586);
+  await click(630, 586); await click(630, 586);
+  await page.mouse.move(1159, 320);
+  await page.mouse.down(); await page.mouse.move(1159, 408, { steps: 12 }); await page.mouse.up();
+  await seen('measured', 145, 495, olive);
+  await click(890, 500); // personal preparation
+  await seen('heating', 660, 235, clay);
+  await waitForColor('water ready for pour', 660, 588, sand);
+  await click(900, 594);
+  await seen('brewing', 145, 590, sand);
+  await click(380, 592); await click(380, 592);
+  await closeStation();
+  const active = await save(returned.checksum, 'en');
+  const job = teaJob(active.state);
+  assert.equal(job.status, 'active');
+  assert.equal(job.cookware_id, pot.id);
+  assert.equal(job.devices.burner, 'kebda');
+  assert.equal(job.step_index, 1);
+  assert.equal(job.stir_turns, 2);
+  assert.deepEqual(job.definition.measured_doses, { tea: 4, sugar: 8 });
+  assert.equal(quantity(active.state, 'tea_portion'), quantity(s, 'tea_portion') - 4);
+  assert.equal(quantity(active.state, 'sugar'), quantity(s, 'sugar') - 8);
+  assert.equal(boughtPot(active.state)[0].container_id, 'kebda:cookware');
+  assert.ok(active.state.equipment.reservations[job.id]);
+  record('WEB_ACTIVE_TEA_SAVE', { id: job.id, cookware: pot.id, checksum: active.checksum, step: job.step_index });
+  // Real hard reload, not fixture restore. The saved checksum must persist.
+  await page.reload(); await readyTitle();
+  assert.equal(JSON.parse(await stored(page, '/saves/session.json')).checksum, active.checksum);
+  await click(1090, 509);
+  await seen('continued-kiosk', 1040, 25, hud);
+  await openStation();
+  await seen('restored-tea', 660, 645, sand);
+  await click(890, 650);
+  await screenshot('en-served'); // Completion is asserted from the subsequent acknowledged save.
+  await closeStation();
+  await click(1246, 97);
+  await waitForColor('personal consumption menu', 1225, 155, menu);
+  await click(1140, 330);
+  const done = await save(active.checksum, 'en');
+  const final = done.state;
+  const completed = teaJob(final);
+  assert.equal(completed.id, job.id);
+  assert.equal(completed.status, 'completed');
+  assert.equal(completed.cookware_id, pot.id);
+  assert.equal(completed.result_snapshot.food_id, 'tea');
+  assert.equal(completed.result_snapshot.personal_use, true);
+  assert.ok(final.items.consumed[completed.result_item_id]);
+  assert.ok(!final.items.items[completed.result_item_id]);
+  assert.equal(boughtPot(final)[0].id, pot.id);
+  assert.equal(boughtPot(final)[0].container_id, 'kebda:cookware');
+  assert.ok(!final.equipment.reservations[job.id]);
+  assert.equal(quantity(final, 'tea_portion'), quantity(s, 'tea_portion') - 4);
+  assert.equal(quantity(final, 'sugar'), quantity(s, 'sugar') - 8);
+  assert.equal(quantity(final, 'paper_cup'), quantity(s, 'paper_cup') - 1);
+  assert.equal(final.wallet.balance, s.wallet.balance);
+  assert.deepEqual(final.shops.receipts, s.shops.receipts);
+  record('WEB_TEA_LOOP_PASS', { receipt: receipts[0].id, job: completed.id, result: completed.result_item_id, pot: pot.id, checksum: done.checksum, quality: completed.result_quality });
+  // Keep the real scene running without artificially increasing visitor demand.
+  // This is stationary closed-kiosk/ambient pedestrian evidence, not a dialogue benchmark.
+  record('WEB_KIOSK_IDLE_START', { clock: final.clock, visitors: Object.keys(final.visitors.visits ?? {}), seconds: 180 });
+  await page.evaluate(() => {
+    window.__qualificationLongTasks = [];
+    if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+      window.__qualificationLongTaskObserver = new PerformanceObserver(list => {
+        for (const e of list.getEntries()) window.__qualificationLongTasks.push({ start: e.startTime, duration: e.duration });
+      });
+      window.__qualificationLongTaskObserver.observe({ type: 'longtask' });
+    }
+  });
+  for (let minute = 1; minute <= 3; minute++) {
+    await page.waitForTimeout(60000);
+    await screenshot(`en-idle-${minute}min`);
+  }
+  const longTasks = await page.evaluate(() => {
+    const supported = !!window.__qualificationLongTaskObserver;
+    window.__qualificationLongTaskObserver?.disconnect();
+    return { supported, entries: window.__qualificationLongTasks };
+  });
+  record('WEB_KIOSK_IDLE_END', longTasks);
+  const idle = await save(done.checksum, 'en');
+  assert.equal(idle.state.player_pose.location_id, 'kiosk');
+  assert.equal(idle.state.wallet.balance, final.wallet.balance);
+  assert.equal(idle.state.workflow.jobs[job.id].status, 'completed');
+  record('WEB_IDLE_SAVE', { clock: idle.state.clock, visitors: Object.keys(idle.state.visitors.visits ?? {}) });
+}

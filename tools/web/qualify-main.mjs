@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { qualifyMarketTea } from './qualify-market-tea.mjs';
 
 const build = process.argv[2] ?? 'exports/web';
 const output = '.cache/build-logs/web-main';
@@ -76,12 +77,12 @@ async function boot(url) {
   await page.locator('#status').waitFor({ state: 'detached', timeout: 90000 });
   await waitForColor('desktop title primary action', 70, 530, primaryColor);
 }
-async function save(previous = null) {
-  // Arabic desktop HUD: daily menu and Save button.
-  await page.mouse.click(34, 97);
-  await waitForColor('daily menu rendered', 55, 155, menuColor);
-  await screenshot('daily-menu');
-  await page.mouse.click(346, 383);
+async function save(previous = null, locale = 'ar') {
+  const english = locale === 'en';
+  await page.mouse.click(english ? 1246 : 34, 97);
+  await waitForColor('daily menu rendered', english ? 1225 : 55, 155, menuColor);
+  await screenshot(english ? 'en-daily-menu' : 'daily-menu');
+  await page.mouse.click(english ? 930 : 346, english ? 390 : 383);
   return eventually('durable, changed session.json', async () => {
     const text = await stored(page, '/saves/session.json');
     if (!text) return null;
@@ -93,6 +94,14 @@ async function save(previous = null) {
     return data;
   });
 }
+function observe(page) {
+  page.on('console', m => {
+    record(`console:${m.type()}`, m.text());
+    if (m.type() === 'error' || /SCRIPT ERROR:|Parse Error:|Compile Error:/.test(m.text())) errors.push(m.text());
+  });
+  page.on('pageerror', e => { errors.push(String(e)); record('pageerror', String(e)); });
+  page.on('response', r => { if (r.status() >= 400) { errors.push(`${r.status()} ${r.url()}`); record('HTTP_FAILURE', `${r.status()} ${r.url()}`); } });
+}
 try {
   const port = await new Promise((resolve, reject) => {
     server.stdout.once('data', b => resolve(Number(String(b).trim())));
@@ -103,12 +112,7 @@ try {
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true });
   page = await context.newPage();
-  page.on('console', m => {
-    record(`console:${m.type()}`, m.text());
-    if (m.type() === 'error' || /SCRIPT ERROR:|Parse Error:|Compile Error:/.test(m.text())) errors.push(m.text());
-  });
-  page.on('pageerror', e => { errors.push(String(e)); record('pageerror', String(e)); });
-  page.on('response', r => { if (r.status() >= 400) { errors.push(`${r.status()} ${r.url()}`); record('HTTP_FAILURE', `${r.status()} ${r.url()}`); } });
+  observe(page);
   const url = `http://127.0.0.1:${port}/index.html?profile=1`;
   await boot(url);
   await screenshot('desktop-title-ar');
@@ -143,7 +147,13 @@ try {
   await screenshot('desktop-continued-saved');
   assert.ok(events.some(e => e.type === 'console:log' && e.detail.startsWith('KIOSK_PERF ')), 'profile output missing');
   assert.deepEqual(errors, []);
-  record('WEB_MAIN_PASS', 'Release boot, desktop pointer save, hard reload, compact touch Continue and second durable save. Not integrated cooking acceptance.');
+  record('WEB_MAIN_PASS', 'Release boot, desktop pointer save, hard reload, compact touch Continue and second durable save.');
+  await context.close();
+  const english = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  page = await english.newPage();
+  observe(page);
+  await qualifyMarketTea({ page, waitForColor, screenshot, save, stored, record, url });
+  assert.deepEqual(errors, []);
 } catch (error) {
   record('WEB_MAIN_FAILED', String(error));
   if (page) await screenshot('failure').catch(() => {});
