@@ -1,0 +1,13 @@
+# #53 — Physical retail, first slice
+
+Baseline: PR #63 merged at `5b97d91` with the tested source tree unchanged. Native mobile (Android as the first practical target), native desktop, then Web is the owner's priority. Existing Web qualification remains useful; the new Native qualification workflow can run without export templates or a browser. It runs the pinned engine, strict regression, native Main startup and compact bilingual retail interaction. Existing Web release packaging is untouched. No branch protection change or device-readiness claim.
+
+## Implemented contract
+
+- Authored five counted wholesale sealed products with purchase lot and cost identity; two compatible purchasable, owned physical displays. Both have provisional 24-unit capacity and schematic box art. Dry storage/bag reserves are not sellable display stock. Restock only from local storage/bag while near the correct placed display. Exact capacity and origin are checked before the existing ItemStore candidate is committed. Partial transfer splits the actual lot without changing cost, quantity totals or wallet. Filled displays cannot be stored/moved. Empty displays can be recovered. UI filters and buttons expose actual quantities and transfer the currently available fit (not an arbitrary amount picker).
+- Restored displays must belong to the corresponding owned item and match its authored container, kind, capacity and placement. Retail goods cannot be loaded into the wrong display or marked personal-use there. No new simulation owner or independent stock pool.
+- Revision 27 is intentional because shop snapshots require exact stock keys. Revision 26 and earlier saves remain intact, but require a new game. Project version stays `0.4.0-prealpha.1`. No release.
+
+## Acceptance boundary
+
+First slice proves purchases, travel, placement, bounded transfers, lot conservation and candidate restore. The compact smoke drives the production inventory action at 844x390 with synthetic native mouse input in English and Egyptian Arabic; it is not a physical mobile/touch test. Next slice must route an actual visitor's eligible packaged-product choice through the existing accountable service/economy authority; remove one displayed unit and credit the wallet exactly once with a validated receipt, persist receipt and visitor state, and reject duplicate, closed-kiosk and sold-out sales. No unattended sale is implemented yet. No new timer, visitor density, vending, refrigeration/power simulation or speculative income. Android export, touch and on-device performance remain distinct qualification work under #55.

@@ -265,6 +265,7 @@ func _validate_state(data: Dictionary) -> ActionResult:
    if active.is_empty() and container.kind=="reheat":return _fail("invalid_food_freshness")
   elif container.kind=="reheat":return _fail("invalid_food_freshness")
   if not str(item.kind) in container.allowed_tags: return _fail("incompatible_container")
+  if container.kind in ["retail_shelf","retail_cooler"] and (definition.get("retail_display")!=container.kind or item.attributes.get("personal_use",false)):return _fail("incompatible_container")
   if definition.kind=="ingredient" and definition.get("required_storage") in ["dry","cold"] and container.kind in ["dry","cold"] and definition.required_storage!=container.kind:return _fail("incompatible_ingredient_storage")
   var lot_result := IngredientLots.validate(item,_definitions,world_clock.world_minutes if world_clock!=null else INF)
   if not lot_result.ok:return lot_result
@@ -273,7 +274,23 @@ func _validate_state(data: Dictionary) -> ActionResult:
   if load<0:return _fail("invalid_item_quantity")
   used[item.container_id] = int(used.get(item.container_id,0))+load
   if int(used[item.container_id])>int(container.capacity): return _fail("container_full")
+ # A retail display is a real hosted container, never an independent stock pool.
+ for id in data.items:
+  var owner: Dictionary=data.items[id]
+  var spec: Dictionary=_definitions[owner.definition_id].get("container",{})
+  if spec.get("kind") in ["retail_shelf","retail_cooler"]:
+   var hosted: Dictionary=data.containers.get(str(id)+":"+str(spec.kind),{})
+   if hosted.get("kind")!=spec.kind or hosted.get("host_id")!=id:return _fail("invalid_retail_display")
  for slot in data.containers.values():
+  var host_item: Dictionary=data.items.get(slot.get("host_id",""),{})
+  var host_spec: Dictionary=_definitions.get(host_item.get("definition_id",""),{}).get("container",{})
+  if host_spec.get("kind") in ["retail_shelf","retail_cooler"] and slot.id!=str(slot.host_id)+":"+str(host_spec.kind):return _fail("invalid_retail_display")
+  if slot.kind in ["retail_shelf","retail_cooler"]:
+   var owner: Dictionary=data.items.get(slot.host_id,{})
+   var display: Dictionary=_definitions.get(owner.get("definition_id",""),{}).get("container",{})
+   if display.get("kind")!=slot.kind or slot.id!=str(slot.host_id)+":"+str(slot.kind) or slot.capacity!=display.get("capacity") or slot.allowed_tags!=display.get("allowed_tags"):return _fail("invalid_retail_display")
+   if owner.get("container_id")=="kiosk_world" and slot.location_id!="kiosk":return _fail("invalid_retail_display")
+   if int(used.get(slot.id,0))>0 and owner.get("container_id")!="kiosk_world":return _fail("invalid_retail_display")
   if slot.kind=="reheat":
    var endpoint: String=str(slot.id).trim_suffix(":reheat")
    var host:=CookingSlots.resolve(endpoint,data.items,_definitions)

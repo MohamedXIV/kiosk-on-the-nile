@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — physical retail stock foundation
+
+- Buy wholesale sealed snacks and drinks, and buy/place a snack shelf or display cooler. Displays have a real 24-unit capacity, accept only their authored product type, and preserve acquisition lot/cost evidence when restocked from local storage or a purchase bag. A filled display cannot be moved or stored. Existing inventory UI shows actual stock and nearby compatible restock actions. Retail sale settlement, visitor choice, and cooler temperature simulation are not part of this first slice; prices and prototype art are provisional. New stock keys require save revision27; older unpublished saves are preserved and require a new game.
+
 ### Fixed — loading and basket layout
 
 - Keep the bilingual loading status on the same viewport-sized UI canvas as the title screen, so slow Web content loading no longer compresses the status into a narrow vertical strip. No save or gameplay contract change.

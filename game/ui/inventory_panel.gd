@@ -18,7 +18,7 @@ var _location: String=""
 var _age_labels: Array[Dictionary]=[]
 var _age_elapsed: float=0
 var _selected_items: Dictionary={}
-const KINDS := ["","purchase_bag","dry","cold","storage"]
+const KINDS := ["","purchase_bag","dry","cold","storage","retail_shelf","retail_cooler"]
 func configure(text: UiText, session: GameSession) -> void:
  _session=session;_text=text;theme=text.make_theme()
  SheetControls.shell(self)
@@ -48,6 +48,7 @@ func configure(text: UiText, session: GameSession) -> void:
 func _kind_label(kind: String) -> String:
  if kind=="":return ItemText.t("all_storage")
  if kind=="storage":return ItemText.t("furniture")
+ if kind in ["retail_shelf","retail_cooler"]:return ItemText.t(kind)
  return _text.text("inventory_bag" if kind=="purchase_bag" else "inventory_cold" if kind=="cold" else "inventory_furniture" if kind=="storage" else "inventory_dry")
 func _refresh_language() -> void:
  _heading.text=_text.text("inventory_title");_hint.text=ItemText.t("inventory_hint")
@@ -100,6 +101,7 @@ func _render() -> void:
  for container in state.containers.values():
   if container.location_id!=_location and container.kind!="purchase_bag":continue
   if not container.kind in KINDS:continue
+  if container.kind in ["retail_shelf","retail_cooler"] and _session.spaces.placement(StringName(container.host_id)).is_empty():continue
   containers.append(container);totals[container.kind]=int(totals.get(container.kind,0))+1
  containers.sort_custom(func(a,b):return str(a.id)<str(b.id))
  var ordinals: Dictionary={};var shown := 0
@@ -201,6 +203,21 @@ func _render_item_details(parent: VBoxContainer,item: Dictionary,container: Dict
  elif container.kind!="purchase_bag":
   var pack := _action(_text.text("inventory_pack"),"pack:"+str(item_id),func():_apply(_session.inventory.pack(item_id)))
   pack.disabled=count>0;row.add_child(pack)
+ if _session.items.definition(StringName(item.definition_id)).has("retail_display") and container.kind in ["dry","purchase_bag"]:
+  var options := _session.inventory.display_restock_options(item,container)
+  if options.is_empty():detail.add_child(SheetControls.label(ItemText.t("retail_nearby")))
+  for option in options:
+   var target := StringName(option.container_id)
+   var source_id := StringName(container.id)
+   var count_to_stock := int(option.quantity)
+   var host := _session.items.get_item(StringName(option.host_id))
+   var name := ItemText.instance(_session,host)
+   var ordinal := 0
+   for candidate in _session.items.instances(StringName(host.definition_id)):
+    if not _session.spaces.placement(StringName(candidate.id)).is_empty() and str(candidate.id)<=str(host.id):ordinal+=1
+   name+=" · "+str(ordinal)
+   var stock := _action(ItemText.t("retail_restock",{"name":name,"count":count_to_stock}),"stock:"+str(item_id)+":"+str(target),func():_apply(_session.inventory.restock_display(item_id,source_id,target,count_to_stock)))
+   row.add_child(stock)
  if item.attributes.has("raw_freshness") and container.kind in ["cold","purchase_bag"]:
   var discard:=_action(UiText.localized("raw_lot.discard"),"discard_raw:"+str(item_id),func():_apply(_session.inventory.discard_expired_raw(item_id)))
   discard.theme_type_variation="DangerButton"

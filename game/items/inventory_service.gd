@@ -236,11 +236,53 @@ func unpack_purchase_bag(bag_id: StringName, location_id: StringName) -> ActionR
   if quantity>0:remaining.append({"definition_id":item.definition_id,"quantity":quantity})
  var result := items.commit(change)
  return ActionResult.success({"moved":moved,"remaining":remaining}) if result.ok else result
+## Explicit local transfer into a physical retail display. Reuse existing lot
+## identity and measured capacity; never mint stock or touch the wallet.
+func display_reachable(container: Dictionary) -> bool:
+ if player_pose==null or spaces==null or player_pose.location_id!=&"kiosk" or container.get("location_id")!="kiosk" or not container.get("kind") in ["retail_shelf","retail_cooler"]:return false
+ var host := StringName(str(container.get("host_id","")))
+ return not spaces.placement(host).is_empty() and spaces.ground(host).distance_to(player_pose.ground)<=1.6
+func display_restock_options(item: Dictionary, source: Dictionary) -> Array[Dictionary]:
+ var options: Array[Dictionary]=[]
+ if player_pose==null or player_pose.location_id!=&"kiosk" or item.is_empty() or item.container_id!=source.get("id") or not source.get("kind") in ["dry","purchase_bag"] or not source.get("location_id") in ["kiosk","player"] or item.attributes.get("personal_use",false):return options
+ var kind: String=str(items.definition(StringName(item.definition_id)).get("retail_display",""))
+ if kind.is_empty() or int(items.reserved_quantities().get(item.id,0))>0:return options
+ var state := items.storage_view()
+ for id in state.containers:
+  var container: Dictionary=state.containers[id]
+  if container.kind!=kind or not display_reachable(container):continue
+  var available:=int(container.capacity)-items.container_load(state.items,str(id))
+  var count:=items.fit_storage(StringName(item.definition_id),item.quantity,available)
+  if count>0:options.append({"container_id":str(id),"host_id":container.host_id,"quantity":count})
+ return options
+func restock_display(item_id: StringName, source_id: StringName, display_id: StringName, quantity: int) -> ActionResult:
+ var item := items.get_item(item_id)
+ var source := items.get_container(source_id)
+ if quantity<1 or item.is_empty() or item.container_id!=str(source_id) or quantity>int(item.quantity):return ContentValidation.fail("inventory.retail_quantity")
+ var display := items.get_container(display_id)
+ if not display_reachable(display) or items.definition(StringName(item.definition_id)).get("retail_display")!=display.kind:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"retail_display_unavailable")
+ var fits := false
+ for option in display_restock_options(item,source):
+  if option.container_id==str(display_id) and quantity<=int(option.quantity):fits=true;break
+ if not fits:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"retail_display_full")
+ var change := items.candidate()
+ if quantity==int(item.quantity):
+  change.state.items[str(item_id)].container_id=str(display_id)
+ else:
+  var copy:=item.duplicate(true)
+  if copy.attributes.has("supply_occurrence") and not copy.attributes.has("supply_grant_id"):copy.attributes["supply_grant_id"]=str(item_id)
+  var new_id := "item_%d" % int(change.state.next_id)
+  change.state.next_id=int(change.state.next_id)+1
+  copy.id=new_id;copy.quantity=quantity;copy.container_id=str(display_id)
+  change.state.items[new_id]=copy
+  change.state.items[str(item_id)].quantity-=quantity
+ return items.commit(change)
 func pack(item_id: StringName) -> ActionResult:
  var item := items.get_item(item_id)
  if item.is_empty() or player_pose==null:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"missing_item")
  var container := items.get_container(StringName(item.container_id))
- if container.location_id!=str(player_pose.location_id) or not container.kind in ["dry","cold","storage"]:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"item_wrong_location")
+ if container.location_id!=str(player_pose.location_id) or not container.kind in ["dry","cold","storage","retail_shelf","retail_cooler"]:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"item_wrong_location")
+ if container.kind in ["retail_shelf","retail_cooler"] and not display_reachable(container):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"retail_display_unavailable")
  for lines in items.snapshot().reservations.values():
   for line in lines:
    if line.item_id==str(item_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"ingredient_reserved")

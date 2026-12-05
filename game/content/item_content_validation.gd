@@ -25,9 +25,12 @@ static func validate(definitions: Dictionary, containers: Dictionary) -> ActionR
    if not policy is Dictionary or not policy.get("environment") in ["interior","exterior","either"] or not policy.get("allowed_locations") is Array:return ContentValidation.fail("items.placement")
    for location in policy.allowed_locations:
     if not location is String or location=="":return ContentValidation.fail("items.placement_location")
+  if value.has("retail_display"):
+   if value.kind!="ingredient" or not value.retail_display in ["retail_shelf","retail_cooler"] or value.get("required_storage")!="dry" or not value.has("material") or value.has("raw_expiry_minutes") or (value.get("measurement",{}).get("dimension")!="count" or value.get("measurement",{}).get("storage_amount")!=1):return ContentValidation.fail("items.retail_display")
   if value.has("container"):
    var spec: Variant=value.container
-   if not spec is Dictionary or not spec.get("kind") in ["cold","dry"] or not ContentValidation.integer(spec.get("capacity")) or spec.capacity<1 or not spec.get("allowed_tags") is Array:return ContentValidation.fail("items.container")
+   if not spec is Dictionary or not spec.get("kind") in ["cold","dry","retail_shelf","retail_cooler"] or not ContentValidation.integer(spec.get("capacity")) or spec.capacity<1 or not spec.get("allowed_tags") is Array:return ContentValidation.fail("items.container")
+   if spec.kind in ["retail_shelf","retail_cooler"] and (not value.kind in ["furniture","equipment"] or spec.allowed_tags!=["ingredient"] or value.get("placement",{}).get("allowed_locations")!=["kiosk"]):return ContentValidation.fail("items.retail_container")
  var lots := IngredientLots.validate_definitions(definitions)
  if not lots.ok:return lots
  for id in containers:

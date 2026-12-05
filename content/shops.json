@@ -35,7 +35,12 @@
         "milk": 6000,
         "bread_fino": 100,
         "tahini": 2000,
-        "pickles": 2000
+        "pickles": 2000,
+        "retail_chips": 96,
+        "retail_biscuits": 96,
+        "retail_cake": 48,
+        "retail_water": 48,
+        "retail_soda": 48
       },
       "offers": {
         "tea_portion": {
@@ -417,6 +422,61 @@
               "quantity": 100
             }
           ]
+        },
+        "retail_chips": {
+          "label": "كيس شيبسي — 12",
+          "description": "عبوات مقفولة بالجملة؛ رصّها في مكان العرض بعد الرجوع.",
+          "price_minor": 1200,
+          "contents": [
+            {
+              "definition_id": "retail_chips",
+              "quantity": 12
+            }
+          ]
+        },
+        "retail_biscuits": {
+          "label": "باكو بسكوت — 12",
+          "description": "عبوات مقفولة بالجملة؛ رصّها في مكان العرض بعد الرجوع.",
+          "price_minor": 900,
+          "contents": [
+            {
+              "definition_id": "retail_biscuits",
+              "quantity": 12
+            }
+          ]
+        },
+        "retail_cake": {
+          "label": "كيكة مغلفة — 6",
+          "description": "عبوات مقفولة بالجملة؛ رصّها في مكان العرض بعد الرجوع.",
+          "price_minor": 900,
+          "contents": [
+            {
+              "definition_id": "retail_cake",
+              "quantity": 6
+            }
+          ]
+        },
+        "retail_water": {
+          "label": "إزازة مية — 6",
+          "description": "عبوات مقفولة بالجملة؛ رصّها في مكان العرض بعد الرجوع.",
+          "price_minor": 900,
+          "contents": [
+            {
+              "definition_id": "retail_water",
+              "quantity": 6
+            }
+          ]
+        },
+        "retail_soda": {
+          "label": "كانز مياه غازية — 6",
+          "description": "عبوات مقفولة بالجملة؛ رصّها في مكان العرض بعد الرجوع.",
+          "price_minor": 1500,
+          "contents": [
+            {
+              "definition_id": "retail_soda",
+              "quantity": 6
+            }
+          ]
         }
       }
     },
@@ -434,7 +494,8 @@
         "baladi_oven": 3,
         "kettle": 4,
         "gas_range": 3,
-        "microwave": 3
+        "microwave": 3,
+        "display_cooler": 4
       },
       "offers": {
         "fridge": {
@@ -570,6 +631,17 @@
               "quantity": 1
             }
           ]
+        },
+        "display_cooler": {
+          "label": "ثلاجة عرض",
+          "description": "مكان عرض حقيقي في الكشك؛ سعته ٢٤ عبوة.",
+          "price_minor": 9000,
+          "contents": [
+            {
+              "definition_id": "display_cooler",
+              "quantity": 1
+            }
+          ]
         }
       }
     },
@@ -581,7 +653,8 @@
         "table": 4,
         "bed": 4,
         "fan": 4,
-        "radio": 4
+        "radio": 4,
+        "snack_shelf": 4
       },
       "offers": {
         "counter": {
@@ -649,6 +722,17 @@
               "quantity": 1
             }
           ]
+        },
+        "snack_shelf": {
+          "label": "رف تسالي",
+          "description": "مكان عرض حقيقي في الكشك؛ سعته ٢٤ عبوة.",
+          "price_minor": 3500,
+          "contents": [
+            {
+              "definition_id": "snack_shelf",
+              "quantity": 1
+            }
+          ]
         }
       }
     },
@@ -706,7 +790,12 @@
           "label": "براد شاي",
           "description": "براد صغير لتسخين المية على عين البوتاجاز.",
           "price_minor": 1600,
-          "contents": [{"definition_id": "stovetop_tea_pot", "quantity": 1}]
+          "contents": [
+            {
+              "definition_id": "stovetop_tea_pot",
+              "quantity": 1
+            }
+          ]
         },
         "ful_pot": {
           "label": "قدرة فول",
