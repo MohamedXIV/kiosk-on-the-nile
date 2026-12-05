@@ -1,7 +1,9 @@
 """Fetch pinned upstream artifacts; reject any integrity mismatch before extraction."""
 import argparse, hashlib, io, json, os, pathlib, shutil, subprocess, urllib.request, zipfile
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--native-only',action='store_true',help='Skip export templates for source/runtime qualification.')
+mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--native-only',action='store_true',help='Skip export templates for source/runtime qualification.')
+mode.add_argument('--android-only',action='store_true',help='Install pinned Android debug template instead of Web templates.')
 args=parser.parse_args()
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 CACHE=ROOT/'.cache'; CACHE.mkdir(exist_ok=True)
@@ -54,7 +56,7 @@ if not args.native_only:
  with zipfile.ZipFile(templates) as z:
   for member in z.namelist():
    basename=pathlib.PurePosixPath(member).name
-   if (basename.startswith('web_') and basename.endswith('.zip')) or basename=='version.txt':
+   if basename=='version.txt' or (basename=='android_debug.apk' if args.android_only else basename.startswith('web_') and basename.endswith('.zip')):
     target=template_dir/basename
     data=z.read(member)
     if not target.exists() or hashlib.sha256(target.read_bytes()).digest()!=hashlib.sha256(data).digest():target.write_bytes(data)

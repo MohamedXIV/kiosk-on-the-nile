@@ -38,11 +38,14 @@ var _transition: LocationTransition
 var _captions: SpatialCaptions
 var _probe: QaProbe
 var _focused: bool = true
+var _application_paused: bool=false
 var _busy: bool = false
 var _notebook_refresh_tick: int=-1
 var _sound: Soundscape
 var _atmosphere: Atmosphere
 var _adaptive_viewport: AdaptiveViewport
+var _mobile_controls: MobileControls
+var _touch_enabled: bool=false
 func _ready() -> void:
  RuntimePerformance.configure()
  if OS.is_debug_build() and OS.has_feature("web"):
@@ -88,6 +91,7 @@ func _ready() -> void:
  _locale.changed.connect(func():UiText.refresh_tree(self))
  Engine.physics_ticks_per_second = roundi(1.0/float(_config.section("time").fixed_step))
  _configure_input()
+ _touch_enabled=OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch-controls")
  _sound = Soundscape.new()
  add_child(_sound)
  _sound.configure(_config.section("atmosphere").audio)
@@ -174,12 +178,16 @@ func _install(candidate: GameSession) -> void:
  _visitors = _physical.visitors
  _physical.input_provider = func():
   var locked := _transition.active or _hud==null or _hud.notebook.visible or _hud.sleep_panel.visible or _session.build.active or _modals.blocking()
-  return Vector2.ZERO if locked else Input.get_vector("move_left","move_right","move_up","move_down")
+  if locked:return Vector2.ZERO
+  var keys:=Input.get_vector("move_left","move_right","move_up","move_down")
+  return keys if _mobile_controls==null else (keys+_mobile_controls.direction()).limit_length()
  _session.social_life.participation_blocked=func():
   return _transition.active or _hud==null or _hud.notebook.visible or _hud.sleep_panel.visible or _session.build.active or _modals.blocking() or not _session.travel.snapshot().journey.is_empty()
  _session.motion_step = _step_motion
  var room: LocationView = _rooms.get(str(_session.location_id))
  _router = InteractionRouter.new(_session,room,_text)
+ _router.touch_controls=_touch_enabled
+ _mobile_controls=null
  if _hud: _hud.free()
  _hud = Hud.new()
  _ui_layer.add_child(_hud)
@@ -241,6 +249,12 @@ func _install(candidate: GameSession) -> void:
  for entry in [["menu",_menu_panel],["payment",_payment_panel],["inventory",_inventory_panel],["recipes",_recipe_panel],["visitor",_visitor_panel],["tuning",_tuning_panel],["notebook",_hud.notebook],["sleep",_hud.sleep_panel]]:_modals.register(str(entry[0]),entry[1])
  _modals.register("build",_build_panel,_end_arrange)
  _modals.register("supplier",_supplier_panel,func():_session.contact.panel_requested=false;_supplier_panel.hide())
+ if _touch_enabled:
+  _mobile_controls=MobileControls.new()
+  _hud.add_child(_mobile_controls)
+  _mobile_controls.available=_touch_available
+  _mobile_controls.action_requested.connect(_touch_action)
+  _hud.set_touch_controls(true)
 
  _session.travel.changed.connect(_travel_changed)
  _hud.travel_requested.connect(func(route_id):
@@ -279,10 +293,10 @@ func _install(candidate: GameSession) -> void:
  if _probe: _probe.session = _session
 func _process(_delta: float) -> void:
  RuntimePerformance.frame()
- if _session==null or not _focused:return
+ if _session==null or not _focused or _application_paused:return
  _present()
 func _physics_process(delta: float) -> void:
- if _session==null or not _focused:return
+ if _session==null or not _focused or _application_paused:return
  var perf := RuntimePerformance.begin()
  _session.tick(delta)
  RuntimePerformance.finish("simulation_tick",perf)
@@ -334,8 +348,19 @@ func _present() -> void:
  perf=RuntimePerformance.begin()
  if _captions.visible:_captions.present(_session,_rooms[str(_session.location_id)],_camera)
  RuntimePerformance.finish("captions_projection",perf)
+ if _mobile_controls!=null:_mobile_controls.set_available(_touch_available())
+
+func _touch_available() -> bool:
+ return _session!=null and _focused and not _application_paused and not _busy and not _transition.active and not _session.build.active and not _modals.blocking() and not _hud._menu.visible and _session.locations.is_physical(_session.location_id) and not _session.travel.active()
+
+func _touch_action(action: StringName) -> void:
+ if not _touch_available():return
+ var event:=InputEventAction.new()
+ event.action=action;event.pressed=true
+ _unhandled_input(event)
+
 func _unhandled_input(event: InputEvent) -> void:
- if _session==null or not _focused or _busy or _transition.active: return
+ if _session==null or not _focused or _application_paused or _busy or _transition.active: return
  if event is InputEventKey and event.echo: return
  if _modals.blocking() and event.is_action_pressed("cancel"):
   _modals.close_active()
@@ -457,12 +482,22 @@ func _toggle_notebook() -> void:
 func _notification(what: int) -> void:
  if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
   _focused = false
+  if _mobile_controls!=null:_mobile_controls.reset()
   if _sound: _sound.set_muted(true)
   if _text:
    for action in _text.data.input: Input.action_release(action)
  elif what==NOTIFICATION_APPLICATION_FOCUS_IN:
   _focused = true
-  if _sound and _session: _sound.set_muted(false)
+  if _sound and _session and not _application_paused: _sound.set_muted(false)
+ elif what==NOTIFICATION_APPLICATION_PAUSED:
+  _application_paused=true
+  if _mobile_controls!=null:_mobile_controls.reset()
+  if _sound:_sound.set_muted(true)
+  if _text:
+   for action in _text.data.input:Input.action_release(action)
+ elif what==NOTIFICATION_APPLICATION_RESUMED:
+  _application_paused=false
+  if _sound and _session and _focused:_sound.set_muted(false)
 
 func _step_motion(delta: float) -> void:
  _physical.step(delta)
@@ -518,6 +553,7 @@ func _begin_arrange() -> void:
 func _travel_changed() -> void:
  _physical.set_active_location(_session.location_id)
  _router=InteractionRouter.new(_session,_rooms.get(str(_session.location_id)),_text)
+ _router.touch_controls=_touch_enabled
  if _session.build.active:
   _session.build.cancel()
   _build_panel.hide()
