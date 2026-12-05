@@ -40,7 +40,7 @@ INCLUDE context.inkinc
  أهو صوت الميه أريح من صوت التليفونات طول النهار. # speaker:amgad # duration:5.5 # effect:mood\|3 # loc:story.amgad.line_016
 - -> END
 === referral ===
-عم سعيد الكهربائي اللي ورا المحطة عنده مروحة ستاند مستعملة نضيفة بـ {fan_price_label} جنيه. قوله من طرفي؛ تقدر تطلبها من تليفون الكشك. # speaker:amgad # duration:9 # effect:learn\|KNOWN_CHEAP_FAN\|عم أمجد دلّني على مروحة ستاند مستعملة عند عم سعيد؛ أقدر أطلبها من تليفون الكشك. # loc:story.amgad.line_017
+عم سعيد الكهربائي اللي ورا المحطة عنده مروحة ستاند مستعملة نضيفة بـ {fan_price_label} جنيه. قوله من طرفي؛ تقدر تروح للمحل من تليفون الكشك. # speaker:amgad # duration:9 # effect:learn\|KNOWN_CHEAP_FAN\|عم أمجد دلّني على مروحة ستاند مستعملة عند عم سعيد؛ أقدر أروح للمحل من تليفون الكشك. # loc:story.amgad.line_017
 * [تسلم، أوضة السطح فعلًا حر بالليل # loc:story.amgad.line_018]
  ربنا يجعلها نومة مريحة. # speaker:amgad # duration:4.5 # effect:mood\|4 # loc:story.amgad.line_019
 * [لما أجمع تمنها إن شاء الله # loc:story.amgad.line_020]

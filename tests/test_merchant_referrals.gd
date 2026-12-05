@@ -54,6 +54,10 @@ func run(check,tree) -> void:
   var line:=locale.text(speech.text_ref,speech.parameters)
   check.is_true("35" in line)
   check.is_true(("head to his shop" in line) if language=="en" else ("تروح للمحل" in line))
+  var notebook_rows:=NotebookView.notes(session)
+  var note:=locale.text("notebook.note.KNOWN_CHEAP_FAN")
+  check.is_true(("head to his shop" in note) if language=="en" else ("أروح للمحل" in note))
+  check.is_true(notebook_rows.any(func(row):return row.text==note and row.chapter==parts[0]))
  session.narrative.cancel_all()
  var phone_rule:Dictionary={}
  for interaction in config.section("locations").kiosk.interactions:
