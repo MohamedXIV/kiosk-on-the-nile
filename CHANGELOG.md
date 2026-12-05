@@ -7,8 +7,8 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added — native mobile playtest controls
 
-- Native mobile uses a left touch pad and independent A/B/close actions wired into the existing motor and interaction router. Input is cleared on focus loss, application pause, transitions and modal panels; world prompts use the touch keys and a separate central lane. Desktop keyboard controls remain unchanged (desktop test opt-in: `--touch-controls`). Bilingual compact native synthetic touch qualification is part of CI. An independent ARM64 debug APK export pipeline uses the pinned Android template and checks packaged content and signing; actual Android hardware acceptance remains open. No save-format or game version change.
-- Correct the visible localized Amgad referral line to describe traveling to the shop, not ordering a delivery by phone. Stable localization IDs and Ink effects remain intact; compiled Arabic fallback and source-guarded notebook wording still need compiler-backed synchronization.
+- Native mobile uses a left touch pad and independent A/B/close actions wired into the existing motor and interaction router. Input is cleared on focus loss, application pause, transitions and modal panels; world prompts use the touch keys and a separate central lane. Desktop keyboard controls remain unchanged (desktop test opt-in: `--touch-controls`). Bilingual compact native synthetic touch qualification is part of CI. An independent ARM64 debug APK export pipeline uses the pinned Android template and checks packaged content and signing; actual Android hardware acceptance remains open. Enable ETC2/ASTC texture imports required by the Android export preset. No save-format or game version change.
+- Correct the Amgad referral and learned notebook note in both locales to describe traveling to the shop, not ordering a delivery by phone. Pinned-compiler output and stable localization IDs are synchronized; effect semantics are unchanged. Active unpublished saves using an older story graph are not guaranteed compatible and are never silently reset.
 
 ### Changed — source-qualified merchant referrals
 
