@@ -18,6 +18,7 @@
     "kind": "ingredient",
     "label": "كبدة",
     "raw_expiry_minutes": 720,
+    "marination_profile": {"seasoning": "liver_seasoning", "amounts": {"100": 3, "200": 5}, "cold_minutes": 15, "liver_quality_weight": 2, "seasoning_quality_weight": 1},
     "required_storage": "cold",
     "material": {
       "family": "kebda_portion",

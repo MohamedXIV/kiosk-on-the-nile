@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — chilled liver preparation
+
+- Prepare 100g or 200g of actual raw liver with measured seasoning at a preparation surface, returning the marked lot to usable cold storage. Marination requires 15 accumulated chilled game minutes, preserves acquisition age and exposure, and retains the actual grade, seasoning quality and source receipt. Select the prepared-liver route to withdraw the required amount for the existing breaded-liver coat/fry workflow; the direct route remains available and seasoning is not charged twice. Preparation receipts reconcile all live, consumed and discarded quantities on restore. Localized lot readiness and preparation controls use the existing inventory and cooking owners. Timings, amounts and instant surface preparation are provisional gameplay choices; no new dish or version bump.
+
 ### Added — raw liver freshness
 
 - Raw liver lots retain their acquisition age when packed, split, chilled or exposed to an inactive fridge. Expired lots cannot be reserved or consumed, and may be explicitly discarded from storage or bags once unreserved. The inventory shows raw usability and offers readable, responsive actions. Cooking retains raw consumption-age evidence, and restore rejects incompatible earlier liver lots/jobs without deleting the save. Expiry values are provisional gameplay balance. Preparing and withdrawing marinated slices ahead of frying remains separate work.

@@ -396,7 +396,9 @@ func _step_track(parent: VBoxContainer,job: Dictionary) -> HFlowContainer:
 func _render_recipes() -> void:
  var station_sizes: Dictionary=_batch_drafts.get(str(_instance_id),{})
  var available := _session.workflow.available_recipes(_session.location_id,_instance_id,_selected_ingredients,station_sizes)
- _recipes.set_meta("has_recipes",not available.is_empty())
+ var can_prepare:=_session.equipment.is_usable(_instance_id,_session.location_id,&"prep_surface") and not LiverPreparation.profile(_session.items._definitions).is_empty()
+ _recipes.set_meta("has_recipes",not available.is_empty() or can_prepare)
+ if can_prepare:_render_marination()
  for recipe in available:
   var definition: Dictionary=recipe.definition
   var card := SheetControls.card(_recipes)
@@ -416,7 +418,7 @@ func _render_recipes() -> void:
   var id := StringName(str(recipe.id))
   for input in definition.inputs:
    var input_id: String=str(input.definition_id)
-   var options := _session.workflow.grade_options(StringName(input_id),_session.location_id)
+   var options := _session.workflow.grade_options(StringName(input_id),_session.location_id,str(input.get("preparation","")))
    var selected := str(_selected_ingredients.get(str(id),{}).get(input_id,""))
    if options.size()<2 and selected.is_empty():continue
    var row := SheetControls.columns(card,620)
@@ -450,7 +452,33 @@ func _render_recipes() -> void:
   start.disabled=not recipe.available;actions.add_child(start)
   var personal := _action(_text.text("self_cooking"),str(id)+":personal",func():_apply(_session.workflow.start(id,_session.location_id,PackedStringArray([str(_instance_id)]),true,_selected_ingredients.get(str(id),{}),{},int(station_sizes.get(str(id),0)))))
   personal.disabled=not recipe.available;actions.add_child(personal)
- if available.is_empty():_recipes.add_child(SheetControls.label(ItemText.t("recipes_empty")))
+ if available.is_empty() and not can_prepare:_recipes.add_child(SheetControls.label(ItemText.t("recipes_empty")))
+func _render_marination() -> void:
+ var card:=SheetControls.card(_recipes)
+ var title:=SheetControls.label(UiText.localized("marination.title"));SheetControls.title(title);card.add_child(title)
+ var profile:=LiverPreparation.profile(_session.items._definitions)
+ card.add_child(SheetControls.label(UiText.localized("marination.hint",{"minutes":int(profile.cold_minutes)})))
+ var reserved:=_session.items.reserved_quantities()
+ var found:=false
+ var lots:=_session.items.material_instances(&"kebda_portion")
+ lots.sort_custom(func(a,b):return not LiverPreparation.marker(a).is_empty() and LiverPreparation.marker(b).is_empty())
+ for item in lots:
+  var container:=_session.items.get_container(StringName(item.container_id))
+  if container.get("location_id")!=str(_session.location_id) or container.get("kind")!="cold" or not _session.items.raw_usable(item):continue
+  found=true
+  var detail:=SheetControls.label(ItemText.t("quantity",{"name":ItemText.instance(_session,item),"quantity":ItemText.quantity(_session,item.definition_id,item.quantity)}));card.add_child(detail)
+  if not LiverPreparation.marker(item).is_empty():
+   var status:=SheetControls.label(ItemText.marination_status(_session,item));status.set_meta("marination_status",item.id);card.add_child(status)
+   continue
+  var row:=SheetControls.columns(card,460)
+  for quantity in profile.amounts:
+   var amount:=int(quantity)
+   var item_id:=StringName(item.id)
+   var button:=_action(UiText.localized("marination.prepare",{"amount":ItemText.quantity(_session,item.definition_id,amount),"seasoning":int(profile.amounts[quantity])}),"marinate:"+str(item_id)+":"+quantity,func():_apply(_session.inventory.marinate_liver(_instance_id,item_id,amount)))
+   button.disabled=int(item.quantity)<amount or int(reserved.get(item.id,0))>0 or not _session.inventory._usable_storage(container,_session.location_id,"cold") or _session.equipment.is_busy(_instance_id)
+   row.add_child(button)
+ if not found:card.add_child(SheetControls.label(UiText.localized("marination.no_liver")))
+
 func _batch_picker(card: VBoxContainer, definition: Dictionary, recipe_id: String) -> void:
  var station := str(_instance_id)
  var row := SheetControls.columns(card,620)
@@ -529,7 +557,7 @@ func _ingredient_strip(parent: VBoxContainer,definition: Dictionary) -> void:
   glyph.custom_minimum_size=Vector2(56,56)
   glyph.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
   column.add_child(glyph)
-  var quantity := SheetControls.label(ItemText.t("quantity",{"name":ItemText.definition(_session,input_id),"quantity":ItemText.quantity(_session,input_id,input.quantity)}))
+  var quantity := SheetControls.label(ItemText.t("quantity",{"name":ItemText.requirement_name(_session,input),"quantity":ItemText.quantity(_session,input_id,input.quantity)}))
   quantity.custom_minimum_size.x=100
   quantity.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   quantity.set_meta("centered",true)

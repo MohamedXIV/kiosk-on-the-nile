@@ -2,7 +2,7 @@ class_name ItemStore
 extends RefCounted
 signal changed(revision: int)
 var _definitions: Dictionary = {}
-var _state: Dictionary = {"items":{},"containers":{},"reservations":{},"consumed":{},"discarded":{},"next_id":1}
+var _state: Dictionary = {"items":{},"containers":{},"reservations":{},"consumed":{},"discarded":{},"marinations":{},"next_id":1}
 var revision: int = 0
 var world_clock: GameClock
 var food_definitions: Dictionary={}
@@ -12,7 +12,7 @@ func configure(definitions: Dictionary, containers: Dictionary) -> ActionResult:
  var result := ItemContentValidation.validate(definitions,containers)
  if not result.ok: return result
  _definitions = definitions.duplicate(true)
- _state = {"items":{},"containers":containers.duplicate(true),"reservations":{},"consumed":{},"discarded":{},"next_id":1}
+ _state = {"items":{},"containers":containers.duplicate(true),"reservations":{},"consumed":{},"discarded":{},"marinations":{},"next_id":1}
  revision = 0
  return ActionResult.success()
 func definition(id: StringName) -> Dictionary:
@@ -89,7 +89,7 @@ func refresh_raw_context(state: Dictionary, item: Dictionary) -> void:
   item.attributes.raw_freshness=FoodFreshness.transition(item.attributes.raw_freshness,context,world_clock.world_minutes)
 func raw_usable(item: Dictionary) -> bool:
  return IngredientLots.raw_usable(item,_definitions.get(item.get("definition_id",""),{}),world_clock.world_minutes if world_clock!=null else 0)
-## Presentation deadline: no ticking or mutation. Recompute on inventory changes.
+## Presentation deadline: next expiry or completed cold preparation. No ticking or mutation.
 func next_raw_expiry(location_id: StringName) -> float:
  var next:=INF
  var now:=world_clock.world_minutes
@@ -100,6 +100,8 @@ func next_raw_expiry(location_id: StringName) -> float:
   var age: Dictionary=item.attributes.raw_freshness
   var deadline:=float(age.at)+(float(_definitions[item.definition_id].raw_expiry_minutes)-float(age.exposure))/float(FoodFreshness.RATES[age.context])
   if deadline>now:next=minf(next,deadline)
+  if deadline>now and age.context=="cold" and not LiverPreparation.ready(item,now,_definitions):
+   next=minf(next,now+maxf(0.001,float(LiverPreparation.profile(_definitions).cold_minutes)-LiverPreparation.cold_minutes(item,now)))
  return next
 func prepare_moves(moves: Array[Dictionary]) -> ActionResult:
  var change := candidate()
@@ -132,7 +134,7 @@ func prepare_grants(grants: Array[Dictionary]) -> ActionResult:
   change.state.items[id] = {"id":id,"definition_id":definition_id,"kind":_definitions[definition_id].kind,"quantity":grant.get("quantity",0),"container_id":str(grant.get("container_id","")),"attributes":grant.get("attributes",{}).duplicate(true)}
   if _definitions[definition_id].has("material"):
    var attributes: Dictionary=change.state.items[id].attributes
-   if attributes.has("lot"):return _fail("ingredient_lot_already_stamped")
+   if attributes.has("lot") or attributes.has("marination"):return _fail("ingredient_lot_already_stamped")
    var acquisition: Variant=attributes.get("acquisition",{})
    if not acquisition is Dictionary:return _fail("invalid_ingredient_acquisition")
    if acquisition.has("cost_minor") and not ContentValidation.integer(acquisition.cost_minor):return _fail("invalid_ingredient_cost")
@@ -160,7 +162,11 @@ func validate_change(change: ItemChangeSet) -> ActionResult:
  if change==null or change.revision!=revision:return _fail("stale_item_change")
  var valid := _validate_state(change.state)
  if not valid.ok:return valid
+ if not change.state.get("marinations",{}).is_empty() or not _state.get("marinations",{}).is_empty():
+  var prepared:=LiverPreparation.validate_transition(_state,change.state,world_clock.world_minutes)
+  if not prepared.ok:return prepared
  for id in change.state.items:
+  if _state.items.has(id) and LiverPreparation.marker(_state.items[id])!=LiverPreparation.marker(change.state.items[id]):return _fail("invalid_liver_preparation")
   if _state.items.has(id) and _state.items[id].attributes.has("lot"):
    if not IngredientLots._same_lot(_state.items[id].attributes.lot,change.state.items[id].attributes.get("lot",{})):return _fail("immutable_ingredient_lot")
   if _state.items.has(id) and _state.items[id].attributes.has("raw_freshness"):
@@ -192,6 +198,7 @@ func restore(data: Dictionary) -> ActionResult:
  _state = data.duplicate(true)
  if not _state.has("consumed"):_state["consumed"]={}
  if not _state.has("discarded"):_state["discarded"]={}
+ if not _state.has("marinations"):_state["marinations"]={}
  revision += 1
  return ActionResult.success()
 func _prepared(change: ItemChangeSet) -> ActionResult:
@@ -269,6 +276,6 @@ func _validate_state(data: Dictionary) -> ActionResult:
    if line.get("definition_id")!=actual or not IngredientLots.matches(_definitions,actual,str(line.get("requirement_id",actual))):return _fail("invalid_reservation_material")
    reserved[id] = int(reserved.get(id,0))+int(line.quantity)
    if reserved[id]>data.items[id].quantity: return _fail("over_reserved_item")
- return ActionResult.success()
+ return LiverPreparation.validate_receipts(data,_definitions,world_clock.world_minutes if world_clock!=null else INF)
 func _fail(key: String) -> ActionResult:
  return ActionResult.failure(ActionResult.Code.INVALID_CONTENT,StringName(key))

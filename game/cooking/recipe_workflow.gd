@@ -313,7 +313,7 @@ func _reserved_inputs_match(state: Dictionary, job: Dictionary) -> bool:
   if not ContentValidation.integer(index) or int(index)<0 or int(index)>=job.definition.inputs.size():return false
   if int(index)!=int(proof.requirement_index) or line.get("item_id")!=proof.id or line.get("definition_id")!=proof.definition_id or line.get("requirement_id")!=job.definition.inputs[int(index)].definition_id or line.get("quantity")!=proof.consumed_quantity:return false
   var live: Dictionary=state.items.get(proof.id,{})
-  if live.get("definition_id")!=proof.definition_id or not IngredientLots._same_lot(live.get("attributes",{}).get("lot",{}),proof.attributes.get("lot",{})):return false
+  if live.get("definition_id")!=proof.definition_id or LiverPreparation.marker(live)!=LiverPreparation.marker(proof) or not LiverPreparation.matches(live,job.definition.inputs[int(index)]) or not IngredientLots._same_lot(live.get("attributes",{}).get("lot",{}),proof.attributes.get("lot",{})):return false
  return true
 func _consume_all(change: ItemChangeSet, job: Dictionary) -> ActionResult:
  if job.inputs_consumed:return ActionResult.success()
@@ -326,6 +326,7 @@ func _consume_all(change: ItemChangeSet, job: Dictionary) -> ActionResult:
   var container: Dictionary=change.state.containers.get(item.get("container_id",""),{})
   if not _inventory._usable_storage(container,StringName(job.location_id),str(requirement.get("required_storage","dry"))):return _fail("ingredient_storage_unavailable")
   if not _inventory.items.raw_usable(item):return _fail("raw_ingredient_expired")
+  if not LiverPreparation.ready(item,_clock.world_minutes,_inventory.items._definitions):return _fail("invalid_liver_preparation")
   if item.get("attributes",{}).has("freshness") and not FoodFreshness.view(item.attributes,_clock.world_minutes,_inventory.items.food_definitions).sellable:return _fail("out_of_stock")
  # Record the live age at consumption separately from the frozen reservation proof.
  for input in job.input_evidence:
@@ -437,7 +438,11 @@ func restore(data: Dictionary) -> ActionResult:
   if job.definition.get("filling_sizes",{})!=_recipes.get(str(job.recipe_id),{}).get("filling_sizes",{}):return _fail("incompatible_serving")
   if job.definition.get("holding_heat",{})!=_recipes.get(str(job.recipe_id),{}).get("holding_heat",{}):return _fail("invalid_holding_state")
   if not BatchSizing.matches_authored(job.definition,_recipes.get(str(job.recipe_id),{})):
-   return _fail("incompatible_fryer_batch" if str(job.recipe_id) in ["potato_fried","kebda_pane"] else "invalid_batch_size")
+   return _fail("incompatible_fryer_batch" if str(job.recipe_id) in ["potato_fried","kebda_pane","kebda_pane_marinated"] else "invalid_batch_size")
+  for input in job.definition.inputs:
+   var authored_inputs: Array=_recipes.get(str(job.recipe_id),{}).get("inputs",[])
+   if input.get("preparation","")!="" or str(job.recipe_id)=="kebda_pane_marinated":
+    if not authored_inputs.any(func(i):return i.definition_id==input.definition_id and i.get("preparation","")==input.get("preparation","")):return _fail("invalid_liver_preparation")
   if job.definition.get("measurement_workspace",{})!=_recipes.get(str(job.recipe_id),{}).get("measurement_workspace",{}):return _fail("invalid_workflow_measurement")
   if not TeaMeasurement.valid_stir_state(job):return _fail("invalid_workflow_quality")
   if job.get("recipe_version")!=job.definition.version:return _fail("invalid_recipe_version")
@@ -448,10 +453,11 @@ func restore(data: Dictionary) -> ActionResult:
    if not input is Dictionary or not input.get("id") is String or not input.get("definition_id") is String or not input.get("attributes") is Dictionary or input.get("kind")!="ingredient" or not ContentValidation.integer(input.get("consumed_quantity")) or input.consumed_quantity<1 or not ContentValidation.integer(input.get("quantity")) or input.quantity<input.consumed_quantity or not ContentValidation.integer(input.get("requirement_index")) or input.requirement_index<0 or input.requirement_index>=job.definition.inputs.size():return _fail("invalid_workflow_input")
    var index := int(input.requirement_index)
    var requirement: Dictionary=job.definition.inputs[index]
-   if not _inventory.items.ingredient_matches(str(input.definition_id),str(requirement.definition_id)):return _fail("invalid_workflow_input_material")
+   if not _inventory.items.ingredient_matches(str(input.definition_id),str(requirement.definition_id)) or not LiverPreparation.matches(input,requirement):return _fail("invalid_workflow_input_material")
    if requirement.has("grade") and requirement.grade!=input.attributes.get("lot",{}).get("grade"):return _fail("invalid_workflow_input_grade")
    var lot_result := IngredientLots.validate(input,_inventory.items._definitions,float(job.started_at))
    if not lot_result.ok:return lot_result
+   if not LiverPreparation.ready(input,float(job.started_at),_inventory.items._definitions) or not LiverPreparation.linked(input,item_state.get("marinations",{}),float(job.started_at),_inventory.items._definitions):return _fail("invalid_liver_preparation")
    if input.attributes.has("raw_freshness"):
     var definition:=_inventory.items.definition(StringName(input.definition_id))
     if not IngredientLots.raw_usable(input,definition,float(job.started_at)):return _fail("raw_ingredient_expired")
@@ -723,12 +729,12 @@ func _selected_definition(definition: Dictionary, selections: Dictionary) -> Act
    input["grade"]=selections[id];found=true
   if not found:return _fail("out_of_stock")
  return ActionResult.success({"definition":candidate})
-func grade_options(required: StringName, location_id: StringName) -> PackedStringArray:
+func grade_options(required: StringName, location_id: StringName, preparation: String="") -> PackedStringArray:
  var result := PackedStringArray()
  for item in _inventory.material_instances(required):
   var container := _inventory.items.get_container(StringName(item.container_id))
   var storage := str(_inventory.items.definition(StringName(item.definition_id)).get("required_storage","dry"))
-  if not _inventory._usable_storage(container,location_id,storage) or not _inventory.items.raw_usable(item):continue
+  if not _inventory._usable_storage(container,location_id,storage) or not _inventory.items.raw_usable(item) or not LiverPreparation.matches(item,{"preparation":preparation}) or not LiverPreparation.ready(item,_clock.world_minutes,_inventory.items._definitions):continue
   var grade := str(item.attributes.get("lot",{}).get("grade",""))
   if not grade.is_empty() and not grade in result:result.append(grade)
  return result

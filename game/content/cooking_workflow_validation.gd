@@ -29,7 +29,12 @@ static func validate_recipes(recipes: Dictionary, items: ItemStore) -> ActionRes
     if not ContentValidation.number(recipe.quality.get(field)) or recipe.quality[field]<0:return ContentValidation.fail("recipe_workflows.quality")
   for input in recipe.inputs:
    if not input is Dictionary or items.definition(StringName(str(input.get("definition_id","")))).is_empty() or not MaterialQuantity.valid_amount(input.get("quantity")):return ContentValidation.fail("recipe_workflows.inputs")
+  if id=="kebda_pane_marinated" and (LiverPreparation.profile(items._definitions).is_empty() or not recipe.inputs.any(func(i):return i.get("definition_id")==LiverPreparation.FAMILY and i.get("preparation")==LiverPreparation.MODE) or recipe.inputs.any(func(i):return i.get("definition_id")==LiverPreparation.profile(items._definitions).get("seasoning"))):return ContentValidation.fail("recipe_workflows.preparation")
   for input in recipe.inputs:
+   if input.has("preparation") and (input.preparation!=LiverPreparation.MODE or id!="kebda_pane_marinated" or input.definition_id!=LiverPreparation.FAMILY):return ContentValidation.fail("recipe_workflows.preparation")
+   if input.get("preparation")==LiverPreparation.MODE:
+    var p:=LiverPreparation.profile(items._definitions)
+    if not ContentValidation.number(input.get("quality_weight")) or not is_equal_approx(float(input.quality_weight),float(p.liver_quality_weight)+float(p.seasoning_quality_weight)):return ContentValidation.fail("recipe_workflows.preparation_weight")
    var definition:=items.definition(StringName(str(input.definition_id)))
    if definition.get("required_storage") in ["dry","cold","hand"] and input.get("required_storage")!=definition.required_storage:return ContentValidation.fail("recipe_workflows.input_storage")
    var measured := definition.has("measurement")

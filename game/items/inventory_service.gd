@@ -10,12 +10,12 @@ func stock_count(location_id: StringName, ingredient_id: StringName) -> int:
  var definition_id := str(_aliases.get(str(ingredient_id),str(ingredient_id)))
  for item in material_instances(StringName(definition_id)):
   var container := items.get_container(StringName(item.container_id))
-  if container.get("location_id")==str(location_id) and container.get("kind") in ["dry","cold"] and items.raw_usable(item): total += int(item.quantity)
+  if container.get("location_id")==str(location_id) and container.get("kind") in ["dry","cold"] and items.raw_usable(item) and LiverPreparation.marker(item).is_empty(): total += int(item.quantity)
  var reserved := items.reserved_quantities()
  for id in reserved:
   var item := items.get_item(StringName(id))
   var container := items.get_container(StringName(item.container_id))
-  if _matches(str(item.definition_id),definition_id) and container.location_id==str(location_id) and container.kind in ["dry","cold"] and items.raw_usable(item):total-=int(reserved[id])
+  if _matches(str(item.definition_id),definition_id) and container.location_id==str(location_id) and container.kind in ["dry","cold"] and items.raw_usable(item) and LiverPreparation.marker(item).is_empty():total-=int(reserved[id])
  return total
 func held_id() -> StringName:
  var held := items.items_in(&"player_hand")
@@ -36,7 +36,7 @@ func debit_legacy(ingredient_id: StringName, quantity: int) -> ActionResult:
  var reserved:=items.reserved_quantities()
  for item in material_instances(StringName(definition_id)):
   var container := items.get_container(StringName(item.container_id))
-  if container.location_id!="kiosk" or not container.kind in ["dry","cold"] or not items.raw_usable(item): continue
+  if container.location_id!="kiosk" or not container.kind in ["dry","cold"] or not items.raw_usable(item) or not LiverPreparation.marker(item).is_empty(): continue
   if item.attributes.has("raw_freshness") and not _usable_storage(container,&"kiosk","cold"):continue
   var taken := mini(remaining,int(item.quantity)-int(reserved.get(item.id,0)))
   change.state.items[item.id].quantity -= taken
@@ -141,7 +141,7 @@ func available(location_id: StringName, requirements: Array[Dictionary], commerc
    if commercial and item.attributes.get("personal_use",false):continue
    if requirement.has("item_id") and requirement.item_id!=item.id:continue
    if requirement.has("grade") and item.attributes.get("lot",{}).get("grade")!=requirement.grade:continue
-   if not items.raw_usable(item):continue
+   if not items.raw_usable(item) or not LiverPreparation.matches(item,requirement) or not LiverPreparation.ready(item,items.world_clock.world_minutes,items._definitions):continue
    if item.attributes.has("freshness") and not FoodFreshness.view(item.attributes,items.world_clock.world_minutes,items.food_definitions).sellable:continue
    var container := items.get_container(StringName(item.container_id))
    if not _usable_storage(container,location_id,str(requirement.get("required_storage",items.definition(StringName(definition_id)).get("required_storage","dry")))):continue
@@ -170,6 +170,7 @@ func consume_reservation(job_id: StringName, amounts: Array[Dictionary]) -> Acti
   var needed := int(amount.quantity)
   for line in lines:
    if int(line.quantity)==0 or str(line.get("requirement_id",line.definition_id))!=str(amount.get("definition_id","")):continue
+   if not LiverPreparation.marker(change.state.items[line.item_id]).is_empty():return LiverPreparation._fail()
    if not items.raw_usable(change.state.items[line.item_id]):return ActionResult.failure(ActionResult.Code.OUT_OF_STOCK,&"raw_ingredient_expired")
    var taken := mini(needed,int(line.quantity))
    line.quantity-=taken
@@ -308,3 +309,45 @@ func discard_held() -> ActionResult:
  change.state.discarded[str(item.id)]={"item":item.duplicate(true),"at":items.world_clock.world_minutes}
  change.state.items.erase(str(item.id))
  return items.commit(change)
+
+## Prepare a measured raw lot at an available nearby prep surface, then return
+## it to the same real cold container in one validated stock transaction.
+func marinate_liver(station: StringName, item_id: StringName, amount: int) -> ActionResult:
+ var p:=LiverPreparation.profile(items._definitions)
+ if not p.get("amounts",{}).has(str(amount)):return LiverPreparation._fail()
+ if player_pose==null or equipment==null or spaces==null or not equipment.is_usable(station,player_pose.location_id,&"prep_surface") or equipment.is_busy(station) or spaces.ground(station).distance_to(player_pose.ground)>1.6:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"equipment_out_of_reach")
+ var item:=items.get_item(item_id)
+ if item.is_empty() or items.ingredient_family(item.definition_id)!=LiverPreparation.FAMILY or not LiverPreparation.marker(item).is_empty() or not items.raw_usable(item) or int(item.quantity)<amount:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"out_of_stock")
+ if int(items.reserved_quantities().get(str(item_id),0))>0:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"ingredient_reserved")
+ var container:=items.get_container(StringName(item.container_id))
+ if not _usable_storage(container,player_pose.location_id,"cold"):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"ingredient_storage_unavailable")
+ var seasoning:=available(player_pose.location_id,[{"definition_id":p.seasoning,"quantity":int(p.amounts[str(amount)]),"required_storage":"dry"}])
+ if not seasoning.ok:return seasoning
+ var change:=items.candidate()
+ var at:=items.world_clock.world_minutes
+ var source:=item.duplicate(true)
+ source.quantity=amount
+ source.attributes.raw_freshness=FoodFreshness.transition(source.attributes.raw_freshness,"cold",at)
+ var proofs: Array=[]
+ var personal: bool=source.attributes.get("personal_use",false)
+ for line in seasoning.details.sources:
+  var proof: Dictionary=change.state.items[line.item_id].duplicate(true)
+  proof.quantity=int(line.quantity);proofs.append(proof)
+  personal=personal or proof.attributes.get("personal_use",false)
+  change.state.items[line.item_id].quantity-=int(line.quantity)
+  if change.state.items[line.item_id].quantity==0:change.state.items.erase(line.item_id)
+ var number:=int(change.state.next_id)
+ var prep_id:="prep_%d" % number
+ var output_id:="item_%d" % number
+ change.state.next_id=number+1
+ var prepared:=source.duplicate(true)
+ prepared.id=output_id
+ if prepared.attributes.has("supply_occurrence") and not prepared.attributes.has("supply_grant_id"):prepared.attributes["supply_grant_id"]=str(item.id)
+ prepared.attributes["marination"]={"id":prep_id,"at":at,"exposure":float(source.attributes.raw_freshness.exposure),"quality":LiverPreparation.combined_quality(source,proofs,items._definitions)}
+ prepared.attributes["personal_use"]=personal
+ change.state.items[str(item_id)].quantity-=amount
+ if change.state.items[str(item_id)].quantity==0:change.state.items.erase(str(item_id))
+ change.state.items[output_id]=prepared
+ change.state.marinations[prep_id]={"at":at,"source":source,"seasoning":proofs,"profile":p.duplicate(true)}
+ var result:=items.commit(change)
+ return ActionResult.success({"item_id":output_id,"preparation_id":prep_id,"cue":"chime"}) if result.ok else result

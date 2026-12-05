@@ -180,6 +180,19 @@ func _open_area(layer: CanvasLayer) -> void:
     if _area=="inventory_raw_expired":session.clock.elapse_minutes(float(session.items.definition(&"kebda_portion").raw_expiry_minutes)*4+1)
     panel._filter.select(InventoryPanel.KINDS.find("cold"));panel._selected_items[raw.container_id]=raw.id
    panel.open()
+  "liver_marinating","liver_marinated","liver_marinated_coat":
+   if not _require(FryerFixture.equip(session,"kebda_pane"),"liver preparation stock"):return
+   var target:=FryerFixture.COUNTER;_approach_station(target)
+   var raw:Dictionary={}
+   for item in session.items.instances(&"kebda_portion"):
+    if item.quantity>=200:raw=item;break
+   if raw.is_empty():return
+   var prepared:=session.inventory.marinate_liver(target,StringName(raw.id),200)
+   if not _require(prepared,"liver preparation"):return
+   if _area!="liver_marinating":session.clock.elapse_minutes(float(LiverPreparation.profile(session.items._definitions).cold_minutes))
+   if _area=="liver_marinated_coat":
+    if not _require(session.workflow.start(&"kebda_pane_marinated",&"kiosk",PackedStringArray([str(target),str(FryerFixture.FRYER)]),false,{},{},1),"marinated pane start"):return
+   var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
   "recipe","recipe_v2":
    var target: StringName=&"kebda" if _area=="recipe_v2" else &"tea"
    session.player_ground=session.spaces.ground(target)+Vector2(0,0.8)
@@ -405,7 +418,7 @@ func _visible_area_panel() -> Control:
   if _area.begins_with("inventory") and child is InventoryPanel:return child
   if _area=="market_hub" and child is MarketHub:return child
   if _area in ["shop","shop_basket"] and child is ShopPanel:return child
-  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] or _area.begins_with("shawarma_") or _area.begins_with("fryer_") or _area.begins_with("oven_")) and child is RecipePanel:return child
+  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] or _area.begins_with("shawarma_") or _area.begins_with("fryer_") or _area.begins_with("oven_") or _area.begins_with("liver_marinated") or _area=="liver_marinating") and child is RecipePanel:return child
   if _area=="visitor" and child is VisitorPanel:return child
   if _area in ["payment","payment_recovery","payment_withdraw"] and child is PaymentPanel:return child
   if _area=="supplier" and child is SupplierPanel:return child
@@ -599,6 +612,33 @@ func _review_layout() -> bool:
 # No choice or recipe command callback is invoked by this check.
 func _review_action_geometry() -> bool:
  var surface := _visible_area_panel()
+ if _area in ["liver_marinating","liver_marinated"] and surface is RecipePanel:
+  if surface._tabs.current_tab!=2:return false
+  var scroll:ScrollContainer=surface._scrolls[2]
+  var expected:=UiText.localized("marination.waiting" if _area=="liver_marinating" else "marination.ready")
+  var status_found:=false
+  for label in surface._recipes.find_children("*","Label",true,false):
+   if label.has_meta("marination_status") and label.text==expected:status_found=true
+  if not status_found:return false
+  var start_found:=false;var actions:=0
+  var before:=session.items.snapshot()
+  for button in surface._recipes.find_children("*","Button",true,false):
+   var key:=str(button.get_meta("recipe_focus",""))
+   if key=="kebda_pane_marinated:start":
+    start_found=true
+    if button.disabled!=(_area=="liver_marinating"):return false
+   elif not key.begins_with("marinate:"):continue
+   actions+=1
+   scroll.ensure_control_visible(button)
+   for frame in range(4):await get_tree().process_frame
+   if not scroll.get_global_rect().grow(1).encloses(button.get_global_rect()):return false
+  scroll.scroll_vertical=0
+  for frame in range(4):await get_tree().process_frame
+  return start_found and actions>1 and session.items.snapshot()==before
+ if _area=="liver_marinated_coat" and surface is RecipePanel:
+  if surface._progress.size()!=1 or surface._tabs.current_tab!=1:return false
+  var workspace:=surface._progress[0].get("fryer_workspace") as HeatedBatchWorkspace
+  return is_instance_valid(workspace) and workspace._kind=="prepare" and workspace._art.is_visible_in_tree()
  if _area.begins_with("inventory_raw") and surface is InventoryPanel:
   var raw: Dictionary=session.items.instances(&"kebda_portion")[0]
   for control in surface._rows.find_children("*","Button",true,false):
