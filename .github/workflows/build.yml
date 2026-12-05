@@ -70,6 +70,7 @@ jobs:
           if [ -z "$KIOSK_CHROMIUM" ]; then
             (cd tools && npx playwright install --with-deps chromium)
           fi
+          node --test tools/web/qualify-market-tea.test.mjs
           node tools/web/qualify-main.mjs exports/web
       - name: Retain Web Main qualification evidence
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}

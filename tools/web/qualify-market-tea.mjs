@@ -2,6 +2,65 @@
 // No QA probe, injected game state, generated save, accelerated clock, or fixture scene.
 import assert from 'node:assert/strict';
 
+// Locate the unmounted stove's neutral-metal rectangle in the rendered counter
+// strip. Restrict this to the calibrated desktop scene and fail on ambiguity.
+// The camera follows the player; screen-space feedback avoids assuming that a
+// fixed keyboard hold advances the same distance on native and slow WebGL.
+export function stoveCenter(pixels, width, height, left) {
+  const candidates = [];
+  let start = -1;
+  for (let x = 0; x <= width; x++) {
+    let count = 0;
+    if (x < width) for (let y = 0; y < height; y++) {
+      const i = (y * width + x) * 4;
+      const rgb = [pixels[i], pixels[i + 1], pixels[i + 2]];
+      const lo = Math.min(...rgb), hi = Math.max(...rgb);
+      if (lo >= 85 && hi <= 200 && hi - lo <= 18) count++;
+    }
+    if (count >= 7) {
+      if (start < 0) start = x;
+    } else if (start >= 0) {
+      const span = x - start;
+      if (span >= 35 && span <= 65) candidates.push(left + (start + x - 1) / 2);
+      start = -1;
+    }
+  }
+  assert.equal(candidates.length, 1, `Expected one visible stove, found ${candidates.length}`);
+  return candidates[0];
+}
+
+async function visibleStoveCenter(page) {
+  const bounds = { x: 420, y: 391, width: 441, height: 27 };
+  const png = (await page.screenshot()).toString('base64');
+  const pixels = await page.evaluate(async ({ png, bounds }) => {
+    const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(bounds.width, bounds.height);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, bounds.x, bounds.y, bounds.width, bounds.height,
+      0, 0, bounds.width, bounds.height);
+    bitmap.close();
+    return Array.from(ctx.getImageData(0, 0, bounds.width, bounds.height).data);
+  }, { png, bounds });
+  return stoveCenter(pixels, bounds.width, bounds.height, bounds.x);
+}
+
+async function approachStove(page, record) {
+  await page.mouse.click(640, 355);
+  for (let attempt = 0; attempt < 12; attempt++) {
+    // Allow the smoothing camera to settle before deciding the next movement.
+    await page.waitForTimeout(1200);
+    const x = await visibleStoveCenter(page);
+    record('WEB_STOVE_APPROACH', { attempt, x });
+    if (x >= 605 && x <= 655) return;
+    const key = x > 655 ? 'd' : 'a';
+    await page.keyboard.down(key);
+    try { await page.waitForTimeout(100); }
+    finally { await page.keyboard.up(key); }
+  }
+  throw new Error('Could not align with stove through keyboard movement');
+}
+
 export async function qualifyMarketTea({ page, waitForColor, screenshot, save, stored, record, url }) {
   const olive = [73, 97, 51];
   const sand = [233, 209, 166];
@@ -82,11 +141,9 @@ export async function qualifyMarketTea({ page, waitForColor, screenshot, save, s
   assert.equal(pot.quantity, 1);
   assert.equal(s.shops.delivered[s.travel.journey.id], true);
   record('WEB_PURCHASE_PASS', { receipt: receipts[0].id, item: pot.id, balance: s.wallet.balance });
-  // Spawn is (-0.2,-0.2). Move right towards the actual stove interaction.
-  await page.mouse.click(640, 355);
-  await page.keyboard.down('d');
-  await page.waitForTimeout(350);
-  await page.keyboard.up('d');
+  assert.equal(s.kiosk_open, false, 'The personal cooking scenario begins with the kiosk closed');
+  await approachStove(page, record);
+  await screenshot('en-aligned-stove');
   await openStation();
   await seen('burner', 160, 350, sand);
   await click(380, 358);
@@ -106,6 +163,7 @@ export async function qualifyMarketTea({ page, waitForColor, screenshot, save, s
   await click(380, 592); await click(380, 592);
   await closeStation();
   const active = await save(returned.checksum, 'en');
+  assert.equal(active.state.kiosk_open, false, 'Stove interaction must not toggle the kiosk sign');
   const job = teaJob(active.state);
   assert.equal(job.status, 'active');
   assert.equal(job.cookware_id, pot.id);
