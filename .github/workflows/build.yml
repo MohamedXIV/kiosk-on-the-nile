@@ -58,8 +58,24 @@ jobs:
         with:
           name: godot-web-export
           path: exports/web
-      - name: Review full native UI matrix
+      - name: Qualify release Web Main in Chromium
         if: github.event_name == 'pull_request'
+        id: web_main
+        run: |
+          export KIOSK_CHROMIUM="$(command -v google-chrome || command -v chromium || true)"
+          if [ -z "$KIOSK_CHROMIUM" ]; then
+            (cd tools && npx playwright install --with-deps chromium)
+          fi
+          node tools/web/qualify-main.mjs exports/web
+      - name: Retain Web Main qualification evidence
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-web-main-evidence
+          path: .cache/build-logs/web-main
+          if-no-files-found: ignore
+      - name: Review full native UI matrix
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.web_main.outcome != 'skipped' }}
         run: bash tools/capture-cozy-review.sh
       - name: Retain tagged package
         if: startsWith(github.ref, 'refs/tags/v')

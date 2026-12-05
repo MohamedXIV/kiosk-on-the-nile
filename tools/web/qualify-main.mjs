@@ -1,0 +1,135 @@
+// Release Web Main smoke: real canvas input and read-only IndexedDB evidence.
+// Desktop/compact coordinates are viewport-specific test fixtures, not game APIs.
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { mkdir, writeFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+
+const build = process.argv[2] ?? 'exports/web';
+const output = '.cache/build-logs/web-main';
+await mkdir(output, { recursive: true });
+const events = [];
+const errors = [];
+const record = (type, detail) => {
+  events.push({ time: new Date().toISOString(), type, detail });
+  console.log(type, detail);
+};
+const server = spawn('python3', ['tools/web/serve.py', build], { stdio: ['ignore', 'pipe', 'inherit'] });
+let browser, page;
+// Observe existing storage only. Never write or create a save from the test.
+const stored = async (page, suffix) => page.evaluate(async (suffix) => {
+  if (!(await indexedDB.databases()).some(d => d.name === '/userfs')) return null;
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('/userfs');
+    request.onupgradeneeded = () => { request.transaction.abort(); resolve(null); };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('FILE_DATA')) { db.close(); resolve(null); return; }
+      const tx = db.transaction('FILE_DATA', 'readonly');
+      const store = tx.objectStore('FILE_DATA');
+      const keys = store.getAllKeys();
+      let value = null;
+      keys.onsuccess = () => {
+        const path = keys.result.find(k => typeof k === 'string' && k.endsWith(suffix));
+        if (path) store.get(path).onsuccess = e => {
+          if (e.target.result?.contents) value = new TextDecoder().decode(e.target.result.contents);
+        };
+      };
+      tx.oncomplete = () => { db.close(); resolve(value); };
+      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+}, suffix);
+async function eventually(label, fn, timeout = 45000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const result = await fn();
+    if (result) return result;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  throw new Error(`Timed out: ${label}`);
+}
+async function screenshot(name) { await page.screenshot({ path: `${output}/${name}.png` }); }
+async function boot(url) {
+  assert.equal((await page.goto(url)).status(), 200);
+  await page.locator('#status').waitFor({ state: 'detached', timeout: 90000 });
+  await page.waitForTimeout(8000);
+}
+async function save(previous = null) {
+  // Arabic desktop HUD: daily menu and Save button.
+  await page.mouse.click(34, 97);
+  await page.waitForTimeout(1000);
+  await screenshot('daily-menu');
+  await page.mouse.click(346, 383);
+  return eventually('durable, changed session.json', async () => {
+    const text = await stored(page, '/saves/session.json');
+    if (!text) return null;
+    const data = JSON.parse(text);
+    if (data.checksum === previous || !(await page.evaluate(() => window.__kioskSaveAckV1?.dirty === false))) return null;
+    assert.equal(data.schema_version, 4);
+    assert.equal(data.schema_revision, 26);
+    assert.ok(data.checksum);
+    return data;
+  });
+}
+try {
+  const port = await new Promise((resolve, reject) => {
+    server.stdout.once('data', b => resolve(Number(String(b).trim())));
+    server.once('error', reject);
+    server.once('exit', code => reject(new Error(`HTTP server exited ${code}`)));
+  });
+  browser = await chromium.launch({ executablePath: process.env.KIOSK_CHROMIUM || undefined, headless: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true });
+  page = await context.newPage();
+  page.on('console', m => {
+    record(`console:${m.type()}`, m.text());
+    if (m.type() === 'error' || /SCRIPT ERROR:|Parse Error:|Compile Error:/.test(m.text())) errors.push(m.text());
+  });
+  page.on('pageerror', e => { errors.push(String(e)); record('pageerror', String(e)); });
+  page.on('response', r => { if (r.status() >= 400) { errors.push(`${r.status()} ${r.url()}`); record('HTTP_FAILURE', `${r.status()} ${r.url()}`); } });
+  const url = `http://127.0.0.1:${port}/index.html?profile=1`;
+  await boot(url);
+  await screenshot('desktop-title-ar');
+  assert.equal(await stored(page, '/saves/session.json'), null);
+  await page.mouse.click(190, 530);
+  await page.waitForTimeout(10000);
+  await screenshot('desktop-new-game');
+  const first = await save();
+  assert.equal(first.state.player_pose.location_id, 'rooftop');
+  record('FIRST_SAVE', { checksum: first.checksum, clock: first.state.clock });
+  await screenshot('desktop-saved');
+  await page.reload();
+  await page.locator('#status').waitFor({ state: 'detached', timeout: 90000 });
+  await page.waitForTimeout(8000);
+  await screenshot('desktop-reloaded-title');
+  assert.equal(JSON.parse(await stored(page, '/saves/session.json')).checksum, first.checksum);
+  // A real touch tap on the Continue button in compact landscape.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(2000);
+  await screenshot('compact-title-ar');
+  await page.touchscreen.tap(165, 132);
+  await page.waitForTimeout(10000);
+  await screenshot('compact-continued-ar');
+  // Return to the calibrated desktop layout before the second Save action.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.waitForTimeout(2000);
+  const second = await save(first.checksum);
+  assert.equal(second.state.player_pose.location_id, first.state.player_pose.location_id);
+  assert.ok(second.state.clock.simulation_seconds > first.state.clock.simulation_seconds);
+  assert.deepEqual(second.state.wallet, first.state.wallet);
+  record('SECOND_SAVE', { checksum: second.checksum, clock: second.state.clock });
+  await screenshot('desktop-continued-saved');
+  assert.ok(events.some(e => e.type === 'console:log' && e.detail.startsWith('KIOSK_PERF ')), 'profile output missing');
+  assert.deepEqual(errors, []);
+  record('WEB_MAIN_PASS', 'Release boot, desktop pointer save, hard reload, compact touch Continue and second durable save. Not integrated cooking acceptance.');
+} catch (error) {
+  record('WEB_MAIN_FAILED', String(error));
+  if (page) await screenshot('failure').catch(() => {});
+  throw error;
+} finally {
+  await writeFile(`${output}/events.json`, JSON.stringify({ events, errors }, null, 2));
+  await browser?.close();
+  server.kill();
+}
