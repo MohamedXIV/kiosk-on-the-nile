@@ -18,7 +18,16 @@
     "kind": "ingredient",
     "label": "كبدة",
     "raw_expiry_minutes": 720,
-    "marination_profile": {"seasoning": "liver_seasoning", "amounts": {"100": 3, "200": 5}, "cold_minutes": 15, "liver_quality_weight": 2, "seasoning_quality_weight": 1},
+    "marination_profile": {
+      "seasoning": "liver_seasoning",
+      "amounts": {
+        "100": 3,
+        "200": 5
+      },
+      "cold_minutes": 15,
+      "liver_quality_weight": 2,
+      "seasoning_quality_weight": 1
+    },
     "required_storage": "cold",
     "material": {
       "family": "kebda_portion",
@@ -969,6 +978,27 @@
     "measurement": {
       "dimension": "mass",
       "storage_amount": 500
+    }
+  },
+  "microwave": {
+    "kind": "equipment",
+    "label": "ميكروويف",
+    "footprint": [
+      2,
+      2
+    ],
+    "height": 0.55,
+    "movable": true,
+    "mountable": true,
+    "color": "#a9aaa5",
+    "visual": {
+      "kind": "box",
+      "top": "#a9aaa5",
+      "front": "#3d4549"
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
     }
   }
 }

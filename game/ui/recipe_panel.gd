@@ -404,7 +404,7 @@ func _render_recipes() -> void:
  var station_sizes: Dictionary=_batch_drafts.get(str(_instance_id),{})
  var available := _session.workflow.available_recipes(_session.location_id,_instance_id,_selected_ingredients,station_sizes)
  var can_prepare:=_session.equipment.is_usable(_instance_id,_session.location_id,&"prep_surface") and not LiverPreparation.profile(_session.items._definitions).is_empty()
- var can_reheat:=_session.equipment.is_usable(_instance_id,_session.location_id,&"bake") and _render_reheat()
+ var can_reheat:=_session.inventory.reheat_usable(_instance_id) and _render_reheat()
  _recipes.set_meta("has_recipes",not available.is_empty() or can_prepare or can_reheat)
  if can_prepare:_render_marination()
  for recipe in available:
@@ -466,8 +466,14 @@ func _render_reheat() -> bool:
  var held:=_session.items.get_item(_session.inventory.held_id())
  _reheat_taking=not placed.is_empty()
  var item:=placed if _reheat_taking else held
- if item.get("kind")!="prepared" or not PreparedTemperature.eligible(item.attributes,_session.items.food_definitions):return false
  var station:=_instance_id
+ var mode:=_session.inventory.reheat_mode(station)
+ if item.get("kind")!="prepared" or not PreparedTemperature.eligible(item.attributes,_session.items.food_definitions):
+  if mode!="microwave":return false
+  var empty_card:=SheetControls.card(_recipes)
+  var empty_title:=SheetControls.label(UiText.localized("reheat.title"));SheetControls.title(empty_title);empty_card.add_child(empty_title)
+  empty_card.add_child(SheetControls.label(UiText.localized("ui.error.reheat_incompatible")))
+  return true
  var id:=StringName(item.id)
  _reheat_item_id=id
  var card:=SheetControls.card(_recipes)
@@ -476,10 +482,10 @@ func _render_reheat() -> bool:
  card.add_child(SheetControls.label(ItemText.instance(_session,item)))
  _reheat_label=SheetControls.label();card.add_child(_reheat_label)
  if _reheat_taking:
-  _reheat_meter=ProgressBar.new();_reheat_meter.show_percentage=false;_reheat_meter.custom_minimum_size.y=12;_reheat_meter.max_value=PreparedTemperature.OVEN_MINUTES;card.add_child(_reheat_meter)
-  _reheat_button=_action(UiText.localized("reheat.take"),"reheat:take",func():_apply(_session.inventory.take_reheated(station,id)))
+  _reheat_meter=ProgressBar.new();_reheat_meter.show_percentage=false;_reheat_meter.custom_minimum_size.y=12;_reheat_meter.max_value=PreparedTemperature.duration(mode);card.add_child(_reheat_meter)
+  _reheat_button=_action(UiText.localized("reheat.microwave_take" if mode=="microwave" else "reheat.take"),"reheat:take",func():_apply(_session.inventory.take_reheated(station,id)))
  else:
-  _reheat_button=_action(UiText.localized("reheat.start"),"reheat:start",func():_apply(_session.inventory.reheat_held(station,id)))
+  _reheat_button=_action(UiText.localized("reheat.microwave_start" if mode=="microwave" else "reheat.start"),"reheat:start",func():_apply(_session.inventory.reheat_held(station,id)))
  SheetControls.primary(_reheat_button);card.add_child(_reheat_button)
  _update_reheat()
  return true
@@ -490,15 +496,17 @@ func _update_reheat() -> void:
  var now:=_session.clock.world_minutes
  var attrs: Dictionary=item.attributes
  var line:=ItemText.freshness(_session,attrs)
+ var mode:=_session.inventory.reheat_mode(_instance_id)
+ var duration:=PreparedTemperature.duration(mode)
  if _reheat_taking:
-  var remaining:=maxf(0,PreparedTemperature.OVEN_MINUTES-(now-float(attrs.temperature.at)))
-  if is_instance_valid(_reheat_meter):_reheat_meter.value=PreparedTemperature.OVEN_MINUTES-remaining
-  line+="\n"+UiText.localized("reheat.heating",{"minutes":"%.1f" % remaining}) if remaining>0 else "\n"+UiText.localized("reheat.finished")
+  var remaining:=maxf(0,duration-(now-float(attrs.temperature.at)))
+  if is_instance_valid(_reheat_meter):_reheat_meter.value=duration-remaining
+  line+="\n"+UiText.localized("reheat.heating",{"minutes":"%.1f" % remaining}) if remaining>0 else "\n"+UiText.localized("reheat.microwave_finished" if mode=="microwave" else "reheat.finished")
   _reheat_button.disabled=not _session.inventory.held_id().is_empty() or not _session.inventory._reheat_reachable(_instance_id)
  else:
   var allowed:=_session.inventory.can_reheat(_instance_id,_reheat_item_id)
   _reheat_button.disabled=not allowed.ok
-  line+="\n"+UiText.localized("reheat.hint",{"minutes":int(PreparedTemperature.OVEN_MINUTES)}) if allowed.ok else "\n"+_text.outcome(allowed)
+  line+="\n"+UiText.localized("reheat.hint",{"minutes":int(duration)}) if allowed.ok else "\n"+_text.outcome(allowed)
  _reheat_label.text=line
 func _render_marination() -> void:
  var card:=SheetControls.card(_recipes)

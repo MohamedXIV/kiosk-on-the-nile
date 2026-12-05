@@ -127,5 +127,14 @@
     "capacity": 1,
     "enabled_by_default": true,
     "energy_source": "gas"
+  },
+  "microwave": {
+    "capabilities": [
+      "reheat"
+    ],
+    "resource_group": "heat_zone",
+    "capacity": 1,
+    "enabled_by_default": true,
+    "energy_source": "electric"
   }
 }

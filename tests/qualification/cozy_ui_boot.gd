@@ -263,8 +263,17 @@ func _open_area(layer: CanvasLayer) -> void:
      _advance_recipe(float(recipe.steps[3].duration) if _area=="ful_hold" else float(recipe.steps[3].duration)*0.5)
    else:_advance_recipe(float(recipe.steps[1].duration)*0.5)
    var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
-  "reheat_cold","reheat_heating","reheat_done":
-   if not _require(FryerFixture.equip(session,"potato_fried"),"reheat fryer") or not _require(OvenFixture.equip(session),"reheat oven"):return
+  "reheat_cold","reheat_heating","reheat_done","reheat_microwave_cold","reheat_microwave_heating","reheat_microwave_done":
+   if not _require(FryerFixture.equip(session,"potato_fried"),"reheat fryer"):return
+   var microwave:=_area.begins_with("reheat_microwave_")
+   var device:=OvenFixture.OVEN
+   if microwave:
+    var grant:=session.items.prepare_grants([{"id":"test_microwave","definition_id":"microwave","quantity":1,"container_id":"kiosk_furniture","attributes":{}}])
+    if not _require(grant,"microwave grant") or not _require(session.items.commit(grant.details.change),"microwave grant commit"):return
+    device=&"test_microwave"
+    var host:=session.spaces.placement(&"counter_2")
+    if not _require(session.spaces.place(PlacementRequest.from_dict({"instance_id":str(device),"location_id":"kiosk","cell":host.cell,"rotation":0,"host_id":"counter_2","slot_id":"top"})),"microwave place"):return
+   elif not _require(OvenFixture.equip(session),"reheat oven"):return
    _approach_station(FryerFixture.FRYER)
    var started:=session.workflow.start(&"potato_fried",&"kiosk",PackedStringArray([str(FryerFixture.FRYER)]),false,{},{},1)
    if not _require(started,"reheat start portion"):return
@@ -279,11 +288,11 @@ func _open_area(layer: CanvasLayer) -> void:
    if not _require(session.inventory.store_held(&"kiosk_fridge:cold"),"reheat chill"):return
    session.workflow.tick(session.clock.elapse_minutes(float(_store.section("foods").potato_fried.fried_texture.soft_minutes)+1))
    if not _require(session.inventory.pick_up_storage(food),"reheat take cold"):return
-   _approach_station(OvenFixture.OVEN)
-   if _area!="reheat_cold":
-    if not _require(session.inventory.reheat_held(OvenFixture.OVEN,food),"reheat load"):return
-    session.workflow.tick(session.clock.elapse_minutes(PreparedTemperature.OVEN_MINUTES*(0.5 if _area=="reheat_heating" else 1.0)))
-   var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(OvenFixture.OVEN)
+   _approach_station(device)
+   if not _area.ends_with("_cold"):
+    if not _require(session.inventory.reheat_held(device,food),"reheat load"):return
+    session.workflow.tick(session.clock.elapse_minutes(PreparedTemperature.duration(session.inventory.reheat_mode(device))*(0.5 if _area.ends_with("_heating") else 1.0)))
+   var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(device)
   "oven_capacity","oven_large_cook":
    var large: bool=_area=="oven_large_cook"
    if not _require(OvenFixture.equip(session,"baladi_oven" if large else "oven"),"batch capacity equipment"):return
@@ -663,9 +672,9 @@ func _review_action_geometry() -> bool:
  var surface := _visible_area_panel()
  if _area.begins_with("reheat_") and surface is RecipePanel:
   if surface._tabs.current_tab!=2 or not is_instance_valid(surface._reheat_button) or surface._reheat_button.disabled:return false
-  if surface._reheat_taking!=(_area!="reheat_cold"):return false
-  if _area!="reheat_cold" and not is_instance_valid(surface._reheat_meter):return false
-  if _area=="reheat_done" and not surface._reheat_label.text.contains(UiText.localized("reheat.finished")):return false
+  if surface._reheat_taking!=(not _area.ends_with("_cold")):return false
+  if not _area.ends_with("_cold") and not is_instance_valid(surface._reheat_meter):return false
+  if _area.ends_with("_done") and not surface._reheat_label.text.contains(UiText.localized("reheat.microwave_finished" if _area.begins_with("reheat_microwave_") else "reheat.finished")):return false
   if not surface._reheat_label.text.contains(UiText.localized("fryer.texture.soft")):return false
   var scroll:ScrollContainer=surface._scrolls[2]
   scroll.ensure_control_visible(surface._reheat_button)

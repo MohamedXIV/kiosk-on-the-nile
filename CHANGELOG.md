@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — microwave reheating
+
+- Buy an owned, mountable microwave at the appliance shop and reheat the same eligible plated meals in three game minutes instead of eight in an oven. Its reheating-only capability cannot start baking or raw cooking; the real device is occupied until retrieval, with early retrieval and mid-cycle save/restore supported by the existing prepared-temperature contract. Thermal evidence distinguishes microwave and oven cycles, and the actual equipment must match that evidence on restoration. Reheating never resets exposure, lost texture or cooking damage. Localized controls describe an empty microwave and display its actual cycle duration. Price and timings are provisional; previous oven evidence stays unchanged, but earlier market snapshots may be incompatible with the expanded catalogue. No save deletion, migration, version bump or new recipe.
+
 ### Added — live pan additions
 
 - Start kebda or sausage with their core ingredients, then add the reserved peppers (and kebda seasoning) during cooking using the existing drag/drop or press actions. Starting consumes only the staged ingredients; subsequent additions debit their actual measured reserved amounts once. The nominal cook target extends when an addition needs more heat. If ingredients are still missing at the nominal endpoint, the burner pauses automatically; add the remainder and turn the heat back on. No reaction-speed challenge, refund of used ingredients or new inventory/clock owner. The workbench and station status expose waiting/resume state; save validation reconciles consumed and reserved inputs and addition evidence. Earlier pan jobs without the new frozen contract are rejected without deleting the save. Timings and automatic pause are provisional gameplay abstractions.

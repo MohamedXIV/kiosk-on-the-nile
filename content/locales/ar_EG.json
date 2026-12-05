@@ -1615,6 +1615,13 @@
     "shop.market.offer.pickles.description": "مستلزمات تقديم وإضافات؛ تستهلكها عند تجهيز الحصة.",
     "addition.tahini": "طحينة",
     "addition.pickles": "مخلل",
-    "serving.sandwich_fino": "سندوتش فينو"
+    "serving.sandwich_fino": "سندوتش فينو",
+    "item.microwave": "ميكروويف",
+    "capability.reheat": "تسخين أكل جاهز",
+    "shop.appliances.offer.microwave.label": "ميكروويف",
+    "shop.appliances.offer.microwave.description": "لتسخين أطباق الأكل الجاهزة؛ يحتاج سطح مناسب.",
+    "reheat.microwave_start": "حط الطبق في الميكروويف",
+    "reheat.microwave_take": "طلّع الطبق",
+    "reheat.microwave_finished": "التسخين خلص · الميكروويف مطفي"
   }
 }

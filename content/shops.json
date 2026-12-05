@@ -64,7 +64,12 @@
           "label": "سجق",
           "description": "سجق طازة؛ حطه في الثلاجة بعد الرجوع.",
           "price_minor": 500,
-          "contents": [{"definition_id": "sausage", "quantity": 500}]
+          "contents": [
+            {
+              "definition_id": "sausage",
+              "quantity": 500
+            }
+          ]
         },
         "chicken": {
           "label": "فراخ",
@@ -428,7 +433,8 @@
         "gas_oven": 3,
         "baladi_oven": 3,
         "kettle": 4,
-        "gas_range": 3
+        "gas_range": 3,
+        "microwave": 3
       },
       "offers": {
         "fridge": {
@@ -550,6 +556,17 @@
           "contents": [
             {
               "definition_id": "gas_range",
+              "quantity": 1
+            }
+          ]
+        },
+        "microwave": {
+          "label": "ميكروويف",
+          "description": "لتسخين أطباق الأكل الجاهزة؛ يحتاج سطح مناسب.",
+          "price_minor": 5500,
+          "contents": [
+            {
+              "definition_id": "microwave",
               "quantity": 1
             }
           ]

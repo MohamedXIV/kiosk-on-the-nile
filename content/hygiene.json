@@ -90,7 +90,8 @@
     "electric_hotplate": "surface",
     "gas_oven": "oven",
     "baladi_oven": "oven",
-    "gas_range": "oven"
+    "gas_range": "oven",
+    "microwave": "oven"
   },
   "thresholds": {
     "wipe": 60,

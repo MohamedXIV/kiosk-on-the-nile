@@ -219,14 +219,22 @@ func is_bake_station(data: Dictionary, endpoint: String) -> bool:
  var spec: Dictionary=equipment_definitions.get(host.get("definition_id",""),{})
  if not "bake" in spec.get("capabilities",[]):return false
  return CookingSlots.capability(endpoint,definition)=="bake" if definition.has("cooking_slots") else endpoint==str(host.id)
+func station_reheat_mode(id: StringName) -> String:
+ return reheat_mode(_state,str(id))
+func reheat_mode(data: Dictionary, endpoint: String) -> String:
+ if is_bake_station(data,endpoint):return "oven"
+ var host:=CookingSlots.resolve(endpoint,data.items,_definitions)
+ if host.is_empty() or endpoint!=str(host.id):return ""
+ var spec: Dictionary=equipment_definitions.get(host.get("definition_id",""),{})
+ return "microwave" if "reheat" in spec.get("capabilities",[]) else ""
 func valid_reheat_devices(data: Dictionary, attributes: Dictionary) -> bool:
  if not attributes.has("temperature"):return true
  var state: Dictionary=attributes.temperature
  if state.cycles.is_empty() and str(state.active).is_empty():return true
  if not PreparedTemperature.eligible(attributes,food_definitions):return false
- if not str(state.active).is_empty() and not is_bake_station(data,str(state.active)):return false
+ if not str(state.active).is_empty() and reheat_mode(data,str(state.active))!=str(state.get("mode","oven")):return false
  for cycle in state.cycles:
-  if not is_bake_station(data,str(cycle.device)):return false
+  if reheat_mode(data,str(cycle.device))!=str(cycle.get("mode","oven")):return false
  return true
 func _validate_state(data: Dictionary) -> ActionResult:
  if not data.get("items") is Dictionary or not data.get("containers") is Dictionary or not data.get("reservations") is Dictionary or not ContentValidation.integer(data.get("next_id")) or data.next_id<1: return _fail("invalid_items")
@@ -271,7 +279,7 @@ func _validate_state(data: Dictionary) -> ActionResult:
    var host:=CookingSlots.resolve(endpoint,data.items,_definitions)
    var spec: Dictionary=equipment_definitions.get(host.get("definition_id",""),{})
    if host.is_empty() or slot.id!=PreparedTemperature.slot(endpoint) or slot.host_id!=CookingSlots.parent_id(endpoint) or slot.capacity!=1 or slot.allowed_tags!=["prepared"] or int(used.get(slot.id,0))!=1:return _fail("invalid_appliance_slot")
-   if not is_bake_station(data,endpoint):return _fail("invalid_appliance_slot")
+   if reheat_mode(data,endpoint).is_empty():return _fail("invalid_appliance_slot")
    if host.container_id!=slot.location_id+"_world" or not host.attributes.get("enabled",spec.get("enabled_by_default",true)) or int(used.get(endpoint+":batch",0))>0:return _fail("invalid_appliance_slot")
   if slot.kind!="appliance" or not str(slot.id).contains(CookingSlots.SEPARATOR):continue
   var endpoint: String=str(slot.id).trim_suffix(":batch")

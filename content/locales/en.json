@@ -1615,6 +1615,13 @@
     "shop.market.offer.pickles.description": "Serving supplies and additions, consumed when preparing a portion.",
     "addition.tahini": "Tahini",
     "addition.pickles": "Pickles",
-    "serving.sandwich_fino": "Fino sandwich"
+    "serving.sandwich_fino": "Fino sandwich",
+    "item.microwave": "Microwave",
+    "capability.reheat": "Reheat prepared meals",
+    "shop.appliances.offer.microwave.label": "Microwave",
+    "shop.appliances.offer.microwave.description": "Reheats suitable plated meals; needs a worktop.",
+    "reheat.microwave_start": "Put plate in microwave",
+    "reheat.microwave_take": "Take plate out",
+    "reheat.microwave_finished": "Cycle finished · microwave off"
   }
 }

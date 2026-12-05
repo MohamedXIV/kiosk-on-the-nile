@@ -10,7 +10,7 @@ static func validate_equipment(data: Dictionary, items: Dictionary) -> ActionRes
   for slot in items[id].get("cooking_slots",{}).values():
    if not slot in value.capabilities:return ContentValidation.fail("equipment.slot_capability")
   for capability in value.capabilities+value.get("retired_capabilities",[]):
-   if not capability in ["heat_water","burner","griddle","fry","bake","roast_rotisserie","cold_storage","prep_surface"]:return ContentValidation.fail("equipment.capability")
+   if not capability in ["heat_water","burner","griddle","fry","bake","reheat","roast_rotisserie","cold_storage","prep_surface"]:return ContentValidation.fail("equipment.capability")
  return ActionResult.success()
 static func validate_recipes(recipes: Dictionary, items: ItemStore) -> ActionResult:
  if recipes.is_empty():return ContentValidation.fail("recipe_workflows.empty")
