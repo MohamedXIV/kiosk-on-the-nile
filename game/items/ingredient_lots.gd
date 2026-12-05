@@ -113,10 +113,9 @@ static func validate_session(session: GameSession) -> ActionResult:
  var jobs: Dictionary=session.workflow.snapshot().jobs
  for id in jobs:
   var job := session.workflow.job(StringName(id))
-  if not job.inputs_consumed:continue
   for index in range(job.input_evidence.size()):
    var input: Dictionary=job.input_evidence[index]
-   if not input.attributes.has("lot"):continue
+   if not PanPreparation.input_consumed(job,input) or not input.attributes.has("lot"):continue
    var copy := input.duplicate(true)
    copy.quantity=int(input.consumed_quantity)
    records["consumed/"+id+"/"+str(index)]=copy

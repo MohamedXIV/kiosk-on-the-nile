@@ -201,7 +201,7 @@ func _open_area(layer: CanvasLayer) -> void:
     if not _require(started,"measured tea preview"):return
    else:_limitations.append("V2 liver recipe shows genuine initial ingredient availability; no unearned stock or progress is injected.")
    var panel := RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
-  "sausage_prep","sausage_cook","sausage_hold":
+  "sausage_prep","sausage_cook","sausage_hold","sausage_live","sausage_waiting","sausage_finish_addition":
    var station:=&"kebda"
    var recipe: Dictionary=_store.section("recipe_workflows").sausage
    var cold:=session.items.prepare_grants([{"definition_id":"sausage","quantity":300,"container_id":"kiosk_fridge:cold","attributes":{"acquisition":{"source_kind":"starter","cost_known":true}}}])
@@ -220,14 +220,18 @@ func _open_area(layer: CanvasLayer) -> void:
     for n in range(int(recipe.chopping[material])):
      if not _require(session.workflow.act(id,&"chop",{"material":material}),"sausage chop"):return
    for input in recipe.inputs:
+    if _area in ["sausage_live","sausage_waiting","sausage_finish_addition"] and input.definition_id=="green_pepper":continue
     if not _require(session.workflow.act(id,&"pan_add",{"material":input.definition_id}),"sausage add"):return
    if _area!="sausage_prep":
     session.clock.advance(float(recipe.steps[0].duration));session.workflow.tick(session.clock.frame(float(recipe.steps[0].duration)))
     if not _require(session.workflow.act(id,&"prepare_batch"),"sausage cook"):return
     for n in range(int(recipe.pan_workspace.stir_target)):
      if not _require(session.workflow.act(id,&"pan_stir"),"sausage stir"):return
-    var seconds: float=float(recipe.steps[1].duration) if _area=="sausage_hold" else 5.0
+    var seconds: float=float(recipe.steps[1].duration) if _area in ["sausage_hold","sausage_waiting","sausage_finish_addition"] else 5.0
     session.clock.advance(seconds);session.workflow.tick(session.clock.frame(seconds))
+    if _area=="sausage_finish_addition":
+     if not _require(session.workflow.act(id,&"pan_add",{"material":"green_pepper"}),"sausage late pepper"):return
+     if not _require(session.workflow.act(id,&"heat:medium"),"sausage resume"):return
    var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(station)
    if _area=="sausage_hold" and not panel._progress.is_empty():
     var workspace:=panel._progress[0].get("serving_workspace") as ServingWorkspace
@@ -457,7 +461,7 @@ func _visible_area_panel() -> Control:
   if _area.begins_with("inventory") and child is InventoryPanel:return child
   if _area=="market_hub" and child is MarketHub:return child
   if _area in ["shop","shop_basket"] and child is ShopPanel:return child
-  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] or _area.begins_with("shawarma_") or _area.begins_with("fryer_") or _area.begins_with("oven_") or _area.begins_with("reheat_") or _area.begins_with("liver_marinated") or _area=="liver_marinating") and child is RecipePanel:return child
+  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold","sausage_live","sausage_waiting","sausage_finish_addition"] or _area.begins_with("shawarma_") or _area.begins_with("fryer_") or _area.begins_with("oven_") or _area.begins_with("reheat_") or _area.begins_with("liver_marinated") or _area=="liver_marinating") and child is RecipePanel:return child
   if _area=="visitor" and child is VisitorPanel:return child
   if _area in ["payment","payment_recovery","payment_withdraw"] and child is PaymentPanel:return child
   if _area=="supplier" and child is SupplierPanel:return child
@@ -519,6 +523,12 @@ func _review_layout() -> bool:
     var pan:=surface._progress[0].get("pan_workspace") as PanWorkspace
     if not is_instance_valid(pan) or not pan._art.is_visible_in_tree():return false
     if _area=="sausage_prep" and not surface._progress[0].has("chopping_workspace"):return false
+    if _area in ["sausage_live","sausage_waiting"]:
+     if not pan._buttons.has("green_pepper") or pan._buttons.green_pepper.disabled:return false
+     if pan._art.ambient_heat!=(_area=="sausage_live") or pan._heat_buttons.high.disabled!=(_area=="sausage_waiting"):return false
+    if _area=="sausage_finish_addition":
+     if pan._buttons.has("green_pepper") or not pan._art.ambient_heat or not "green_pepper" in pan._art._state.pan_loaded:return false
+     if float(pan._art._state.duration)<=float(pan._art._state.pan_base_duration):return false
     if _area=="sausage_hold":
      var serving:=surface._progress[0].get("serving_workspace") as ServingWorkspace
      if not is_instance_valid(serving) or serving._food!="sausage" or not serving._art.is_visible_in_tree():return false

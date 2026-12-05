@@ -38,6 +38,7 @@ static func prepare_action(owner: RecipeWorkflow, original: Dictionary, action: 
   var heat := str(action).trim_prefix("heat:")
   if not heat in HEATS or not step.kind in ["passive_heat","batch_hold"]:return owner._fail("invalid_cooking_stage")
   if step.kind=="batch_hold" and job.definition.method=="fry" and heat!="off":return owner._fail("invalid_cooking_stage")
+  if step.kind=="passive_heat" and not PanPreparation.all_loaded(job) and float(job.elapsed)>=float(step.duration) and heat!="off":return owner._fail("invalid_cooking_stage")
   job.heat=heat
   if step.kind=="batch_hold" and change.state.items.has(str(job.bowl_id)):
    var attributes: Dictionary=change.state.items[str(job.bowl_id)].attributes
@@ -57,10 +58,10 @@ static func prepare_action(owner: RecipeWorkflow, original: Dictionary, action: 
  if elapsed<float(step.duration) and not step.get("allow_early",false):return ActionResult.failure(ActionResult.Code.TOO_EARLY,&"too_early")
  var grade := 3 if elapsed>=float(step.duration) else 1
  if step.kind=="prepare":
-  if not PanPreparation.all_loaded(job):return owner._fail("invalid_cooking_stage")
+  if not PanPreparation.can_start(job):return owner._fail("invalid_cooking_stage")
   grade=mini(grade,ChoppingPreparation.grade(job))
   if step.get("consume_inputs",true):
-   var consumed:=owner._consume_all(change,job)
+   var consumed:=owner._consume_selected(change,job,job.pan_loaded) if job.has("pan_loaded") else owner._consume_all(change,job)
    if not consumed.ok:return consumed
   var created := _vessel(owner,job,change,device,str(step.get("vessel_after","hand")))
   if not created.ok:return created
@@ -93,6 +94,14 @@ static func prepare_action(owner: RecipeWorkflow, original: Dictionary, action: 
  var prepared := _prepared(owner,job,change)
  if prepared.ok:prepared.details["skip_use"]=next.kind=="transfer"
  return prepared
+static func add_pan_input(owner: RecipeWorkflow,job: Dictionary,material: String) -> ActionResult:
+ if not PanPreparation.spec(job.definition).get("late_additions",{}).has(material):return owner._fail("invalid_cooking_stage")
+ var change:=owner._inventory.items.candidate()
+ var consumed:=owner._consume_selected(change,job,[material])
+ if not consumed.ok:return consumed
+ job.pan_loaded.append(material)
+ job.pan_additions[material]={"elapsed":float(job.elapsed),"at":owner._clock.world_minutes}
+ return _prepared(owner,job,change)
 static func prepare_tick(owner: RecipeWorkflow, job: Dictionary, frame: Dictionary) -> ActionResult:
  var step: Dictionary=job.definition.steps[int(job.step_index)]
  var now := float(frame.world_minutes)
@@ -104,16 +113,36 @@ static func prepare_tick(owner: RecipeWorkflow, job: Dictionary, frame: Dictiona
   var rate := _rate(str(job.heat),str(job.definition.ideal_heat))
   var progress := float(job.elapsed)+delta*rate
   var difference := absf(float(HEATS.find(str(job.heat))-HEATS.find(str(job.definition.ideal_heat))))
-  if rate>0 and progress>=float(step.duration):
+  var duration:=PanPreparation.duration(job,float(step.duration))
+  # No unattended QTE: stop at the nominal endpoint if ingredients remain.
+  # A late addition extends the required heat exposure rather than resetting it.
+  if rate>0 and not PanPreparation.all_loaded(job) and progress>=float(step.duration):
+   var candidate:=job.duplicate(true)
+   var needed:=maxf(0,float(step.duration)-float(job.elapsed))/rate
+   candidate.elapsed=float(step.duration);candidate.last_world_minutes=now
+   candidate.heat_error=float(job.heat_error)+needed*difference
+   candidate.heat="off"
+   var change:=owner._inventory.items.candidate()
+   var bowl: Dictionary=change.state.items.get(str(candidate.get("bowl_id","")),{})
+   if bowl.is_empty():return owner._fail("missing_batch")
+   bowl.attributes.heat="off"
+   if candidate.heat_history.size()>=32:candidate.heat_history.remove_at(1)
+   candidate.heat_history.append({"at":float(job.last_world_minutes)+needed,"heat":"off"})
+   var paused:=_prepared(owner,candidate,change)
+   if paused.ok:paused.details["automatic"]=true
+   return paused
+  if rate>0 and progress>=duration:
    var candidate := job.duplicate(true)
-   var needed := maxf(0,float(step.duration)-float(job.elapsed))/rate
+   var needed := maxf(0,duration-float(job.elapsed))/rate
    candidate.heat_error=float(job.heat_error)+needed*difference
    candidate.ready_at=float(job.last_world_minutes)+needed
    var grade := 3-clampi(floori(float(candidate.heat_error)/maxf(1,float(step.duration))*2.0),0,3)
    for result in candidate.step_results:
     if result.get("assess",true):grade=mini(grade,int(result.grade))
-   candidate.step_results.append({"step_id":step.id,"grade":grade,"elapsed":float(step.duration),"assess":true,"hygiene_evidence":candidate.get("current_hygiene_evidence",{})})
-   if candidate.has("pan_turns"):candidate.step_results[-1]["pan_turns"]=candidate.pan_turns
+   candidate.step_results.append({"step_id":step.id,"grade":grade,"elapsed":duration,"assess":true,"hygiene_evidence":candidate.get("current_hygiene_evidence",{})})
+   if candidate.has("pan_turns"):
+    candidate.step_results[-1]["pan_turns"]=candidate.pan_turns
+    candidate.step_results[-1]["pan_additions"]=candidate.pan_additions.duplicate(true)
    candidate.initial_quality=PanPreparation.quality(candidate,initial_quality(candidate,grade))
    candidate.step_index=int(candidate.step_index)+1
    candidate.elapsed=maxf(0,now-float(candidate.ready_at));candidate.last_world_minutes=now

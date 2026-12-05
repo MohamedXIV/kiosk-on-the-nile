@@ -133,7 +133,7 @@
       "3": {"kebda_portion": 300, "onion": 50, "green_pepper": 30, "oil": 30, "liver_seasoning": 5},
       "6": {"kebda_portion": 600, "onion": 100, "green_pepper": 60, "oil": 60, "liver_seasoning": 10}
     },
-    "pan_workspace": {"stir_target": 3, "stir_penalty": 8},
+    "pan_workspace": {"stir_target": 3, "stir_penalty": 8, "late_additions": {"green_pepper": 0.25, "liver_seasoning": 0.1}},
     "chopping": {"kebda_portion": 3, "onion": 3, "green_pepper": 3},
     "version": 2,
     "process_version": 2,
@@ -903,7 +903,8 @@
     },
     "pan_workspace": {
       "stir_target": 4,
-      "stir_penalty": 8
+      "stir_penalty": 8,
+      "late_additions": {"green_pepper": 0.25}
     },
     "chopping": {
       "sausage": 4,

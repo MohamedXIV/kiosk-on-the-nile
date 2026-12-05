@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — live pan additions
+
+- Start kebda or sausage with their core ingredients, then add the reserved peppers (and kebda seasoning) during cooking using the existing drag/drop or press actions. Starting consumes only the staged ingredients; subsequent additions debit their actual measured reserved amounts once. The nominal cook target extends when an addition needs more heat. If ingredients are still missing at the nominal endpoint, the burner pauses automatically; add the remainder and turn the heat back on. No reaction-speed challenge, refund of used ingredients or new inventory/clock owner. The workbench and station status expose waiting/resume state; save validation reconciles consumed and reserved inputs and addition evidence. Earlier pan jobs without the new frozen contract are rejected without deleting the save. Timings and automatic pause are provisional gameplay abstractions.
+
 ### Changed — batch sizing and physical capacity
 
 - The seven existing measured batch workflows freeze authored size-specific input amounts, preparation and cooking times, and applicable cut/stir targets. New options are one/three/six sausage portions, two/four ful portions and one/two/four baked potato portions; existing defaults are unchanged. Actual mounted pans and pots, fryer and oven endpoints enforce a portion capacity before reservations or ingredient consumption. The baladi oven holds four baked portions, conventional ovens and range oven slots hold two. The picker previews cooking time, and food art reflects the selected and remaining amount relative to capacity. Prior frozen batch jobs without the new process contract are rejected without deleting the save. Gameplay values are provisional; no new cookware SKU, dynamic volume simulation or recipe.

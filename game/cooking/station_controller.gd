@@ -7,7 +7,11 @@ func _init(source: CookingService, primary_key: String = "E") -> void:
  _primary_key = primary_key
 func status_label(station_id: StringName, compact: bool = false) -> String:
  var process := cooking.process_status(station_id)
- if process.get("process",false):return ItemText.recipe(str(process.recipe_id),str(process.label))+" · "+ItemText.step(str(process.recipe_id),process.step)
+ if process.get("process",false):
+  var stage_text:=ItemText.step(str(process.recipe_id),process.step)
+  if process.get("pan_waiting",false):stage_text=UiText.localized("pan.waiting_short",{},"Waiting for ingredients")
+  elif process.get("pan_paused",false):stage_text=UiText.localized("pan.paused_short",{},"Cooking paused")
+  return ItemText.recipe(str(process.recipe_id),str(process.label))+" · "+stage_text
  var current := cooking.job(station_id)
  if current == null: return ""
  var recipe := current.recipe

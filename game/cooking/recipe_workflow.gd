@@ -132,7 +132,9 @@ func act(job_id: StringName, action_id: StringName, options: Dictionary={}) -> A
   if not _near(StringName(candidate.devices[step.capability]),StringName(candidate.location_id)):return _fail("equipment_out_of_reach")
   if action_id==&"pan_add":
    var material: Variant=options.get("material")
-   if step.kind!="prepare" or candidate.inputs_consumed or options.size()!=1 or not material is String or material in candidate.pan_loaded or not candidate.definition.inputs.any(func(input):return input.definition_id==material):return _fail("invalid_cooking_stage")
+   if candidate.inputs_consumed or options.size()!=1 or not material is String or material in candidate.pan_loaded or not candidate.definition.inputs.any(func(input):return input.definition_id==material):return _fail("invalid_cooking_stage")
+   if step.kind=="passive_heat":return _publish_process(RecipeProcesses.add_pan_input(self,candidate,material))
+   if step.kind!="prepare":return _fail("invalid_cooking_stage")
    _jobs[str(job_id)].pan_loaded.append(material)
   else:
    if step.kind!="passive_heat" or not options.is_empty() or candidate.heat=="off" or int(candidate.pan_turns)>=int(pan.stir_target):return _fail("invalid_cooking_stage")
@@ -253,7 +255,7 @@ func progress_view(id: StringName) -> Dictionary:
     holding=HoldingHeat.view(batch.attributes.holding,_clock.world_minutes)
     holding["dry"]=float(holding.damage)>=float(batch.attributes.holding.profile.dry_at)
     holding["burnt"]=HoldingHeat.quality(float(batch.attributes.initial_quality),float(holding.damage))<=0
- return {"texture_stage":texture_stage,"holding":holding,"sellable":sellable,"pan_loaded":record.get("pan_loaded",[]).duplicate(true),"pan_turns":int(record.get("pan_turns",0)),"pan_target":int(PanPreparation.spec(record.definition).get("stir_target",0)),"chop_counts":record.get("chop_counts",{}).duplicate(true),"stir_turns":int(record.get("stir_turns",0)),"stir_target":TeaMeasurement.stir_target(record.definition),"freshness_stage":freshness_stage,"step_id":str(step.id),"kind":str(step.kind),"elapsed":float(roast.get("elapsed",record.elapsed)),"duration":float(roast.get("duration",step.duration)),"roast_burnt":bool(roast.get("burnt",false)),"roast_overdone":float(roast.get("overdone",0)),"portions":portions,"portions_served":int(record.get("portions_served",0)),"heat_on":bool(roast.get("heat_on",record.get("heat_on",true))),"slicing":record.has("pending_slice"),"heat":str(record.get("heat","medium")),"process":RecipeProcesses.supports(record.definition)}
+ return {"texture_stage":texture_stage,"holding":holding,"sellable":sellable,"pan_loaded":record.get("pan_loaded",[]).duplicate(true),"pan_can_start":PanPreparation.can_start(record),"pan_additions":record.get("pan_additions",{}).duplicate(true),"pan_base_duration":float(step.duration),"pan_waiting":step.kind=="passive_heat" and not PanPreparation.all_loaded(record) and float(record.elapsed)>=float(step.duration),"pan_turns":int(record.get("pan_turns",0)),"pan_target":int(PanPreparation.spec(record.definition).get("stir_target",0)),"chop_counts":record.get("chop_counts",{}).duplicate(true),"stir_turns":int(record.get("stir_turns",0)),"stir_target":TeaMeasurement.stir_target(record.definition),"freshness_stage":freshness_stage,"step_id":str(step.id),"kind":str(step.kind),"elapsed":float(roast.get("elapsed",record.elapsed)),"duration":float(roast.get("duration",PanPreparation.duration(record,float(step.duration)) if step.kind=="passive_heat" else step.duration)),"roast_burnt":bool(roast.get("burnt",false)),"roast_overdone":float(roast.get("overdone",0)),"portions":portions,"portions_served":int(record.get("portions_served",0)),"heat_on":bool(roast.get("heat_on",record.get("heat_on",true))),"slicing":record.has("pending_slice"),"heat":str(record.get("heat","medium")),"process":RecipeProcesses.supports(record.definition)}
 func active_at(instance_id: StringName) -> Dictionary:
  for id in _active_jobs:
   var record: Dictionary=_jobs[id]
@@ -307,10 +309,11 @@ func _requirements(definition: Dictionary, location_id: StringName, preferred: P
 func _reserved_inputs_match(state: Dictionary, job: Dictionary) -> bool:
  var lines: Array=state.reservations.get(job.id,[])
  if job.inputs_consumed or job.status!="active":return lines.is_empty()
- if lines.size()!=job.input_evidence.size():return false
+ var pending: Array=job.input_evidence.filter(func(input):return not PanPreparation.input_consumed(job,input))
+ if lines.size()!=pending.size():return false
  for i in range(lines.size()):
   var line: Dictionary=lines[i]
-  var proof: Dictionary=job.input_evidence[i]
+  var proof: Dictionary=pending[i]
   var index: Variant=line.get("requirement_index")
   if not ContentValidation.integer(index) or int(index)<0 or int(index)>=job.definition.inputs.size():return false
   if int(index)!=int(proof.requirement_index) or line.get("item_id")!=proof.id or line.get("definition_id")!=proof.definition_id or line.get("requirement_id")!=job.definition.inputs[int(index)].definition_id or line.get("quantity")!=proof.consumed_quantity:return false
@@ -319,10 +322,19 @@ func _reserved_inputs_match(state: Dictionary, job: Dictionary) -> bool:
  return true
 func _consume_all(change: ItemChangeSet, job: Dictionary) -> ActionResult:
  if job.inputs_consumed:return ActionResult.success()
+ return _consume_selected(change,job,[])
+## Empty selection means all remaining inputs. Validate the entire selected set
+## before touching any quantity or evidence; keep other locks in original order.
+func _consume_selected(change: ItemChangeSet,job: Dictionary,materials: Array) -> ActionResult:
  if not _reserved_inputs_match(change.state,job):return _fail("invalid_reserved_inputs")
+ var selected: Array=[];var remaining: Array=[]
+ for line in change.state.reservations.get(job.id,[]):
+  if materials.is_empty() or line.requirement_id in materials:selected.append(line)
+  else:remaining.append(line)
+ if selected.is_empty():return _fail("invalid_reserved_inputs")
  # Reservation is a quantity lock, not permission to use unavailable cold storage.
  # Check the live source before consuming any ingredient.
- for line in change.state.reservations.get(job.id,[]):
+ for line in selected:
   var item: Dictionary=change.state.items.get(line.item_id,{})
   var requirement: Dictionary=job.definition.inputs[int(line.requirement_index)]
   var container: Dictionary=change.state.containers.get(item.get("container_id",""),{})
@@ -332,15 +344,16 @@ func _consume_all(change: ItemChangeSet, job: Dictionary) -> ActionResult:
   if item.get("attributes",{}).has("freshness") and not FoodFreshness.view(item.attributes,_clock.world_minutes,_inventory.items.food_definitions).sellable:return _fail("out_of_stock")
  # Record the live age at consumption separately from the frozen reservation proof.
  for input in job.input_evidence:
+  if PanPreparation.input_consumed(job,input) or (not materials.is_empty() and not job.definition.inputs[int(input.requirement_index)].definition_id in materials):continue
   var live: Dictionary=change.state.items[input.id]
   if live.attributes.has("raw_freshness"):
    input["raw_consumed_at"]=_clock.world_minutes
    input["raw_consumed_freshness"]=live.attributes.raw_freshness.duplicate(true)
- for line in change.state.reservations.get(job.id,[]):
+ for line in selected:
   change.state.items[line.item_id].quantity-=int(line.quantity)
   if change.state.items[line.item_id].quantity==0:change.state.items.erase(line.item_id)
- change.state.reservations[job.id]=[]
- job.inputs_consumed=true
+ change.state.reservations[job.id]=remaining
+ job.inputs_consumed=remaining.is_empty()
  return ActionResult.success()
 func _prepared_output(job: Dictionary, change: ItemChangeSet, options: Dictionary={}) -> ActionResult:
  var item := PreparedItem.new()
@@ -444,6 +457,7 @@ func restore(data: Dictionary) -> ActionResult:
   if not result.ok or job.step_index<0 or job.step_index>=job.definition.steps.size():return _fail("invalid_workflow_definition")
   if job.definition.get("filling_sizes",{})!=_recipes.get(str(job.recipe_id),{}).get("filling_sizes",{}):return _fail("incompatible_serving")
   if job.definition.get("holding_heat",{})!=_recipes.get(str(job.recipe_id),{}).get("holding_heat",{}):return _fail("invalid_holding_state")
+  if PanPreparation.spec(job.definition).get("late_additions",{})!=PanPreparation.spec(batch_authority).get("late_additions",{}):return _fail("invalid_workflow_definition")
   if not BatchSizing.matches_authored(job.definition,_recipes.get(str(job.recipe_id),{})):
    return _fail("incompatible_fryer_batch" if str(job.recipe_id) in ["potato_fried","kebda_pane","kebda_pane_marinated"] else "invalid_batch_size")
   for input in job.definition.inputs:
@@ -468,7 +482,7 @@ func restore(data: Dictionary) -> ActionResult:
    if input.attributes.has("raw_freshness"):
     var definition:=_inventory.items.definition(StringName(input.definition_id))
     if not IngredientLots.raw_usable(input,definition,float(job.started_at)):return _fail("raw_ingredient_expired")
-    if job.inputs_consumed:
+    if PanPreparation.input_consumed(job,input):
      if not ContentValidation.bounded(input.get("raw_consumed_at"),float(job.started_at),float(job.last_world_minutes)):return _fail("invalid_ingredient_lot_raw_freshness")
      var at:=float(input.raw_consumed_at)
      var age: Variant=input.get("raw_consumed_freshness")
@@ -692,7 +706,10 @@ func station_status(instance_id: StringName) -> Dictionary:
   var step: Dictionary=record.definition.steps[int(record.step_index)]
   if str(record.devices[step.capability])!=str(instance_id):continue
   if step.kind=="batch_heat":step=BatchPreparation.roast_step(record)
-  return {"id":id,"process":RecipeProcesses.supports(record.definition),"recipe_id":record.recipe_id,"label":str(record.definition.label),"step":{"id":str(step.id),"label":str(step.label),"kind":str(step.kind),"duration":float(step.duration),"action":str(step.action)},"elapsed":float(record.elapsed),"heat":str(record.get("heat","medium"))}
+  var pan_active: bool=step.kind=="passive_heat" and not PanPreparation.spec(record.definition).is_empty()
+  var duration:=PanPreparation.duration(record,float(step.duration)) if pan_active else float(step.duration)
+  var pan_waiting: bool=pan_active and not PanPreparation.all_loaded(record) and float(record.elapsed)>=float(step.duration)
+  return {"id":id,"process":RecipeProcesses.supports(record.definition),"recipe_id":record.recipe_id,"label":str(record.definition.label),"step":{"id":str(step.id),"label":str(step.label),"kind":str(step.kind),"duration":duration,"action":str(step.action)},"elapsed":float(record.elapsed),"heat":str(record.get("heat","medium")),"pan_waiting":pan_waiting,"pan_paused":pan_active and record.heat=="off"}
  return {}
 func heating_states(location_id: StringName) -> Array[Dictionary]:
  var result: Array[Dictionary]=[]

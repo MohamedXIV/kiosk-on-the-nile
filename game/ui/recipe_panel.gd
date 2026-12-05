@@ -336,6 +336,7 @@ func _render_jobs() -> void:
   if not PanPreparation.spec(job.definition).is_empty():
    var pan_workspace:=PanWorkspace.new();card.add_child(pan_workspace)
    pan_workspace.cooking_feedback.connect(cooking_feedback.emit)
+   pan_workspace.addition_rejected.connect(_apply)
    if step.kind!="prepare":card.move_child(pan_workspace,0)
    pan_workspace.configure(_session,job,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))),func(heat):_apply(_session.workflow.act(id,StringName("heat:"+heat))))
    presentation["pan_workspace"]=pan_workspace

@@ -43,7 +43,7 @@ func _draw() -> void:
  draw_circle(CENTER,59,Color("#3e4540"));draw_circle(CENTER,53,Color("#72796e"));draw_circle(CENTER,49,Color("#454d46"))
  var loaded: Array=_state.get("pan_loaded",[])
  var kind: String=_state.get("kind","")
- var progress:=clampf(float(_state.get("elapsed",0))/maxf(0.001,float(_state.get("duration",1))),0,1) if kind=="passive_heat" else 1.0 if kind=="batch_hold" else 0.0
+ var progress:=clampf(float(_state.get("elapsed",0))/maxf(0.001,float(_state.get("pan_base_duration",_state.get("duration",1)))),0,1) if kind=="passive_heat" else 1.0 if kind=="batch_hold" else 0.0
  if "oil" in loaded:draw_circle(CENTER,46,Color("#a28443"))
  var total:=int(_state.get("portions",0))
  var remaining:=clampf(float(total)/maxf(1,float(_state.get("pan_portions_total",total))),0,1) if kind=="batch_hold" else 1.0
@@ -51,7 +51,11 @@ func _draw() -> void:
  for index in range(_materials.size()):
   var material: String=_materials[index]
   if not material in loaded or material=="oil":continue
-  var color:=Color("#9e4942").lerp(Color("#74472c"),progress) if material=="kebda_portion" else Color("#bd7555").lerp(Color("#8f4a2d"),progress) if material=="sausage" else Color("#eee0c8").lerp(Color("#d2b387"),progress) if material=="onion" else Color("#70a24d").lerp(Color("#58763d"),progress) if material=="green_pepper" else Color("#9a6133")
+  var material_progress:=progress
+  if kind=="passive_heat" and _state.get("pan_additions",{}).has(material):
+   var proof: Dictionary=_state.pan_additions[material]
+   material_progress=clampf((float(_state.get("elapsed",0))-float(proof.elapsed))/maxf(0.001,float(_state.pan_base_duration)*float(_state.late_additions[material])),0,1)
+  var color:=Color("#9e4942").lerp(Color("#74472c"),material_progress) if material=="kebda_portion" else Color("#bd7555").lerp(Color("#8f4a2d"),material_progress) if material=="sausage" else Color("#eee0c8").lerp(Color("#d2b387"),material_progress) if material=="onion" else Color("#70a24d").lerp(Color("#58763d"),material_progress) if material=="green_pepper" else Color("#9a6133")
   if kind=="batch_hold":color=color.lerp(Color("#382b24"),clampf(float(_state.get("holding",{}).get("damage",0))/100.0,0,1))
   for n in range(ceili((12 if material in ["kebda_portion","sausage"] else 7)*remaining*fill_ratio)):
    var offset:=Vector2.from_angle((n*2.39996+index*1.7)+float(_state.get("pan_turns",0))*0.43)*sqrt(float(n+1))*11
