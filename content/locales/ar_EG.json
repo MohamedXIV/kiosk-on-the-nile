@@ -1652,6 +1652,10 @@
     "items_ui.retail_restock": "رصّ في {name} · {count}",
     "items_ui.retail_nearby": "قرّب من الرف أو ثلاجة العرض علشان ترصّ البضاعة.",
     "ui.error.retail_display_unavailable": "قرّب من مكان العرض المناسب في الكشك.",
-    "ui.error.retail_display_full": "مكان العرض مش فاضي بالقدر ده."
+    "ui.error.retail_display_full": "مكان العرض مش فاضي بالقدر ده.",
+    "items_ui.retail_unit_price": "سعر البيع · {price} جنيه للواحدة",
+    "items_ui.retail_last_sale": "آخر بيعة · {item} · +{price} جنيه",
+    "ui.error.retail_sold_out": "الصنف ده خلص من العرض.",
+    "ui.error.invalid_retail_receipt": "إيصال بيع مش سليم. ملف الحفظ متحذفش."
   }
 }

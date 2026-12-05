@@ -1652,6 +1652,10 @@
     "items_ui.retail_restock": "Stock {name} · {count}",
     "items_ui.retail_nearby": "Go near the shelf or display cooler to restock it.",
     "ui.error.retail_display_unavailable": "Go near a compatible kiosk display.",
-    "ui.error.retail_display_full": "Not enough free display space."
+    "ui.error.retail_display_full": "Not enough free display space.",
+    "items_ui.retail_unit_price": "Sale price · {price} LE each",
+    "items_ui.retail_last_sale": "Last sale · {item} · +{price} LE",
+    "ui.error.retail_sold_out": "That display item is sold out.",
+    "ui.error.invalid_retail_receipt": "The retail receipt is invalid. Your save has not been deleted."
   }
 }

@@ -33,6 +33,8 @@
   "sleeping": "نوم هادي…",
   "errors": {
     "retail_display_unavailable": "قرّب من مكان العرض المناسب في الكشك.",
+    "retail_sold_out": "الصنف ده خلص من العرض.",
+    "invalid_retail_receipt": "إيصال بيع مش سليم. ملف الحفظ متحذفش.",
     "retail_display_full": "مكان العرض مش فاضي بالقدر ده.",
     "insufficient_funds": "مفيش فكة كفاية حالياً",
     "out_of_stock": "الخامات خلصت؛ اطلب من التليفون",

@@ -1034,6 +1034,7 @@
       "dimension": "count",
       "storage_amount": 1
     },
+    "retail_price_minor": 200,
     "retail_display": "retail_shelf"
   },
   "retail_biscuits": {
@@ -1049,6 +1050,7 @@
       "dimension": "count",
       "storage_amount": 1
     },
+    "retail_price_minor": 150,
     "retail_display": "retail_shelf"
   },
   "retail_cake": {
@@ -1064,6 +1066,7 @@
       "dimension": "count",
       "storage_amount": 1
     },
+    "retail_price_minor": 300,
     "retail_display": "retail_shelf"
   },
   "retail_water": {
@@ -1079,6 +1082,7 @@
       "dimension": "count",
       "storage_amount": 1
     },
+    "retail_price_minor": 300,
     "retail_display": "retail_cooler"
   },
   "retail_soda": {
@@ -1094,6 +1098,7 @@
       "dimension": "count",
       "storage_amount": 1
     },
+    "retail_price_minor": 500,
     "retail_display": "retail_cooler"
   },
   "snack_shelf": {

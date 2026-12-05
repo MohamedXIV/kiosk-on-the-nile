@@ -104,6 +104,7 @@ func _render() -> void:
   if container.kind in ["retail_shelf","retail_cooler"] and _session.spaces.placement(StringName(container.host_id)).is_empty():continue
   containers.append(container);totals[container.kind]=int(totals.get(container.kind,0))+1
  containers.sort_custom(func(a,b):return str(a.id)<str(b.id))
+ var latest_sales:=_session.service.latest_retail_sales()
  var ordinals: Dictionary={};var shown := 0
  var selected := str(_filter.get_selected_metadata()) if _filter.selected>=0 else ""
  var query := _search.text.strip_edges().to_lower()
@@ -122,6 +123,10 @@ func _render() -> void:
   var title := _kind_label(str(container.kind))
   if int(totals[container.kind])>1:title+=" · "+str(ordinals[container.kind])
   var container_title := SheetControls.label(ItemText.t("capacity",{"name":title,"used":used,"capacity":int(container.capacity)}));SheetControls.title(container_title);card.add_child(container_title)
+  if container.kind in ["retail_shelf","retail_cooler"] and latest_sales.has(container.host_id):
+   var receipt:Dictionary=latest_sales[container.host_id]
+   var summary:=SheetControls.label(ItemText.t("retail_last_sale",{"item":ItemText.definition(_session,receipt.product_id),"price":"%.2f" % (float(receipt.payment)/100.0)}))
+   SheetControls.muted(summary);card.add_child(summary)
   if container.kind=="storage" and not entries.is_empty():card.add_child(SheetControls.label(_text.text("inventory_furniture")))
   var container_id := StringName(str(container.id))
   if container.kind=="cold" and held.get("kind") in ["batch","prepared"]:
@@ -192,6 +197,9 @@ func _render_item_details(parent: VBoxContainer,item: Dictionary,container: Dict
   var age_label := SheetControls.label(description)
   SheetControls.muted(age_label);detail.add_child(age_label)
   if item.attributes.has("freshness") or item.attributes.has("raw_freshness"):_age_labels.append({"label":age_label,"item":item})
+ var retail_price: int=int(_session.items.definition(StringName(item.definition_id)).get("retail_price_minor",0))
+ if retail_price>0 and container.kind in ["retail_shelf","retail_cooler"]:
+  detail.add_child(SheetControls.label(ItemText.t("retail_unit_price",{"price":"%.2f" % (float(retail_price)/100.0)})))
  var count := int(reserved.get(item.id,0))
  if count>0:detail.add_child(SheetControls.label(ItemText.t("reserved",{"count":ItemText.quantity(_session,str(item.definition_id),count)})))
  var item_id := StringName(str(item.id))

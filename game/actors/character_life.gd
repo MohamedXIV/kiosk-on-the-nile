@@ -3,6 +3,11 @@ extends RefCounted
 ## Actor state and coarse decisions. Reading projections never consumes RNG or mutates state.
 var environment_provider: Callable
 var menu: MenuService
+var retail_catalog: Dictionary={}
+func _purchase_definition(id: StringName) -> Dictionary:
+ return retail_catalog[str(id)].duplicate(true) if retail_catalog.has(str(id)) else _foods.definition(id)
+func _purchase_exists(id: StringName) -> bool:
+ return retail_catalog.has(str(id)) or _foods.has_food(id)
 var _data: Dictionary
 var _foods: FoodRegistry
 var _clock: GameClock
@@ -59,15 +64,15 @@ func consider(actor: StringName, visit: StringName, offers: Array[Dictionary], e
  var total := quiet
  var seen := {};var counts := {}
  for offer in offers:
-  if ContentValidation.integer(offer.get("price_minor")) and int(offer.price_minor)<=int(p.spend_limit_minor) and _foods.has_food(StringName(str(offer.get("food_id","")))) and ContentValidation.bounded(offer.get("spice"),0,float(p.spice_limit)):
+  if ContentValidation.integer(offer.get("price_minor")) and int(offer.price_minor)<=int(p.spend_limit_minor) and _purchase_exists(StringName(str(offer.get("food_id","")))) and ContentValidation.bounded(offer.get("spice"),0,float(p.spice_limit)):
    counts[str(offer.food_id)]=int(counts.get(str(offer.food_id),0))+1
  if p.buying_enabled:
   for offer in offers:
    var food := str(offer.get("food_id",""))
    var key := str(offer.get("variant_id",""))+StableJson.stringify(offer.get("additions",[]))
-   if seen.has(key) or not offer.get("variant_id") is String or not offer.get("additions") is Array or not _foods.has_food(StringName(food)) or not ContentValidation.integer(offer.get("price_minor")) or offer.price_minor<0 or int(offer.price_minor)>int(p.spend_limit_minor):continue
+   if seen.has(key) or not offer.get("variant_id") is String or not offer.get("additions") is Array or not _purchase_exists(StringName(food)) or not ContentValidation.integer(offer.get("price_minor")) or offer.price_minor<0 or int(offer.price_minor)>int(p.spend_limit_minor):continue
    seen[key]=true
-   var d := _foods.definition(StringName(food))
+   var d := _purchase_definition(StringName(food))
    if not ContentValidation.bounded(offer.get("spice"),0,float(p.spice_limit)):continue
    d.spice=float(offer.spice)
    var known: Variant=expected.get(food,{})
@@ -83,7 +88,7 @@ func consider(actor: StringName, visit: StringName, offers: Array[Dictionary], e
   for candidate in candidates:
    roll-=float(candidate.weight)
    if roll<=0:
-    choice={"variant_id":candidate.variant_id,"additions":candidate.additions.duplicate(),"price_minor":candidate.price_minor,"food_id":candidate.food_id,"intent":"drink" if _foods.definition(StringName(candidate.food_id)).category=="drink" else "eat","factors":candidate.factors};break
+    choice={"variant_id":candidate.variant_id,"additions":candidate.additions.duplicate(),"price_minor":candidate.price_minor,"food_id":candidate.food_id,"intent":"drink" if _purchase_definition(StringName(candidate.food_id)).category=="drink" else "eat","factors":candidate.factors};break
  current.decisions=int(current.decisions)+1
  choice["visit"]=str(visit);choice["index"]=current.decisions;choice["at"]=_clock.world_minutes
  choice["next_at"]=_clock.world_minutes+float(_data.policy.reconsider_minutes)
@@ -146,12 +151,15 @@ func restore(data: Dictionary) -> ActionResult:
   if not decision.get("variant_id") is String or not decision.get("additions") is Array or not ContentValidation.integer(decision.get("price_minor")):return _invalid("character_life_offer")
   if record.visit.is_empty():return _invalid("character_life_decision_visit")
   var buying: bool=decision.intent in ["eat","drink"]
-  if buying!=(not decision.food_id.is_empty()) or (buying and not _foods.has_food(StringName(decision.food_id))) or not ContentValidation.bounded(decision.at,0,float(record.at)) or not ContentValidation.number(decision.next_at) or absf(float(decision.next_at)-float(decision.at)-float(_data.policy.reconsider_minutes))>0.001:return _invalid("character_life_choice")
+  if buying!=(not decision.food_id.is_empty()) or (buying and not _purchase_exists(StringName(decision.food_id))) or not ContentValidation.bounded(decision.at,0,float(record.at)) or not ContentValidation.number(decision.next_at) or absf(float(decision.next_at)-float(decision.at)-float(_data.policy.reconsider_minutes))>0.001:return _invalid("character_life_choice")
   if not ContentValidation.integer(decision.index) or decision.index<1:return _invalid("character_life_index")
   if not buying and (decision.variant_id!="" or not decision.additions.is_empty() or decision.price_minor!= -1):return _invalid("character_life_offer")
   if buying:
-   if menu==null or not menu.plan(StringName(decision.food_id),{"variant_id":decision.variant_id,"additions":decision.additions}).ok or not ContentValidation.bounded(decision.price_minor,0,float(_data.profiles[actor].spend_limit_minor)):return _invalid("character_life_offer")
-   var food := _foods.definition(StringName(decision.food_id))
+   if not ContentValidation.bounded(decision.price_minor,0,float(_data.profiles[actor].spend_limit_minor)):return _invalid("character_life_offer")
+   if retail_catalog.has(decision.food_id):
+    if decision.variant_id!=decision.food_id or not decision.additions.is_empty() or decision.price_minor!=retail_catalog[decision.food_id].price_minor:return _invalid("character_life_offer")
+   elif menu==null or not menu.plan(StringName(decision.food_id),{"variant_id":decision.variant_id,"additions":decision.additions}).ok:return _invalid("character_life_offer")
+   var food := _purchase_definition(StringName(decision.food_id))
    var spice := float(food.spice)
    for addition in decision.additions:spice+=float(menu._data.additions[addition].spice)
    if (food.category=="drink")!=(decision.intent=="drink") or not _data.profiles[actor].buying_enabled or clampf(spice,0,1)>float(_data.profiles[actor].spice_limit):return _invalid("character_life_intent")

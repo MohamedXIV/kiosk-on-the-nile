@@ -26,6 +26,7 @@ static func validate(definitions: Dictionary, containers: Dictionary) -> ActionR
    for location in policy.allowed_locations:
     if not location is String or location=="":return ContentValidation.fail("items.placement_location")
   if value.has("retail_display"):
+   if not ContentValidation.integer(value.get("retail_price_minor")) or not ContentValidation.bounded(value.retail_price_minor,1,1000000):return ContentValidation.fail("items.retail_price")
    if value.kind!="ingredient" or not value.retail_display in ["retail_shelf","retail_cooler"] or value.get("required_storage")!="dry" or not value.has("material") or value.has("raw_expiry_minutes") or (value.get("measurement",{}).get("dimension")!="count" or value.get("measurement",{}).get("storage_amount")!=1):return ContentValidation.fail("items.retail_display")
   if value.has("container"):
    var spec: Variant=value.container

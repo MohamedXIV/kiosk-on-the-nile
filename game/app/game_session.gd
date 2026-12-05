@@ -176,6 +176,7 @@ func configure(source: SessionConfig) -> ActionResult:
  if not menu_result.ok:return menu_result
  character_life=CharacterLife.new()
  character_life.menu=menu
+ character_life.retail_catalog=RetailStock.catalog(source.section("items"))
  var character_result := character_life.configure(source.section("character_life"),foods,clock)
  if not character_result.ok:return character_result
  cooking = CookingService.new()
@@ -225,6 +226,8 @@ func configure(source: SessionConfig) -> ActionResult:
  visitors.character_life=character_life
  visitors.food_selector=_choose_food
  service.configure(wallet,cooking,visitors.is_available,balance,foods,clock)
+ service.retail_items=items;service.retail_spaces=spaces;service.retail_catalog=character_life.retail_catalog
+ service.retail_visit=visitors.retail_eligible;service.retail_committed=visitors.retail_committed
  var flexible_bread: Array=source.section("customer_experience").get("bread_substitution_actors",[])
  service.substitution_allowed=func(actor):return str(actor) in flexible_bread
  visitors.configure(source.section("visitors"),source.section("locations").kiosk.markers,clock,service,func():return kiosk_open)
@@ -464,7 +467,12 @@ func _equipment_busy(id: StringName) -> bool:
  return (cooking!=null and cooking.legacy_busy(id)) or (equipment!=null and equipment.is_busy(id)) or (hygiene!=null and hygiene.is_cleaning(id)) or (visitors!=null and visitors.seating.busy_item(id)) or (seat_use!=null and seat_use.busy_item(id))
 
 func _choose_food(character_id: StringName, visit_id: StringName) -> StringName:
+ var retail: Array[Dictionary]=[]
+ if visitors.retail_can_offer(visit_id) and accounts.business_allowed():retail=service.retail_offers()
+ # With no displayed goods, preserve the old busy-player decision boundary.
+ if retail.is_empty() and visitors.service_busy.is_valid() and visitors.service_busy.call():return &""
  var offers := menu.offers(workflow.available_foods(&"kiosk"),workflow.available_foods(&"kiosk",false))
+ offers.append_array(retail)
  var decision := character_life.consider(character_id,visit_id,offers,customer_experience.expected(character_id))
  return StringName(str(decision.get("food_id","")))
 
