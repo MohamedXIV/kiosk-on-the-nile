@@ -9,6 +9,7 @@ var _fan: FanView
 var _sign: SignView
 var _geometry: Array[Node] = []
 var _surface_foods: Dictionary = {}
+var _surface_revision: int = -1
 var _item_visuals: Dictionary = {}
 var _buildings: Array[BuildingView]=[]
 var _authored_text: Dictionary={}
@@ -78,6 +79,8 @@ func configure(data: LocationDefinition, source: GameSession) -> void:
    add_child(view)
   _surface_foods[container.id]=view
  navigation.configure(data,mapping)
+ _surface_revision=-1
+ _sync_surface_foods()
  _geometry.assign(get_children())
 func _add_solid(data: Dictionary, parent: Node, layer: int) -> void:
  var body := StaticBody2D.new()
@@ -91,6 +94,7 @@ func _add_visual(data: Dictionary, parent: Node2D, parent_ground: Vector2) -> vo
  match data.kind:
   "kettle": visual = KettleView.new()
   "grill": visual = GrillView.new()
+  "burner": visual = BurnerView.new()
   "fan": visual = FanView.new(); _fan = visual
   "sign": visual = SignView.new(); _sign = visual
   _: visual = ObliqueProp.new()
@@ -100,6 +104,7 @@ func _add_visual(data: Dictionary, parent: Node2D, parent_ground: Vector2) -> vo
  visual.configure(data,mapping)
  if data.has("instance_id"):
   _item_visuals[data.instance_id]=visual
+  if visual is BurnerView:visual.bind(session.items,StringName(data.instance_id))
   var hygiene_view := HygieneView.new()
   visual.add_child(hygiene_view)
   hygiene_view.configure(StringName(data.instance_id),session.hygiene,float(data.get("size",[1,1,1])[0])*mapping.x_scale)
@@ -129,9 +134,14 @@ func _process(_delta: float) -> void:
     if child is StationVapour:child.job=job
  if _fan: _fan.present(session.home.snapshot())
  if _sign: _sign.present(session.kiosk_open)
+ _sync_surface_foods()
+func _sync_surface_foods() -> void:
+ if _surface_revision==session.items.revision:return
+ _surface_revision=session.items.revision
  for slot in _surface_foods:
   var contents := session.items.items_in(StringName(slot))
-  _surface_foods[slot].present_record(contents[0] if not contents.is_empty() else {})
+  var record := contents[0] if not contents.is_empty() else CookwareBinding.mounted(session.items,StringName(session.items.get_container(StringName(slot)).host_id))
+  _surface_foods[slot].present_record(record)
 func interaction_targets(nearby_only: bool = false) -> Array[InteractionTarget]:
  var targets: Array[InteractionTarget] = []
  for data in definition.data.interactions:

@@ -7,7 +7,9 @@ var _seen_account_revision: int=-1
 var _next_check: float=-1
 func configure(session: GameSession) -> void:
  _session=session
- changed.connect(func():_dirty=true)
+ changed.connect(_mark_dirty)
+func _mark_dirty() -> void:
+ _dirty=true
 func _channel(creditor: String) -> bool:
  if not _session.running:return false
  if creditor=="district":return _session.location_id==&"district" and _session.travel.journey.data.get("route_id")=="district" and _session.travel.journey.data.get("phase")=="browsing"

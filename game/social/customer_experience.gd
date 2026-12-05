@@ -5,6 +5,7 @@ var visit_provider: Callable
 var profile_provider: Callable
 var suggestion_available: Callable
 var order_provider: Callable
+var preparation_provider: Callable
 var relationship_provider: Callable
 var _tastes: Dictionary={}
 var _palates: Dictionary={}
@@ -27,8 +28,10 @@ func configure(data: Dictionary, hygiene: HygieneService, spaces: SpaceService, 
  _spaces=spaces
  _clock=clock
  _starter_placements=spaces.snapshot().placements.duplicate(true)
- spaces.changed.connect(func(id,_revision):_navigation.erase(str(id)))
+ spaces.changed.connect(_on_space_changed)
  return ActionResult.success()
+func _on_space_changed(id: StringName,_revision: int) -> void:
+ _navigation.erase(str(id))
 func observe(visit_id: StringName, actor_pose: ActorPose) -> ActionResult:
  var visit: VisitState=visit_provider.call(visit_id) if visit_provider.is_valid() else null
  if visit==null or visit.pose!=actor_pose or _closed.has(str(visit_id)):return _fail("unknown_experience_visit")
@@ -94,6 +97,9 @@ func close_visit(visit_id: StringName, reason: StringName, ended_at: float) -> A
   record.food["tasted_quality"]=int(tasted.quality)
   components["food"]=record.food.score
  var wait_end := float(record.food.served_at) if not record.food.is_empty() else ended_at
+ if record.food.is_empty() and record.order_id!="" and order_provider.is_valid():
+  var order: OrderState=order_provider.call(StringName(record.order_id))
+  if order!=null and order.status==&"cancelled" and order.timing_known:wait_end=order.closed_at
  if record.timing_known and record.order_id!="":components["wait"]=clampf(100.0*(1.0-maxf(0,wait_end-float(record.order_started_at))/float(record.patience)),0,100)
  var weights: Dictionary=_data.weights.duplicate(true)
  var sensitivity: Dictionary=_data.sensitivities.get(record.character_id,{})
@@ -192,10 +198,11 @@ func restore(data: Dictionary) -> ActionResult:
    if not summary is Dictionary or not summary.get("visit_id") is String or seen.has(summary.visit_id) or not data.closed.has(summary.visit_id) or summary.get("location_id")!=location_id or not summary.get("components") is Dictionary or not ContentValidation.bounded(summary.get("score"),-1,100):return _fail("invalid_experience_summary")
    if not _valid_summary(summary):return _fail("invalid_experience_summary")
    seen[summary.visit_id]=true
- for customer in data.customers.values():
+ for actor in data.customers:
+  var customer: Variant=data.customers[actor]
   if not customer is Dictionary or not customer.get("last_visit") is Dictionary or not customer.get("last_food") is Dictionary:return _fail("invalid_customer_memory")
   for key in ["last_visit","last_food"]:
-   if not customer[key].is_empty() and (not _valid_summary(customer[key]) or not data.closed.has(str(customer[key].get("visit_id","")))):return _fail("invalid_customer_memory")
+   if not customer[key].is_empty() and (not _valid_summary(customer[key]) or not data.closed.has(str(customer[key].get("visit_id",""))) or customer[key].get("character_id")!=actor):return _fail("invalid_customer_memory")
  for id in data.comment_sources:
   var r: Variant=data.comment_sources[id]
   if not r is Dictionary or not CharacterLifeValidation.keys(r,["id","kind","actor","subject","definition_id","appearance_revision","at","location_id","visit_id","proof"]) or r.id!=id or not r.kind in ["notice","dirty","improved"] or not r.actor is String or not r.subject is String or not r.definition_id is String or not ContentValidation.integer(r.appearance_revision) or r.appearance_revision<0 or not ContentValidation.bounded(r.at,0,_clock.world_minutes) or not r.location_id is String or not r.visit_id is String or not r.proof is Dictionary:return _fail("invalid_comment_source")
@@ -226,6 +233,11 @@ func _fail(key: String) -> ActionResult:
  return ActionResult.failure(ActionResult.Code.INVALID_SAVE,StringName(key))
 
 func _valid_summary(summary: Dictionary) -> bool:
+ if not summary.get("visit_id") is String or not summary.get("wait") is Dictionary:return false
+ var wait: Dictionary=summary.wait
+ if not wait.get("order_id") is String or not wait.get("timing_known") is bool:return false
+ for key in ["created_at","closed_at","patience"]:
+  if not ContentValidation.number(wait.get(key)):return false
  if not summary.get("character_id") is String or not summary.get("food") is Dictionary or not summary.get("components") is Dictionary or not summary.get("weights") is Dictionary or not ContentValidation.number(summary.get("ended_at")) or summary.ended_at<0 or summary.ended_at>_clock.world_minutes or not _spaces.definitions().locations.has(str(summary.get("location_id",""))):return false
  for key in summary.components:
   if not _data.weights.has(key) or not ContentValidation.bounded(summary.components[key],0,100):return false
@@ -249,7 +261,7 @@ func confirm_taste(order: OrderState, life: CharacterLife, foods: FoodRegistry, 
  var age := FoodFreshness.view(order.served_item,_clock.world_minutes,foods._definitions)
  if not age.sellable:return ActionResult.success({"untasted":true})
  var scores := _taste_scores(order,float(age.present_quality),life,foods,menu)
- var taste := {"id":id,"sequence":_tastes.size()+1,"order_id":str(order.id),"item_id":str(order.delivered_item_id),"actor":str(order.character_id),"visit":str(order.visit_id),"food_id":str(order.food_id),"variant_id":str(order.quote.variant_id),"at":_clock.world_minutes,"quality":int(age.grade),"present_quality":float(age.present_quality),"fit":scores.fit,"value":scores.value,"score":scores.score,"payment":order.payment,"settlement":str(order.settlement),"observations":record.observations.duplicate(true),"environment":_environment(record.observations)}
+ var taste := {"id":id,"sequence":_tastes.size()+1,"order_id":str(order.id),"item_id":str(order.delivered_item_id),"actor":str(order.character_id),"visit":str(order.visit_id),"food_id":str(order.food_id),"variant_id":str(order.served_item.get("variant_id",order.quote.variant_id)),"at":_clock.world_minutes,"quality":int(age.grade),"present_quality":float(age.present_quality),"fit":scores.fit,"value":scores.value,"score":scores.score,"payment":order.payment,"settlement":str(order.settlement),"observations":record.observations.duplicate(true),"environment":_environment(record.observations)}
  # Both owners publish synchronously before any observer notification; all
  # fallible checks precede satisfaction, and no event can see half a taste.
  var satisfied := life.satisfy(order.character_id,id,order.food_id,_clock.world_minutes)
@@ -266,18 +278,63 @@ func _taste_scores(order: OrderState, quality: float, life: CharacterLife, foods
  var middle := (float(p.spice_preference[0])+float(p.spice_preference[1]))*0.5
  var fit := clampf(float(p.food_weights.get(str(order.food_id),maximum*0.35))/maximum*100.0,0,100)
  fit*=clampf(float(p.temperature_weights[food.temperature]),0,1)*clampf(1.0-absf(clampf(spice,0,1)-middle)*0.65,0,1)
+ # Soft personal preferences use actual preparation, never the requested quote.
+ # The existing strict handover check remains independent of this score.
+ var preference := _personal_fit(order)
+ if preference>=0:fit=lerpf(fit,preference*100.0,float(_data.personal_taste_weight))
  var value := 50.0 if order.settlement==&"gift" else clampf(quality*float(food.price_minor)/maxf(1,float(order.payment)),0,100)
  return {"fit":fit,"value":value,"score":clampf(quality*0.65+fit*0.25+value*0.10,0,100)}
+func _personal_fit(order: OrderState) -> float:
+ var reaction := _preference_reaction(order)
+ if reaction.is_empty():return -1.0
+ return 1.0 if reaction.ends_with("_matched") else float(_data.personal_taste_mismatch)
+func _preference_reaction(order: OrderState) -> String:
+ var preference: Dictionary=_data.personal_tastes.get(str(order.character_id),{})
+ if order.food_id==&"tea" and preference.has("tea_grams") and preparation_provider.is_valid():
+  var job: Dictionary=preparation_provider.call(StringName(str(order.source_item.get("source_job_id",""))))
+  if job.get("recipe_id")!="tea" or job.get("status")!="completed" or job.get("result_item_id")!=str(order.delivered_item_id):return ""
+  var grams := 0
+  for input in job.definition.inputs:
+   if input.definition_id=="tea_portion":grams+=int(input.quantity)
+  if grams<=0:return ""
+  if grams<int(preference.tea_grams[0]):return "tea_stronger"
+  if grams>int(preference.tea_grams[1]):return "tea_lighter"
+  return "tea_matched"
+ if order.food_id==&"kebda" and preference.has("filling_units") and order.served_item.get("serving_format") in ["sandwich","sandwich_fino"]:
+  var units := int(order.served_item.get("filling_units",1))
+  if units<int(preference.filling_units):return "filling_more"
+  if units>int(preference.filling_units):return "filling_less"
+  return "filling_matched"
+ return ""
+## Affinity is how the food tasted, not how cheap it was. The persisted
+## commercial taste score remains available for experience/reputation history.
+static func _affinity(taste: Dictionary) -> float:
+ return clampf((float(taste.present_quality)*0.65+float(taste.fit)*0.25)/0.90,0,100)
 func _remember(taste: Dictionary) -> void:
  var own: Dictionary=_palates.get(taste.actor,{})
  var previous: Dictionary=own.get(taste.food_id,{})
- own[taste.food_id]={"score":float(taste.score) if previous.is_empty() else float(previous.score)*0.7+float(taste.score)*0.3,"count":int(previous.get("count",0))+1,"source":taste.id,"variant_id":taste.variant_id}
+ var affinity := _affinity(taste)
+ own[taste.food_id]={"score":affinity if previous.is_empty() else float(previous.score)*0.7+affinity*0.3,"count":int(previous.get("count",0))+1,"source":taste.id,"variant_id":taste.variant_id}
  _palates[taste.actor]=own
  var first: Dictionary=_first_tastes.get(taste.actor,{})
  var ids: Array=first.get(taste.food_id,[])
  if ids.size()<20:ids.append(taste.id)
  first[taste.food_id]=ids;_first_tastes[taste.actor]=first
-func expected(actor: StringName) -> Dictionary:return _palates.get(str(actor),{}).duplicate(true)
+## A missed accepted order may make that particular food less appealing on
+## the next visit. It is NOT a taste, a relationship penalty or an arrival ban.
+func expected(actor: StringName) -> Dictionary:
+ var result: Dictionary=_palates.get(str(actor),{}).duplicate(true)
+ var last: Dictionary=_customers.get(str(actor),{}).get("last_visit",{})
+ if last.is_empty() or not order_provider.is_valid():return result
+ var order_id := StringName(str(last.get("wait",{}).get("order_id","")))
+ if order_id==&"":return result
+ var order: OrderState=order_provider.call(order_id)
+ if order==null or order.status!=&"cancelled" or order.character_id!=actor or str(order.visit_id)!=last.visit_id or not _closed.has(last.visit_id):return result
+ var food := str(order.food_id)
+ var memory: Dictionary=result.get(food,{})
+ memory["unfulfilled_factor"]=float(_data.unfulfilled_purchase_factor)
+ result[food]=memory
+ return result
 func return_factor(actor: StringName) -> float:
  var best := 70.0
  for memory in _palates.get(str(actor),{}).values():best=maxf(best,float(memory.score))
@@ -300,12 +357,19 @@ func validate_tastes(session: GameSession) -> ActionResult:
  for customer in _customers.values():
   summaries.append(customer.last_visit);summaries.append(customer.last_food)
  for summary in summaries:
-  if summary.is_empty() or summary.food.is_empty():continue
+  if summary.is_empty():continue
+  var remembered_order := StringName(str(summary.get("wait",{}).get("order_id","")))
+  if remembered_order!=&"":
+   var source_order := session.service.order(remembered_order)
+   if source_order==null or str(source_order.visit_id)!=summary.visit_id or str(source_order.character_id)!=summary.character_id or source_order.status==&"pending":return _fail("experience_order_source")
+   if source_order.timing_known and (not summary.wait.timing_known or not is_equal_approx(float(summary.wait.created_at),source_order.created_at)):return _fail("experience_order_timing")
+   if source_order.status==&"cancelled" and source_order.timing_known and (float(summary.ended_at)<source_order.closed_at or not is_equal_approx(float(summary.wait.closed_at),source_order.closed_at)):return _fail("experience_cancelled_timing")
+  if summary.food.is_empty():continue
   var tasted: Dictionary=_tastes.get("taste/"+str(summary.food.get("order_id","")),{})
   if tasted.is_empty() or tasted.actor!=summary.character_id or tasted.visit!=summary.visit_id or tasted.item_id!=summary.food.get("item_id") or tasted.food_id!=summary.food.get("food_id") or not is_equal_approx(float(tasted.score),float(summary.food.get("score",-1))) or tasted.quality!=summary.food.get("tasted_quality"):return _fail("food_memory_taste_source")
  for id in _tastes:
   var r: Dictionary=_tastes[id];var order := session.service.order(StringName(r.order_id))
-  if order==null or order.status!=&"delivered" or order.quote.consumption_mode!="here" or str(order.character_id)!=r.actor or str(order.visit_id)!=r.visit or str(order.food_id)!=r.food_id or str(order.delivered_item_id)!=r.item_id or order.quote.variant_id!=r.variant_id or str(order.settlement)!=r.settlement or order.payment!=r.payment or float(r.at)<maxf(order.served_at+float(_data.taste_delay_minutes),order.closed_at):return _fail("taste_order_source")
+  if order==null or order.status!=&"delivered" or order.quote.consumption_mode!="here" or str(order.character_id)!=r.actor or str(order.visit_id)!=r.visit or str(order.food_id)!=r.food_id or str(order.delivered_item_id)!=r.item_id or order.served_item.get("variant_id",order.quote.variant_id)!=r.variant_id or str(order.settlement)!=r.settlement or order.payment!=r.payment or float(r.at)<maxf(order.served_at+float(_data.taste_delay_minutes),order.closed_at):return _fail("taste_order_source")
   var age := FoodFreshness.view(order.served_item,float(r.at),session.foods._definitions)
   if not age.sellable or int(age.grade)!=int(r.quality) or not is_equal_approx(float(age.present_quality),float(r.present_quality)):return _fail("taste_food_source")
   var scores := _taste_scores(order,float(r.present_quality),session.character_life,session.foods,session.menu)
@@ -328,7 +392,7 @@ func comment_sources(actor: String, kind: String, food: String="") -> Array[Dict
  elif kind=="taste":
   for memory in _palates.get(actor,{}).values():
    var taste: Dictionary=_tastes[memory.source]
-   if food.is_empty() or taste.food_id==food:result.append({"id":taste.id,"kind":kind,"actor":actor,"at":taste.at,"food_id":taste.food_id,"quality":taste.quality,"score":taste.score})
+   if food.is_empty() or taste.food_id==food:result.append(comment_source(kind,taste.id))
  else:
   for id in _source_candidates.get(actor,{}).get(kind,{}).values():
    result.append(_comment_sources[str(id)].duplicate(true))
@@ -340,7 +404,10 @@ func comment_source(kind: String, id: String) -> Dictionary:
   return _suggestion(str(parts[1]),str(parts[2])) if parts.size()==3 and parts[0]=="suggestion" else {}
  if kind=="taste":
   var taste: Dictionary=_tastes.get(id,{})
-  return {} if taste.is_empty() else {"id":id,"kind":kind,"actor":taste.actor,"at":taste.at,"food_id":taste.food_id,"quality":taste.quality,"score":taste.score}
+  if taste.is_empty():return {}
+  var order: OrderState=order_provider.call(StringName(taste.order_id)) if order_provider.is_valid() else null
+  var reaction := _preference_reaction(order) if order!=null else ""
+  return {"id":id,"kind":kind,"actor":taste.actor,"at":taste.at,"food_id":taste.food_id,"quality":taste.quality,"score":_affinity(taste),"preference_reaction":reaction}
  var source: Dictionary=_comment_sources.get(id,{})
  return source.duplicate(true) if source.get("kind")==kind else {}
 func comment_qualified(actor: String, kind: String, id: String) -> bool:

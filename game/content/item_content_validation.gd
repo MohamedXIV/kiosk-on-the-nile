@@ -5,6 +5,19 @@ static func validate(definitions: Dictionary, containers: Dictionary) -> ActionR
  for id in definitions:
   var value: Variant = definitions[id]
   if not value is Dictionary or not value.get("kind") in ["ingredient","prepared","furniture","equipment","batch"] or not value.get("label") is String: return ContentValidation.fail("items."+str(id))
+  if value.has("batch_capacity") and (value.kind!="equipment" or not ContentValidation.integer(value.batch_capacity) or not ContentValidation.bounded(value.batch_capacity,1,12)):return ContentValidation.fail("items.batch_capacity")
+  if value.has("cookware") and (value.kind!="equipment" or not value.cookware is bool or not value.cookware):return ContentValidation.fail("items.cookware")
+  if value.get("cookware",false):
+   if not value.has("batch_capacity"):return ContentValidation.fail("items.batch_capacity")
+   var hosts: Variant=value.get("cookware_hosts")
+   if not hosts is Array or hosts.is_empty():return ContentValidation.fail("items.cookware_hosts")
+   for host in hosts:
+    if not host is String or not (definitions.get(host,{}).get("kind")=="equipment" or definitions.get(host,{}).get("surface",false)) or definitions.get(host,{}).get("cookware",false):return ContentValidation.fail("items.cookware_hosts")
+  elif value.has("cookware_hosts"):return ContentValidation.fail("items.cookware_hosts")
+  if value.has("cooking_slots"):
+   if value.kind!="equipment" or value.get("cookware",false) or not value.cooking_slots is Dictionary or value.cooking_slots.is_empty():return ContentValidation.fail("items.cooking_slots")
+   for slot in value.cooking_slots:
+    if not slot is String or not slot.is_valid_identifier() or not value.cooking_slots[slot] in ["burner","bake"]:return ContentValidation.fail("items.cooking_slot")
   if value.has("brand") and (not value.has("material") or not value.brand is String or value.brand.is_empty()):return ContentValidation.fail("items.brand")
   if value.has("measurement") and (value.kind!="ingredient" or not value.has("material") or not MaterialQuantity.valid_measurement(value.measurement)):return ContentValidation.fail("items.measurement")
   if value.kind in ["furniture","equipment"]:

@@ -49,6 +49,13 @@ func adopt(conversation: ConversationSession) -> bool:
  return true
 func select_topic(key: String) -> ActionResult:
  if not active() or _opening or not _near(StringName(_hub.visit_id)) or not _hub.session_id.is_empty():return _fail()
+ if key=="order_review":
+  var order := _session.service.pending_for(StringName(_hub.visit_id))
+  if order==null or order.gift_promised:return _fail()
+  var visit: VisitState=_session.visitors.visits.get(str(order.visit_id))
+  if visit==null or _session.player_ground.distance_to(visit.pose.ground)>float(_session.config.section("visitors").interaction_radius):return _fail()
+  leave()
+  return ActionResult.success({"show_payment":str(order.id)})
  if key not in ["order_recall","landlord","supplier"]:
   var eligibility := _session.actions.preview(&"personal_focus")
   if not eligibility.ok:return eligibility
@@ -135,7 +142,7 @@ func _fail() -> ActionResult:
 
 func _topics() -> Array[Dictionary]:
  var topics := _session.narrative.manual_topics_for(StringName(_hub.visit_id))
- if not _session.actions.preview(&"personal_focus").ok:topics=topics.filter(func(topic):return topic.key in ["order_recall","landlord","supplier"])
+ if not _session.actions.preview(&"personal_focus").ok:topics=topics.filter(func(topic):return topic.key in ["order_recall","order_review","landlord","supplier"])
  return topics
 
 func is_ready() -> bool:

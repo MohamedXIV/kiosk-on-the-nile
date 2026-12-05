@@ -17,7 +17,18 @@
   "kebda_portion": {
     "kind": "ingredient",
     "label": "كبدة",
-    "required_storage": "dry",
+    "raw_expiry_minutes": 720,
+    "marination_profile": {
+      "seasoning": "liver_seasoning",
+      "amounts": {
+        "100": 3,
+        "200": 5
+      },
+      "cold_minutes": 15,
+      "liver_quality_weight": 2,
+      "seasoning_quality_weight": 1
+    },
+    "required_storage": "cold",
     "material": {
       "family": "kebda_portion",
       "grade": "standard",
@@ -79,7 +90,7 @@
     }
   },
   "kettle": {
-    "label": "براد شاي",
+    "label": "غلاية كهربائية",
     "kind": "equipment",
     "footprint": [
       2,
@@ -101,7 +112,7 @@
     }
   },
   "griddle": {
-    "label": "جريل كبدة",
+    "label": "جريل",
     "kind": "equipment",
     "footprint": [
       2,
@@ -110,14 +121,12 @@
     "height": 0.4,
     "visual": {
       "kind": "grill",
-      "station_id": "kebda",
       "body": "#1f2024",
       "raw": "#8b322c",
       "cooked": "#4f2412"
     },
     "movable": true,
     "mountable": true,
-    "station_id": "kebda",
     "placement": {
       "environment": "interior",
       "allowed_locations": []
@@ -340,7 +349,7 @@
   },
   "bread": {
     "kind": "ingredient",
-    "label": "عيش",
+    "label": "عيش بلدي",
     "required_storage": "dry",
     "material": {
       "family": "bread",
@@ -402,6 +411,7 @@
     }
   },
   "fryer": {
+    "batch_capacity": 2,
     "kind": "equipment",
     "label": "قلاية",
     "footprint": [
@@ -423,8 +433,9 @@
     }
   },
   "oven": {
+    "batch_capacity": 2,
     "kind": "equipment",
-    "label": "فرن",
+    "label": "فرن كهربائي",
     "footprint": [
       4,
       3
@@ -506,7 +517,8 @@
   "kebda_portion_good": {
     "kind": "ingredient",
     "label": "كبدة أجود",
-    "required_storage": "dry",
+    "raw_expiry_minutes": 720,
+    "required_storage": "cold",
     "material": {
       "family": "kebda_portion",
       "grade": "good",
@@ -529,6 +541,26 @@
     "measurement": {
       "dimension": "mass",
       "storage_amount": 500
+    }
+  },
+  "frying_pan": {
+    "batch_capacity": 6,
+    "kind": "equipment",
+    "label": "طاسة",
+    "cookware": true,
+    "cookware_hosts": [
+      "gas_burner",
+      "electric_hotplate",
+      "gas_range"
+    ],
+    "footprint": [
+      2,
+      2
+    ],
+    "movable": false,
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
     }
   },
   "cooking_vessel": {
@@ -759,6 +791,224 @@
     "measurement": {
       "dimension": "volume",
       "storage_amount": 500
+    }
+  },
+  "gas_burner": {
+    "kind": "equipment",
+    "label": "بوتاجاز عين واحدة",
+    "footprint": [
+      2,
+      2
+    ],
+    "height": 0.4,
+    "movable": true,
+    "mountable": true,
+    "visual": {
+      "kind": "burner",
+      "body": "#acb0ae",
+      "energy_source": "gas"
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
+  },
+  "electric_hotplate": {
+    "kind": "equipment",
+    "label": "سخان كهربائي",
+    "footprint": [
+      2,
+      2
+    ],
+    "height": 0.4,
+    "movable": true,
+    "mountable": true,
+    "visual": {
+      "kind": "burner",
+      "body": "#d7cfc0",
+      "energy_source": "electric"
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
+  },
+  "gas_oven": {
+    "batch_capacity": 2,
+    "kind": "equipment",
+    "label": "فرن غاز",
+    "footprint": [
+      4,
+      3
+    ],
+    "height": 1.1,
+    "movable": true,
+    "mountable": false,
+    "color": "#a7aaa3",
+    "visual": {
+      "kind": "box",
+      "top": "#a7aaa3",
+      "front": "#5e605c"
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
+  },
+  "baladi_oven": {
+    "batch_capacity": 4,
+    "kind": "equipment",
+    "label": "فرن بلدي",
+    "footprint": [
+      4,
+      3
+    ],
+    "height": 1.1,
+    "movable": true,
+    "mountable": false,
+    "color": "#c6a582",
+    "visual": {
+      "kind": "box",
+      "top": "#c6a582",
+      "front": "#8c664d"
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
+  },
+  "stovetop_tea_pot": {
+    "batch_capacity": 1,
+    "kind": "equipment",
+    "label": "براد شاي",
+    "cookware": true,
+    "cookware_hosts": ["gas_burner", "electric_hotplate", "gas_range"],
+    "footprint": [2, 2],
+    "movable": false,
+    "placement": {"environment": "interior", "allowed_locations": []}
+  },
+  "ful_pot": {
+    "batch_capacity": 4,
+    "kind": "equipment",
+    "label": "قدرة فول",
+    "cookware": true,
+    "cookware_hosts": [
+      "counter",
+      "gas_burner",
+      "electric_hotplate",
+      "gas_range"
+    ],
+    "footprint": [
+      2,
+      2
+    ],
+    "movable": false,
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
+  },
+  "gas_range": {
+    "batch_capacity": 2,
+    "kind": "equipment",
+    "label": "بوتاجاز عينين وفرن",
+    "footprint": [
+      4,
+      3
+    ],
+    "height": 1.1,
+    "movable": true,
+    "mountable": false,
+    "visual": {
+      "kind": "burner",
+      "body": "#acb0ae",
+      "energy_source": "gas"
+    },
+    "cooking_slots": {
+      "left": "burner",
+      "right": "burner",
+      "oven": "bake"
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
+  },
+  "bread_fino": {
+    "kind": "ingredient",
+    "label": "عيش فينو",
+    "required_storage": "dry",
+    "material": {
+      "family": "bread_fino",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "count",
+      "storage_amount": 5
+    }
+  },
+  "tahini": {
+    "kind": "ingredient",
+    "label": "طحينة",
+    "required_storage": "dry",
+    "material": {
+      "family": "tahini",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
+    }
+  },
+  "pickles": {
+    "kind": "ingredient",
+    "label": "مخلل",
+    "required_storage": "dry",
+    "material": {
+      "family": "pickles",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 100
+    }
+  },
+  "sausage": {
+    "kind": "ingredient",
+    "label": "سجق",
+    "required_storage": "cold",
+    "material": {
+      "family": "sausage",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "mass",
+      "storage_amount": 500
+    }
+  },
+  "microwave": {
+    "kind": "equipment",
+    "label": "ميكروويف",
+    "footprint": [
+      2,
+      2
+    ],
+    "height": 0.55,
+    "movable": true,
+    "mountable": true,
+    "color": "#a9aaa5",
+    "visual": {
+      "kind": "box",
+      "top": "#a9aaa5",
+      "front": "#3d4549"
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
     }
   }
 }

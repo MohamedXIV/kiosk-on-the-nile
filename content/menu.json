@@ -10,12 +10,19 @@
     "kebda": {
       "formats": [
         "sandwich",
+        "sandwich_fino",
         "plate"
       ],
       "additions": [
         "chili",
-        "cheese"
+        "cheese",
+        "tahini",
+        "pickles"
       ]
+    },
+    "sausage": {
+      "formats": ["sandwich", "sandwich_fino", "plate"],
+      "additions": ["chili", "tahini", "pickles"]
     },
     "kebda_pane": {
       "formats": [
@@ -85,6 +92,13 @@
         "quantity": 1,
         "required_storage": "dry"
       }
+    ],
+    "sandwich_fino": [
+      {
+        "definition_id": "bread_fino",
+        "quantity": 1,
+        "required_storage": "dry"
+      }
     ]
   },
   "packaging": {
@@ -103,6 +117,13 @@
       }
     ],
     "cup": [
+      {
+        "definition_id": "takeaway_wrap",
+        "quantity": 1,
+        "required_storage": "dry"
+      }
+    ],
+    "sandwich_fino": [
       {
         "definition_id": "takeaway_wrap",
         "quantity": 1,
@@ -131,6 +152,28 @@
         }
       ],
       "price_minor": 100,
+      "spice": 0
+    },
+    "tahini": {
+      "inputs": [
+        {
+          "definition_id": "tahini",
+          "quantity": 15,
+          "required_storage": "dry"
+        }
+      ],
+      "price_minor": 0,
+      "spice": 0
+    },
+    "pickles": {
+      "inputs": [
+        {
+          "definition_id": "pickles",
+          "quantity": 20,
+          "required_storage": "dry"
+        }
+      ],
+      "price_minor": 0,
       "spice": 0
     }
   }

@@ -5,6 +5,166 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed — loading and basket layout
+
+- Keep the bilingual loading status on the same viewport-sized UI canvas as the title screen, so slow Web content loading no longer compresses the status into a narrow vertical strip. No save or gameplay contract change.
+- Keep the short Remove action in the market basket on one line in both languages, rather than splitting the word across lines.
+
+### Added — stovetop tea pot
+
+- Buy an owned tea pot from the cookware shop, mount it on a gas burner, electric hotplate or range burner, and prepare the same measured cup of tea with the existing pouring and stirring workbench. Both steps reserve that real burner; a second range slot can run independently. The utensil remains owned after serving or cancellation. Frozen tea step structure, heat source and utensil are checked on restoration without rewriting frozen durations; earlier market snapshots may be incompatible with the expanded stock. Same cup recipe, doses and brewing timing; provisional price and schematic art, no separate loose-leaf pot batch, new recipe, clock or save revision.
+
+### Added — microwave reheating
+
+- Buy an owned, mountable microwave at the appliance shop and reheat the same eligible plated meals in three game minutes instead of eight in an oven. Its reheating-only capability cannot start baking or raw cooking; the real device is occupied until retrieval, with early retrieval and mid-cycle save/restore supported by the existing prepared-temperature contract. Thermal evidence distinguishes microwave and oven cycles, and the actual equipment must match that evidence on restoration. Reheating never resets exposure, lost texture or cooking damage. Localized controls describe an empty microwave and display its actual cycle duration. Price and timings are provisional; previous oven evidence stays unchanged, but earlier market snapshots may be incompatible with the expanded catalogue. No save deletion, migration, version bump or new recipe.
+
+### Added — live pan additions
+
+- Start kebda or sausage with their core ingredients, then add the reserved peppers (and kebda seasoning) during cooking using the existing drag/drop or press actions. Starting consumes only the staged ingredients; subsequent additions debit their actual measured reserved amounts once. The nominal cook target extends when an addition needs more heat. If ingredients are still missing at the nominal endpoint, the burner pauses automatically; add the remainder and turn the heat back on. No reaction-speed challenge, refund of used ingredients or new inventory/clock owner. The workbench and station status expose waiting/resume state; save validation reconciles consumed and reserved inputs and addition evidence. Earlier pan jobs without the new frozen contract are rejected without deleting the save. Timings and automatic pause are provisional gameplay abstractions.
+
+### Changed — batch sizing and physical capacity
+
+- The seven existing measured batch workflows freeze authored size-specific input amounts, preparation and cooking times, and applicable cut/stir targets. New options are one/three/six sausage portions, two/four ful portions and one/two/four baked potato portions; existing defaults are unchanged. Actual mounted pans and pots, fryer and oven endpoints enforce a portion capacity before reservations or ingredient consumption. The baladi oven holds four baked portions, conventional ovens and range oven slots hold two. The picker previews cooking time, and food art reflects the selected and remaining amount relative to capacity. Prior frozen batch jobs without the new process contract are rejected without deleting the save. Gameplay values are provisional; no new cookware SKU, dynamic volume simulation or recipe.
+
+### Fixed — session resource lifetime
+
+- Release the old cooking, inventory, hygiene, customer-experience and related service graph when a game session is replaced or closed. Named callbacks avoid reference cycles while preserving the existing signals and sugar-selection behavior. Regression tests cover save replacement and concurrent cooking, delivery and personal consumption on the shared simulation clock. No gameplay balance or save contract change.
+
+### Added — prepared meal reheating
+
+- Newly prepared portions retain their own lazy normalized warmth separately from freshness, texture and cooking damage. Eligible plated meals can occupy an actual available oven slot for an eight-game-minute reheating cycle and be retrieved early or after completion; the oven remains occupied until retrieval. Cooling follows storage context, and neither reheating nor refrigeration renews freshness or restores lost texture or quality. Localized station controls expose the real item and cycle progress. Older portions without temperature evidence remain servable but cannot be reheated. Timings and automatic transfer to the oven tray are provisional; no microwave or new recipe.
+
+### Added — chilled liver preparation
+
+- Prepare 100g or 200g of actual raw liver with measured seasoning at a preparation surface, returning the marked lot to usable cold storage. Marination requires 15 accumulated chilled game minutes, preserves acquisition age and exposure, and retains the actual grade, seasoning quality and source receipt. Select the prepared-liver route to withdraw the required amount for the existing breaded-liver coat/fry workflow; the direct route remains available and seasoning is not charged twice. Preparation receipts reconcile all live, consumed and discarded quantities on restore. Localized lot readiness and preparation controls use the existing inventory and cooking owners. Timings, amounts and instant surface preparation are provisional gameplay choices; no new dish or version bump.
+
+### Added — raw liver freshness
+
+- Raw liver lots retain their acquisition age when packed, split, chilled or exposed to an inactive fridge. Expired lots cannot be reserved or consumed, and may be explicitly discarded from storage or bags once unreserved. The inventory shows raw usability and offers readable, responsive actions. Cooking retains raw consumption-age evidence, and restore rejects incompatible earlier liver lots/jobs without deleting the save. Expiry values are provisional gameplay balance. Preparing and withdrawing marinated slices ahead of frying remains separate work.
+
+### Fixed — cold ingredient storage
+
+- Both raw liver grades now require real cold storage, including starter stock, market purchases, supplier capacity checks and kebda/pane ingredient reservations. Initial stock is granted after equipment initialization, and legacy grants use compatible usable storage. Cooking revalidates the reserved lot, required storage and availability before consumption; switching off a refrigerator cannot bypass the ingredient requirement. Incompatible stored ingredients and frozen reservations reject on save restoration without deleting the save. Raw ingredient aging and preparation of marinated slices ahead of frying remain separate work.
+
+### Changed — freshly fried portions
+
+- Choose one or two measured portions of fried potatoes or breaded liver. Freshly fried food gradually loses crispness independently of its storage-adjusted freshness; plating and refrigeration do not restart its cooked age. The current eating quality is used by the existing service and taste authorities. The fryer and inventory show crisp/softening/soft status, and the finished raised basket cannot pretend to be hot-held by turning the fryer back on. Earlier frozen fried-food jobs without the authored batch profiles reject without deleting the save. Timings, quantities and quality loss are provisional. Cold raw liver preparation and dedicated reheating are not implemented in this slice.
+
+### Changed — progressive rotisserie
+
+- Roast shawarma one exposed layer at a time. Slice a ready portion, then let the newly exposed layer cook; the spit stays on until the last cut or a terminal overheat/time limit. Each portion preserves its own cooking evidence and exposure since loading. The workbench shows the shrinking cone, readiness and overheating; burnt cones cannot supply new portions. Earlier frozen shawarma jobs without the new rotisserie contract are rejected without deleting the save. Timing, three-layer yield and terminal discard policy are provisional gameplay choices.
+
+### Changed — ful hot holding
+
+- Keep the actual cooked ful pot warm on low heat, switch off to cool, and gently reheat without restoring lost quality or freshness. Excess heat gradually thickens/dries and eventually ruins the batch; the workbench shows warmth and damage, and disables serving once the batch is unservable. Each served portion retains its own evidence. Saves with an earlier frozen ful workflow lacking the required holding profile are rejected without deleting the save; unrelated save contracts and revision26 are unchanged.
+
+### Changed — tactile cooking feedback
+
+- Scoop filling directly from the illustrated pan onto bread or a plate, including an optional second scoop for supported filling sizes. The preview follows the staged portion; stock changes only when finishing it. Buttons remain available, and stale or unservable batch drags are rejected against live state.
+
+- Quiet original one-shot cues accompany changed measures and accepted cuts, stirs and pan additions. The existing Soundscape owns playback and mute; no per-frame sound triggers or new ambient loops.
+
+- Measured tea and sugar respond to real dose changes; accepted stirring, chopping and pan additions animate briefly. Kettle and pan heat show restrained animated steam and pan bubbles. Feedback follows the existing action and heat state, stops when hidden or no longer relevant, and never changes stock, recipe quality, timing or saved data.
+
+### Added — oven workbench
+
+- Prepare and load the existing measured baked-potato batch in an electric, gas or baladi oven, adjust heat, see the tray and readiness, and serve portions with the existing menu and freshness rules. The shared heated-batch controls also serve the fryer. The tray illustration follows the existing device-owned batch; it is not a separately carried tool or door-control mechanic. No save format change.
+
+### Added — fryer workbench
+
+- Prepare measured potatoes directly at the fryer, or coat liver at a preparation surface and carry its bowl to the fryer. Load by dragging or pressing, adjust heat, see cooking progress and the ready batch, then use the existing serving formats and additions. The basket illustration reflects the existing automatic ready transition; it is not a separate tool or timer. Expired batches cannot be served. No save format change.
+
+### Added — shawarma workbench
+
+- Follow the existing shawarma bowl through preparation, real cold storage, carrying and loading the rotisserie, roasting, slicing one portion and assembling a sandwich. Drag the actual held bowl to the illustrated fridge or spit, or use buttons. The marinade timer only advances in usable cold storage; the spit still stops heating automatically at readiness. Real batch freshness prevents slicing expired food. Existing learned recipe, equipment, assembly choices and save rules are unchanged.
+
+### Added — sausage workbench
+
+- Buy fresh sausage at the market, refrigerate it, then cut and cook a three-portion batch in the existing pan. Stir and control heat, serve in baladi or fino bread or on a plate with optional chili, tahini or pickles. Uses existing stock, cooking and receipt ownership. Save revision26 adds the market stock key; older unpublished saves are preserved and require a new game.
+
+### Added — ful workbench
+
+- Follow the owned ful pot from measured ingredients through soaking, carrying it to its reserved burner, low-heat cooking and portioning. Drag the carried pot onto the burner illustration or use the accessible buttons; change heat and see live progress and portions. Uses the existing inventory, recipe and serving rules, with no save format change.
+
+### Changed — tea preparation quality
+
+- Light and strong measured tea are equally valid when prepared with the same technique and ingredients. Brewing time, stirring sweet tea, ingredient quality, hygiene and fatigue still affect the cup; personal strength preferences affect the customer's taste, not the intrinsic quality grade. Frozen tea recipes now store permitted doses rather than dose grades. Save revision25 requires a new game from earlier unpublished revisions; old files are preserved.
+
+### Added — voluntary order withdrawal
+
+- Review an ordinary accepted order even with empty hands, apologize and confirm cancellation, or keep it unchanged. No food is consumed or money collected. Promised hospitality and delivered bills cannot be cancelled this way. The customer returns to independent leisure; their original stay clock is not extended or reset. Wait memory records the cancellation time separately from the later departure. No save format change.
+
+### Changed — customer memory
+
+- Food affinity and remembered taste dialogue now depend on the food actually tasted and personal fit, not the price paid. Commercial experience still retains the value of the sale. A previous accepted but unfulfilled order modestly affects the next purchase choice for that food only; a later visit without an order clears this hesitation. No lost relationship points, forced departure or reduction in independent visits. No save format change.
+
+### Added — voluntary service discounts
+
+- Choose a voluntary 20% discount at service or when collecting an unsettled bill. The original quote and actual discount are retained separately, with the final payment recorded once. Discounts never replace promised hospitality, do not change menu prices and do not grant extra relationship points. Save revision24 requires a new game from previous unpublished revisions.
+
+### Added — service recovery
+
+- When the held food differs from a pending order or cannot be served, apologize and return to preparation after a short contextual customer reply. Different dishes can now reach the order review. Refusal of a bread alternative leaves the original order and held food untouched, and the player can apologize without settling or consuming anything. Replies account for familiarity; no new relationship points, discounts or receipt changes.
+
+### Added — consensual bread alternatives
+
+- Ask a customer whether the other bread type is acceptable when the same liver sandwich was prepared. Authored customer willingness, explicit consent before settlement, original quote and actual served variant remain distinct. Refusal leaves both food and pending order unchanged; no automatic substitution or price increase.
+
+### Added — personal tastes
+
+- Four initial customer profiles express soft preferences for tea strength or sandwich filling. Actual measured tea and served filling influence taste fit, not strict order acceptance or intrinsic food quality. Existing remembered taste comments now include localized, concrete personal feedback.
+
+### Added — holding heat
+
+- Alexandrian liver held on high or medium heat accumulates irreversible quality damage; low heat avoids extra damage while ordinary freshness still declines. Turning heat off cools the batch and reheating restores warmth, not lost quality. Each served portion freezes its own heat damage, and a burnt batch cannot be served. The pan shows warmth, drying and burning. Thermal rates are provisional gameplay values.
+
+### Added — adjustable sandwich filling
+
+- Scoop an extra portion into a baladi or fino liver sandwich. The draft is reversible; serving consumes the chosen one or two filling units from the real batch, one bread and the selected extras. Finished food and its source evidence retain the amount. Extra filling is a voluntary generous portion at the existing menu price, not a new quoted size.
+
+### Added — serving variety
+
+- Alexandrian liver can be served in baladi or fino bread, with optional tahini and pickles as real purchasable ingredients. Exact order variants, stock consumption and independent menu prices distinguish the bread types.
+
+### Added — configurable cooking batches (#52-D)
+
+- Choose one, three, or six portions of Alexandrian liver before starting. Authored batch profiles define exact material quantities and update availability and the ingredient preview; the selected yield is frozen in the cooking job. The pan illustration scales with the batch and remaining portions.
+
+### Added — interactive serving assembly (#52-D)
+
+- Assemble a portion of Alexandrian liver on an illustrated board: choose bread or plate, scoop, add available menu extras, optionally wrap to go, then finish. Draft actions are reversible and consume nothing until the existing atomic serving transaction. Display matching-food pending orders without automatically choosing their options; intrinsic food quality remains separate from exact order matching.
+
+### Added — interactive pan (#52-D)
+
+- Stage each measured, reserved ingredient onto the illustrated pan using drag/drop or presses; start cooking only with all ingredients loaded. Consume them atomically at the preparation commit. Stir during active heating using circular gestures or a press alternative; completed turns influence intrinsic quality. Heat controls share the workspace, and the holding view depicts the remaining portions.
+
+### Added — interactive chopping (#52-D)
+
+- Slice the reserved liver, onion and green pepper on an illustrated chopping board using continuous strokes or press alternatives. Actual cut progress is owned by the cooking job; the existing preparation command consumes the measured ingredients once and incomplete cutting lowers technique quality without blocking cooking.
+
+### Added — interactive tea workbench (#52-B/C)
+
+- Measure tea and sugar in a 2D workspace, drag the ingredients onto the illustrated saucers or use button alternatives, heat water, pour over the measured ingredients and serve the cup. Draft quantities reserve real ingredient lots when heating begins and consume them only at the validated pour action. Actual tea strength and brew timing affect quality; sugar is derived from the measured dose. The electric kettle heats water, not the tea itself. The final serving consumes existing packaging through MenuService.
+- Stir sweet tea by moving the spoon in circles or using the accessible action. Completed turns persist with the cooking job and influence the result; stirring is optional and has no speed requirement. Pouring uses the existing soundscape cue.
+
+### Added — independent cooking slots (#52-A)
+
+- Buy and place a two-burner gas range with a built-in oven. Each burner and oven has its own recipe, cookware/batch slot and heat control. Select a station from its localized cooking panel; simultaneous cooking does not duplicate the physical appliance or allow one utensil to occupy two burners.
+
+### Added — portable cookware (#52-A)
+
+- Own and purchase a ful pot. Place it on a free preparation counter, soak a measured batch, carry the same full pot to a free burner, and serve from it. The empty pot remains on the burner. The pot and food stay linked through transfer and current-version save/restore.
+
+### Changed — cooking appliances (#52-A)
+
+- Replace the starter liver griddle with a single-burner gas stove. The pan mounts on compatible gas or electric burners and remains independent of the food. Liver and ful use burner heat; a direct griddle is not a vessel host.
+- Add purchasable electric hotplate, gas oven and traditional gas-fired baladi oven; existing oven is electric. All three ovens use the real bake workflow. Electric kettle is sold by the appliances shop. Energy source is authored metadata, not a fuel or electricity simulation.
+- Keep griddle definition distinct but defer its sale until a direct-surface recipe is available. Stove visual follows actual mounted cookware. General filled-vessel movement, microwave/reheating and differentiated oven thermal behavior remain future work.
+
+### Added — interactive cooking foundation (#52)
+
+- Alexandrian liver now requires an owned frying pan, independently of the food batch. A starter pan and purchasable replacements are available; the player mounts the pan on a compatible burner and removes it explicitly, using drag-and-drop or buttons. It remains mounted when a batch ends or is cancelled; the existing recipe interface displays cookware availability.
+
 ### Added — measured products and packages (#51)
 
 - Buy branded or loose tea and other ingredients by real package size; stock and cooking consume integer grams, millilitres or individual pieces. Storage uses authored per-product load rather than adding unlike physical units.

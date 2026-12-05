@@ -37,7 +37,11 @@
     "griddle": "service_surfaces",
     "rotisserie": "service_surfaces",
     "fryer": "service_surfaces",
-    "oven": "service_surfaces"
+    "oven": "service_surfaces",
+    "gas_burner": "service_surfaces",
+    "electric_hotplate": "service_surfaces",
+    "gas_oven": "service_surfaces",
+    "baladi_oven": "service_surfaces"
   },
   "sensitivities": {
     "nadia": {
@@ -56,7 +60,17 @@
       "wait": 0.8
     }
   },
+  "personal_tastes": {
+    "amgad": {"tea_grams": [2, 4]},
+    "mahmoud": {"tea_grams": [6, 8]},
+    "nadia": {"filling_units": 1},
+    "farid": {"filling_units": 2}
+  },
+  "bread_substitution_actors": ["farid", "amgad"],
+  "personal_taste_weight": 0.35,
+  "personal_taste_mismatch": 0.2,
   "taste_delay_minutes": 3,
+  "unfulfilled_purchase_factor": 0.85,
   "comment_global_minutes": 120,
   "comment_actor_minutes": 360,
   "comment_topics": [

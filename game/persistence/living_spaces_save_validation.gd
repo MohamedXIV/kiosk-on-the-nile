@@ -86,6 +86,9 @@ static func validate(session: GameSession, envelope: Dictionary) -> ActionResult
   var pending := session.service.pending_for(visit.id)
   if (visit.shopping_state==&"pending")!=(pending!=null):return _fail("visit_pending_order")
   if pending!=null and (pending.food_id!=visit.food_id or pending.id!=visit.order_id or visit.served):return _fail("visit_order_projection")
+  if visit.shopping_state==&"declined" and visit.phase==&"staying" and visit.order_id!=&"":
+   var withdrawn := session.service.order(visit.order_id)
+   if withdrawn==null or withdrawn.status!=&"cancelled" or withdrawn.gift_promised or visit.food_id!=&"" or visit.served:return _fail("visit_withdrawn_order")
   if visit.shopping_state==&"approaching" and (not visit.phase in [&"arriving",&"staying"] or visit.food_id.is_empty()):return _fail("visit_approach")
  var experiences := session.customer_experience.snapshot()
  for id in experiences.active:
@@ -106,10 +109,13 @@ static func validate(session: GameSession, envelope: Dictionary) -> ActionResult
   if not session.hygiene.snapshot().applied.has("visit:"+str(id)):return _fail("experience_floor_event")
  var item_counter := int(items.next_id)
  for order in session.service.snapshot().orders.values():
+  var owner: VisitState=session.visitors.visits.get(order.visit_id)
+  if order.status=="cancelled" and owner!=null and owner.phase==&"staying":
+   if owner.order_id!=StringName(order.id) or owner.shopping_state!=&"declined" or owner.food_id!=&"" or owner.served or order.gift_promised:return _fail("visit_withdrawn_order")
   if order.status=="delivered":
    var raw: Dictionary=order.source_item
    var proof := session.workflow.result_for(StringName(str(raw.get("source_job_id",""))),StringName(order.delivered_item_id))
-   if proof.is_empty() or not RecipeProcesses.preparation_matches(raw,proof):return _fail("delivered_preparation_source")
+   if proof.is_empty() or not RecipeProcesses.preparation_matches(raw,proof) or not session.items.valid_reheat_devices(items,raw):return _fail("delivered_preparation_source")
   if order.delivered_item_id!="" and not _counter_id(order.delivered_item_id,"food_",item_counter):return _fail("delivered_food_counter")
  for receipt in session.shops.snapshot().receipts.values():
   if not _counter_id(receipt.journey_id,"journey_",int(session.travel.snapshot().next_id)):return _fail("purchase_journey_counter")

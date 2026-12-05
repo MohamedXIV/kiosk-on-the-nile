@@ -74,7 +74,7 @@ func run(check, tree) -> void:
  check.equal(int(session.menu.snapshot().prices[price_key.trim_prefix("food:")]),275)
  menu.hide()
  check.case("cooking_progress_reads_existing_world_minute_duration")
- var started := session.workflow.start(&"tea",&"kiosk",PackedStringArray(["tea"]))
+ var started := session.workflow.start(&"tea",&"kiosk",PackedStringArray(["tea"]),false,{}, {"tea":4,"sugar":8})
  check.is_true(started.ok)
  if started.ok:
   recipes.present(&"tea")
@@ -83,7 +83,10 @@ func run(check, tree) -> void:
   check.equal(recipes._progress.size(),1)
   for frame in range(4):await tree.process_frame
   check.is_true(recipes._gameplay_mode and not recipes._tabs.tabs_visible)
-  check.is_true(SheetControls.gameplay_area_ratio(recipes.get_global_rect(),Vector2(viewport.size))<=SheetControls.GAMEPLAY_AREA_LIMIT)
+  # An interactive tea workbench deliberately uses the full sheet.
+  check.is_true(not recipes.get_meta("gameplay_overlay",true))
+  check.is_true(Rect2(Vector2.ZERO,Vector2(viewport.size)).grow(1).encloses(recipes.get_global_rect()))
+  check.is_true(recipes.find_child("TeaActiveWorkspace",true,false) is TeaWorkspace)
   recipes._manage.pressed.emit()
   check.is_true(not recipes._gameplay_mode and recipes._tabs.tabs_visible)
   recipes._tabs.current_tab=1

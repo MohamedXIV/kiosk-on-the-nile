@@ -21,8 +21,10 @@ func configure(definitions: Dictionary, items: ItemStore, spaces: SpaceService, 
  _busy=equipment_busy
  _last_at=clock.world_minutes
  _sync_targets()
- items.changed.connect(func(_revision):_sync_targets())
+ items.changed.connect(_on_items_changed)
  return ActionResult.success()
+func _on_items_changed(_revision: int) -> void:
+ _sync_targets()
 func _sync_targets() -> void:
  var expected: Dictionary={}
  for location_id in _spaces.definitions().locations:expected["floor:"+location_id]=true

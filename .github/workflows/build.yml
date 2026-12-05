@@ -13,7 +13,7 @@ permissions:
 jobs:
   web:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,6 +41,10 @@ jobs:
         run: bash tools/setup.sh
       - name: Build release Web package
         run: bash tools/build.sh --release --out exports/web
+      - name: Record source cleanliness after export
+        run: |
+          git status --short --untracked-files=all
+          git diff --exit-code HEAD --
       - name: Package tagged release
         if: startsWith(github.ref, 'refs/tags/v')
         run: python3 tools/release.py package --release --web-root exports/web --out exports/packages
@@ -58,6 +62,26 @@ jobs:
         with:
           name: godot-web-export
           path: exports/web
+      - name: Qualify release Web Main in Chromium
+        if: github.event_name == 'pull_request'
+        id: web_main
+        run: |
+          export KIOSK_CHROMIUM="$(command -v google-chrome || command -v chromium || true)"
+          if [ -z "$KIOSK_CHROMIUM" ]; then
+            (cd tools && npx playwright install --with-deps chromium)
+          fi
+          node --test tools/web/qualify-market-tea.test.mjs
+          node tools/web/qualify-main.mjs exports/web
+      - name: Retain Web Main qualification evidence
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-web-main-evidence
+          path: .cache/build-logs/web-main
+          if-no-files-found: ignore
+      - name: Review full native UI matrix
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.web_main.outcome != 'skipped' }}
+        run: bash tools/capture-cozy-review.sh
       - name: Retain tagged package
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4

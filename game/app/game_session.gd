@@ -113,8 +113,6 @@ func configure(source: SessionConfig) -> ActionResult:
  var item_result := items.configure(source.section("items"),source.section("containers"))
  if not item_result.ok: return item_result
  inventory = InventoryService.new(items,{"tea":"tea_portion","kebda":"kebda_portion"})
- item_result = inventory.restock_legacy(source.section("recipes").initial_stock,"starter")
- if not item_result.ok: return item_result
  home = HomeService.new(items)
  var initial_layout := source.section("initial_layout")
  var initial_grants: Array[Dictionary] = []
@@ -146,6 +144,8 @@ func configure(source: SessionConfig) -> ActionResult:
  if not equipment_result.ok:return equipment_result
  equipment.external_busy=func(id):return cooking!=null and cooking.legacy_busy(id)
  inventory.equipment=equipment
+ item_result = inventory.restock_legacy(source.section("recipes").initial_stock,"starter")
+ if not item_result.ok: return item_result
  locations=LocationRegistry.new()
  var travel_config := source.section("travel")
  locations.configure(source.section("locations"),travel_config.routes)
@@ -225,6 +225,8 @@ func configure(source: SessionConfig) -> ActionResult:
  visitors.character_life=character_life
  visitors.food_selector=_choose_food
  service.configure(wallet,cooking,visitors.is_available,balance,foods,clock)
+ var flexible_bread: Array=source.section("customer_experience").get("bread_substitution_actors",[])
+ service.substitution_allowed=func(actor):return str(actor) in flexible_bread
  visitors.configure(source.section("visitors"),source.section("locations").kiosk.markers,clock,service,func():return kiosk_open)
  seat_use=SeatUse.new();seat_use.configure(self)
  visitors.seating.external_owner=seat_use.external_owner
@@ -235,6 +237,7 @@ func configure(source: SessionConfig) -> ActionResult:
  customer_experience.profile_provider=character_life.profile
  customer_experience.suggestion_available=func(food):return not menu._data.foods.has(food)
  customer_experience.order_provider=service.order
+ customer_experience.preparation_provider=workflow.job
  customer_experience.relationship_provider=func(actor):return relationships.value(actor,&"player",&"familiarity")
  visitors.return_provider=customer_experience.return_factor
  visitors.service_presence=func():return location_id==&"kiosk"
@@ -487,8 +490,7 @@ func _close_experience(visit_id: StringName) -> void:
  var visit: VisitState=visitors.visits.get(str(visit_id))
  if visit==null:return
  _sync_experience(visit_id,visit.order_id)
- var order := service.order(visit.order_id)
- customer_experience.close_visit(visit_id,&"departed",order.closed_at if order!=null and order.status==&"cancelled" and order.closed_at>=0 else clock.world_minutes)
+ customer_experience.close_visit(visit_id,&"departed",clock.world_minutes)
 
 func _step_experiences(_frame: Dictionary) -> ActionResult:
  for visit in visitors.visits.values():
@@ -518,7 +520,7 @@ func can_offer_hospitality(visit_id: StringName) -> bool:
  var visit: VisitState=visitors.visits.get(str(visit_id))
  if visit==null:return false
  return visit.needs_hospitality or relationships.value(&"player",visit.character_id,&"familiarity")>=float(config.section("social").conversation_familiarity_threshold)
-func complete_service(order_id: StringName, mode: StringName, expected_item: StringName=&"") -> ActionResult:
+func complete_service(order_id: StringName, mode: StringName, expected_item: StringName=&"", offer_alternative: bool=false, discounted: bool=false) -> ActionResult:
  var order := service.order(order_id)
  if order==null or not visitors.is_available(order.visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
  var visit: VisitState=visitors.visits[str(order.visit_id)]
@@ -526,7 +528,32 @@ func complete_service(order_id: StringName, mode: StringName, expected_item: Str
  if order.status==&"pending" and expected_item!=&"":
   var item := cooking.held_item()
   if item==null or item.id!=expected_item:return ActionResult.failure(ActionResult.Code.WRONG_ORDER,&"wrong_order")
- return service.complete(order_id,mode)
+ return service.complete(order_id,mode,offer_alternative,discounted)
+## A confirmed withdrawal changes the pending purchase, not the visitor's stay.
+func withdraw_order(order_id: StringName) -> ActionResult:
+ var order := service.order(order_id)
+ if order==null or order.status!=&"pending" or not visitors.is_available(order.visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
+ var visit: VisitState=visitors.visits[str(order.visit_id)]
+ if location_id!=visit.pose.location_id or player_ground.distance_to(visit.pose.ground)>float(config.section("visitors").interaction_radius):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"visitor_unavailable")
+ if narrative.speech_active(visit.id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"conversation_in_progress")
+ var result := visitors.withdraw_order(order_id)
+ if not result.ok:return result
+ var familiar := relationships.value(&"player",visit.character_id,&"familiarity")>=float(config.section("social").conversation_familiarity_threshold)
+ result.details["familiar"]=familiar
+ result.details["character_id"]=str(visit.character_id)
+ return result
+## A conversational recovery, never a handover, refund or visit extension.
+func apologize_and_remake(order_id: StringName, expected_item: StringName) -> ActionResult:
+ var order := service.order(order_id)
+ if order==null or order.status!=&"pending" or not visitors.is_available(order.visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
+ var visit: VisitState=visitors.visits[str(order.visit_id)]
+ if location_id!=visit.pose.location_id or player_ground.distance_to(visit.pose.ground)>float(config.section("visitors").interaction_radius):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"visitor_unavailable")
+ var item := cooking.held_item()
+ if item==null or item.id!=expected_item:return ActionResult.failure(ActionResult.Code.WRONG_ORDER,&"wrong_order")
+ var reason := service.recovery_reason(order,item)
+ if reason==&"":return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"order_unavailable")
+ var familiar := relationships.value(&"player",visit.character_id,&"familiarity")>=float(config.section("social").conversation_familiarity_threshold)
+ return ActionResult.success({"reason":str(reason),"familiar":familiar})
 func _apply_tuning() -> void:
  clock.set_speed(tuning.value("clock_speed"))
  needs.apply_tuning(tuning)

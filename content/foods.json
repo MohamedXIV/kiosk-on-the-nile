@@ -44,6 +44,7 @@
     }
   },
   "kebda": {
+    "oven_reheat": true,
     "label": "سندوتش كبدة إسكندراني",
     "price_minor": 2800,
     "nourishment": {
@@ -122,6 +123,8 @@
     }
   },
   "potato_fried": {
+    "oven_reheat": true,
+    "fried_texture": {"crisp_minutes": 8, "soft_minutes": 45, "soft_factor": 0.72},
     "label": "بطاطس مقلية",
     "price_minor": 600,
     "nourishment": {
@@ -161,6 +164,7 @@
     }
   },
   "potato_baked": {
+    "oven_reheat": true,
     "label": "بطاطس في الفرن",
     "price_minor": 600,
     "nourishment": {
@@ -200,6 +204,8 @@
     }
   },
   "kebda_pane": {
+    "oven_reheat": true,
+    "fried_texture": {"crisp_minutes": 12, "soft_minutes": 60, "soft_factor": 0.76},
     "label": "سندوتش كبدة بانيه",
     "price_minor": 2800,
     "nourishment": {
@@ -239,6 +245,7 @@
     }
   },
   "ful": {
+    "oven_reheat": true,
     "label": "طبق فول",
     "price_minor": 800,
     "nourishment": {
@@ -270,6 +277,46 @@
     "temperature": "hot",
     "spice": 0.15,
     "satiation": 0.3,
+    "hydration": 0.05,
+    "freshness": {
+      "fresh_until": 180,
+      "declined_after": 480,
+      "unservable_after": 1440
+    }
+  },
+  "sausage": {
+    "oven_reheat": true,
+    "label": "سندوتش سجق",
+    "price_minor": 3000,
+    "nourishment": {
+      "hunger": 35,
+      "base_mood": 10,
+      "quality_mood": 2
+    },
+    "quality_keys": [
+      "burnt",
+      "okay",
+      "good",
+      "excellent"
+    ],
+    "quality_names": [
+      "محروق",
+      "مقبول",
+      "حلو",
+      "ممتاز"
+    ],
+    "tips": [
+      0,
+      0,
+      100,
+      300
+    ],
+    "menu_label": "السجق",
+    "order_icon": "sandwich",
+    "category": "meal",
+    "temperature": "hot",
+    "spice": 0.55,
+    "satiation": 0.35,
     "hydration": 0.05,
     "freshness": {
       "fresh_until": 180,

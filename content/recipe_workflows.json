@@ -20,7 +20,7 @@
         "capability": "heat_water",
         "duration": 8,
         "action": "add_tea",
-        "label": "حط الشاي والسكر بعد الغليان",
+        "label": "صب المية السخنة على الشاي والسكر",
         "assess": false,
         "consume_inputs": true,
         "after": []
@@ -33,7 +33,7 @@
         "good_until": 21.25,
         "okay_until": 30,
         "action": "pour",
-        "label": "صب الشاي",
+        "label": "قدّم الشاي",
         "after": [
           "water"
         ]
@@ -62,9 +62,80 @@
       "extra": 12,
       "none": 0
     },
-    "default_sugar": "regular"
+    "default_sugar": "regular",
+    "stovetop_cookware": "stovetop_tea_pot",
+    "measurement_workspace": {
+      "stir_turns": 2,
+      "tea_step": 2,
+      "sugar_step": 4,
+      "tea_doses": [2, 4, 6, 8],
+      "sugar_labels": {
+        "0": "none",
+        "4": "regular",
+        "8": "regular",
+        "12": "extra",
+        "16": "extra"
+      }
+    }
   },
   "kebda": {
+    "batch_process": {
+      "1": {
+        "durations": {
+          "prep": 3,
+          "cook": 11,
+          "hold": 0
+        },
+        "chopping": {
+          "kebda_portion": 2,
+          "onion": 2,
+          "green_pepper": 2
+        },
+        "stir_target": 2
+      },
+      "3": {
+        "durations": {
+          "prep": 5,
+          "cook": 15,
+          "hold": 0
+        },
+        "chopping": {
+          "kebda_portion": 3,
+          "onion": 3,
+          "green_pepper": 3
+        },
+        "stir_target": 3
+      },
+      "6": {
+        "durations": {
+          "prep": 8,
+          "cook": 23,
+          "hold": 0
+        },
+        "chopping": {
+          "kebda_portion": 5,
+          "onion": 5,
+          "green_pepper": 5
+        },
+        "stir_target": 5
+      }
+    },
+    "holding_heat": {
+      "medium_damage": 0.25,
+      "high_damage": 1.25,
+      "cool_minutes": 30,
+      "reheat_minutes": 10,
+      "dry_at": 20
+    },
+    "filling_sizes": {"sandwich": [1, 2], "sandwich_fino": [1, 2]},
+    "default_batch_size": 3,
+    "batch_sizes": {
+      "1": {"kebda_portion": 100, "onion": 17, "green_pepper": 10, "oil": 10, "liver_seasoning": 2},
+      "3": {"kebda_portion": 300, "onion": 50, "green_pepper": 30, "oil": 30, "liver_seasoning": 5},
+      "6": {"kebda_portion": 600, "onion": 100, "green_pepper": 60, "oil": 60, "liver_seasoning": 10}
+    },
+    "pan_workspace": {"stir_target": 3, "stir_penalty": 8, "late_additions": {"green_pepper": 0.25, "liver_seasoning": 0.1}},
+    "chopping": {"kebda_portion": 3, "onion": 3, "green_pepper": 3},
     "version": 2,
     "process_version": 2,
     "label": "دفعة كبدة إسكندراني",
@@ -75,7 +146,7 @@
       {
         "definition_id": "kebda_portion",
         "quantity": 300,
-        "required_storage": "dry",
+        "required_storage": "cold",
         "quality_weight": 3
       },
       {
@@ -107,7 +178,7 @@
       {
         "id": "prep",
         "kind": "prepare",
-        "capability": "griddle",
+        "capability": "burner",
         "duration": 5,
         "action": "prepare_batch",
         "label": "جهّز الكبدة والفلفل والبصل في الطاسة",
@@ -118,7 +189,7 @@
       {
         "id": "cook",
         "kind": "passive_heat",
-        "capability": "griddle",
+        "capability": "burner",
         "duration": 15,
         "action": "check",
         "label": "الكبدة بتتسوّى",
@@ -129,7 +200,7 @@
       {
         "id": "hold",
         "kind": "batch_hold",
-        "capability": "griddle",
+        "capability": "burner",
         "duration": 0,
         "action": "serve",
         "label": "قدّم سندوتش من الدفعة",
@@ -138,6 +209,7 @@
         ]
       }
     ],
+    "cookware_definition": "frying_pan",
     "vessel_definition": "cooking_vessel",
     "portions": 3,
     "method": "saute",
@@ -222,6 +294,10 @@
     "filling_definition": "shawarma_filling",
     "portions": 3,
     "slice_minutes": 1,
+    "rotisserie": {
+      "layer_minutes": [20, 12, 12],
+      "max_roast_minutes": 240
+    },
     "output": {
       "food_id": "shawarma_filling"
     },
@@ -281,6 +357,24 @@
     "method": "roast"
   },
   "potato_fried": {
+    "batch_process": {
+      "1": {
+        "durations": {
+          "prep": 2,
+          "cook": 6,
+          "hold": 0
+        }
+      },
+      "2": {
+        "durations": {
+          "prep": 3,
+          "cook": 8,
+          "hold": 0
+        }
+      }
+    },
+    "default_batch_size": 2,
+    "batch_sizes": {"1": {"potato": 150, "oil": 15}, "2": {"potato": 300, "oil": 30}},
     "version": 2,
     "process_version": 2,
     "label": "دفعة بطاطس مقلية",
@@ -356,6 +450,44 @@
     ]
   },
   "potato_baked": {
+    "default_batch_size": 2,
+    "batch_sizes": {
+      "1": {
+        "potato": 150,
+        "oil": 15
+      },
+      "2": {
+        "potato": 300,
+        "oil": 30
+      },
+      "4": {
+        "potato": 600,
+        "oil": 60
+      }
+    },
+    "batch_process": {
+      "1": {
+        "durations": {
+          "prep": 2,
+          "cook": 10,
+          "hold": 0
+        }
+      },
+      "2": {
+        "durations": {
+          "prep": 3,
+          "cook": 12,
+          "hold": 0
+        }
+      },
+      "4": {
+        "durations": {
+          "prep": 5,
+          "cook": 18,
+          "hold": 0
+        }
+      }
+    },
     "version": 2,
     "process_version": 2,
     "label": "بطاطس في الفرن",
@@ -431,6 +563,29 @@
     ]
   },
   "kebda_pane": {
+    "batch_process": {
+      "1": {
+        "durations": {
+          "coat": 3,
+          "load": 0,
+          "cook": 9,
+          "hold": 0
+        }
+      },
+      "2": {
+        "durations": {
+          "coat": 5,
+          "load": 0,
+          "cook": 12,
+          "hold": 0
+        }
+      }
+    },
+    "default_batch_size": 2,
+    "batch_sizes": {
+      "1": {"kebda_portion": 100, "breadcrumbs": 25, "oil": 15, "flour": 25, "eggs": 1, "liver_seasoning": 3},
+      "2": {"kebda_portion": 200, "breadcrumbs": 50, "oil": 30, "flour": 50, "eggs": 1, "liver_seasoning": 5}
+    },
     "version": 2,
     "process_version": 2,
     "label": "دفعة كبدة بانيه",
@@ -441,7 +596,7 @@
       {
         "definition_id": "kebda_portion",
         "quantity": 200,
-        "required_storage": "dry",
+        "required_storage": "cold",
         "quality_weight": 2
       },
       {
@@ -541,6 +696,44 @@
     ]
   },
   "ful": {
+    "default_batch_size": 4,
+    "batch_sizes": {
+      "2": {
+        "fava_beans": 100,
+        "oil": 15
+      },
+      "4": {
+        "fava_beans": 200,
+        "oil": 30
+      }
+    },
+    "batch_process": {
+      "2": {
+        "durations": {
+          "prep": 3,
+          "soak": 240,
+          "load": 0,
+          "cook": 300,
+          "hold": 0
+        }
+      },
+      "4": {
+        "durations": {
+          "prep": 4,
+          "soak": 240,
+          "load": 0,
+          "cook": 360,
+          "hold": 0
+        }
+      }
+    },
+    "holding_heat": {
+      "medium_damage": 0.15,
+      "high_damage": 0.8,
+      "cool_minutes": 60,
+      "reheat_minutes": 20,
+      "dry_at": 20
+    },
     "version": 2,
     "process_version": 2,
     "label": "قدرة فول",
@@ -588,7 +781,7 @@
       {
         "id": "load",
         "kind": "transfer",
-        "capability": "griddle",
+        "capability": "burner",
         "duration": 0,
         "action": "load",
         "label": "حط القدرة على نار هادية",
@@ -599,7 +792,7 @@
       {
         "id": "cook",
         "kind": "passive_heat",
-        "capability": "griddle",
+        "capability": "burner",
         "duration": 360,
         "action": "check",
         "label": "الفول بيتدمّس على الهادي",
@@ -610,7 +803,7 @@
       {
         "id": "hold",
         "kind": "batch_hold",
-        "capability": "griddle",
+        "capability": "burner",
         "duration": 0,
         "action": "serve",
         "label": "قدّم طبق فول من القدرة",
@@ -627,6 +820,314 @@
     "hold_heat": "low",
     "output": {
       "food_id": "ful"
+    },
+    "quality_keys": [
+      "burnt",
+      "okay",
+      "good",
+      "excellent"
+    ],
+    "allowed_locations": [
+      "kiosk"
+    ],
+    "cookware_definition": "ful_pot"
+  },
+  "sausage": {
+    "default_batch_size": 3,
+    "batch_sizes": {
+      "1": {
+        "sausage": 100,
+        "onion": 17,
+        "green_pepper": 10,
+        "oil": 7
+      },
+      "3": {
+        "sausage": 300,
+        "onion": 50,
+        "green_pepper": 30,
+        "oil": 20
+      },
+      "6": {
+        "sausage": 600,
+        "onion": 100,
+        "green_pepper": 60,
+        "oil": 40
+      }
+    },
+    "batch_process": {
+      "1": {
+        "durations": {
+          "prep": 3,
+          "cook": 15,
+          "hold": 0
+        },
+        "chopping": {
+          "sausage": 2,
+          "onion": 2,
+          "green_pepper": 2
+        },
+        "stir_target": 2
+      },
+      "3": {
+        "durations": {
+          "prep": 5,
+          "cook": 20,
+          "hold": 0
+        },
+        "chopping": {
+          "sausage": 4,
+          "onion": 3,
+          "green_pepper": 3
+        },
+        "stir_target": 4
+      },
+      "6": {
+        "durations": {
+          "prep": 8,
+          "cook": 29,
+          "hold": 0
+        },
+        "chopping": {
+          "sausage": 6,
+          "onion": 6,
+          "green_pepper": 6
+        },
+        "stir_target": 6
+      }
+    },
+    "holding_heat": {
+      "medium_damage": 0.25,
+      "high_damage": 1.25,
+      "cool_minutes": 30,
+      "reheat_minutes": 10,
+      "dry_at": 20
+    },
+    "pan_workspace": {
+      "stir_target": 4,
+      "stir_penalty": 8,
+      "late_additions": {"green_pepper": 0.25}
+    },
+    "chopping": {
+      "sausage": 4,
+      "onion": 3,
+      "green_pepper": 3
+    },
+    "version": 1,
+    "process_version": 2,
+    "label": "دفعة سجق",
+    "learning_fact": "",
+    "consume_on_start": false,
+    "presentation_minutes_per_second": 1,
+    "inputs": [
+      {
+        "definition_id": "sausage",
+        "quantity": 300,
+        "required_storage": "cold",
+        "quality_weight": 3
+      },
+      {
+        "definition_id": "onion",
+        "quantity": 50,
+        "required_storage": "dry",
+        "quality_weight": 1
+      },
+      {
+        "definition_id": "green_pepper",
+        "quantity": 30,
+        "required_storage": "dry",
+        "quality_weight": 1
+      },
+      {
+        "definition_id": "oil",
+        "quantity": 20,
+        "required_storage": "dry",
+        "quality_weight": 1
+      }
+    ],
+    "steps": [
+      {
+        "id": "prep",
+        "kind": "prepare",
+        "capability": "burner",
+        "duration": 5,
+        "action": "prepare_batch",
+        "label": "جهّز السجق والبصل والفلفل في الطاسة",
+        "after": [],
+        "consume_inputs": true,
+        "vessel_after": "device"
+      },
+      {
+        "id": "cook",
+        "kind": "passive_heat",
+        "capability": "burner",
+        "duration": 20,
+        "action": "check",
+        "label": "السجق بيتسوّى",
+        "after": [
+          "prep"
+        ]
+      },
+      {
+        "id": "hold",
+        "kind": "batch_hold",
+        "capability": "burner",
+        "duration": 0,
+        "action": "serve",
+        "label": "قدّم السجق",
+        "after": [
+          "cook"
+        ]
+      }
+    ],
+    "cookware_definition": "frying_pan",
+    "vessel_definition": "cooking_vessel",
+    "portions": 3,
+    "method": "saute",
+    "default_heat": "medium",
+    "ideal_heat": "medium",
+    "hold_heat": "low",
+    "output": {
+      "food_id": "sausage"
+    },
+    "quality_keys": [
+      "burnt",
+      "okay",
+      "good",
+      "excellent"
+    ],
+    "allowed_locations": [
+      "kiosk"
+    ]
+  },
+  "kebda_pane_marinated": {
+    "batch_process": {
+      "1": {
+        "durations": {
+          "coat": 3,
+          "load": 0,
+          "cook": 9,
+          "hold": 0
+        }
+      },
+      "2": {
+        "durations": {
+          "coat": 5,
+          "load": 0,
+          "cook": 12,
+          "hold": 0
+        }
+      }
+    },
+    "default_batch_size": 2,
+    "batch_sizes": {
+      "1": {
+        "kebda_portion": 100,
+        "breadcrumbs": 25,
+        "oil": 15,
+        "flour": 25,
+        "eggs": 1
+      },
+      "2": {
+        "kebda_portion": 200,
+        "breadcrumbs": 50,
+        "oil": 30,
+        "flour": 50,
+        "eggs": 1
+      }
+    },
+    "version": 2,
+    "process_version": 2,
+    "label": "بانيه من كبدة متبلة",
+    "learning_fact": "",
+    "consume_on_start": false,
+    "presentation_minutes_per_second": 1,
+    "inputs": [
+      {
+        "definition_id": "kebda_portion",
+        "quantity": 200,
+        "required_storage": "cold",
+        "quality_weight": 3,
+        "preparation": "marinated"
+      },
+      {
+        "definition_id": "breadcrumbs",
+        "quantity": 50,
+        "required_storage": "dry",
+        "quality_weight": 1
+      },
+      {
+        "definition_id": "oil",
+        "quantity": 30,
+        "required_storage": "dry",
+        "quality_weight": 1
+      },
+      {
+        "definition_id": "flour",
+        "quantity": 50,
+        "required_storage": "dry",
+        "quality_weight": 1
+      },
+      {
+        "definition_id": "eggs",
+        "quantity": 1,
+        "required_storage": "cold",
+        "quality_weight": 1
+      }
+    ],
+    "steps": [
+      {
+        "id": "coat",
+        "kind": "prepare",
+        "capability": "prep_surface",
+        "duration": 5,
+        "action": "coat",
+        "label": "غلّف الكبدة وخد الوعاء",
+        "after": [],
+        "consume_inputs": true,
+        "vessel_after": "hand"
+      },
+      {
+        "id": "load",
+        "kind": "transfer",
+        "capability": "fry",
+        "duration": 0,
+        "action": "load",
+        "label": "حط الوعاء في القلاية",
+        "after": [
+          "coat"
+        ]
+      },
+      {
+        "id": "cook",
+        "kind": "passive_heat",
+        "capability": "fry",
+        "duration": 12,
+        "action": "check",
+        "label": "الكبدة البانيه بتتقلي",
+        "after": [
+          "load"
+        ]
+      },
+      {
+        "id": "hold",
+        "kind": "batch_hold",
+        "capability": "fry",
+        "duration": 0,
+        "action": "serve",
+        "label": "قدّم سندوتش كبدة بانيه",
+        "after": [
+          "cook"
+        ]
+      }
+    ],
+    "vessel_definition": "cooking_vessel",
+    "portions": 2,
+    "method": "fry",
+    "default_heat": "medium",
+    "ideal_heat": "medium",
+    "hold_heat": "off",
+    "output": {
+      "food_id": "kebda_pane"
     },
     "quality_keys": [
       "burnt",

@@ -1,8 +1,12 @@
 class_name RecipePanel
 extends PanelContainer
+signal action_feedback(result: ActionResult)
+signal cooking_feedback(kind: String)
 var _session: GameSession
 var _text: UiText
 var _instance_id: StringName
+var _host_id: StringName
+var _slot_picker := OptionButton.new()
 var _heading := SheetControls.label()
 var _held := SheetControls.label()
 var _station_art: ItemGlyph
@@ -27,11 +31,20 @@ var _clean_button: Button
 var _stop_button: Button
 var _progress: Array[Dictionary]=[]
 var _selected_ingredients: Dictionary={}
+var _tea_drafts: Dictionary={}
+var _batch_drafts: Dictionary={}
 var _serving_options: Dictionary={}
+var _assembly_drafts: Dictionary={}
 var _last_result: ActionResult
 var _hygiene_data: Dictionary
 var _dirty: bool=true
 var _elapsed: float=0
+var _next_raw_expiry:=INF
+var _reheat_label: Label
+var _reheat_button: Button
+var _reheat_meter: ProgressBar
+var _reheat_item_id: StringName
+var _reheat_taking:=false
 const COMPACT_WIDTH := 740.0
 const COMPACT_STATION_SIZE := 40.0
 const REGULAR_STATION_SIZE := 64.0
@@ -56,6 +69,9 @@ func configure(text: UiText, session: GameSession) -> void:
  resized.connect(_fit_station_art)
  resized.connect(_fit_action_pages)
  station_row.add_child(_held)
+ _slot_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;_slot_picker.fit_to_longest_item=false;_slot_picker.clip_text=true;column.add_child(_slot_picker)
+ _slot_picker.item_selected.connect(_choose_slot)
+ _slot_picker.hide()
  _tabs.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(_tabs)
  _tabs.get_tab_bar().theme_type_variation="NotebookTabs"
  for rows in [_care,_active,_recipes]:
@@ -74,7 +90,7 @@ func _fit_station_art() -> void:
  _station_art.custom_minimum_size=Vector2.ONE*(32.0 if _gameplay_mode else COMPACT_STATION_SIZE if CozyTheme.compact_for(get_viewport_rect().size) else REGULAR_STATION_SIZE)
 
 func _fit_action_pages() -> void:
- var paged := _gameplay_mode and CozyTheme.compact_for(get_viewport_rect().size)
+ var paged := bool(get_meta("gameplay_overlay",false)) and CozyTheme.compact_for(get_viewport_rect().size)
  var header_navigation := paged and _action_pagers.size()==1
  if is_instance_valid(_close):
   _header.add_theme_constant_override("separation",4 if header_navigation else 10)
@@ -100,7 +116,7 @@ func _fit_action_pages() -> void:
 func _fit_job_summaries() -> void:
  # Density controls presentation only. Keep the current stage's full text
  # whenever the selected command does not already communicate that stage.
- var compact := _gameplay_mode and CozyTheme.compact_for(get_viewport_rect().size)
+ var compact := bool(get_meta("gameplay_overlay",false)) and CozyTheme.compact_for(get_viewport_rect().size)
  for entry in _progress:
   if not entry.has("summary"):continue
   var heading: Label=entry.heading
@@ -117,7 +133,7 @@ func _fit_job_summaries() -> void:
   if heading.text!=heading_text:heading.text=heading_text
   heading.tooltip_text=str(entry.recipe_name)+" · "+str(entry.step_text)
   stage.visible=not duplicate
-  track.visible=not compact
+  track.visible=not compact and not entry.has("tea_workspace") and not entry.has("chopping_workspace") and not entry.has("pan_workspace") and not entry.has("pot_workspace") and not entry.has("shawarma_workspace") and not entry.has("fryer_workspace") and not entry.has("oven_workspace")
   # Put live timer and meter before less-frequent reading details, rather
   # than wasting the short work area on a repeated instruction and markers.
   if compact:
@@ -133,8 +149,10 @@ func _refresh_language() -> void:
  _manage.text=UiText.localized("cozy.station_management_short")
  _dirty=true
 func present(instance_id: StringName, _unused_recipes: Array[Dictionary] = []) -> void:
- var changed_target := _instance_id!=instance_id
- _instance_id=instance_id
+ var changed_target := _host_id!=instance_id
+ _host_id=instance_id
+ var stations := _session.items.station_ids(instance_id)
+ if changed_target or not str(_instance_id) in stations:_instance_id=StringName(stations[0]) if not stations.is_empty() else instance_id
  if changed_target:
   _action_pages.clear()
   _last_result=null
@@ -144,12 +162,32 @@ func present(instance_id: StringName, _unused_recipes: Array[Dictionary] = []) -
  elif changed_target:_tabs.current_tab=2 if _recipes.has_meta("has_recipes") and _recipes.get_meta("has_recipes") else 0
  _sync_surface()
  show()
+func _sync_slots() -> void:
+ _slot_picker.clear()
+ var stations := _session.items.station_ids(_host_id)
+ _slot_picker.visible=stations.size()>1
+ for station in stations:
+  var slot := CookingSlots.slot_id(station)
+  var label := UiText.localized("cooking.slot."+slot,{},slot)
+  var job := _session.workflow.active_at(StringName(station))
+  if not job.is_empty():label+=" · "+ItemText.recipe(str(job.recipe_id),str(job.definition.label))
+  _slot_picker.add_item(label);_slot_picker.set_item_metadata(_slot_picker.item_count-1,station)
+  if station==str(_instance_id):_slot_picker.select(_slot_picker.item_count-1)
+func _choose_slot(index: int) -> void:
+ if index<0 or index>=_slot_picker.item_count:return
+ _instance_id=StringName(_slot_picker.get_item_metadata(index))
+ _last_result=null
+ _refresh()
+ _tabs.current_tab=1 if not _progress.is_empty() else 2 if _recipes.get_meta("has_recipes",false) else 0
+ _sync_surface()
 func _sync_surface() -> void:
  # Explicit management tabs may be large. The active-job tab never is.
  _gameplay_mode=_tabs.current_tab==1
- set_meta("gameplay_overlay",_gameplay_mode)
+ # Interactive workspaces use a full work surface rather than the small action overlay.
+ var full_workspace := _progress.any(func(entry):return entry.has("tea_workspace") or entry.has("chopping_workspace") or entry.has("pan_workspace") or entry.has("pot_workspace") or entry.has("shawarma_workspace") or entry.has("fryer_workspace") or entry.has("oven_workspace"))
+ set_meta("gameplay_overlay",_gameplay_mode and not full_workspace)
  _tabs.tabs_visible=not _gameplay_mode
- _station_summary.visible=not _gameplay_mode
+ _station_summary.visible=not _gameplay_mode and not (_tabs.current_tab==2 and _recipes.get_meta("has_tea_workspace",false))
  _manage.visible=_gameplay_mode
  var art_parent: Control=_header if _gameplay_mode else _station_row
  if _station_art.get_parent()!=art_parent:
@@ -159,10 +197,10 @@ func _sync_surface() -> void:
   if child is TextureRect:child.visible=not _gameplay_mode
  if _gameplay_mode:
   _heading.add_theme_font_size_override("font_size",16)
-  _heading.text=ItemText.definition(_session,str(_session.items.get_item(_instance_id).get("definition_id","")))
+  _heading.text=ItemText.definition(_session,str(_session.items.get_item(_host_id).get("definition_id","")))
  else:
   _heading.remove_theme_font_size_override("font_size")
-  _heading.text=_text.text("item_actions_title",{"item":ItemText.definition(_session,str(_session.items.get_item(_instance_id).get("definition_id","")))})
+  _heading.text=_text.text("item_actions_title",{"item":ItemText.definition(_session,str(_session.items.get_item(_host_id).get("definition_id","")))})
  _feedback.visible=not _gameplay_mode and not _feedback.text.is_empty()
  if is_instance_valid(_active_feedback):_active_feedback.visible=_gameplay_mode and not _active_feedback.text.is_empty()
  _fit_station_art()
@@ -171,6 +209,8 @@ func _sync_surface() -> void:
 
 func _refresh() -> void:
  _dirty=false
+ _next_raw_expiry=_session.items.next_raw_expiry(_session.location_id)
+ _sync_slots()
  var focus_key := _focused_key()
  var offsets: Array=[]
  for scroll in _scrolls:offsets.append(scroll.get_v_scroll_bar().value)
@@ -179,10 +219,12 @@ func _refresh() -> void:
   if is_instance_valid(pager):pager.set_navigation_host(null)
  _action_pagers.clear()
  _recipes.set_meta("has_recipes",false)
+ _recipes.set_meta("has_tea_workspace",false)
  for rows in [_care,_active,_recipes]:SheetControls.clear(rows)
  _cleanliness=null;_clean_progress=null;_clean_button=null;_stop_button=null;_active_feedback=null
- var instance := _session.items.get_item(_instance_id)
- var placement := _session.spaces.placement(_instance_id)
+ _reheat_label=null;_reheat_button=null;_reheat_meter=null;_reheat_item_id=&""
+ var instance := _session.items.get_item(_host_id)
+ var placement := _session.spaces.placement(_host_id)
  var definition_id := str(instance.get("definition_id",""))
  _station_art.visible=not instance.is_empty()
  _station_art.configure(_session.items.definition(StringName(definition_id)),definition_id)
@@ -196,7 +238,8 @@ func _refresh() -> void:
   _render_care(instance)
   _render_jobs()
   _render_recipes()
- _feedback.text=ItemText.missing(_session,_text,_last_result) if _last_result else ""
+  if _tabs.current_tab==1 and _progress.is_empty():_tabs.current_tab=2 if _recipes.get_meta("has_recipes",false) else 0
+ _feedback.text=ItemText.missing(_session,_text,_last_result) if _last_result and not _last_result.ok else ""
  _active_feedback=SheetControls.label(_feedback.text)
  _active.add_child(_active_feedback)
  _active.move_child(_active_feedback,0)
@@ -210,20 +253,13 @@ func _render_care(instance: Dictionary) -> void:
   var slot := StringName(str(_instance_id)+":top")
   if not _session.inventory.held_id().is_empty():_care.add_child(_action(_text.text("surface_put"),"surface_put",func():_session.hygiene.interrupt_clean();_apply(_session.inventory.put_down(slot))))
   elif not _session.items.items_in(slot).is_empty():_care.add_child(_action(_text.text("surface_take"),"surface_take",func():_session.hygiene.interrupt_clean();_apply(_session.inventory.pick_up(slot))))
- var station := _session.cooking.job(_instance_id)
- if station!=null and station.stage==&"EMPTY" and station.recipe.rules_id==&"tea":
-  var sugar_source := ""
-  for sugar in station.recipe.data.sugars:
-   if str(sugar.id)==str(station.sugar_id):sugar_source=str(sugar.label)
-  _care.add_child(SheetControls.label(ItemText.t("sugar",{"name":ItemText.source("food.tea.sugar."+str(station.sugar_id),sugar_source)})))
-  _care.add_child(_action(_text.text("change_sugar"),"sugar",func():_apply(_session.cooking.cycle_sugar(_instance_id))))
- var hygiene := _session.hygiene.state(_instance_id)
+ var hygiene := _session.hygiene.state(_host_id)
  if not hygiene.is_empty():
   var card := SheetControls.card(_care)
   _cleanliness=SheetControls.label();SheetControls.title(_cleanliness);card.add_child(_cleanliness)
   _clean_progress=SheetControls.label();SheetControls.muted(_clean_progress);card.add_child(_clean_progress)
   var actions := SheetControls.columns(card,540)
-  _clean_button=_action(_text.text("clean_item"),"clean",func():_apply(_session.hygiene.begin_clean(_instance_id)));SheetControls.primary(_clean_button);actions.add_child(_clean_button)
+  _clean_button=_action(_text.text("clean_item"),"clean",func():_apply(_session.hygiene.begin_clean(_host_id)));SheetControls.primary(_clean_button);actions.add_child(_clean_button)
   _stop_button=_action(_text.text("clean_stop"),"stop_clean",func():_session.hygiene.interrupt_clean());actions.add_child(_stop_button)
  if _care.get_child_count()==0:_care.add_child(SheetControls.label(ItemText.t("care_empty")))
 func _render_jobs() -> void:
@@ -240,30 +276,92 @@ func _render_jobs() -> void:
   var stage := SheetControls.label("%s / %s  ·  %s" % [int(job.step_index)+1,job.definition.steps.size(),ItemText.step(str(job.recipe_id),step)])
   stage.text_direction=Control.TEXT_DIRECTION_AUTO
   stage.add_theme_color_override("font_color",Color("#24616b"));summary.add_child(stage)
+  if job.has("cookware_id"):
+   var pan := _session.items.get_item(StringName(job.cookware_id))
+   var utensil := SheetControls.label(ItemText.t("required_cookware",{"item":ItemText.instance(_session,pan)}));SheetControls.muted(utensil);summary.add_child(utensil)
   var meter := ProgressBar.new();meter.theme_type_variation="CookingProgress";meter.show_percentage=false;meter.custom_minimum_size.y=12;meter.mouse_filter=Control.MOUSE_FILTER_IGNORE;summary.add_child(meter)
   var progress := SheetControls.label();summary.add_child(progress)
   var track := _step_track(summary,job)
+  if job.recipe_id=="tea":track.hide()
   var presentation: Dictionary={"job_id":str(job.id),"step_id":str(step.id),"label":progress,"meter":meter,
    "heading":heading,"stage":stage,"summary":summary,"track":track,"recipe_name":heading.text,
    "step_text":ItemText.step(str(job.recipe_id),step),"step_number":int(job.step_index)+1,"step_count":job.definition.steps.size()}
   _progress.append(presentation)
   if step.kind=="cold_wait":summary.add_child(SheetControls.label(ItemText.t("cold_wait")))
   var id := StringName(str(job.id));var action := StringName(str(step.action))
-  if step.kind=="batch_hold" or not job.definition.has("vessel_definition") and int(job.step_index)==job.definition.steps.size()-1:_serving_controls(commands,job)
-  if step.kind!="passive_heat":
+  var pot_workbench: bool=job.recipe_id=="ful"
+  var fry_workbench: bool=RecipeProcesses.supports(job.definition) and job.definition.get("method")=="fry"
+  var oven_workbench: bool=RecipeProcesses.supports(job.definition) and step.capability=="bake" and step.kind in ["prepare","passive_heat","batch_hold"]
+  var interactive_serving: bool=not PanPreparation.spec(job.definition).is_empty() and step.kind=="batch_hold"
+  if not interactive_serving and (step.kind=="batch_hold" or not job.definition.has("vessel_definition") and int(job.step_index)==job.definition.steps.size()-1):_serving_controls(commands,job)
+  if job.recipe_id in ["shawarma_batch","shawarma_assemble"]:
+   var workspace:=ShawarmaWorkspace.new();card.add_child(workspace);card.move_child(workspace,0)
+   workspace.configure(_session,job,_instance_id,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))),_apply)
+   presentation["shawarma_workspace"]=workspace
+  elif fry_workbench or oven_workbench:
+   var workspace: HeatedBatchWorkspace=FryerWorkspace.new() if fry_workbench else HeatedBatchWorkspace.new()
+   card.add_child(workspace);card.move_child(workspace,0)
+   var command:=func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{})))
+   var change_heat:=func(heat):_apply(_session.workflow.act(id,StringName("heat:"+heat)))
+   if fry_workbench:(workspace as FryerWorkspace).configure(_session,job,_instance_id,command,change_heat)
+   else:workspace.configure_batch(_session,job,_instance_id,command,change_heat,preload("res://game/ui/oven_workspace_art.gd"),"oven","OvenWorkspace")
+   presentation["fryer_workspace" if fry_workbench else "oven_workspace"]=workspace
+   if step.kind=="batch_hold":
+    var serve:=_action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",workspace._trigger)
+    SheetControls.primary(serve);commands.add_child(serve);workspace.bind_serve(serve)
+  elif pot_workbench:
+   var workspace:=PotWorkspace.new();card.add_child(workspace);card.move_child(workspace,0)
+   workspace.configure(_session,job,_instance_id,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))),func(heat):_apply(_session.workflow.act(id,StringName("heat:"+heat))))
+   presentation["pot_workspace"]=workspace
+  elif job.recipe_id=="tea":
+   var workspace := TeaWorkspace.new();card.add_child(workspace)
+   workspace.cooking_feedback.connect(cooking_feedback.emit)
+   workspace.configure_active(_session,job,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
+   presentation["tea_workspace"]=workspace
+  elif step.kind=="prepare" and not ChoppingPreparation.targets(job.definition).is_empty():
+   var workspace := ChoppingWorkspace.new();card.add_child(workspace);card.move_child(workspace,0);workspace.configure(_session,job)
+   workspace.cooking_feedback.connect(cooking_feedback.emit)
+   presentation["chopping_workspace"]=workspace
+   var advance := _action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
+   if PanPreparation.spec(job.definition).is_empty():SheetControls.primary(advance);commands.add_child(advance)
+   else:advance.free()
+  elif step.kind!="passive_heat" and not interactive_serving:
    var advance := _action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
    SheetControls.primary(advance);commands.add_child(advance)
-  if step.kind=="soak":summary.add_child(SheetControls.label(ItemText.t("soak_hint")))
+  if pot_workbench and step.kind=="batch_hold":
+   var serve:=_action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))))
+   SheetControls.primary(serve);commands.add_child(serve)
+   serve.disabled=not _session.workflow.progress_view(id).sellable
+   presentation["pot_serve"]=serve
+  if not PanPreparation.spec(job.definition).is_empty():
+   var pan_workspace:=PanWorkspace.new();card.add_child(pan_workspace)
+   pan_workspace.cooking_feedback.connect(cooking_feedback.emit)
+   pan_workspace.addition_rejected.connect(_apply)
+   if step.kind!="prepare":card.move_child(pan_workspace,0)
+   pan_workspace.configure(_session,job,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))),func(heat):_apply(_session.workflow.act(id,StringName("heat:"+heat))))
+   presentation["pan_workspace"]=pan_workspace
+  if interactive_serving:
+   var assembly:=ServingWorkspace.new();card.add_child(assembly);card.move_child(assembly,0)
+   assembly.configure(_session,job,_assembly_drafts.get(str(id),{}),func(draft):_assembly_drafts[str(id)]=draft,func(options):
+    var result:=_session.workflow.act(id,action,options)
+    if result.ok:_assembly_drafts.erase(str(id))
+    _apply(result))
+   presentation["serving_workspace"]=assembly
+  if step.kind=="soak" and not pot_workbench:summary.add_child(SheetControls.label(ItemText.t("soak_hint")))
   if RecipeProcesses.supports(job.definition):
    summary.add_child(SheetControls.label(ItemText.t("method",{"method":UiText.localized("cooking.method."+str(job.definition.method),{},str(job.definition.method))})))
-   if step.kind in ["passive_heat","batch_hold"]:
+   if step.kind in ["passive_heat","batch_hold"] and PanPreparation.spec(job.definition).is_empty() and not pot_workbench and not fry_workbench and not oven_workbench:
     for heat in RecipeProcesses.HEATS:
      var heat_id: String=heat
      var heat_button := _action(UiText.localized("cooking.heat."+heat_id,{},heat_id),str(id)+":heat:"+heat_id,func():_apply(_session.workflow.act(id,StringName("heat:"+heat_id))))
      heat_button.disabled=job.heat==heat_id;commands.add_child(heat_button)
-  if step.kind=="batch_heat":commands.add_child(_action(_text.text("recipe_stop_heat"),str(id)+":stop_heat",func():_apply(_session.workflow.act(id,&"stop_heat"))))
-  var cancel_hint := SheetControls.label(ItemText.t("cancel_hint"));SheetControls.muted(cancel_hint);summary.add_child(cancel_hint)
-  var cancel := _action(_text.text("recipe_cancel"),str(id)+":cancel",func():_apply(_session.workflow.act(id,&"cancel")))
+  if step.kind=="batch_heat" and job.recipe_id!="shawarma_batch":commands.add_child(_action(_text.text("recipe_stop_heat"),str(id)+":stop_heat",func():_apply(_session.workflow.act(id,&"stop_heat"))))
+  if job.recipe_id!="tea":
+   var cancel_hint := SheetControls.label(ItemText.t("cancel_hint"));SheetControls.muted(cancel_hint);summary.add_child(cancel_hint)
+  var cancel := _action(_text.text("recipe_cancel"),str(id)+":cancel",func():
+   var result:=_session.workflow.act(id,&"cancel")
+   if result.ok:_assembly_drafts.erase(str(id))
+   _apply(result))
   cancel.theme_type_variation="DangerButton";commands.add_child(cancel)
   # Preserve all real serving/heat/advance/cancel controls, with a stable
   # selected control key across workflow refreshes instead of a second job state.
@@ -303,22 +401,40 @@ func _step_track(parent: VBoxContainer,job: Dictionary) -> HFlowContainer:
  return track
 
 func _render_recipes() -> void:
- var available := _session.workflow.available_recipes(_session.location_id,_instance_id,_selected_ingredients)
- _recipes.set_meta("has_recipes",not available.is_empty())
+ var station_sizes: Dictionary=_batch_drafts.get(str(_instance_id),{})
+ var available := _session.workflow.available_recipes(_session.location_id,_instance_id,_selected_ingredients,station_sizes)
+ var can_prepare:=_session.equipment.is_usable(_instance_id,_session.location_id,&"prep_surface") and not LiverPreparation.profile(_session.items._definitions).is_empty()
+ var can_reheat:=_session.inventory.reheat_usable(_instance_id) and _render_reheat()
+ _recipes.set_meta("has_recipes",not available.is_empty() or can_prepare or can_reheat)
+ if can_prepare:_render_marination()
+ # A station has one physical cookware slot, not one per recipe.
+ var required: Array[String]=[]
+ for recipe in available:
+  var utensil:=str(recipe.definition.get("cookware_definition",""))
+  if not utensil.is_empty() and not utensil in required:required.append(utensil)
+ if not required.is_empty():
+  var mount_card:=SheetControls.card(_recipes)
+  _render_cookware(mount_card,required)
  for recipe in available:
   var definition: Dictionary=recipe.definition
   var card := SheetControls.card(_recipes)
   card.get_parent().theme_type_variation="RecipePaper"
-  var heading := SheetControls.label(ItemText.recipe(str(recipe.id),str(definition.label)));SheetControls.title(heading);card.add_child(heading)
-  _ingredient_strip(card,definition)
-  var equipment := SheetControls.label(ItemText.equipment(definition));SheetControls.muted(equipment);card.add_child(equipment)
-  if not recipe.available:
+  var tea_ready: bool=definition.has("measurement_workspace") and (not definition.has("cookware_definition") or CookwareBinding.mounted(_session.items,_instance_id).get("definition_id")==definition.cookware_definition)
+  if tea_ready:_recipes.set_meta("has_tea_workspace",true)
+  else:
+   var heading := SheetControls.label(ItemText.recipe(str(recipe.id),str(definition.label)));SheetControls.title(heading);card.add_child(heading)
+   if definition.has("batch_sizes"):_batch_picker(card,definition,str(recipe.id))
+   _ingredient_strip(card,definition)
+   var equipment := SheetControls.label(ItemText.equipment(definition));SheetControls.muted(equipment);card.add_child(equipment)
+  if definition.has("cookware_definition"):
+   var utensil := SheetControls.label(ItemText.t("required_cookware",{"item":ItemText.definition(_session,str(definition.cookware_definition))}));SheetControls.muted(utensil);card.add_child(utensil)
+  if not recipe.available and not definition.has("measurement_workspace"):
    var reason := ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,recipe.missing,recipe.details)
    card.add_child(SheetControls.label(_text.text("recipe_missing",{"reason":ItemText.missing(_session,_text,reason)})))
   var id := StringName(str(recipe.id))
   for input in definition.inputs:
    var input_id: String=str(input.definition_id)
-   var options := _session.workflow.grade_options(StringName(input_id),_session.location_id)
+   var options := _session.workflow.grade_options(StringName(input_id),_session.location_id,str(input.get("preparation","")))
    var selected := str(_selected_ingredients.get(str(id),{}).get(input_id,""))
    if options.size()<2 and selected.is_empty():continue
    var row := SheetControls.columns(card,620)
@@ -337,13 +453,159 @@ func _render_recipes() -> void:
     if grade.is_empty():picks.erase(input_id)
     else:picks[input_id]=grade
     _selected_ingredients[str(id)]=picks;_dirty=true)
+  if definition.has("measurement_workspace"):
+   if not tea_ready:continue
+   var station := str(_instance_id)
+   var workspace := TeaWorkspace.new();card.add_child(workspace)
+   workspace.cooking_feedback.connect(cooking_feedback.emit)
+   workspace.configure_draft(_session,station,definition,_tea_drafts.get(station,{"tea":0,"sugar":0}),func(doses):_tea_drafts[station]=doses,func(doses,personal):
+    var result := _session.workflow.start(id,_session.location_id,PackedStringArray([station]),personal,_selected_ingredients.get(str(id),{}),doses)
+    if result.ok:_tea_drafts.erase(station)
+    _apply(result))
+   continue
   var actions := SheetControls.columns(card,720)
-  var start := _action(_text.text("recipe_start"),str(id)+":start",func():_apply(_session.workflow.start(id,_session.location_id,PackedStringArray([str(_instance_id)]),false,_selected_ingredients.get(str(id),{}))))
+  var start := _action(_text.text("recipe_start"),str(id)+":start",func():_apply(_session.workflow.start(id,_session.location_id,PackedStringArray([str(_instance_id)]),false,_selected_ingredients.get(str(id),{}),{},int(station_sizes.get(str(id),0)))))
   SheetControls.primary(start)
   start.disabled=not recipe.available;actions.add_child(start)
-  var personal := _action(_text.text("self_cooking"),str(id)+":personal",func():_apply(_session.workflow.start(id,_session.location_id,PackedStringArray([str(_instance_id)]),true,_selected_ingredients.get(str(id),{}))))
+  var personal := _action(_text.text("self_cooking"),str(id)+":personal",func():_apply(_session.workflow.start(id,_session.location_id,PackedStringArray([str(_instance_id)]),true,_selected_ingredients.get(str(id),{}),{},int(station_sizes.get(str(id),0)))))
   personal.disabled=not recipe.available;actions.add_child(personal)
- if available.is_empty():_recipes.add_child(SheetControls.label(ItemText.t("recipes_empty")))
+ if available.is_empty() and not can_prepare and not can_reheat:_recipes.add_child(SheetControls.label(ItemText.t("recipes_empty")))
+func _render_reheat() -> bool:
+ var placed:=_session.inventory.reheat_at(_instance_id)
+ var held:=_session.items.get_item(_session.inventory.held_id())
+ _reheat_taking=not placed.is_empty()
+ var item:=placed if _reheat_taking else held
+ var station:=_instance_id
+ var mode:=_session.inventory.reheat_mode(station)
+ if item.get("kind")!="prepared" or not PreparedTemperature.eligible(item.attributes,_session.items.food_definitions):
+  if mode!="microwave":return false
+  var empty_card:=SheetControls.card(_recipes)
+  var empty_title:=SheetControls.label(UiText.localized("reheat.title"));SheetControls.title(empty_title);empty_card.add_child(empty_title)
+  empty_card.add_child(SheetControls.label(UiText.localized("ui.error.reheat_incompatible")))
+  return true
+ var id:=StringName(item.id)
+ _reheat_item_id=id
+ var card:=SheetControls.card(_recipes)
+ card.get_parent().theme_type_variation="RecipePaper"
+ var title:=SheetControls.label(UiText.localized("reheat.title"));SheetControls.title(title);card.add_child(title)
+ card.add_child(SheetControls.label(ItemText.instance(_session,item)))
+ _reheat_label=SheetControls.label();card.add_child(_reheat_label)
+ if _reheat_taking:
+  _reheat_meter=ProgressBar.new();_reheat_meter.show_percentage=false;_reheat_meter.custom_minimum_size.y=12;_reheat_meter.max_value=PreparedTemperature.duration(mode);card.add_child(_reheat_meter)
+  _reheat_button=_action(UiText.localized("reheat.microwave_take" if mode=="microwave" else "reheat.take"),"reheat:take",func():_apply(_session.inventory.take_reheated(station,id)))
+ else:
+  _reheat_button=_action(UiText.localized("reheat.microwave_start" if mode=="microwave" else "reheat.start"),"reheat:start",func():_apply(_session.inventory.reheat_held(station,id)))
+ SheetControls.primary(_reheat_button);card.add_child(_reheat_button)
+ _update_reheat()
+ return true
+func _update_reheat() -> void:
+ if not is_instance_valid(_reheat_label) or not is_instance_valid(_reheat_button):return
+ var item:=_session.items.get_item(_reheat_item_id)
+ if item.is_empty():_dirty=true;return
+ var now:=_session.clock.world_minutes
+ var attrs: Dictionary=item.attributes
+ var line:=ItemText.freshness(_session,attrs)
+ var mode:=_session.inventory.reheat_mode(_instance_id)
+ var duration:=PreparedTemperature.duration(mode)
+ if _reheat_taking:
+  var remaining:=maxf(0,duration-(now-float(attrs.temperature.at)))
+  if is_instance_valid(_reheat_meter):_reheat_meter.value=duration-remaining
+  line+="\n"+UiText.localized("reheat.heating",{"minutes":"%.1f" % remaining}) if remaining>0 else "\n"+UiText.localized("reheat.microwave_finished" if mode=="microwave" else "reheat.finished")
+  _reheat_button.disabled=not _session.inventory.held_id().is_empty() or not _session.inventory._reheat_reachable(_instance_id)
+ else:
+  var allowed:=_session.inventory.can_reheat(_instance_id,_reheat_item_id)
+  _reheat_button.disabled=not allowed.ok
+  line+="\n"+UiText.localized("reheat.hint",{"minutes":int(duration)}) if allowed.ok else "\n"+_text.outcome(allowed)
+ _reheat_label.text=line
+func _render_marination() -> void:
+ var card:=SheetControls.card(_recipes)
+ var title:=SheetControls.label(UiText.localized("marination.title"));SheetControls.title(title);card.add_child(title)
+ var profile:=LiverPreparation.profile(_session.items._definitions)
+ card.add_child(SheetControls.label(UiText.localized("marination.hint",{"minutes":int(profile.cold_minutes)})))
+ var reserved:=_session.items.reserved_quantities()
+ var found:=false
+ var lots:=_session.items.material_instances(&"kebda_portion")
+ lots.sort_custom(func(a,b):return not LiverPreparation.marker(a).is_empty() and LiverPreparation.marker(b).is_empty())
+ for item in lots:
+  var container:=_session.items.get_container(StringName(item.container_id))
+  if container.get("location_id")!=str(_session.location_id) or container.get("kind")!="cold" or not _session.items.raw_usable(item):continue
+  found=true
+  var detail:=SheetControls.label(ItemText.t("quantity",{"name":ItemText.instance(_session,item),"quantity":ItemText.quantity(_session,item.definition_id,item.quantity)}));card.add_child(detail)
+  if not LiverPreparation.marker(item).is_empty():
+   var status:=SheetControls.label(ItemText.marination_status(_session,item));status.set_meta("marination_status",item.id);card.add_child(status)
+   continue
+  var row:=SheetControls.columns(card,460)
+  for quantity in profile.amounts:
+   var amount:=int(quantity)
+   var item_id:=StringName(item.id)
+   var button:=_action(UiText.localized("marination.prepare",{"amount":ItemText.quantity(_session,item.definition_id,amount),"seasoning":int(profile.amounts[quantity])}),"marinate:"+str(item_id)+":"+quantity,func():_apply(_session.inventory.marinate_liver(_instance_id,item_id,amount)))
+   button.disabled=int(item.quantity)<amount or int(reserved.get(item.id,0))>0 or not _session.inventory._usable_storage(container,_session.location_id,"cold") or _session.equipment.is_busy(_instance_id)
+   row.add_child(button)
+ if not found:card.add_child(SheetControls.label(UiText.localized("marination.no_liver")))
+
+func _batch_picker(card: VBoxContainer, definition: Dictionary, recipe_id: String) -> void:
+ var station := str(_instance_id)
+ var row := SheetControls.columns(card,620)
+ row.add_child(SheetControls.label(UiText.localized("cooking.batch_size")))
+ var picker := OptionButton.new();picker.name="BatchSizePicker";picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;picker.fit_to_longest_item=false;picker.clip_text=true
+ picker.set_meta("recipe_focus",recipe_id+":batch_size");row.add_child(picker)
+ for count in BatchSizing.sizes(definition):
+  var durations: Dictionary=definition.batch_process[str(count)].durations
+  var minutes:=0.0
+  for step in definition.steps:
+   if step.kind=="passive_heat":minutes=float(durations[step.id]);break
+  picker.add_item(UiText.localized("cooking.batch_count_time",{"count":count,"minutes":str(minutes)}));picker.set_item_metadata(picker.item_count-1,count)
+  if count==int(definition.portions):picker.select(picker.item_count-1)
+ picker.item_selected.connect(func(index):
+  var picks: Dictionary=_batch_drafts.get(station,{}).duplicate(true)
+  picks[recipe_id]=int(picker.get_item_metadata(index));_batch_drafts[station]=picks;_dirty=true)
+
+func _render_cookware(card: VBoxContainer, required: Array[String]) -> void:
+ var station := _instance_id
+ var location := _session.location_id
+ var mounted := CookwareBinding.mounted(_session.items,station)
+ var busy := _session.equipment.is_busy(station)
+ var row := SheetControls.columns(card,480)
+ if not mounted.is_empty():
+  # Drag the mounted utensil back to storage or press its button to return it.
+  var source := _cookware_drag_button(ItemText.t("mounted_cookware",{"item":ItemText.instance(_session,mounted)}),"cookware:mounted",mounted,station,location)
+  source.pressed.connect(func():_apply(_session.workflow.unmount_cookware(station,location)))
+  source.disabled=busy;row.add_child(source)
+  var target := CookingDragButton.new();target.text=ItemText.t("remove_cookware");target.set_meta("recipe_focus","cookware:remove")
+  target.accepts=func(data):return _matches_cookware_drag(data,mounted,station,location)
+  target.transfer=func(_data):_apply(_session.workflow.unmount_cookware(station,location))
+  target.pressed.connect(func():_apply(_session.workflow.unmount_cookware(station,location)))
+  target.disabled=busy;row.add_child(target)
+  return
+ var choices: Array[Dictionary]=[]
+ for utensil in required:choices.append_array(CookwareBinding.available(_session.items,utensil,str(location)))
+ var storage := VBoxContainer.new();storage.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(storage)
+ for item in choices:
+  var id := StringName(item.id)
+  var label := ItemText.t("mount_cookware",{"item":ItemText.instance(_session,item)})
+  if choices.size()>1:label+=" · "+str(choices.find(item)+1)
+  var source := _cookware_drag_button(label,"cookware:mount:"+str(id),item,station,location)
+  source.pressed.connect(func():_apply(_session.workflow.mount_cookware(station,id,location)))
+  source.disabled=busy;storage.add_child(source)
+ if choices.is_empty():storage.add_child(SheetControls.label(ItemText.t("no_cookware_in_storage")))
+ var target := CookingDragButton.new();target.text=ItemText.t("cookware_drop_stove");target.set_meta("recipe_focus","cookware:drop_stove")
+ target.focus_mode=Control.FOCUS_NONE
+ target.accepts=func(data):return choices.any(func(item):return _matches_cookware_drag(data,item,station,location))
+ target.transfer=func(data):_apply(_session.workflow.mount_cookware(station,StringName(data.item_id),location))
+ target.disabled=busy or choices.is_empty();row.add_child(target)
+
+func _cookware_drag_button(label: String,key: String,item: Dictionary,station: StringName,location: StringName) -> CookingDragButton:
+ var source := CookingDragButton.new()
+ source.text=label;source.set_meta("recipe_focus",key)
+ source.payload={"kind":"cookware","item_id":item.id,"definition_id":item.definition_id,"from_container":item.container_id,"station_id":str(station),"location_id":str(location)}
+ source.preview_definition=_session.items.definition(StringName(item.definition_id))
+ return source
+
+func _matches_cookware_drag(data: Dictionary,item: Dictionary,station: StringName,location: StringName) -> bool:
+ if data.get("kind")!="cookware" or data.get("item_id")!=item.id or data.get("definition_id")!=item.definition_id or data.get("station_id")!=str(station) or data.get("location_id")!=str(location) or data.get("from_container")!=item.container_id:return false
+ # Reject stale payloads. The authoritative command checks reach, busy state and ownership again.
+ return _session.items.get_item(StringName(item.id)).get("container_id")==item.container_id
+
 func _ingredient_strip(parent: VBoxContainer,definition: Dictionary) -> void:
  var strip := HFlowContainer.new()
  strip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -364,7 +626,7 @@ func _ingredient_strip(parent: VBoxContainer,definition: Dictionary) -> void:
   glyph.custom_minimum_size=Vector2(56,56)
   glyph.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
   column.add_child(glyph)
-  var quantity := SheetControls.label(ItemText.t("quantity",{"name":ItemText.definition(_session,input_id),"quantity":ItemText.quantity(_session,input_id,input.quantity)}))
+  var quantity := SheetControls.label(ItemText.t("quantity",{"name":ItemText.requirement_name(_session,input),"quantity":ItemText.quantity(_session,input_id,input.quantity)}))
   quantity.custom_minimum_size.x=100
   quantity.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   quantity.set_meta("centered",true)
@@ -372,15 +634,19 @@ func _ingredient_strip(parent: VBoxContainer,definition: Dictionary) -> void:
 
 func _apply(result: ActionResult) -> void:
  _last_result=result;_dirty=true
+ action_feedback.emit(result)
  if result.ok:
   _action_pages.clear()
   if result.details.has("job_id"):_tabs.current_tab=1
 func _process(delta: float) -> void:
  if not visible:return
+ # Only rebuild the recipe list at an actual expiry, never mid-gesture.
+ if _tabs.current_tab==2 and _session.clock.world_minutes>=_next_raw_expiry:_dirty=true
  if _dirty:_refresh()
  _elapsed+=delta
  if _elapsed>=0.2:_elapsed=0;_update_progress()
 func _update_progress() -> void:
+ _update_reheat()
  for entry in _progress:
   var value := _session.workflow.progress_view(StringName(entry.job_id))
   if value.is_empty() or value.step_id!=entry.step_id:_dirty=true;continue
@@ -394,10 +660,19 @@ func _update_progress() -> void:
    if value.slicing:line+="\n"+_text.outcome(ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"slice_in_progress"))
   if not str(value.get("freshness_stage","")).is_empty():line+=" · "+UiText.localized("freshness."+str(value.freshness_stage),{},str(value.freshness_stage))
   entry.label.text=line
+  if entry.has("tea_workspace") and is_instance_valid(entry.tea_workspace):entry.tea_workspace.update_active(value)
+  if entry.has("chopping_workspace") and is_instance_valid(entry.chopping_workspace):entry.chopping_workspace.update_active(value)
+  if entry.has("pan_workspace") and is_instance_valid(entry.pan_workspace):entry.pan_workspace.update_active(value)
+  if entry.has("serving_workspace") and is_instance_valid(entry.serving_workspace):entry.serving_workspace.update_active(value)
+  if entry.has("pot_workspace") and is_instance_valid(entry.pot_workspace):entry.pot_workspace.update_active(value)
+  if entry.has("pot_serve") and is_instance_valid(entry.pot_serve):entry.pot_serve.disabled=not value.sellable
+  if entry.has("shawarma_workspace") and is_instance_valid(entry.shawarma_workspace):entry.shawarma_workspace.update_active(value)
+  if entry.has("fryer_workspace") and is_instance_valid(entry.fryer_workspace):entry.fryer_workspace.update_active(value)
+  if entry.has("oven_workspace") and is_instance_valid(entry.oven_workspace):entry.oven_workspace.update_active(value)
  if is_instance_valid(_cleanliness):
-  var state := _session.hygiene.state(_instance_id)
+  var state := _session.hygiene.state(_host_id)
   _cleanliness.text=ItemText.hygiene(_hygiene_data,state)
-  var cleaning := _session.hygiene.is_cleaning(_instance_id)
+  var cleaning := _session.hygiene.is_cleaning(_host_id)
   _clean_button.disabled=cleaning or float(state.get("cleanliness",100))>=100
   _stop_button.visible=cleaning
   _clean_progress.visible=cleaning

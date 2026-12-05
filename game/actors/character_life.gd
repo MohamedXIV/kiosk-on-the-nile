@@ -101,6 +101,8 @@ func _factors(p: Dictionary, needs: Dictionary, food: Dictionary, id: String, pr
  # Only remembered, experienced scores enter here. Actual untried lot quality does not.
  var known := 1.0
  if ContentValidation.bounded(memory.get("score"),0,100):known=0.5+float(memory.score)/100.0
+ # An unfulfilled order is a distinct, short-lived service memory, not a taste.
+ if ContentValidation.bounded(memory.get("unfulfilled_factor"),0.75,1.0):known*=float(memory.unfulfilled_factor)
  var reference := maxi(1,int(food.price_minor))
  var value := clampf(pow(float(reference)/maxf(1.0,float(price)),float(p.price_sensitivity)),0.03,2.0)
  return {"need":need,"preference":preference,"price":value,"memory":known}

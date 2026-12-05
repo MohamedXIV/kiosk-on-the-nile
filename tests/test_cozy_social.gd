@@ -100,7 +100,8 @@ func run(check, tree) -> void:
   payment.present(order.id)
   await tree.process_frame
   check.equal(session.service.decision_visit(),visit.id)
-  check.is_true(payment._choices.get_parent() is ScrollContainer)
+  check.is_true(payment._choices.get_parent().get_parent()==payment._scroll)
+  check.equal(payment._feedback.get_parent(),payment._description.get_parent())
   payment._choices.get_child(payment._choices.get_child_count()-1).pressed.emit()
   check.is_true(not payment.visible)
   check.equal(session.service.decision_visit(),&"")

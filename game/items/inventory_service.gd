@@ -10,12 +10,12 @@ func stock_count(location_id: StringName, ingredient_id: StringName) -> int:
  var definition_id := str(_aliases.get(str(ingredient_id),str(ingredient_id)))
  for item in material_instances(StringName(definition_id)):
   var container := items.get_container(StringName(item.container_id))
-  if container.get("location_id")==str(location_id) and container.get("kind") in ["dry","cold"]: total += int(item.quantity)
+  if container.get("location_id")==str(location_id) and container.get("kind") in ["dry","cold"] and items.raw_usable(item) and LiverPreparation.marker(item).is_empty(): total += int(item.quantity)
  var reserved := items.reserved_quantities()
  for id in reserved:
   var item := items.get_item(StringName(id))
   var container := items.get_container(StringName(item.container_id))
-  if _matches(str(item.definition_id),definition_id) and container.location_id==str(location_id):total-=int(reserved[id])
+  if _matches(str(item.definition_id),definition_id) and container.location_id==str(location_id) and container.kind in ["dry","cold"] and items.raw_usable(item) and LiverPreparation.marker(item).is_empty():total-=int(reserved[id])
  return total
 func held_id() -> StringName:
  var held := items.items_in(&"player_hand")
@@ -33,10 +33,12 @@ func debit_legacy(ingredient_id: StringName, quantity: int) -> ActionResult:
  var definition_id := str(_aliases.get(str(ingredient_id),str(ingredient_id)))
  var change := items.candidate()
  var remaining := quantity
+ var reserved:=items.reserved_quantities()
  for item in material_instances(StringName(definition_id)):
   var container := items.get_container(StringName(item.container_id))
-  if container.location_id!="kiosk" or not container.kind in ["dry","cold"]: continue
-  var taken := mini(remaining,int(item.quantity))
+  if container.location_id!="kiosk" or not container.kind in ["dry","cold"] or not items.raw_usable(item) or not LiverPreparation.marker(item).is_empty(): continue
+  if item.attributes.has("raw_freshness") and not _usable_storage(container,&"kiosk","cold"):continue
+  var taken := mini(remaining,int(item.quantity)-int(reserved.get(item.id,0)))
   change.state.items[item.id].quantity -= taken
   remaining -= taken
   if change.state.items[item.id].quantity==0: change.state.items.erase(item.id)
@@ -45,9 +47,28 @@ func debit_legacy(ingredient_id: StringName, quantity: int) -> ActionResult:
  return items.commit(change)
 func restock_legacy(stock: Dictionary, source: String="grant") -> ActionResult:
  var grants: Array[Dictionary] = []
+ var state := items.snapshot()
+ var loads: Dictionary={}
+ var containers: Array=state.containers.keys()
+ containers.sort()
  for id in stock:
   if not ContentValidation.integer(stock[id]) or stock[id]<0: return ContentValidation.fail("stock")
-  if stock[id]>0: grants.append({"definition_id":str(_aliases.get(id,id)),"quantity":int(stock[id]),"container_id":"kiosk_dry","attributes":{"acquisition":{"source_kind":source,"cost_known":source=="starter"}}})
+  if stock[id]==0:continue
+  var definition_id:=StringName(str(_aliases.get(id,id)))
+  var definition:=items.definition(definition_id)
+  if definition.get("kind")!="ingredient":return ContentValidation.fail("stock.definition")
+  var remaining:=int(stock[id])
+  for container_id in containers:
+   var container: Dictionary=state.containers[container_id]
+   if not _usable_storage(container,&"kiosk",str(definition.get("required_storage","dry"))):continue
+   var used:=int(loads.get(container_id,items.container_load(state.items,str(container_id))))
+   var fitted:=items.fit_storage(definition_id,remaining,maxi(0,int(container.capacity)-used))
+   if fitted<=0:continue
+   grants.append({"definition_id":str(definition_id),"quantity":fitted,"container_id":str(container_id),"attributes":{"acquisition":{"source_kind":source,"cost_known":source=="starter"}}})
+   loads[container_id]=used+items.storage_load(definition_id,fitted)
+   remaining-=fitted
+   if remaining==0:break
+  if remaining>0:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"container_full",{"definition_id":str(definition_id),"missing":remaining})
  if grants.is_empty(): return ActionResult.success()
  var result := items.prepare_grants(grants)
  return items.commit(result.details.change) if result.ok else result
@@ -94,6 +115,7 @@ func _surface_available(id: StringName) -> ActionResult:
  var host := spaces.placement(StringName(container.host_id))
  if equipment!=null and equipment.is_busy(StringName(container.host_id)):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"equipment_busy")
  if host.is_empty(): return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"missing_surface")
+ if not CookwareBinding.mounted(items,StringName(container.host_id)).is_empty():return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"surface_busy")
  for record in spaces.snapshot().placements.values():
   if record.host_id==container.host_id: return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"surface_busy")
  return ActionResult.success()
@@ -119,6 +141,7 @@ func available(location_id: StringName, requirements: Array[Dictionary], commerc
    if commercial and item.attributes.get("personal_use",false):continue
    if requirement.has("item_id") and requirement.item_id!=item.id:continue
    if requirement.has("grade") and item.attributes.get("lot",{}).get("grade")!=requirement.grade:continue
+   if not items.raw_usable(item) or not LiverPreparation.matches(item,requirement) or not LiverPreparation.ready(item,items.world_clock.world_minutes,items._definitions):continue
    if item.attributes.has("freshness") and not FoodFreshness.view(item.attributes,items.world_clock.world_minutes,items.food_definitions).sellable:continue
    var container := items.get_container(StringName(item.container_id))
    if not _usable_storage(container,location_id,str(requirement.get("required_storage",items.definition(StringName(definition_id)).get("required_storage","dry")))):continue
@@ -146,7 +169,9 @@ func consume_reservation(job_id: StringName, amounts: Array[Dictionary]) -> Acti
   if not ContentValidation.integer(amount.get("quantity")) or amount.quantity<1:return ContentValidation.fail("inventory.consume")
   var needed := int(amount.quantity)
   for line in lines:
-   if str(line.get("requirement_id",line.definition_id))!=str(amount.get("definition_id","")):continue
+   if int(line.quantity)==0 or str(line.get("requirement_id",line.definition_id))!=str(amount.get("definition_id","")):continue
+   if not LiverPreparation.marker(change.state.items[line.item_id]).is_empty():return LiverPreparation._fail()
+   if not items.raw_usable(change.state.items[line.item_id]):return ActionResult.failure(ActionResult.Code.OUT_OF_STOCK,&"raw_ingredient_expired")
    var taken := mini(needed,int(line.quantity))
    line.quantity-=taken
    change.state.items[line.item_id].quantity-=taken
@@ -190,7 +215,9 @@ func unpack_purchase_bag(bag_id: StringName, location_id: StringName) -> ActionR
    if used<0:return ContentValidation.fail("inventory.capacity")
    var fitted := items.fit_storage(StringName(item.definition_id),quantity,maxi(0,int(container.capacity)-used))
    if fitted==0:continue
-   if fitted==quantity and quantity==int(item.quantity):change.state.items[item.id].container_id=id
+   if fitted==quantity and quantity==int(item.quantity):
+    change.state.items[item.id].container_id=id
+    items.refresh_raw_context(change.state,change.state.items[item.id])
    else:
     var copy: Dictionary=item.duplicate(true)
     if copy.attributes.has("supply_occurrence") and not copy.attributes.has("supply_grant_id"):copy.attributes["supply_grant_id"]=str(item.id)
@@ -199,6 +226,7 @@ func unpack_purchase_bag(bag_id: StringName, location_id: StringName) -> ActionR
     copy.id=new_id
     copy.quantity=fitted
     copy.container_id=id
+    items.refresh_raw_context(change.state,copy)
     change.state.items[new_id]=copy
     change.state.items[item.id].quantity-=fitted
     if change.state.items[item.id].quantity==0:change.state.items.erase(item.id)
@@ -263,10 +291,106 @@ func _matches(actual: String, required: String) -> bool:
 func material_instances(required: StringName) -> Array[Dictionary]:
  return items.material_instances(required)
 
+## Remove an expired measured lot explicitly; preserve its origin and quantity.
+func discard_expired_raw(item_id: StringName) -> ActionResult:
+ var item:=items.get_item(item_id)
+ if item.is_empty() or not item.attributes.has("raw_freshness") or items.raw_usable(item):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"raw_lot_not_expired")
+ var container:=items.get_container(StringName(item.container_id))
+ if player_pose==null or (container.get("kind")!="purchase_bag" and (container.get("kind")!="cold" or container.get("location_id")!=str(player_pose.location_id))):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"item_wrong_location")
+ if int(items.reserved_quantities().get(str(item_id),0))>0:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"ingredient_reserved")
+ var change:=items.candidate()
+ change.state.discarded[str(item_id)]={"item":item,"at":items.world_clock.world_minutes,"reason":"raw_expired"}
+ change.state.items.erase(str(item_id))
+ return items.commit(change)
 func discard_held() -> ActionResult:
  var item := items.get_item(held_id())
  if not item.get("kind") in ["prepared","ingredient"] or not item.get("attributes",{}).has("freshness"):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"empty_hands")
  var change := items.candidate()
  change.state.discarded[str(item.id)]={"item":item.duplicate(true),"at":items.world_clock.world_minutes}
  change.state.items.erase(str(item.id))
+ return items.commit(change)
+
+## Prepare a measured raw lot at an available nearby prep surface, then return
+## it to the same real cold container in one validated stock transaction.
+func marinate_liver(station: StringName, item_id: StringName, amount: int) -> ActionResult:
+ var p:=LiverPreparation.profile(items._definitions)
+ if not p.get("amounts",{}).has(str(amount)):return LiverPreparation._fail()
+ if player_pose==null or equipment==null or spaces==null or not equipment.is_usable(station,player_pose.location_id,&"prep_surface") or equipment.is_busy(station) or spaces.ground(station).distance_to(player_pose.ground)>1.6:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"equipment_out_of_reach")
+ var item:=items.get_item(item_id)
+ if item.is_empty() or items.ingredient_family(item.definition_id)!=LiverPreparation.FAMILY or not LiverPreparation.marker(item).is_empty() or not items.raw_usable(item) or int(item.quantity)<amount:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"out_of_stock")
+ if int(items.reserved_quantities().get(str(item_id),0))>0:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"ingredient_reserved")
+ var container:=items.get_container(StringName(item.container_id))
+ if not _usable_storage(container,player_pose.location_id,"cold"):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"ingredient_storage_unavailable")
+ var seasoning:=available(player_pose.location_id,[{"definition_id":p.seasoning,"quantity":int(p.amounts[str(amount)]),"required_storage":"dry"}])
+ if not seasoning.ok:return seasoning
+ var change:=items.candidate()
+ var at:=items.world_clock.world_minutes
+ var source:=item.duplicate(true)
+ source.quantity=amount
+ source.attributes.raw_freshness=FoodFreshness.transition(source.attributes.raw_freshness,"cold",at)
+ var proofs: Array=[]
+ var personal: bool=source.attributes.get("personal_use",false)
+ for line in seasoning.details.sources:
+  var proof: Dictionary=change.state.items[line.item_id].duplicate(true)
+  proof.quantity=int(line.quantity);proofs.append(proof)
+  personal=personal or proof.attributes.get("personal_use",false)
+  change.state.items[line.item_id].quantity-=int(line.quantity)
+  if change.state.items[line.item_id].quantity==0:change.state.items.erase(line.item_id)
+ var number:=int(change.state.next_id)
+ var prep_id:="prep_%d" % number
+ var output_id:="item_%d" % number
+ change.state.next_id=number+1
+ var prepared:=source.duplicate(true)
+ prepared.id=output_id
+ if prepared.attributes.has("supply_occurrence") and not prepared.attributes.has("supply_grant_id"):prepared.attributes["supply_grant_id"]=str(item.id)
+ prepared.attributes["marination"]={"id":prep_id,"at":at,"exposure":float(source.attributes.raw_freshness.exposure),"quality":LiverPreparation.combined_quality(source,proofs,items._definitions)}
+ prepared.attributes["personal_use"]=personal
+ change.state.items[str(item_id)].quantity-=amount
+ if change.state.items[str(item_id)].quantity==0:change.state.items.erase(str(item_id))
+ change.state.items[output_id]=prepared
+ change.state.marinations[prep_id]={"at":at,"source":source,"seasoning":proofs,"profile":p.duplicate(true)}
+ var result:=items.commit(change)
+ return ActionResult.success({"item_id":output_id,"preparation_id":prep_id,"cue":"chime"}) if result.ok else result
+
+## Appliance reheating owns a real finished portion, not a second cooking batch.
+func reheat_at(device: StringName) -> Dictionary:
+ var records:=items.items_in(StringName(PreparedTemperature.slot(str(device))))
+ return records[0] if not records.is_empty() else {}
+func reheat_mode(device: StringName) -> String:
+ return items.station_reheat_mode(device)
+func reheat_usable(device: StringName) -> bool:
+ if player_pose==null or equipment==null:return false
+ var mode:=reheat_mode(device)
+ return not mode.is_empty() and equipment.is_usable(device,player_pose.location_id,&"reheat" if mode=="microwave" else &"bake")
+func _reheat_reachable(device: StringName) -> bool:
+ return spaces!=null and reheat_usable(device) and spaces.ground(StringName(CookingSlots.parent_id(str(device)))).distance_to(player_pose.ground)<=1.6
+func can_reheat(device: StringName, expected_id: StringName) -> ActionResult:
+ if not _reheat_reachable(device):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"equipment_out_of_reach")
+ if equipment.is_busy(device) or (equipment.external_busy.is_valid() and equipment.external_busy.call(device)):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"equipment_busy")
+ var item:=items.get_item(expected_id)
+ if expected_id.is_empty() or held_id()!=expected_id or item.get("kind")!="prepared" or not PreparedTemperature.eligible(item.attributes,items.food_definitions):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"reheat_incompatible")
+ var now:=items.world_clock.world_minutes
+ if not FoodFreshness.view(item.attributes,now,items.food_definitions).sellable:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"food_unservable")
+ if PreparedTemperature.warmth(item.attributes,now)>=PreparedTemperature.HOT_THRESHOLD:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"reheat_already_hot")
+ return ActionResult.success()
+func reheat_held(device: StringName, expected_id: StringName) -> ActionResult:
+ var allowed:=can_reheat(device,expected_id)
+ if not allowed.ok:return allowed
+ var change:=items.candidate()
+ var slot_id:=PreparedTemperature.slot(str(device))
+ change.state.containers[slot_id]={"id":slot_id,"location_id":str(player_pose.location_id),"kind":"reheat","capacity":1,"allowed_tags":["prepared"],"host_id":CookingSlots.parent_id(str(device))}
+ var item: Dictionary=change.state.items[str(expected_id)]
+ item.container_id=slot_id
+ PreparedTemperature.start(item.attributes,str(device),items.world_clock.world_minutes,reheat_mode(device))
+ return items.commit(change)
+func take_reheated(device: StringName, expected_id: StringName) -> ActionResult:
+ if not _reheat_reachable(device):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"equipment_out_of_reach")
+ if not held_id().is_empty():return ActionResult.failure(ActionResult.Code.HANDS_BUSY,&"hands_busy")
+ var item:=reheat_at(device)
+ if item.is_empty() or item.id!=str(expected_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"missing_item")
+ var change:=items.candidate()
+ var stored: Dictionary=change.state.items[item.id]
+ stored.container_id="player_hand"
+ PreparedTemperature.finish(stored.attributes,items.world_clock.world_minutes)
+ change.state.containers.erase(PreparedTemperature.slot(str(device)))
  return items.commit(change)

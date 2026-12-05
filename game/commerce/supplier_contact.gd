@@ -7,8 +7,12 @@ var next_id: int=1
 var panel_requested: bool=false
 func configure(session: GameSession) -> void:
  _session=session
- session.spaces.changed.connect(func(_location,_revision):tick())
- session.items.changed.connect(func(_revision):tick())
+ session.spaces.changed.connect(_on_space_changed)
+ session.items.changed.connect(_on_items_changed)
+func _on_space_changed(_location: StringName,_revision: int) -> void:
+ tick()
+func _on_items_changed(_revision: int) -> void:
+ tick()
 func points() -> Array[Dictionary]:
  var result: Array[Dictionary]=[]
  for id in _session.config.section("suppliers").phone_hosts:

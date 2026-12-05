@@ -13,6 +13,15 @@ func _draw() -> void:
  draw_circle(Vector2.ZERO,1,Color("c8d0d8"))
  draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
  if _item==null:
+  if _raw.get("definition_id")=="ful_pot" or (_raw.get("kind")=="batch" and _raw.get("attributes",{}).get("method")=="simmer" and _raw.attributes.has("cookware_id")):
+   draw_rect(Rect2(tray+Vector2(-10,-15),Vector2(20,13)),Color("#b29b7e"))
+   draw_line(tray+Vector2(-13,-10),tray+Vector2(-10,-10),Color("#3d4141"),3,true)
+   draw_line(tray+Vector2(10,-10),tray+Vector2(13,-10),Color("#3d4141"),3,true)
+   draw_set_transform(tray+Vector2(0,-15),0,Vector2(1,0.45))
+   draw_circle(Vector2.ZERO,10,Color("#d7b68c"))
+   draw_set_transform(Vector2.ZERO)
+   draw_circle(tray+Vector2(0,-16),2,Color("#3d4141"))
+   return
   draw_rect(Rect2(tray+Vector2(-9,-9),Vector2(18,10)),Color("#a7b0b1"))
   draw_rect(Rect2(tray+Vector2(-7,-10),Vector2(14,4)),Color("#b9804c"))
   return

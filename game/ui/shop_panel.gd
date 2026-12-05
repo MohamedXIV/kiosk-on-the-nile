@@ -257,7 +257,9 @@ func _render_basket() -> void:
   var amount := UiText.label(str(quantity));amount.custom_minimum_size.x=38;amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;amount.set_meta("centered",true);row.add_child(amount)
   var plus := UiText.button("+",func():_set_quantity(id,int(_basket.get(id,0))+1));plus.custom_minimum_size.x=44;plus.disabled=quantity>=available;row.add_child(plus)
   var subtotal := UiText.label("%.2f" % (quantity*int(known.get("price_minor",0))/100.0));subtotal.custom_minimum_size.x=66;row.add_child(subtotal)
-  var remove := SheetControls.key_button(_text,"basket_remove",func():_set_quantity(id,0));remove.custom_minimum_size.x=70;row.add_child(remove)
+  var remove := SheetControls.key_button(_text,"basket_remove",func():_set_quantity(id,0))
+  # Keep this short action legible; let the button take its text minimum.
+  remove.autowrap_mode=TextServer.AUTOWRAP_OFF;remove.custom_minimum_size.x=70;row.add_child(remove)
   for pair in [[minus,"minus"],[plus,"plus"],[remove,"remove"]]:
    var button: Button=pair[0]
    var key := id+":"+str(pair[1])

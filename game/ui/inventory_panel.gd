@@ -70,6 +70,7 @@ func _process(delta: float) -> void:
   _age_elapsed=0
   for entry in _age_labels:
    if is_instance_valid(entry.label):entry.label.text=ItemText.item_details(_session,entry.item)
+   if entry.has("discard") and is_instance_valid(entry.discard):entry.discard.disabled=bool(entry.reserved) or _session.items.raw_usable(entry.item)
 func _render() -> void:
  _dirty=false;_location=str(_session.location_id)
  var compact := CozyTheme.compact_for(get_viewport_rect().size)
@@ -178,10 +179,9 @@ func _render_item_details(parent: VBoxContainer,item: Dictionary,container: Dict
  var panel := PanelContainer.new()
  panel.theme_type_variation="ItemDetail"
  parent.add_child(panel)
- var row := SheetControls.columns(panel,460)
  var detail := VBoxContainer.new()
  detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
- row.add_child(detail)
+ panel.add_child(detail)
  var title := SheetControls.label(ItemText.instance(_session,item))
  title.theme_type_variation="NotebookSection"
  detail.add_child(title)
@@ -189,10 +189,11 @@ func _render_item_details(parent: VBoxContainer,item: Dictionary,container: Dict
  if not description.is_empty():
   var age_label := SheetControls.label(description)
   SheetControls.muted(age_label);detail.add_child(age_label)
-  if item.attributes.has("freshness"):_age_labels.append({"label":age_label,"item":item})
+  if item.attributes.has("freshness") or item.attributes.has("raw_freshness"):_age_labels.append({"label":age_label,"item":item})
  var count := int(reserved.get(item.id,0))
  if count>0:detail.add_child(SheetControls.label(ItemText.t("reserved",{"count":ItemText.quantity(_session,str(item.definition_id),count)})))
  var item_id := StringName(str(item.id))
+ var row := SheetControls.columns(detail,460)
  if item.kind in ["batch","prepared"] and container.kind=="cold":
   var take := _action(_text.text("recipe_take_bowl"),"take:"+str(item_id),func():_apply(_session.inventory.pick_up_storage(item_id)))
   SheetControls.primary(take)
@@ -200,6 +201,18 @@ func _render_item_details(parent: VBoxContainer,item: Dictionary,container: Dict
  elif container.kind!="purchase_bag":
   var pack := _action(_text.text("inventory_pack"),"pack:"+str(item_id),func():_apply(_session.inventory.pack(item_id)))
   pack.disabled=count>0;row.add_child(pack)
+ if item.attributes.has("raw_freshness") and container.kind in ["cold","purchase_bag"]:
+  var discard:=_action(UiText.localized("raw_lot.discard"),"discard_raw:"+str(item_id),func():_apply(_session.inventory.discard_expired_raw(item_id)))
+  discard.theme_type_variation="DangerButton"
+  discard.disabled=count>0 or _session.items.raw_usable(item);row.add_child(discard)
+  if not _age_labels.is_empty():
+   _age_labels[-1]["discard"]=discard
+   _age_labels[-1]["reserved"]=count>0
+ # Keep translated action labels readable instead of squeezing them beside
+ # the expanding details text. The action row collapses on narrow screens.
+ for action in row.get_children():
+  action.custom_minimum_size.x=120
+  action.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 
 func _apply(result: ActionResult) -> void:
  _last_result=result;_dirty=true

@@ -16,7 +16,7 @@ func run(check, tree) -> void:
  bundle.recipe_workflows.tea.inputs[0]["quality_weight"]=1
  bundle.shops.shops.market.offers.tea_portion.contents[0].quantity=100
  bundle.shops.shops.market.stock.tea_portion=300
- bundle.containers.kiosk_dry.capacity=6
+ bundle.containers.kiosk_dry.capacity=5
  check.is_true(ContentValidation.validate(bundle).ok)
  var bad := bundle.duplicate(true)
  bad.items.tea_portion_good.measurement.dimension="volume"
@@ -67,7 +67,7 @@ func run(check, tree) -> void:
  check.is_true(not dry.is_empty())
  if dry.is_empty():session.queue_free();store.free();return
  check.equal(dry.attributes.lot,packed.attributes.lot)
- check.equal(session.items.container_load(session.items.snapshot().items,"kiosk_dry"),6)
+ check.equal(session.items.container_load(session.items.snapshot().items,"kiosk_dry"),5)
  var destination := session.contracts.destination_snapshot("kiosk_dry")
  check.is_true(session.contracts.basket_fits([{"definition_id":"tea_portion","quantity":1,"net_amount":100}],destination,false))
  check.is_true(not session.contracts.basket_fits([{"definition_id":"tea_portion","quantity":1,"net_amount":100}],destination,true))

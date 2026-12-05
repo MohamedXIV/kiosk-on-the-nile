@@ -27,6 +27,9 @@ func configure(data: Dictionary, inventory: InventoryService) -> ActionResult:
  _inventory = inventory
  _stock_keys = data.initial_stock.keys()
  return ActionResult.success()
+func selected_sugar(id: StringName) -> String:
+ var current := job(id)
+ return str(current.sugar_id) if current!=null else ""
 func act(station_id: StringName) -> ActionResult:
  var current := job(station_id)
  if current == null: return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"unknown_station")
@@ -62,6 +65,7 @@ func act(station_id: StringName) -> ActionResult:
   item.initial_quality=[0.0,40.0,70.0,95.0][item.quality_score]
   item.prepared_at=_inventory.items.world_clock.world_minutes
   item.freshness=FoodFreshness.begin(item.prepared_at)
+  item.temperature=PreparedTemperature.begin(item.prepared_at)
   item.method=&"brew" if item.food_id==&"tea" else &"saute"
   item.serving_format=&"cup" if item.food_id==&"tea" else &"sandwich"
   var received := _inventory.receive_prepared(item)
