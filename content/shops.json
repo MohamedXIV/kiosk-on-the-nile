@@ -553,6 +553,14 @@
             }
           ],
           "required_fact": "KNOWN_CHEAP_FAN",
+          "referral": {
+            "speaker": "amgad",
+            "text_ref": "story.amgad.line_017",
+            "effect_index": 0,
+            "price_parameter": "fan_price_label",
+            "validity": "permanent",
+            "max_units": 1
+          },
           "unique_owned_definition": "fan"
         },
         "gas_burner": {

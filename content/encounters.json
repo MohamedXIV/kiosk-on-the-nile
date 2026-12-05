@@ -50,7 +50,7 @@
             },
             {
               "not": {
-                "fact_known": "KNOWN_CHEAP_FAN"
+                "referral_known": "KNOWN_CHEAP_FAN"
               }
             }
           ]

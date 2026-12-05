@@ -352,7 +352,7 @@
         "secondary_requires": {
           "all": [
             {
-              "fact_known": "KNOWN_CHEAP_FAN"
+              "referral_known": "KNOWN_CHEAP_FAN"
             },
             {
               "not": {

@@ -86,7 +86,7 @@ static func validate(bundle: Dictionary) -> ActionResult:
   if not ordering.ok: return ordering
  if bundle.has("balance"):
   var balance: Dictionary = bundle.balance
-  var fields := ["starting_money","daily_rent","snack_price","supply_price","supply_tea","supply_kebda","fan_price","tea_price","kebda_price"]
+  var fields := ["starting_money","daily_rent","snack_price","supply_price","supply_tea","supply_kebda","tea_price","kebda_price"]
   for key in fields:
    if not integer(balance.get(key)) or float(balance[key]) < 0: return fail("balance."+key)
   if not balance.get("quality_tips") is Array or balance.quality_tips.size() != 4: return fail("balance.quality_tips")

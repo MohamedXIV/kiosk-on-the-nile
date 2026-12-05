@@ -1,7 +1,7 @@
 class_name ShopService
 extends RefCounted
 signal changed
-var eligibility_provider: Callable
+var referral_provider: Callable
 var _data: Dictionary
 var _wallet: WalletService
 var _items: ItemStore
@@ -14,13 +14,18 @@ var _revision: int=1
 var _next_quote: int=1
 var _next_receipt: int=1
 var _next_restock_at: float
+var _referrals: Dictionary={}
 func configure(data: Dictionary, wallet: WalletService, items: ItemStore, travel: TravelService, clock: GameClock) -> ActionResult:
  _data=data.duplicate(true)
  _wallet=wallet
  _items=items
  _travel=travel
  _clock=clock
- for shop_id in _data.shops:_stock[shop_id]=_data.shops[shop_id].stock.duplicate(true)
+ for shop_id in _data.shops:
+  _stock[shop_id]=_data.shops[shop_id].stock.duplicate(true)
+  for id in _data.shops[shop_id].offers:
+   var offer: Dictionary=_data.shops[shop_id].offers[id]
+   if offer.has("referral"):_referrals[offer.required_fact]={"shop":shop_id,"offer":id}
  _next_restock_at=float(clock.day)*1440+float(data.restock_minutes)
  travel.returned.connect(_return_purchases)
  return ActionResult.success()
@@ -30,9 +35,9 @@ func offers(shop_id: StringName) -> Array[Dictionary]:
  if not _data.shops.has(str(shop_id)):return result
  for id in _data.shops[str(shop_id)].offers:
   var offer: Dictionary=_data.shops[str(shop_id)].offers[id].duplicate(true)
-  if not _eligible(offer):continue
+  if not _eligible(str(shop_id),str(id),offer):continue
   offer["id"]=id
-  offer["available"]=_available(str(shop_id),offer)
+  offer["available"]=_available(str(shop_id),id,offer)
   result.append(offer)
  return result
 func quote(shop_id: StringName, lines: Array[Dictionary]) -> ActionResult:
@@ -49,13 +54,18 @@ func quote(shop_id: StringName, lines: Array[Dictionary]) -> ActionResult:
   if seen.has(id) or not _data.shops[str(shop_id)].offers.has(id) or not ContentValidation.integer(line.get("quantity")) or line.quantity<1:return _fail("invalid_shop_quantity")
   seen[id]=true
   var offer: Dictionary=_data.shops[str(shop_id)].offers[id]
-  if not _eligible(offer):return _fail("shop_unavailable")
-  if line.quantity>_available(str(shop_id),offer):return ActionResult.failure(ActionResult.Code.OUT_OF_STOCK,&"out_of_stock")
+  if not _eligible(str(shop_id),id,offer):return _fail("shop_unavailable")
+  if line.quantity>_available(str(shop_id),id,offer):return ActionResult.failure(ActionResult.Code.OUT_OF_STOCK,&"out_of_stock")
   for part in offer.contents:
    var quantity := MaterialQuantity.package_total(part.quantity,line.quantity)
    if quantity==0:return _fail("invalid_shop_quantity")
    demand[part.definition_id]=int(demand.get(part.definition_id,0))+quantity
-  quote.lines.append({"offer_id":id,"definition_id":offer.contents[0].definition_id,"quantity":int(line.quantity),"unit_price_minor":int(offer.price_minor),"contents":offer.contents.duplicate(true)})
+  var quoted: Dictionary={"offer_id":id,"definition_id":offer.contents[0].definition_id,"quantity":int(line.quantity),"unit_price_minor":int(offer.price_minor),"contents":offer.contents.duplicate(true)}
+  if offer.has("referral"):
+   var proof:=_referral_source(str(shop_id),id,offer,_clock.world_minutes)
+   if proof.is_empty():return _fail("shop_unavailable")
+   quoted["pricing_source"]=proof
+  quote.lines.append(quoted)
   quote.total_minor+=int(offer.price_minor)*int(line.quantity)
  for id in demand:
   if int(_stock[str(shop_id)][id])<int(demand[id]):return ActionResult.failure(ActionResult.Code.OUT_OF_STOCK,&"out_of_stock")
@@ -125,13 +135,54 @@ func elapse(_world_minutes: float) -> void:
  if _next_restock_at<=_clock.world_minutes:_next_restock_at+=1440
  _revision+=1
  changed.emit()
-func _eligible(offer: Dictionary) -> bool:
+func _referral_source(shop_id: String, offer_id: String, offer: Dictionary, at: float) -> Dictionary:
+ if not referral_provider.is_valid():return {}
+ return referral_provider.call(shop_id,offer_id,offer,at)
+func referral_known(fact: StringName) -> bool:
+ var ref: Dictionary=_referrals.get(str(fact),{})
+ if ref.is_empty():return false
+ return not _referral_source(ref.shop,ref.offer,_data.shops[ref.shop].offers[ref.offer],_clock.world_minutes).is_empty()
+func offer_price(shop_id: String, offer_id: String) -> int:
+ return int(_data.shops.get(shop_id,{}).get("offers",{}).get(offer_id,{}).get("price_minor",0))
+func offer_available(shop_id: String, offer_id: String) -> bool:
+ var offer: Dictionary=_data.shops.get(shop_id,{}).get("offers",{}).get(offer_id,{})
+ return not offer.is_empty() and _eligible(shop_id,offer_id,offer) and _available(shop_id,offer_id,offer)>0
+func _referral_remaining(shop_id: String, offer_id: String, offer: Dictionary) -> int:
+ var remaining:=int(offer.referral.max_units)
+ for receipt in _receipts.values():
+  if receipt.quote.shop_id!=shop_id:continue
+  for line in receipt.quote.lines:
+   if line.offer_id==offer_id:remaining-=int(line.quantity)
+ return maxi(0,remaining)
+func _eligible(shop_id: String, offer_id: String, offer: Dictionary) -> bool:
  if offer.has("unique_owned_definition") and not _items.instances(StringName(offer.unique_owned_definition)).is_empty():return false
- if offer.has("required_fact") and (not eligibility_provider.is_valid() or not eligibility_provider.call(StringName(offer.required_fact))):return false
+ if offer.has("required_fact"):
+  return not _referral_source(shop_id,offer_id,offer,_clock.world_minutes).is_empty() and _referral_remaining(shop_id,offer_id,offer)>0
  return true
-func _available(shop_id: String, offer: Dictionary) -> int:
+## Run after knowledge, journal and effects are restored.
+func validate_referral_receipts() -> ActionResult:
+ var totals: Dictionary={}
+ for receipt in _receipts.values():
+  if not ContentValidation.bounded(receipt.get("at"),0,_clock.world_minutes+0.001):return _fail("invalid_shop_receipt_time")
+  var shop_id:=str(receipt.quote.get("shop_id",""))
+  if not _data.shops.has(shop_id):return _fail("invalid_shop_receipt_seller")
+  for line in receipt.quote.lines:
+   var offer_id:=str(line.offer_id)
+   var offer: Dictionary=_data.shops[shop_id].offers.get(offer_id,{})
+   if offer.is_empty() or int(line.unit_price_minor)!=int(offer.price_minor) or not NarrativePolicyValidation.equivalent(line.contents,offer.contents) or line.get("definition_id")!=offer.contents[0].definition_id:return _fail("invalid_shop_receipt_offer")
+   if not offer.has("referral"):
+    if line.has("pricing_source"):return _fail("invalid_referral_receipt")
+    continue
+   var proof:=_referral_source(shop_id,offer_id,offer,float(receipt.at))
+   if proof.is_empty() or not NarrativePolicyValidation.equivalent(line.get("pricing_source",{}),proof):return _fail("invalid_referral_receipt")
+   var key:=shop_id+"/"+offer_id
+   totals[key]=int(totals.get(key,0))+int(line.quantity)
+   if totals[key]>int(offer.referral.max_units):return _fail("invalid_referral_limit")
+ return ActionResult.success()
+func _available(shop_id: String, offer_id: String, offer: Dictionary) -> int:
  var value := 2147483647
  for part in offer.contents:value=mini(value,int(_stock[shop_id][part.definition_id])/int(part.quantity))
+ if offer.has("referral"):value=mini(value,_referral_remaining(shop_id,offer_id,offer))
  return value
 func _return_purchases(journey_id: StringName, bag_id: StringName, location_id: StringName) -> void:
  if bag_id.is_empty():return
