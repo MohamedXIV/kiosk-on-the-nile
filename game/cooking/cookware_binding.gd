@@ -95,7 +95,7 @@ static func validate_job(job: Dictionary, state: Dictionary) -> ActionResult:
  var item: Dictionary=state.items.get(job.cookware_id,{})
  var slot: Dictionary=state.containers.get(slot_id,{})
  if item.get("definition_id")!=required or item.get("container_id")!=slot_id or slot.get("job_id")!=job.id or slot.get("location_id")!=job.location_id:return _fail("missing_cookware")
- if int(job.step_index)>0:
+ if int(job.step_index)>0 and job.definition.has("vessel_definition"):
   var batch: Dictionary=state.items.get(str(job.get("bowl_id","")),{})
   if batch.get("attributes",{}).get("cookware_id")!=job.cookware_id:return _fail("missing_cookware")
   var expected_container := "player_hand" if step.kind=="transfer" else device+":batch"

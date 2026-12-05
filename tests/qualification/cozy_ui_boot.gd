@@ -201,6 +201,20 @@ func _open_area(layer: CanvasLayer) -> void:
     if not _require(started,"measured tea preview"):return
    else:_limitations.append("V2 liver recipe shows genuine initial ingredient availability; no unearned stock or progress is injected.")
    var panel := RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
+  "stovetop_tea_measure","stovetop_tea_heat","stovetop_tea_brew":
+   var target:=&"kebda"
+   var grant:=session.items.prepare_grants([{"id":"review_tea_pot","definition_id":"stovetop_tea_pot","quantity":1,"container_id":"kiosk_furniture","attributes":{}}])
+   if not _require(grant,"tea pot grant"):return
+   if not _require(session.items.commit(grant.details.change),"tea pot stock"):return
+   _approach_station(target)
+   if not _require(session.workflow.mount_cookware(target,&"review_tea_pot",&"kiosk"),"tea pot mount"):return
+   if _area!="stovetop_tea_measure":
+    var started:=session.workflow.start(&"tea",&"kiosk",PackedStringArray([str(target)]),false,{}, {"tea":4,"sugar":12})
+    if not _require(started,"stovetop tea start"):return
+    if _area=="stovetop_tea_brew":
+     _advance_recipe(4.0)
+     if not _require(session.workflow.act(StringName(started.details.job_id),&"add_tea"),"stovetop tea pour"):return
+   var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
   "sausage_prep","sausage_cook","sausage_hold","sausage_live","sausage_waiting","sausage_finish_addition":
    var station:=&"kebda"
    var recipe: Dictionary=_store.section("recipe_workflows").sausage
@@ -470,7 +484,7 @@ func _visible_area_panel() -> Control:
   if _area.begins_with("inventory") and child is InventoryPanel:return child
   if _area=="market_hub" and child is MarketHub:return child
   if _area in ["shop","shop_basket"] and child is ShopPanel:return child
-  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold","sausage_live","sausage_waiting","sausage_finish_addition"] or _area.begins_with("shawarma_") or _area.begins_with("fryer_") or _area.begins_with("oven_") or _area.begins_with("reheat_") or _area.begins_with("liver_marinated") or _area=="liver_marinating") and child is RecipePanel:return child
+  if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold","sausage_live","sausage_waiting","sausage_finish_addition"] or _area.begins_with("stovetop_tea_") or _area.begins_with("shawarma_") or _area.begins_with("fryer_") or _area.begins_with("oven_") or _area.begins_with("reheat_") or _area.begins_with("liver_marinated") or _area=="liver_marinating") and child is RecipePanel:return child
   if _area=="visitor" and child is VisitorPanel:return child
   if _area in ["payment","payment_recovery","payment_withdraw"] and child is PaymentPanel:return child
   if _area=="supplier" and child is SupplierPanel:return child
@@ -519,13 +533,14 @@ func _review_layout() -> bool:
    if compact_overlay and SheetControls.gameplay_area_ratio(surface.get_global_rect(),bounds.size)>SheetControls.GAMEPLAY_AREA_LIMIT:return false
    if surface._scrolls[1].size.y<44:return false
    if not surface.get_global_rect().grow(1).encloses(surface._manage.get_global_rect()):return false
-   if _area=="recipe":
+   if _area in ["recipe","stovetop_tea_heat","stovetop_tea_brew"]:
     # Active tea has an illustrated workbench, not the legacy compact pager.
     # Its whole frame still has to fit; the content may scroll vertically.
     if compact_overlay or surface._progress.size()!=1:return false
     var workspace := surface._progress[0].get("tea_workspace") as TeaWorkspace
     if not is_instance_valid(workspace) or not workspace.is_visible_in_tree():return false
     if workspace._doses!={"tea":4,"sugar":12} or not workspace._active_source.disabled or not workspace._active_target.disabled:return false
+    if _area=="stovetop_tea_heat" and workspace._active_source.payload.definition_id!="stovetop_tea_pot":return false
     if not is_instance_valid(workspace._art) or not workspace._art.is_visible_in_tree():return false
    if _area.begins_with("sausage_"):
     if compact_overlay or surface._progress.size()!=1:return false
@@ -719,7 +734,19 @@ func _review_action_geometry() -> bool:
    for frame in range(4):await get_tree().process_frame
    return surface._scroll.get_global_rect().grow(1).encloses(control.get_global_rect())
   return false
- if _area=="recipe" and surface is RecipePanel:
+ if _area=="stovetop_tea_measure" and surface is RecipePanel:
+  if surface._tabs.current_tab!=2:return false
+  var workspace:=surface._recipes.find_child("TeaMeasureWorkspace",true,false) as TeaWorkspace
+  if not is_instance_valid(workspace) or not workspace.is_visible_in_tree():return false
+  var scroll:ScrollContainer=surface._scrolls[2]
+  for action in [workspace._sources.tea,workspace._sources.sugar,workspace._start]:
+   scroll.ensure_control_visible(action)
+   for frame in range(4):await get_tree().process_frame
+   if not scroll.get_global_rect().grow(1).encloses(action.get_global_rect()):return false
+  scroll.scroll_vertical=0
+  for frame in range(4):await get_tree().process_frame
+  return true
+ if _area in ["recipe","stovetop_tea_heat","stovetop_tea_brew"] and surface is RecipePanel:
   var workspace := surface._progress[0].get("tea_workspace") as TeaWorkspace
   var scroll: ScrollContainer=surface._scrolls[1]
   var original_scroll := scroll.scroll_vertical

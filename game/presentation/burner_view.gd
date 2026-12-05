@@ -6,6 +6,7 @@ var _items: ItemStore
 var _host: StringName
 var _pan_present := false
 var _pot_present := false
+var _tea_pot_present := false
 var _range_utensils: Dictionary={}
 
 func configure(data: Dictionary, _mapping: SpatialMapping) -> void:
@@ -29,7 +30,9 @@ func _sync(_revision: int) -> void:
  var mounted := CookwareBinding.mounted(_items,_host)
  var present: bool = mounted.get("definition_id")=="frying_pan"
  var pot: bool = mounted.get("definition_id")=="ful_pot"
- if present==_pan_present and pot==_pot_present:return
+ var tea_pot: bool = mounted.get("definition_id")=="stovetop_tea_pot"
+ if present==_pan_present and pot==_pot_present and tea_pot==_tea_pot_present:return
+ _tea_pot_present=tea_pot
  _pan_present=present
  _pot_present=pot
  queue_redraw()
@@ -67,6 +70,7 @@ func _draw() -> void:
   draw_circle(Vector2.ZERO,15,Color("#d7b68c"))
   draw_set_transform(Vector2.ZERO)
   draw_circle(Vector2(0,-25),3,ink)
+ if _tea_pot_present:_draw_tea_pot(Vector2(0,-8))
  draw_circle(Vector2(18,5),3,ink)
 
 func _draw_range() -> void:
@@ -101,3 +105,14 @@ func _draw_range_burner(center: Vector2, utensil: String) -> void:
   draw_circle(Vector2.ZERO,15,Color("#d7b68c"))
   draw_set_transform(Vector2.ZERO)
   draw_circle(center-Vector2(0,19),3,ink)
+
+ if utensil=="stovetop_tea_pot":_draw_tea_pot(center)
+
+func _draw_tea_pot(center: Vector2) -> void:
+ var ink := Color("#3d4141")
+ draw_arc(center+Vector2(12,-10),8,-PI/2,PI/2,20,ink,3,true)
+ draw_colored_polygon(PackedVector2Array([center+Vector2(-9,-4),center+Vector2(-23,-18),center+Vector2(-18,-20),center+Vector2(-7,-13)]),Color("#b8bcb8"))
+ draw_circle(center-Vector2(0,9),14,ink)
+ draw_circle(center-Vector2(0,9),12,Color("#b8bcb8"))
+ draw_line(center+Vector2(-9,-22),center+Vector2(9,-22),ink,2,true)
+ draw_circle(center-Vector2(0,24),3,ink)

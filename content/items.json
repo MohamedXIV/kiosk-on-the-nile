@@ -877,6 +877,16 @@
       "allowed_locations": []
     }
   },
+  "stovetop_tea_pot": {
+    "batch_capacity": 1,
+    "kind": "equipment",
+    "label": "براد شاي",
+    "cookware": true,
+    "cookware_hosts": ["gas_burner", "electric_hotplate", "gas_range"],
+    "footprint": [2, 2],
+    "movable": false,
+    "placement": {"environment": "interior", "allowed_locations": []}
+  },
   "ful_pot": {
     "batch_capacity": 4,
     "kind": "equipment",

@@ -465,6 +465,14 @@ func restore(data: Dictionary) -> ActionResult:
    if input.get("preparation","")!="" or str(job.recipe_id)=="kebda_pane_marinated":
     if not authored_inputs.any(func(i):return i.definition_id==input.definition_id and i.get("preparation","")==input.get("preparation","")):return _fail("invalid_liver_preparation")
   if job.definition.get("measurement_workspace",{})!=_recipes.get(str(job.recipe_id),{}).get("measurement_workspace",{}):return _fail("invalid_workflow_measurement")
+  if job.recipe_id=="tea":
+   if not TeaMeasurement.valid_station_contract(job.definition,batch_authority,job.devices):return _fail("invalid_workflow_definition")
+   var capability: String=job.definition.steps[0].capability
+   var station: String=job.devices[capability]
+   var host: Dictionary=CookingSlots.resolve(station,item_state.items,_inventory.items._definitions)
+   var host_definition:=_inventory.items.definition(StringName(host.get("definition_id","")))
+   if not capability in _equipment._definitions.get(host.get("definition_id",""),{}).get("capabilities",[]) or (host_definition.has("cooking_slots") and CookingSlots.capability(station,host_definition)!=capability):return _fail("missing_workflow_device")
+   if job.definition.has("cookware_definition") and item_state.items.get(str(job.get("cookware_id","")),{}).get("definition_id")!=job.definition.cookware_definition:return _fail("missing_cookware")
   if not TeaMeasurement.valid_stir_state(job):return _fail("invalid_workflow_quality")
   if job.get("recipe_version")!=job.definition.version:return _fail("invalid_recipe_version")
   if job.definition.has("sugar_amounts") and job.definition.get("selected_sugar")!=job.sugar_id:return _fail("invalid_workflow_sugar")
@@ -730,7 +738,8 @@ func _sugar_selection(instance_id: StringName) -> String:
  return str(sugar_provider.call(instance_id)) if sugar_provider.is_valid() else ""
 func _with_sugar(definition: Dictionary, instance_id: StringName) -> Dictionary:
  if not definition.has("sugar_amounts"):return definition
- var candidate := definition.duplicate(true)
+ var location := StringName(str(_inventory.spaces.placement(StringName(CookingSlots.parent_id(str(instance_id)))).get("location_id","")))
+ var candidate := TeaMeasurement.station_variant(definition,_equipment.is_usable(instance_id,location,&"burner"))
  var sugar := _sugar_selection(instance_id)
  if not candidate.sugar_amounts.has(sugar):sugar=str(candidate.default_sugar)
  candidate["selected_sugar"]=sugar

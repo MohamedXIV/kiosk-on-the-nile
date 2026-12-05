@@ -63,6 +63,7 @@
       "none": 0
     },
     "default_sugar": "regular",
+    "stovetop_cookware": "stovetop_tea_pot",
     "measurement_workspace": {
       "stir_turns": 2,
       "tea_step": 2,

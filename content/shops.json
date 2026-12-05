@@ -687,7 +687,8 @@
       "label": "أواني الطبخ",
       "stock": {
         "frying_pan": 4,
-        "ful_pot": 4
+        "ful_pot": 4,
+        "stovetop_tea_pot": 4
       },
       "offers": {
         "frying_pan": {
@@ -700,6 +701,12 @@
               "quantity": 1
             }
           ]
+        },
+        "stovetop_tea_pot": {
+          "label": "براد شاي",
+          "description": "براد صغير لتسخين المية على عين البوتاجاز.",
+          "price_minor": 1600,
+          "contents": [{"definition_id": "stovetop_tea_pot", "quantity": 1}]
         },
         "ful_pot": {
           "label": "قدرة فول",

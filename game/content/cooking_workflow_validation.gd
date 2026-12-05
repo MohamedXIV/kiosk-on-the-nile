@@ -72,8 +72,10 @@ static func validate_recipes(recipes: Dictionary, items: ItemStore) -> ActionRes
    known[step.id]=true
    for field in ["good_until","okay_until","burnt_after"]:
     if step.has(field) and (not ContentValidation.number(step[field]) or step[field]<step.duration):return ContentValidation.fail("recipe_workflows.window")
+  if recipe.has("stovetop_cookware"):
+   if id!="tea" or recipe.stovetop_cookware!="stovetop_tea_pot" or not items.definition(&"stovetop_tea_pot").get("cookware",false):return ContentValidation.fail("recipe_workflows.stovetop_cookware")
   if recipe.has("cookware_definition"):
-   if not recipe.cookware_definition is String or not items.definition(StringName(recipe.cookware_definition)).get("cookware",false) or not RecipeProcesses.supports(recipe):return ContentValidation.fail("recipe_workflows.cookware")
+   if not recipe.cookware_definition is String or not items.definition(StringName(recipe.cookware_definition)).get("cookware",false) or (not RecipeProcesses.supports(recipe) and not (id=="tea" and recipe.get("stovetop_cookware")==recipe.cookware_definition and recipe.steps.all(func(step):return step.capability=="burner" and step.kind in ["heat","brew"]))):return ContentValidation.fail("recipe_workflows.cookware")
    # A portable vessel may move from its prep host to its heating host through
    # an explicit soak -> transfer pair. Other changes of host remain unsupported.
    var portable: bool = recipe.steps.map(func(step):return step.kind)==["prepare","soak","transfer","passive_heat","batch_hold"]

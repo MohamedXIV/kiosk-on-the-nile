@@ -31,6 +31,11 @@ func _draw() -> void:
   for y in [23,35,47]:
    draw_line(Vector2(13,y),Vector2(48,y-8),Color("#6b3927"),12,true)
    draw_line(Vector2(13,y),Vector2(48,y-8),Color("#b56c47"),9,true)
+ elif id=="stovetop_tea_pot":
+  draw_arc(Vector2(43,31),12,-PI/2,PI/2,20,ink,4,true)
+  draw_colored_polygon(PackedVector2Array([Vector2(18,40),Vector2(4,22),Vector2(10,19),Vector2(24,30)]),Color("#b8bcb8"))
+  draw_circle(Vector2(30,36),19,ink);draw_circle(Vector2(30,36),16,Color("#b8bcb8"))
+  draw_line(Vector2(18,19),Vector2(42,19),ink,3,true);draw_circle(Vector2(30,16),4,ink)
  elif id=="frying_pan":
   draw_line(Vector2(43,30),Vector2(60,23),ink,6,true)
   draw_circle(Vector2(29,34),20,ink)

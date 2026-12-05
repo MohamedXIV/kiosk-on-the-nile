@@ -73,3 +73,22 @@ static func valid_stir_state(job: Dictionary) -> bool:
 static func stir_grade(job: Dictionary) -> int:
  var target := stir_target(job.definition)
  return 2 if target>0 and int(job.get("stir_turns",0))<target else 3
+
+## Same measured cup and technique contract, with an alternate owned heat source.
+static func station_variant(recipe: Dictionary, stovetop: bool) -> Dictionary:
+ var definition := recipe.duplicate(true)
+ if stovetop and definition.has("stovetop_cookware"):
+  definition["cookware_definition"]=definition.stovetop_cookware
+  for step in definition.steps:step.capability="burner"
+ return definition
+
+static func valid_station_contract(frozen: Dictionary, authored: Dictionary, devices: Dictionary) -> bool:
+ var stovetop := frozen.has("cookware_definition")
+ var expected := station_variant(authored,stovetop)
+ var capability := "burner" if stovetop else "heat_water"
+ if frozen.get("stovetop_cookware")!=authored.get("stovetop_cookware") or frozen.get("cookware_definition")!=expected.get("cookware_definition") or devices.size()!=1 or not devices.get(capability) is String or frozen.steps.size()!=expected.steps.size():return false
+ # Balance edits do not rewrite an existing job's frozen timing windows.
+ for index in range(expected.steps.size()):
+  for key in ["id","kind","capability","action","consume_inputs","assess","after"]:
+   if frozen.steps[index].get(key)!=expected.steps[index].get(key):return false
+ return true

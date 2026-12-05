@@ -407,11 +407,20 @@ func _render_recipes() -> void:
  var can_reheat:=_session.inventory.reheat_usable(_instance_id) and _render_reheat()
  _recipes.set_meta("has_recipes",not available.is_empty() or can_prepare or can_reheat)
  if can_prepare:_render_marination()
+ # A station has one physical cookware slot, not one per recipe.
+ var required: Array[String]=[]
+ for recipe in available:
+  var utensil:=str(recipe.definition.get("cookware_definition",""))
+  if not utensil.is_empty() and not utensil in required:required.append(utensil)
+ if not required.is_empty():
+  var mount_card:=SheetControls.card(_recipes)
+  _render_cookware(mount_card,required)
  for recipe in available:
   var definition: Dictionary=recipe.definition
   var card := SheetControls.card(_recipes)
   card.get_parent().theme_type_variation="RecipePaper"
-  if definition.has("measurement_workspace"):_recipes.set_meta("has_tea_workspace",true)
+  var tea_ready: bool=definition.has("measurement_workspace") and (not definition.has("cookware_definition") or CookwareBinding.mounted(_session.items,_instance_id).get("definition_id")==definition.cookware_definition)
+  if tea_ready:_recipes.set_meta("has_tea_workspace",true)
   else:
    var heading := SheetControls.label(ItemText.recipe(str(recipe.id),str(definition.label)));SheetControls.title(heading);card.add_child(heading)
    if definition.has("batch_sizes"):_batch_picker(card,definition,str(recipe.id))
@@ -419,7 +428,6 @@ func _render_recipes() -> void:
    var equipment := SheetControls.label(ItemText.equipment(definition));SheetControls.muted(equipment);card.add_child(equipment)
   if definition.has("cookware_definition"):
    var utensil := SheetControls.label(ItemText.t("required_cookware",{"item":ItemText.definition(_session,str(definition.cookware_definition))}));SheetControls.muted(utensil);card.add_child(utensil)
-   _render_cookware(card,str(definition.cookware_definition))
   if not recipe.available and not definition.has("measurement_workspace"):
    var reason := ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,recipe.missing,recipe.details)
    card.add_child(SheetControls.label(_text.text("recipe_missing",{"reason":ItemText.missing(_session,_text,reason)})))
@@ -446,6 +454,7 @@ func _render_recipes() -> void:
     else:picks[input_id]=grade
     _selected_ingredients[str(id)]=picks;_dirty=true)
   if definition.has("measurement_workspace"):
+   if not tea_ready:continue
    var station := str(_instance_id)
    var workspace := TeaWorkspace.new();card.add_child(workspace)
    workspace.cooking_feedback.connect(cooking_feedback.emit)
@@ -551,7 +560,7 @@ func _batch_picker(card: VBoxContainer, definition: Dictionary, recipe_id: Strin
   var picks: Dictionary=_batch_drafts.get(station,{}).duplicate(true)
   picks[recipe_id]=int(picker.get_item_metadata(index));_batch_drafts[station]=picks;_dirty=true)
 
-func _render_cookware(card: VBoxContainer, required: String) -> void:
+func _render_cookware(card: VBoxContainer, required: Array[String]) -> void:
  var station := _instance_id
  var location := _session.location_id
  var mounted := CookwareBinding.mounted(_session.items,station)
@@ -568,7 +577,8 @@ func _render_cookware(card: VBoxContainer, required: String) -> void:
   target.pressed.connect(func():_apply(_session.workflow.unmount_cookware(station,location)))
   target.disabled=busy;row.add_child(target)
   return
- var choices := CookwareBinding.available(_session.items,required,str(location))
+ var choices: Array[Dictionary]=[]
+ for utensil in required:choices.append_array(CookwareBinding.available(_session.items,utensil,str(location)))
  var storage := VBoxContainer.new();storage.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(storage)
  for item in choices:
   var id := StringName(item.id)

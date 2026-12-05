@@ -92,7 +92,7 @@ func configure_active(session: GameSession, job: Dictionary, advance: Callable) 
  var adding: bool=step.kind=="heat"
  _active_source=CookingDragButton.new();_active_source.name="TeaActionSource"
  _active_source.text=tr_key("pour_kettle" if adding else "brewed_cup")
- var definition_id := "kettle" if adding else "paper_cup"
+ var definition_id := str(job.definition.get("cookware_definition","kettle")) if adding else "paper_cup"
  _active_source.payload={"kind":"tea_action","job":_job_id,"step":str(step.id),"definition_id":definition_id}
  _active_source.preview_definition=session.items.definition(StringName(definition_id))
  _active_source.pressed.connect(advance);row.add_child(_active_source)
