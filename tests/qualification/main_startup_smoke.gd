@@ -21,6 +21,7 @@ func _run() -> void:
  if not _require(is_instance_valid(main._title) and main._title.visible,"title is visible"):return
  if not _require(is_instance_valid(main._title._actions) and main._title._actions.is_inside_tree(),"title actions configured"):return
  if not _require(main._session==null,"title does not start a session"):return
+ var loading := TitleScreen.boot(main._ui_layer)
  # Change the native window size, not content_scale_size. This exercises
  # the same policy as the shipping scene, unlike the capture fixtures.
  for extent in [Vector2i(844,390),Vector2i(640,540),Vector2i(1280,720)]:
@@ -28,7 +29,10 @@ func _run() -> void:
   for frame in range(8):await process_frame
   if not _require(root.get_visible_rect().size.is_equal_approx(Vector2(extent)),"title logical resize "+str(extent)):return
   if not _require(root.get_visible_rect().grow(1).encloses(main._title._actions.get_global_rect()),"title action bounds "+str(extent)):return
+  if not _require(loading.get_global_rect().size.is_equal_approx(root.get_visible_rect().size),"loading label fills viewport "+str(extent)):return
   print("RESPONSIVE_TITLE ",extent," logical=",root.get_visible_rect().size)
+ loading.queue_free()
+ await process_frame
  main._title.new_requested.emit()
  for frame in range(24):await process_frame
  if not _require(is_instance_valid(main._session) and main._session.running,"new game running"):return

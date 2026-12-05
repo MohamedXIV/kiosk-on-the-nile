@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed — loading layout
+
+- Keep the bilingual loading status on the same viewport-sized UI canvas as the title screen, so slow Web content loading no longer compresses the status into a narrow vertical strip. No save or gameplay contract change.
+
 ### Added — stovetop tea pot
 
 - Buy an owned tea pot from the cookware shop, mount it on a gas burner, electric hotplate or range burner, and prepare the same measured cup of tea with the existing pouring and stirring workbench. Both steps reserve that real burner; a second range slot can run independently. The utensil remains owned after serving or cancellation. Frozen tea step structure, heat source and utensil are checked on restoration without rewriting frozen durations; earlier market snapshots may be incompatible with the expanded stock. Same cup recipe, doses and brewing timing; provisional price and schematic art, no separate loose-leaf pot batch, new recipe, clock or save revision.

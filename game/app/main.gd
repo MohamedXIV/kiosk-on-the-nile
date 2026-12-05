@@ -58,7 +58,11 @@ func _ready() -> void:
  _adaptive_viewport=AdaptiveViewport.new()
  add_child(_adaptive_viewport)
  _adaptive_viewport.configure(get_window())
- var loading := TitleScreen.boot(self)
+ # Keep loading and title controls on the same viewport-sized UI canvas.
+ _ui_layer = CanvasLayer.new()
+ _ui_layer.layer = 5
+ add_child(_ui_layer)
+ var loading := TitleScreen.boot(_ui_layer)
  _content.required_sections = SessionConfig.REQUIRED_SECTIONS.duplicate()
  add_child(_content)
  add_child(_save)
@@ -91,9 +95,6 @@ func _ready() -> void:
  _atmosphere = Atmosphere.new()
  add_child(_atmosphere)
  _atmosphere.configure(_config.section("atmosphere"))
- _ui_layer = CanvasLayer.new()
- _ui_layer.layer = 5
- add_child(_ui_layer)
  _transition = LocationTransition.new()
  add_child(_transition)
  _transition.configure(_text.data.transition,_text.make_theme())

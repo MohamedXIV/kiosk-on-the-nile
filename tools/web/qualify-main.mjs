@@ -51,15 +51,35 @@ async function eventually(label, fn, timeout = 45000) {
   throw new Error(`Timed out: ${label}`);
 }
 async function screenshot(name) { await page.screenshot({ path: `${output}/${name}.png` }); }
+// The HTML loading overlay vanishes before asynchronous game content is ready.
+// Read the rendered pixels of the actual primary control, not a debug bridge.
+async function waitForColor(label, x, y, expected) {
+  await eventually(label, async () => {
+    const png = (await page.screenshot()).toString('base64');
+    const pixel = await page.evaluate(async ({ png, x, y }) => {
+      const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = new OffscreenCanvas(1, 1);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap, x, y, 1, 1, 0, 0, 1, 1);
+      bitmap.close();
+      return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    }, { png, x, y });
+    return pixel.every((channel, i) => Math.abs(channel - expected[i]) <= 12);
+  }, 90000);
+}
+const primaryColor = [73, 97, 51];
+const hudColor = [247, 238, 220];
+const menuColor = [245, 232, 206];
 async function boot(url) {
   assert.equal((await page.goto(url)).status(), 200);
   await page.locator('#status').waitFor({ state: 'detached', timeout: 90000 });
-  await page.waitForTimeout(8000);
+  await waitForColor('desktop title primary action', 70, 530, primaryColor);
 }
 async function save(previous = null) {
   // Arabic desktop HUD: daily menu and Save button.
   await page.mouse.click(34, 97);
-  await page.waitForTimeout(1000);
+  await waitForColor('daily menu rendered', 55, 155, menuColor);
   await screenshot('daily-menu');
   await page.mouse.click(346, 383);
   return eventually('durable, changed session.json', async () => {
@@ -94,7 +114,7 @@ try {
   await screenshot('desktop-title-ar');
   assert.equal(await stored(page, '/saves/session.json'), null);
   await page.mouse.click(190, 530);
-  await page.waitForTimeout(10000);
+  await waitForColor('desktop HUD rendered', 20, 25, hudColor);
   await screenshot('desktop-new-game');
   const first = await save();
   assert.equal(first.state.player_pose.location_id, 'rooftop');
@@ -102,19 +122,19 @@ try {
   await screenshot('desktop-saved');
   await page.reload();
   await page.locator('#status').waitFor({ state: 'detached', timeout: 90000 });
-  await page.waitForTimeout(8000);
+  await waitForColor('desktop Continue rendered', 70, 530, primaryColor);
   await screenshot('desktop-reloaded-title');
   assert.equal(JSON.parse(await stored(page, '/saves/session.json')).checksum, first.checksum);
   // A real touch tap on the Continue button in compact landscape.
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.waitForTimeout(2000);
+  await waitForColor('compact Continue rendered', 60, 132, primaryColor);
   await screenshot('compact-title-ar');
   await page.touchscreen.tap(165, 132);
-  await page.waitForTimeout(10000);
+  await waitForColor('compact HUD rendered', 20, 25, hudColor);
   await screenshot('compact-continued-ar');
   // Return to the calibrated desktop layout before the second Save action.
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.waitForTimeout(2000);
+  await waitForColor('desktop HUD after resize', 20, 25, hudColor);
   const second = await save(first.checksum);
   assert.equal(second.state.player_pose.location_id, first.state.player_pose.location_id);
   assert.ok(second.state.clock.simulation_seconds > first.state.clock.simulation_seconds);
