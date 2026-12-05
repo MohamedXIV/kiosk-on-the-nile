@@ -173,8 +173,13 @@ func _open_area(layer: CanvasLayer) -> void:
      panel._select(str(panel._offers[i].id));panel._quantity.value=2+i;panel._add.pressed.emit()
     panel._switch_page.pressed.emit()
     panel._review_button.pressed.emit()
-  "inventory":
-   var panel := InventoryPanel.new();hud.add_child(panel);panel.configure(_text,session);panel.open()
+  "inventory","inventory_raw","inventory_raw_expired":
+   var panel := InventoryPanel.new();hud.add_child(panel);panel.configure(_text,session)
+   if _area.begins_with("inventory_raw"):
+    var raw: Dictionary=session.items.instances(&"kebda_portion")[0]
+    if _area=="inventory_raw_expired":session.clock.elapse_minutes(float(session.items.definition(&"kebda_portion").raw_expiry_minutes)*4+1)
+    panel._filter.select(InventoryPanel.KINDS.find("cold"));panel._selected_items[raw.container_id]=raw.id
+   panel.open()
   "recipe","recipe_v2":
    var target: StringName=&"kebda" if _area=="recipe_v2" else &"tea"
    session.player_ground=session.spaces.ground(target)+Vector2(0,0.8)
@@ -397,7 +402,7 @@ func _visible_area_panel() -> Control:
    if child is TitleScreen:return child
   return null
  for child in hud.get_children():
-  if _area=="inventory" and child is InventoryPanel:return child
+  if _area.begins_with("inventory") and child is InventoryPanel:return child
   if _area=="market_hub" and child is MarketHub:return child
   if _area in ["shop","shop_basket"] and child is ShopPanel:return child
   if (_area in ["recipe","recipe_v2","ful_soak","ful_transfer","ful_cook","ful_hold","sausage_prep","sausage_cook","sausage_hold"] or _area.begins_with("shawarma_") or _area.begins_with("fryer_") or _area.begins_with("oven_")) and child is RecipePanel:return child
@@ -584,7 +589,7 @@ func _review_layout() -> bool:
     if dock._choices.item_count>0 and (dock._choices.selected<0 or not dock._piece_art.visible):return false
     return dock._tools_scroll.size.y>=64
   return false
- if _area=="inventory":
+ if _area.begins_with("inventory"):
   for child in hud.get_children():
    if child is InventoryPanel:return child._search.size.y<=64 and child._filter.size.y<=64 and child._scroll.size.y>=100
   return false
@@ -594,6 +599,15 @@ func _review_layout() -> bool:
 # No choice or recipe command callback is invoked by this check.
 func _review_action_geometry() -> bool:
  var surface := _visible_area_panel()
+ if _area.begins_with("inventory_raw") and surface is InventoryPanel:
+  var raw: Dictionary=session.items.instances(&"kebda_portion")[0]
+  for control in surface._rows.find_children("*","Button",true,false):
+   if control.get_meta("inventory_focus","")!="discard_raw:"+str(raw.id):continue
+   if control.disabled!=(_area=="inventory_raw"):return false
+   surface._scroll.ensure_control_visible(control)
+   for frame in range(4):await get_tree().process_frame
+   return surface._scroll.get_global_rect().grow(1).encloses(control.get_global_rect())
+  return false
  if _area=="recipe" and surface is RecipePanel:
   var workspace := surface._progress[0].get("tea_workspace") as TeaWorkspace
   var scroll: ScrollContainer=surface._scrolls[1]
@@ -783,6 +797,20 @@ func _capture(exit_code: int=0) -> void:
   var path := _capture_dir.path_join(_area+"-"+_locale.locale+".png")
   var error := get_viewport().get_texture().get_image().save_png(path)
   print("COZY_UI_CAPTURE ",path," status=",error)
+ # Exercise the production button binding after the review image is captured.
+ if exit_code==0 and _area=="inventory_raw_expired" and _parameter("verify-discard","0")=="1":
+  var surface:=_visible_area_panel() as InventoryPanel
+  var raw: Dictionary=session.items.instances(&"kebda_portion")[0]
+  var discard: Button
+  for control in surface._rows.find_children("*","Button",true,false):
+   if control.get_meta("inventory_focus","")=="discard_raw:"+str(raw.id):discard=control;break
+  if not is_instance_valid(discard) or discard.disabled:exit_code=1
+  else:
+   discard.pressed.emit()
+   await get_tree().process_frame
+   var receipt: Dictionary=session.items.snapshot().discarded.get(raw.id,{})
+   if not session.items.get_item(StringName(raw.id)).is_empty() or receipt.get("reason")!="raw_expired" or receipt.get("item",{}).get("quantity")!=raw.quantity:exit_code=1
+   else:print("RAW_DISCARD_BUTTON_PASS")
  # Let InkGD finish its deferred runtime-removal callbacks before native exit.
  session.personal.leave()
  for id in session.narrative.sessions.keys():session.narrative.cancel(StringName(id))

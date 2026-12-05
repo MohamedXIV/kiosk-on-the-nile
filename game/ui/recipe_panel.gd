@@ -39,6 +39,7 @@ var _last_result: ActionResult
 var _hygiene_data: Dictionary
 var _dirty: bool=true
 var _elapsed: float=0
+var _next_raw_expiry:=INF
 const COMPACT_WIDTH := 740.0
 const COMPACT_STATION_SIZE := 40.0
 const REGULAR_STATION_SIZE := 64.0
@@ -203,6 +204,7 @@ func _sync_surface() -> void:
 
 func _refresh() -> void:
  _dirty=false
+ _next_raw_expiry=_session.items.next_raw_expiry(_session.location_id)
  _sync_slots()
  var focus_key := _focused_key()
  var offsets: Array=[]
@@ -541,6 +543,8 @@ func _apply(result: ActionResult) -> void:
   if result.details.has("job_id"):_tabs.current_tab=1
 func _process(delta: float) -> void:
  if not visible:return
+ # Only rebuild the recipe list at an actual expiry, never mid-gesture.
+ if _tabs.current_tab==2 and _session.clock.world_minutes>=_next_raw_expiry:_dirty=true
  if _dirty:_refresh()
  _elapsed+=delta
  if _elapsed>=0.2:_elapsed=0;_update_progress()

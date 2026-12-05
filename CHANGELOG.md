@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — raw liver freshness
+
+- Raw liver lots retain their acquisition age when packed, split, chilled or exposed to an inactive fridge. Expired lots cannot be reserved or consumed, and may be explicitly discarded from storage or bags once unreserved. The inventory shows raw usability and offers readable, responsive actions. Cooking retains raw consumption-age evidence, and restore rejects incompatible earlier liver lots/jobs without deleting the save. Expiry values are provisional gameplay balance. Preparing and withdrawing marinated slices ahead of frying remains separate work.
+
 ### Fixed — cold ingredient storage
 
 - Both raw liver grades now require real cold storage, including starter stock, market purchases, supplier capacity checks and kebda/pane ingredient reservations. Initial stock is granted after equipment initialization, and legacy grants use compatible usable storage. Cooking revalidates the reserved lot, required storage and availability before consumption; switching off a refrigerator cannot bypass the ingredient requirement. Incompatible stored ingredients and frozen reservations reject on save restoration without deleting the save. Raw ingredient aging and preparation of marinated slices ahead of frying remain separate work.

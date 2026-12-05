@@ -10,12 +10,12 @@ func stock_count(location_id: StringName, ingredient_id: StringName) -> int:
  var definition_id := str(_aliases.get(str(ingredient_id),str(ingredient_id)))
  for item in material_instances(StringName(definition_id)):
   var container := items.get_container(StringName(item.container_id))
-  if container.get("location_id")==str(location_id) and container.get("kind") in ["dry","cold"]: total += int(item.quantity)
+  if container.get("location_id")==str(location_id) and container.get("kind") in ["dry","cold"] and items.raw_usable(item): total += int(item.quantity)
  var reserved := items.reserved_quantities()
  for id in reserved:
   var item := items.get_item(StringName(id))
   var container := items.get_container(StringName(item.container_id))
-  if _matches(str(item.definition_id),definition_id) and container.location_id==str(location_id):total-=int(reserved[id])
+  if _matches(str(item.definition_id),definition_id) and container.location_id==str(location_id) and container.kind in ["dry","cold"] and items.raw_usable(item):total-=int(reserved[id])
  return total
 func held_id() -> StringName:
  var held := items.items_in(&"player_hand")
@@ -33,10 +33,12 @@ func debit_legacy(ingredient_id: StringName, quantity: int) -> ActionResult:
  var definition_id := str(_aliases.get(str(ingredient_id),str(ingredient_id)))
  var change := items.candidate()
  var remaining := quantity
+ var reserved:=items.reserved_quantities()
  for item in material_instances(StringName(definition_id)):
   var container := items.get_container(StringName(item.container_id))
-  if container.location_id!="kiosk" or not container.kind in ["dry","cold"]: continue
-  var taken := mini(remaining,int(item.quantity))
+  if container.location_id!="kiosk" or not container.kind in ["dry","cold"] or not items.raw_usable(item): continue
+  if item.attributes.has("raw_freshness") and not _usable_storage(container,&"kiosk","cold"):continue
+  var taken := mini(remaining,int(item.quantity)-int(reserved.get(item.id,0)))
   change.state.items[item.id].quantity -= taken
   remaining -= taken
   if change.state.items[item.id].quantity==0: change.state.items.erase(item.id)
@@ -139,6 +141,7 @@ func available(location_id: StringName, requirements: Array[Dictionary], commerc
    if commercial and item.attributes.get("personal_use",false):continue
    if requirement.has("item_id") and requirement.item_id!=item.id:continue
    if requirement.has("grade") and item.attributes.get("lot",{}).get("grade")!=requirement.grade:continue
+   if not items.raw_usable(item):continue
    if item.attributes.has("freshness") and not FoodFreshness.view(item.attributes,items.world_clock.world_minutes,items.food_definitions).sellable:continue
    var container := items.get_container(StringName(item.container_id))
    if not _usable_storage(container,location_id,str(requirement.get("required_storage",items.definition(StringName(definition_id)).get("required_storage","dry")))):continue
@@ -166,7 +169,8 @@ func consume_reservation(job_id: StringName, amounts: Array[Dictionary]) -> Acti
   if not ContentValidation.integer(amount.get("quantity")) or amount.quantity<1:return ContentValidation.fail("inventory.consume")
   var needed := int(amount.quantity)
   for line in lines:
-   if str(line.get("requirement_id",line.definition_id))!=str(amount.get("definition_id","")):continue
+   if int(line.quantity)==0 or str(line.get("requirement_id",line.definition_id))!=str(amount.get("definition_id","")):continue
+   if not items.raw_usable(change.state.items[line.item_id]):return ActionResult.failure(ActionResult.Code.OUT_OF_STOCK,&"raw_ingredient_expired")
    var taken := mini(needed,int(line.quantity))
    line.quantity-=taken
    change.state.items[line.item_id].quantity-=taken
@@ -210,7 +214,9 @@ func unpack_purchase_bag(bag_id: StringName, location_id: StringName) -> ActionR
    if used<0:return ContentValidation.fail("inventory.capacity")
    var fitted := items.fit_storage(StringName(item.definition_id),quantity,maxi(0,int(container.capacity)-used))
    if fitted==0:continue
-   if fitted==quantity and quantity==int(item.quantity):change.state.items[item.id].container_id=id
+   if fitted==quantity and quantity==int(item.quantity):
+    change.state.items[item.id].container_id=id
+    items.refresh_raw_context(change.state,change.state.items[item.id])
    else:
     var copy: Dictionary=item.duplicate(true)
     if copy.attributes.has("supply_occurrence") and not copy.attributes.has("supply_grant_id"):copy.attributes["supply_grant_id"]=str(item.id)
@@ -219,6 +225,7 @@ func unpack_purchase_bag(bag_id: StringName, location_id: StringName) -> ActionR
     copy.id=new_id
     copy.quantity=fitted
     copy.container_id=id
+    items.refresh_raw_context(change.state,copy)
     change.state.items[new_id]=copy
     change.state.items[item.id].quantity-=fitted
     if change.state.items[item.id].quantity==0:change.state.items.erase(item.id)
@@ -283,6 +290,17 @@ func _matches(actual: String, required: String) -> bool:
 func material_instances(required: StringName) -> Array[Dictionary]:
  return items.material_instances(required)
 
+## Remove an expired measured lot explicitly; preserve its origin and quantity.
+func discard_expired_raw(item_id: StringName) -> ActionResult:
+ var item:=items.get_item(item_id)
+ if item.is_empty() or not item.attributes.has("raw_freshness") or items.raw_usable(item):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"raw_lot_not_expired")
+ var container:=items.get_container(StringName(item.container_id))
+ if player_pose==null or (container.get("kind")!="purchase_bag" and (container.get("kind")!="cold" or container.get("location_id")!=str(player_pose.location_id))):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"item_wrong_location")
+ if int(items.reserved_quantities().get(str(item_id),0))>0:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"ingredient_reserved")
+ var change:=items.candidate()
+ change.state.discarded[str(item_id)]={"item":item,"at":items.world_clock.world_minutes,"reason":"raw_expired"}
+ change.state.items.erase(str(item_id))
+ return items.commit(change)
 func discard_held() -> ActionResult:
  var item := items.get_item(held_id())
  if not item.get("kind") in ["prepared","ingredient"] or not item.get("attributes",{}).has("freshness"):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"empty_hands")

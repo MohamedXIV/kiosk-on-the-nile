@@ -36,8 +36,9 @@ func set_enabled(id: StringName, enabled: bool) -> ActionResult:
  change.state.items[str(id)].attributes["enabled"]=enabled
  for food in change.state.items.values():
   var container: Dictionary=change.state.containers[food.container_id]
-  if container.get("kind")=="cold" and container.get("host_id")==str(id) and food.attributes.has("freshness"):
-   food.attributes.freshness=FoodFreshness.transition(food.attributes.freshness,"cold" if enabled else "ambient",_items.world_clock.world_minutes)
+  if container.get("kind")=="cold" and container.get("host_id")==str(id):
+   if food.attributes.has("freshness"):food.attributes.freshness=FoodFreshness.transition(food.attributes.freshness,"cold" if enabled else "ambient",_items.world_clock.world_minutes)
+   _items.refresh_raw_context(change.state,food)
  return _items.commit(change)
 func enabled(id: StringName) -> bool:
  var item := _items.get_item(id)

@@ -325,7 +325,14 @@ func _consume_all(change: ItemChangeSet, job: Dictionary) -> ActionResult:
   var requirement: Dictionary=job.definition.inputs[int(line.requirement_index)]
   var container: Dictionary=change.state.containers.get(item.get("container_id",""),{})
   if not _inventory._usable_storage(container,StringName(job.location_id),str(requirement.get("required_storage","dry"))):return _fail("ingredient_storage_unavailable")
+  if not _inventory.items.raw_usable(item):return _fail("raw_ingredient_expired")
   if item.get("attributes",{}).has("freshness") and not FoodFreshness.view(item.attributes,_clock.world_minutes,_inventory.items.food_definitions).sellable:return _fail("out_of_stock")
+ # Record the live age at consumption separately from the frozen reservation proof.
+ for input in job.input_evidence:
+  var live: Dictionary=change.state.items[input.id]
+  if live.attributes.has("raw_freshness"):
+   input["raw_consumed_at"]=_clock.world_minutes
+   input["raw_consumed_freshness"]=live.attributes.raw_freshness.duplicate(true)
  for line in change.state.reservations.get(job.id,[]):
   change.state.items[line.item_id].quantity-=int(line.quantity)
   if change.state.items[line.item_id].quantity==0:change.state.items.erase(line.item_id)
@@ -445,6 +452,21 @@ func restore(data: Dictionary) -> ActionResult:
    if requirement.has("grade") and requirement.grade!=input.attributes.get("lot",{}).get("grade"):return _fail("invalid_workflow_input_grade")
    var lot_result := IngredientLots.validate(input,_inventory.items._definitions,float(job.started_at))
    if not lot_result.ok:return lot_result
+   if input.attributes.has("raw_freshness"):
+    var definition:=_inventory.items.definition(StringName(input.definition_id))
+    if not IngredientLots.raw_usable(input,definition,float(job.started_at)):return _fail("raw_ingredient_expired")
+    if job.inputs_consumed:
+     if not ContentValidation.bounded(input.get("raw_consumed_at"),float(job.started_at),float(job.last_world_minutes)):return _fail("invalid_ingredient_lot_raw_freshness")
+     var at:=float(input.raw_consumed_at)
+     var age: Variant=input.get("raw_consumed_freshness")
+     var acquired:=float(input.attributes.lot.acquired_at)
+     if not FoodFreshness.valid(age,acquired,at) or age.context!="cold":return _fail("invalid_ingredient_lot_raw_freshness")
+     var exposure:=FoodFreshness.exposure(age,at)
+     var reserved_age:=FoodFreshness.exposure(input.attributes.raw_freshness,float(job.started_at))
+     var duration:=at-float(job.started_at)
+     if exposure+0.001<reserved_age+duration*float(FoodFreshness.RATES.cold) or exposure>reserved_age+duration+0.001 or exposure>=float(definition.raw_expiry_minutes):return _fail("invalid_ingredient_lot_raw_freshness")
+    elif input.has("raw_consumed_at") or input.has("raw_consumed_freshness"):return _fail("invalid_ingredient_lot_raw_freshness")
+   elif input.has("raw_consumed_at") or input.has("raw_consumed_freshness"):return _fail("invalid_ingredient_lot_raw_freshness")
    consumed[index]=int(consumed.get(index,0))+int(input.consumed_quantity)
   for index in range(job.definition.inputs.size()):
    if int(consumed.get(index,0))!=int(job.definition.inputs[index].quantity):return _fail("invalid_workflow_input_quantity")
@@ -706,7 +728,7 @@ func grade_options(required: StringName, location_id: StringName) -> PackedStrin
  for item in _inventory.material_instances(required):
   var container := _inventory.items.get_container(StringName(item.container_id))
   var storage := str(_inventory.items.definition(StringName(item.definition_id)).get("required_storage","dry"))
-  if not _inventory._usable_storage(container,location_id,storage):continue
+  if not _inventory._usable_storage(container,location_id,storage) or not _inventory.items.raw_usable(item):continue
   var grade := str(item.attributes.get("lot",{}).get("grade",""))
   if not grade.is_empty() and not grade in result:result.append(grade)
  return result

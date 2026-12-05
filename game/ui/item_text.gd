@@ -46,6 +46,7 @@ static func item_details(session: GameSession, item: Dictionary) -> String:
   var grade := UiText.localized("ingredient.grade."+str(lot.grade),{},str(lot.grade))
   var detail := t("material_lot",{"grade":grade,"day":floori(float(lot.acquired_at)/1440.0)+1})
   if lot.cost_known:detail+=" · "+t("material_cost_basis",{"price":"%.2f" % (float(lot.cost_minor)/100.0),"quantity":quantity(session,str(item.definition_id),lot.cost_units)})
+  if attributes.has("raw_freshness"):detail+=" · "+UiText.localized("raw_lot.usable" if session.items.raw_usable(item) else "raw_lot.expired")
   return detail
  if item.kind=="batch":
   var line := UiText.localized("ui.recipe_portions",{"count":attributes.get("portions_remaining",0)},str(attributes.get("portions_remaining",0)))

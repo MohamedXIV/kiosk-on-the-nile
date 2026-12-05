@@ -12,11 +12,13 @@ static func stamp(definition: Dictionary, source_id: String, at: float, cost_min
 static func validate_definitions(definitions: Dictionary) -> ActionResult:
  for id in definitions:
   var d: Dictionary=definitions[id]
+  if d.has("raw_expiry_minutes") and (not d.has("material") or d.get("required_storage")!="cold" or not ContentValidation.bounded(d.raw_expiry_minutes,1,5760)):return _fail("raw_expiry_profile")
   if not d.has("material"):continue
   var m: Variant=d.material
   if d.get("kind")!="ingredient" or not m is Dictionary or not CharacterLifeValidation.keys(m,["family","grade","quality"]) or not m.family is String or not definitions.has(m.family) or not m.grade is String or m.grade.is_empty() or not ContentValidation.integer(m.quality) or not ContentValidation.bounded(m.quality,0,100):return _fail("definition")
   var base: Variant=definitions[m.family].get("material")
   if not base is Dictionary or base.get("family")!=m.family or definitions[m.family].get("required_storage")!=d.get("required_storage"):return _fail("family")
+  if definitions[m.family].get("raw_expiry_minutes",0)!=d.get("raw_expiry_minutes",0):return _fail("family_raw_expiry")
   var base_measurement: Dictionary=definitions[m.family].get("measurement",{})
   var measurement: Dictionary=d.get("measurement",{})
   if base_measurement.get("dimension","")!=measurement.get("dimension",""):return _fail("family_dimension")
@@ -24,12 +26,22 @@ static func validate_definitions(definitions: Dictionary) -> ActionResult:
 static func validate(item: Dictionary, definitions: Dictionary, now: float) -> ActionResult:
  var definition: Dictionary=definitions.get(str(item.get("definition_id","")),{})
  var attributes: Dictionary=item.get("attributes",{})
- if not definition.has("material"):return _fail("unexpected") if attributes.has("lot") else ActionResult.success()
+ if not definition.has("material"):return _fail("unexpected") if attributes.has("lot") or attributes.has("raw_freshness") else ActionResult.success()
  var lot: Variant=attributes.get("lot")
  if not lot is Dictionary or not CharacterLifeValidation.keys(lot,["origin","acquired_at","grade","quality","cost_minor","cost_units","cost_known","source_kind","source_ref"]):return _fail("shape")
  if not lot.origin is String or lot.origin.is_empty() or not lot.source_ref is String or lot.source_ref.is_empty() or not lot.source_kind in ["starter","grant","shop","supplier"] or not ContentValidation.bounded(lot.acquired_at,0,now):return _fail("source")
  if lot.grade!=definition.material.grade or lot.quality!=definition.material.quality or not ContentValidation.integer(lot.quality) or not ContentValidation.integer(lot.cost_minor) or not ContentValidation.bounded(lot.cost_minor,0,1000000000) or not ContentValidation.integer(lot.cost_units) or not MaterialQuantity.valid_amount(lot.cost_units) or not lot.cost_known is bool:return _fail("grade_or_cost")
+ if definition.has("raw_expiry_minutes"):
+  var age: Variant=attributes.get("raw_freshness")
+  if not FoodFreshness.valid(age,float(lot.acquired_at),now) or not age.context in ["ambient","cold"] or float(age.exposure)+0.001<(float(age.at)-float(lot.acquired_at))*float(FoodFreshness.RATES.cold):return _fail("raw_freshness")
+ elif attributes.has("raw_freshness"):return _fail("unexpected_raw_freshness")
  return ActionResult.success()
+## Raw lots share the world-clock exposure accumulator, not cooked food quality.
+static func raw_usable(item: Dictionary, definition: Dictionary, now: float) -> bool:
+ if not definition.has("raw_expiry_minutes"):return true
+ var attrs: Dictionary=item.get("attributes",{})
+ var age: Variant=attrs.get("raw_freshness")
+ return FoodFreshness.valid(age,float(attrs.get("lot",{}).get("acquired_at",-1)),now) and age.context in ["ambient","cold"] and FoodFreshness.exposure(age,now)<float(definition.raw_expiry_minutes)
 static func quality(evidence: Array, requirements: Array=[]) -> float:
  var total := 0.0;var units := 0.0
  for item in evidence:
@@ -91,7 +103,11 @@ static func sources(items: Dictionary, shops: Dictionary, deliveries: Dictionary
    if int(totals[key])>bound:return _fail("supplier_conservation")
  return ActionResult.success()
 static func validate_session(session: GameSession) -> ActionResult:
- var records: Dictionary=session.items.snapshot().items
+ var state: Dictionary=session.items.snapshot()
+ var records: Dictionary=state.items
+ for removed_id in state.discarded:
+  var receipt: Dictionary=state.discarded[removed_id]
+  if receipt.get("reason")=="raw_expired":records["discarded/"+str(removed_id)]=receipt.item
  var jobs: Dictionary=session.workflow.snapshot().jobs
  for id in jobs:
   var job := session.workflow.job(StringName(id))

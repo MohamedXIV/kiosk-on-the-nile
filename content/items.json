@@ -17,6 +17,7 @@
   "kebda_portion": {
     "kind": "ingredient",
     "label": "كبدة",
+    "raw_expiry_minutes": 720,
     "required_storage": "cold",
     "material": {
       "family": "kebda_portion",
@@ -504,6 +505,7 @@
   "kebda_portion_good": {
     "kind": "ingredient",
     "label": "كبدة أجود",
+    "raw_expiry_minutes": 720,
     "required_storage": "cold",
     "material": {
       "family": "kebda_portion",
