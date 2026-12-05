@@ -1,0 +1,54 @@
+name: Android playtest APK
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: godot-android-preview-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: .cache/downloads
+          key: godot-android-artifacts-${{ runner.os }}-${{ hashFiles('tools/dependencies.lock.json') }}
+      - name: Validate APK inspection contract
+        run: python3 tools/test_android_preview.py
+      - name: Android SDK components for prebuilt APK export
+        run: sdkmanager --install 'platform-tools' 'build-tools;35.0.1' 'platforms;android-35'
+      - name: Install verified Godot Android debug template and import
+        run: bash tools/setup.sh --android-only
+      - name: Verify source and export signed development APK
+        run: bash tools/build-android-preview.sh
+      - name: Retain Android development APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kiosk-android-arm64-debug
+          path: exports/android
+          if-no-files-found: error
+      - name: Retain Android build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-android-build-logs
+          path: .cache/build-logs/android
+          if-no-files-found: ignore

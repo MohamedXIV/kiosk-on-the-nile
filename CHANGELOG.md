@@ -5,6 +5,11 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — native mobile playtest controls
+
+- Native mobile uses a left touch pad and independent A/B/close actions wired into the existing motor and interaction router. Input is cleared on focus loss, application pause, transitions and modal panels; world prompts use the touch keys and a separate central lane. Desktop keyboard controls remain unchanged (desktop test opt-in: `--touch-controls`). Bilingual compact native synthetic touch qualification is part of CI. An independent ARM64 debug APK export pipeline uses the pinned Android template and checks packaged content and signing; actual Android hardware acceptance remains open. No save-format or game version change.
+- Correct the visible localized Amgad referral line to describe traveling to the shop, not ordering a delivery by phone. Stable localization IDs and Ink effects remain intact; compiled Arabic fallback and source-guarded notebook wording still need compiler-backed synchronization.
+
 ### Changed — source-qualified merchant referrals
 
 - Uncle Amgad’s existing one-time used-fan offer now requires the actual heard conversation and applied knowledge effect. The phone shortcut and shop use the same source check; the price comes from the authored offer and the purchase receipt records its exact source. No stacking, global relationship discount or new stock/prices. Save revision29 preserves referral evidence; earlier unpublished saves are retained and require a new game.

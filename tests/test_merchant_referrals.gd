@@ -51,7 +51,9 @@ func run(check,tree) -> void:
  check.is_true(session.effects.applied(fact.source))
  for language in ["en","ar_EG"]:
   check.is_true(locale.set_locale(language).ok)
-  check.is_true("35" in locale.text(speech.text_ref,speech.parameters))
+  var line:=locale.text(speech.text_ref,speech.parameters)
+  check.is_true("35" in line)
+  check.is_true(("head to his shop" in line) if language=="en" else ("تروح للمحل" in line))
  session.narrative.cancel_all()
  var phone_rule:Dictionary={}
  for interaction in config.section("locations").kiosk.interactions:
