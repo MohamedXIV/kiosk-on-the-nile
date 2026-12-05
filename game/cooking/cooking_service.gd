@@ -12,15 +12,20 @@ func configure(data: Dictionary, inventory: InventoryService) -> ActionResult:
  _inventory=inventory
  _recipes=data.recipes.duplicate(true)
  for id in data.stations:_station_recipes[id]=data.stations[id].recipe_id
- _legacy.changed.connect(func(id):changed.emit(id))
- _legacy.held_changed.connect(func():held_changed.emit())
+ _legacy.changed.connect(_on_legacy_changed)
+ _legacy.held_changed.connect(_on_held_changed)
  return _legacy.configure(data,inventory)
 func set_workflow(workflow: RecipeWorkflow) -> void:
  _workflow=workflow
- _workflow.sugar_provider=func(id):
-  var current := _legacy.job(id)
-  return str(current.sugar_id) if current!=null else ""
- _workflow.changed.connect(func():changed.emit(&"");held_changed.emit())
+ _workflow.sugar_provider=_legacy.selected_sugar
+ _workflow.changed.connect(_on_workflow_changed)
+func _on_legacy_changed(id: StringName) -> void:
+ changed.emit(id)
+func _on_held_changed() -> void:
+ held_changed.emit()
+func _on_workflow_changed() -> void:
+ changed.emit(&"")
+ held_changed.emit()
 func act(station_id: StringName) -> ActionResult:
  if legacy_busy(station_id):return _legacy.act(station_id)
  if _workflow==null:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"unknown_station")

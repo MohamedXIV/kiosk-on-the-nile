@@ -27,6 +27,9 @@ func configure(data: Dictionary, inventory: InventoryService) -> ActionResult:
  _inventory = inventory
  _stock_keys = data.initial_stock.keys()
  return ActionResult.success()
+func selected_sugar(id: StringName) -> String:
+ var current := job(id)
+ return str(current.sugar_id) if current!=null else ""
 func act(station_id: StringName) -> ActionResult:
  var current := job(station_id)
  if current == null: return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"unknown_station")

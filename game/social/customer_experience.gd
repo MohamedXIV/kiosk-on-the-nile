@@ -28,8 +28,10 @@ func configure(data: Dictionary, hygiene: HygieneService, spaces: SpaceService, 
  _spaces=spaces
  _clock=clock
  _starter_placements=spaces.snapshot().placements.duplicate(true)
- spaces.changed.connect(func(id,_revision):_navigation.erase(str(id)))
+ spaces.changed.connect(_on_space_changed)
  return ActionResult.success()
+func _on_space_changed(id: StringName,_revision: int) -> void:
+ _navigation.erase(str(id))
 func observe(visit_id: StringName, actor_pose: ActorPose) -> ActionResult:
  var visit: VisitState=visit_provider.call(visit_id) if visit_provider.is_valid() else null
  if visit==null or visit.pose!=actor_pose or _closed.has(str(visit_id)):return _fail("unknown_experience_visit")

@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed — session resource lifetime
+
+- Release the old cooking, inventory, hygiene, customer-experience and related service graph when a game session is replaced or closed. Named callbacks avoid reference cycles while preserving the existing signals and sugar-selection behavior. Regression tests cover save replacement and concurrent cooking, delivery and personal consumption on the shared simulation clock. No gameplay balance or save contract change.
+
 ### Added — prepared meal reheating
 
 - Newly prepared portions retain their own lazy normalized warmth separately from freshness, texture and cooking damage. Eligible plated meals can occupy an actual available oven slot for an eight-game-minute reheating cycle and be retrieved early or after completion; the oven remains occupied until retrieval. Cooling follows storage context, and neither reheating nor refrigeration renews freshness or restores lost texture or quality. Localized station controls expose the real item and cycle progress. Older portions without temperature evidence remain servable but cannot be reheated. Timings and automatic transfer to the oven tray are provisional; no microwave or new recipe.
