@@ -34,7 +34,14 @@ jobs:
       - name: Validate APK inspection contract
         run: python3 tools/test_android_preview.py
       - name: Android SDK components for prebuilt APK export
-        run: sdkmanager --install 'platform-tools' 'build-tools;35.0.1' 'platforms;android-35'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;35.0.1 platforms;android-35'
+      - name: Verify Android SDK tools
+        run: |
+          sdkmanager --version
+          test -x "$ANDROID_HOME/build-tools/35.0.1/aapt"
+          test -x "$ANDROID_HOME/build-tools/35.0.1/apksigner"
       - name: Install verified Godot Android debug template and import
         run: bash tools/setup.sh --android-only
       - name: Verify source and export signed development APK
