@@ -5,6 +5,14 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — stock-backed visitor retail sales
+
+- Existing visitor purchase choices can include displayed sealed snacks and drinks, subject to the same optional-buying intent, budget and hospitality constraints. At the existing service destination an eligible visitor buys one real unit; the ServiceSystem records the actual display, acquisition lot, buyer, time and payment and commits stock, receipt and wallet before notifying the UI. One retail sale per visit; no recurring passive income, fabricated prepared-food order or taste event. Closed/suspended kiosk, unavailable display stock and duplicate actions cannot grant income. Bilingual inventory shows unit selling prices and the latest sale for each display. Provisional prices; the customer uses the existing service destination, not a new shelf-picking animation. Save revision28 carries retail intentions and receipts; earlier unpublished saves are preserved and require a new game.
+
+### Added — physical retail stock foundation
+
+- Buy wholesale sealed snacks and drinks, and buy/place a snack shelf or display cooler. Displays have a real 24-unit capacity, accept only their authored product type, and preserve acquisition lot/cost evidence when restocked from local storage or a purchase bag. A filled display cannot be moved or stored. Existing inventory UI shows actual stock and nearby compatible restock actions. Retail sale settlement, visitor choice, and cooler temperature simulation are not part of this first slice; prices and prototype art are provisional. New stock keys require save revision27; older unpublished saves are preserved and require a new game.
+
 ### Fixed — loading and basket layout
 
 - Keep the bilingual loading status on the same viewport-sized UI canvas as the title screen, so slow Web content loading no longer compresses the status into a narrow vertical strip. No save or gameplay contract change.

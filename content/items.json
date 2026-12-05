@@ -882,10 +882,20 @@
     "kind": "equipment",
     "label": "براد شاي",
     "cookware": true,
-    "cookware_hosts": ["gas_burner", "electric_hotplate", "gas_range"],
-    "footprint": [2, 2],
+    "cookware_hosts": [
+      "gas_burner",
+      "electric_hotplate",
+      "gas_range"
+    ],
+    "footprint": [
+      2,
+      2
+    ],
     "movable": false,
-    "placement": {"environment": "interior", "allowed_locations": []}
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": []
+    }
   },
   "ful_pot": {
     "batch_capacity": 4,
@@ -1009,6 +1019,142 @@
     "placement": {
       "environment": "interior",
       "allowed_locations": []
+    }
+  },
+  "retail_chips": {
+    "kind": "ingredient",
+    "label": "كيس شيبسي",
+    "required_storage": "dry",
+    "material": {
+      "family": "retail_chips",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "count",
+      "storage_amount": 1
+    },
+    "retail_price_minor": 200,
+    "retail_display": "retail_shelf"
+  },
+  "retail_biscuits": {
+    "kind": "ingredient",
+    "label": "باكو بسكوت",
+    "required_storage": "dry",
+    "material": {
+      "family": "retail_biscuits",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "count",
+      "storage_amount": 1
+    },
+    "retail_price_minor": 150,
+    "retail_display": "retail_shelf"
+  },
+  "retail_cake": {
+    "kind": "ingredient",
+    "label": "كيكة مغلفة",
+    "required_storage": "dry",
+    "material": {
+      "family": "retail_cake",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "count",
+      "storage_amount": 1
+    },
+    "retail_price_minor": 300,
+    "retail_display": "retail_shelf"
+  },
+  "retail_water": {
+    "kind": "ingredient",
+    "label": "إزازة مية",
+    "required_storage": "dry",
+    "material": {
+      "family": "retail_water",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "count",
+      "storage_amount": 1
+    },
+    "retail_price_minor": 300,
+    "retail_display": "retail_cooler"
+  },
+  "retail_soda": {
+    "kind": "ingredient",
+    "label": "كانز مياه غازية",
+    "required_storage": "dry",
+    "material": {
+      "family": "retail_soda",
+      "grade": "standard",
+      "quality": 60
+    },
+    "measurement": {
+      "dimension": "count",
+      "storage_amount": 1
+    },
+    "retail_price_minor": 500,
+    "retail_display": "retail_cooler"
+  },
+  "snack_shelf": {
+    "kind": "furniture",
+    "label": "رف تسالي",
+    "footprint": [
+      3,
+      2
+    ],
+    "height": 1.25,
+    "visual": {
+      "kind": "box",
+      "top": "#ae8d62",
+      "front": "#7e5738"
+    },
+    "movable": true,
+    "container": {
+      "kind": "retail_shelf",
+      "capacity": 24,
+      "allowed_tags": [
+        "ingredient"
+      ]
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": [
+        "kiosk"
+      ]
+    }
+  },
+  "display_cooler": {
+    "kind": "equipment",
+    "label": "ثلاجة عرض",
+    "footprint": [
+      3,
+      3
+    ],
+    "height": 1.65,
+    "visual": {
+      "kind": "box",
+      "top": "#a7c8ca",
+      "front": "#527a82"
+    },
+    "movable": true,
+    "container": {
+      "kind": "retail_cooler",
+      "capacity": 24,
+      "allowed_tags": [
+        "ingredient"
+      ]
+    },
+    "placement": {
+      "environment": "interior",
+      "allowed_locations": [
+        "kiosk"
+      ]
     }
   }
 }

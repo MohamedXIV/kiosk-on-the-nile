@@ -129,6 +129,7 @@ static func validate_session(session: GameSession) -> ActionResult:
     if not input.attributes.has("lot"):continue
     var copy := input.duplicate(true);copy.quantity=int(input.consumed_quantity)
     records["serving/"+str(output_id)+"/"+str(index)]=copy
+ for receipt in session.service.retail_sales.values():records[receipt.id]=receipt.stock.duplicate(true)
  var preparations: Dictionary=state.get("marinations",{})
  var audit:=LiverPreparation.audit(records,preparations,session.clock.world_minutes,session.items._definitions)
  if not audit.ok:return audit

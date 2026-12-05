@@ -61,6 +61,20 @@ async function approachStove(page, record) {
   throw new Error('Could not align with stove through keyboard movement');
 }
 
+// Godot's JSON round-trip can differ by a few ULPs for world-minute
+// timestamps. Receipt IDs, money, items and every other field remain exact.
+export function assertPurchaseReceipts(actual, expected) {
+  assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort());
+  for (const key of Object.keys(expected)) {
+    const { at: actualAt, ...actualRest } = actual[key];
+    const { at: expectedAt, ...expectedRest } = expected[key];
+    assert.ok(Number.isFinite(actualAt) && Number.isFinite(expectedAt), `Receipt ${key} timestamp`);
+    const tolerance = 4 * Number.EPSILON * Math.max(1, Math.abs(actualAt), Math.abs(expectedAt));
+    assert.ok(Math.abs(actualAt - expectedAt) <= tolerance, `Receipt ${key} timestamp changed`);
+    assert.deepEqual(actualRest, expectedRest);
+  }
+}
+
 export async function qualifyMarketTea({ page, waitForColor, screenshot, save, stored, record, url }) {
   const olive = [73, 97, 51];
   const sand = [233, 209, 166];
@@ -206,7 +220,7 @@ export async function qualifyMarketTea({ page, waitForColor, screenshot, save, s
   assert.equal(quantity(final, 'sugar'), quantity(s, 'sugar') - 8);
   assert.equal(quantity(final, 'paper_cup'), quantity(s, 'paper_cup') - 1);
   assert.equal(final.wallet.balance, s.wallet.balance);
-  assert.deepEqual(final.shops.receipts, s.shops.receipts);
+  assertPurchaseReceipts(final.shops.receipts, s.shops.receipts);
   record('WEB_TEA_LOOP_PASS', { receipt: receipts[0].id, job: completed.id, result: completed.result_item_id, pot: pot.id, checksum: done.checksum, quality: completed.result_quality });
   // Keep the real scene running without artificially increasing visitor demand.
   // This is stationary closed-kiosk/ambient pedestrian evidence, not a dialogue benchmark.

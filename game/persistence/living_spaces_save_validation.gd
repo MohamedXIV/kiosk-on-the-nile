@@ -89,7 +89,9 @@ static func validate(session: GameSession, envelope: Dictionary) -> ActionResult
   if visit.shopping_state==&"declined" and visit.phase==&"staying" and visit.order_id!=&"":
    var withdrawn := session.service.order(visit.order_id)
    if withdrawn==null or withdrawn.status!=&"cancelled" or withdrawn.gift_promised or visit.food_id!=&"" or visit.served:return _fail("visit_withdrawn_order")
-  if visit.shopping_state==&"approaching" and (not visit.phase in [&"arriving",&"staying"] or visit.food_id.is_empty()):return _fail("visit_approach")
+  if visit.shopping_state==&"approaching" and (not visit.phase in [&"arriving",&"staying"] or (visit.food_id.is_empty() and visit.retail_product.is_empty())):return _fail("visit_approach")
+ var retail:=RetailStock.validate_links(session)
+ if not retail.ok:return retail
  var experiences := session.customer_experience.snapshot()
  for id in experiences.active:
   var record: Dictionary=experiences.active[id]

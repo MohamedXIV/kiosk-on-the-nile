@@ -1,5 +1,8 @@
 """Fetch pinned upstream artifacts; reject any integrity mismatch before extraction."""
-import hashlib, io, json, os, pathlib, shutil, subprocess, urllib.request, zipfile
+import argparse, hashlib, io, json, os, pathlib, shutil, subprocess, urllib.request, zipfile
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--native-only',action='store_true',help='Skip export templates for source/runtime qualification.')
+args=parser.parse_args()
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 CACHE=ROOT/'.cache'; CACHE.mkdir(exist_ok=True)
 lock=json.loads((ROOT/'tools/dependencies.lock.json').read_text())
@@ -45,13 +48,14 @@ if not font.exists():
    target=font if entry['name'].endswith('.ttf') else font.with_name('OFL.txt')
    target.write_bytes(data)
    print('Verified font asset',target.name,flush=True)
-templates=artifact('templates')
-template_dir=CACHE/'data/godot/export_templates'/(lock['godot']['version']+'.stable'); template_dir.mkdir(parents=True,exist_ok=True)
-with zipfile.ZipFile(templates) as z:
- for member in z.namelist():
-  basename=pathlib.PurePosixPath(member).name
-  if (basename.startswith('web_') and basename.endswith('.zip')) or basename=='version.txt':
-   target=template_dir/basename
-   data=z.read(member)
-   if not target.exists() or hashlib.sha256(target.read_bytes()).digest()!=hashlib.sha256(data).digest():target.write_bytes(data)
+if not args.native_only:
+ templates=artifact('templates')
+ template_dir=CACHE/'data/godot/export_templates'/(lock['godot']['version']+'.stable'); template_dir.mkdir(parents=True,exist_ok=True)
+ with zipfile.ZipFile(templates) as z:
+  for member in z.namelist():
+   basename=pathlib.PurePosixPath(member).name
+   if (basename.startswith('web_') and basename.endswith('.zip')) or basename=='version.txt':
+    target=template_dir/basename
+    data=z.read(member)
+    if not target.exists() or hashlib.sha256(target.read_bytes()).digest()!=hashlib.sha256(data).digest():target.write_bytes(data)
 print('Pinned dependencies ready',flush=True)

@@ -113,6 +113,7 @@ func tick(delta: float, calendar_delta: float = -1) -> void:
     visit.destination = Vector2(exit_position[0],exit_position[1])
     _orders.cancel_visit(visit.id)
     visit.shopping_state=&"declined"
+    visit.retail_product=&""
     departed.emit(visit.id)
   elif visit.phase == &"leaving" and visit.pose.ground.distance_to(visit.destination)<=float(_data.arrival_radius): visits.erase(id)
  leisure.prune(visits.keys())
@@ -150,6 +151,11 @@ func _arrived(visit: VisitState) -> void:
   if visit.character_id==&"amgad":memory.amgad_visits+=1
   else:_other_visit_counts[str(visit.character_id)]=visit_count(visit.character_id)+1
  if visit.shopping_state==&"approaching":
+  if visit.retail_product!=&"":
+   var result:=_orders.sell_retail(visit.id,visit.retail_product)
+   if not result.ok:
+    visit.retail_product=&"";visit.shopping_state=&"declined";_return_to_leisure(visit)
+   return
   if not _present() or not _open.is_valid() or not bool(_open.call()) or (service_busy.is_valid() and service_busy.call()):
    visit.shopping_state=&"undecided"
    visit.food_id=&""
@@ -189,15 +195,42 @@ func _consider_purchase(visit: VisitState, delta: float) -> void:
  visit.decision_remaining=maxf(0,visit.decision_remaining-delta)
  if visit.decision_remaining>0:return
  visit.decision_remaining=_delay("purchase_retry_delay")
- if not _present() or not _open.is_valid() or not bool(_open.call()) or (service_busy.is_valid() and service_busy.call()):return
+ if not _present() or not _open.is_valid() or not bool(_open.call()):return
  var definition := character(visit.character_id)
  var service_point := _service_point(visit)
  if not _position_available(service_point,visit.id):return
  var food := StringName(str(food_selector.call(visit.character_id,visit.id))) if food_selector.is_valid() else StringName(definition.food_id)
  if food.is_empty():return
- visit.food_id=food
+ if _orders.is_retail_product(food):
+  visit.retail_product=food;visit.food_id=&""
+ else:
+  if service_busy.is_valid() and service_busy.call():return
+  visit.food_id=food
  visit.shopping_state=&"approaching"
  visit.destination=service_point
+## A sale is allowed only for the selected real visitor, at their existing
+## service destination, with no promised gift or concurrent service order.
+func retail_eligible(id: StringName, product: StringName) -> VisitState:
+ var visit:VisitState=visits.get(str(id))
+ if visit==null or visit.phase!=&"staying" or visit.shopping_state!=&"approaching" or visit.retail_product!=product or visit.needs_hospitality or visit.served or visit.order_id!=&"" or busy_in_conversation(id) or not _present() or not _open.is_valid() or not bool(_open.call()):return null
+ if visit.pose.ground.distance_to(visit.destination)>float(_data.arrival_radius):return null
+ if character_life!=null:
+  var decision:Dictionary=character_life.state(visit.character_id).get("decision",{})
+  var profile:=character_life.profile(visit.character_id)
+  var price:=int(_orders.retail_catalog[str(product)].price_minor)
+  if not profile.get("buying_enabled",false) or price>int(profile.get("spend_limit_minor",0)) or decision.get("food_id")!=str(product) or decision.get("price_minor")!=price or not retail_can_offer(id):return null
+ return visit
+func retail_committed(id: StringName) -> void:
+ var visit:VisitState=visits[str(id)]
+ visit.retail_product=&"";visit.served=true;visit.shopping_state=&"served";visit.elapsed=0
+ _return_to_leisure(visit)
+func retail_can_offer(id: StringName) -> bool:
+ var visit:VisitState=visits.get(str(id))
+ if visit==null:return false
+ # Do not override the existing authored request-for-hospitality path.
+ var policy:Dictionary=_data.get("hospitality",{})
+ var entry:Dictionary=policy.get("actors",{}).get(str(visit.character_id),{})
+ return not policy.get("enabled",false) or entry.is_empty() or visit_count(visit.character_id)<int(entry.minimum_visits) or history.hospitality(str(visit.character_id)).get("outcome","") in ["accepted","declined"]
 func _service_point(visit: VisitState) -> Vector2:
  var slot := seating.slot_for(visit.id)
  if not slot.is_empty():return slot.access
@@ -275,6 +308,8 @@ func restore(data: Dictionary) -> ActionResult:
   visit.id = StringName(id)
   visit.character_id = StringName(record.character_id)
   visit.food_id = StringName(record.food_id)
+  if not record.get("retail_product") is String:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_visit_intention")
+  visit.retail_product=StringName(record.retail_product)
   if not ContentValidation.bounded(record.get("maximum_wait"),0.01,86400):return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_visit_deadline")
   visit.maximum_wait=float(record.maximum_wait)
   visit.stay_seconds = float(record.stay_seconds)
@@ -441,6 +476,6 @@ func navigation_alternative(id: StringName) -> bool:
   visit.destination=point
   if visit.phase!=&"leaving":
    leisure.remember(visit.id,str(key))
-   if visit.shopping_state==&"approaching":visit.shopping_state=&"declined";visit.food_id=&""
+   if visit.shopping_state==&"approaching":visit.shopping_state=&"declined";visit.food_id=&"";visit.retail_product=&""
   return true
  return false

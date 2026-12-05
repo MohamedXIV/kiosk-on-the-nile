@@ -50,12 +50,14 @@ static func location(source: Dictionary, location_id: StringName, spaces: SpaceS
     elif not moved.has("secondary_action"):moved.merge({"secondary":labels.clean,"secondary_action":"clean"})
     result.interactions.append(moved)
     mapped=true
-  if item.kind=="furniture" and not mapped and not definition.get("surface",false) and definition.get("behavior","")=="":
+  if item.kind=="furniture" and not mapped and not definition.get("surface",false) and not definition.has("container") and definition.get("behavior","")=="":
    result.interactions.append({"id":"care:"+id,"instance_id":id,"ground":[ground.x,ground.y],"radius":1.2,"primary":str(labels.clean_item).format({"item":str(definition.label)}),"action":"clean"})
   if definition.get("behavior")=="toggle_equipment" and not mapped:
    result.interactions.append({"id":"equipment:"+id,"instance_id":id,"ground":[ground.x,ground.y],"radius":1.2,"primary":str(definition.label),"action":"toggle_equipment","secondary":labels.clean,"secondary_action":"clean"})
   if definition.has("container"):
-   result.interactions.append({"id":"storage:"+id,"instance_id":id,"ground":[ground.x,ground.y],"radius":1.3,"primary":labels.inventory,"action":"inventory","container_id":id+":"+str(definition.container.kind),"secondary":labels.care,"secondary_action":"recipes"})
+   var interaction := {"id":"storage:"+id,"instance_id":id,"ground":[ground.x,ground.y],"radius":1.3,"primary":labels.inventory,"action":"inventory","container_id":id+":"+str(definition.container.kind)}
+   if not definition.container.kind in ["retail_shelf","retail_cooler"]:interaction.merge({"secondary":labels.care,"secondary_action":"recipes"})
+   result.interactions.append(interaction)
   if definition.get("behavior")=="sleep" and not mapped:
    result.interactions.append({"id":"bed:"+id,"instance_id":id,"ground":[ground.x,ground.y],"radius":1.3,"primary":labels.sleep,"action":"sleep","secondary":labels.clean,"secondary_action":"clean"})
   if item.kind=="equipment" and not definition.has("station_id") and not definition.has("container"):
