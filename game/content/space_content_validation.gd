@@ -11,6 +11,7 @@ static func validate(bundle: Dictionary) -> ActionResult:
  for id in spaces.locations:
   var s: Variant = spaces.locations[id]
   if not s is Dictionary or not ContentValidation.number(s.get("cell_size")) or s.cell_size!=0.25 or not s.get("origin") is Array or s.origin.size()!=2: return ContentValidation.fail("spaces."+id)
+  if not ContentValidation.integer(s.get("placement_stride",1)) or not int(s.get("placement_stride",1)) in [1,2]:return ContentValidation.fail("spaces.placement_stride")
   for field in ["build_bounds","navigation_bounds"]:
    if not s.get(field) is Array or s[field].size()!=4: return ContentValidation.fail("spaces."+id+"."+field)
    for value in s[field]:
@@ -71,6 +72,11 @@ static func validate(bundle: Dictionary) -> ActionResult:
   for location_id in value.get("placement",{}).get("allowed_locations",[]):
    if not spaces.locations.has(location_id):return ContentValidation.fail("items.placement_location")
   if not value.get("footprint") is Array or value.footprint.size()!=2: return ContentValidation.fail("items.footprint")
+  if value.has("dimensions_m"):
+   var dimensions: Variant=value.dimensions_m
+   if not dimensions is Array or dimensions.size()!=2:return ContentValidation.fail("items.dimensions_m")
+   for dimension in dimensions:
+    if not ContentValidation.number(dimension) or float(dimension)<=0:return ContentValidation.fail("items.dimensions_m")
   for size in value.footprint:
    if not ContentValidation.integer(size) or size<1: return ContentValidation.fail("items.footprint")
  var instances: Dictionary = {}

@@ -26,7 +26,7 @@ static func location(source: Dictionary, location_id: StringName, spaces: SpaceS
   var item := items.get_item(StringName(id))
   var definition := items.definition(StringName(item.definition_id))
   var ground := spaces.ground(StringName(id))
-  var box := GridPlacementRules.footprint(record,definition,space)
+  var box := GridPlacementRules.physical_footprint(record,definition,space)
   var prop: Dictionary = definition.get("visual",{"kind":"box","top":definition.get("color","#98714b"),"front":"#654b32"}).duplicate(true)
   prop["ground"] = [ground.x,ground.y]
   prop["size"] = [box.size.x,box.size.y,float(definition.get("height",0.8))]
