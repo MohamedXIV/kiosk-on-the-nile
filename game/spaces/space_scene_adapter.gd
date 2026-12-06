@@ -88,11 +88,10 @@ static func location(source: Dictionary, location_id: StringName, spaces: SpaceS
    for window in building.get("service_windows",[]):
     if window.wall_id==wall.id:height=float(window.sill_height)
   result.props.append({"kind":"box","ground":[point.x,point.y],"size":[size.x,size.y,height],"top":"#9c8c79" if location_id==&"rooftop" else "#405856","front":"#736555" if location_id==&"rooftop" else "#243c3a"})
- # Standing markers follow the actual piece, with the authored local offset.
- for marker_id in space.get("marker_bindings",{}):
-  var binding: Dictionary = space.marker_bindings[marker_id]
-  var placed := spaces.placement(StringName(binding.instance_id))
-  if placed.is_empty(): continue
-  var anchor := SmartObjectTransform.point(spaces.ground(StringName(binding.instance_id)),Vector2(binding.offset[0],binding.offset[1]),int(placed.rotation))
+ # Expose derived slots and preserve legacy marker IDs as a projection.
+ result["standing_slots"]=ServiceSlotCatalog.resolve(source,space,location_id,spaces)
+ for marker_id in result.standing_slots:
+  var slot: Dictionary=result.standing_slots[marker_id]
+  var anchor: Vector2=slot.access
   result.markers[marker_id]=[anchor.x,anchor.y]
  return result

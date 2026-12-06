@@ -89,6 +89,13 @@ func run(check,tree) -> void:
    check.is_true(candidate.visitors.seat_catalog.lookup("chair_1:seat").is_empty())
    check.equal(candidate.visitors.visits[str(visit.id)].destination,visit.destination)
    candidate.queue_free()
+  check.is_true(session.spaces.store(&"table_1").ok)
+  refresh.call()
+  var fallback: Dictionary=SpaceSceneAdapter.location(source,&"kiosk",session.spaces,session.items).markers
+  service.update_markers(fallback)
+  var window:=Vector2(fallback.counter_1[0],fallback.counter_1[1])
+  check.equal(visit.destination,window if nav.reachable(visit.pose.ground,window) else visit.pose.ground)
+  check.equal(session.service.snapshot(),before)
   codec.queue_free()
  session.queue_free();store.free();await tree.process_frame
 func _claim(slot: String) -> Dictionary:
