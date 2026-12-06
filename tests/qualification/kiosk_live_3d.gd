@@ -30,6 +30,7 @@ var _inventory: InventoryPanel
 var _recipes: RecipePanel
 var _payment: PaymentPanel
 var _visitor: VisitorPanel
+var _dialogue: DialoguePanel
 var _save := SaveCoordinator.new()
 var _save_pending:=false
 var _loading:=false
@@ -97,7 +98,32 @@ func _attach_sheets()->void:
  _recipes.action_feedback.connect(func(result: ActionResult):_result=text.outcome(result))
  _payment.completed.connect(func(result: ActionResult):_result=text.outcome(result))
  _payment.withdrawn.connect(func(result: ActionResult):_result=text.outcome(result))
+ _dialogue=DialoguePanel.new();_sheets.add_child(_dialogue);_dialogue.configure(text)
+ _dialogue.choice_selected.connect(func(id: StringName, choice: StringName):_result=text.outcome(session.narrative.choose(id,choice)))
+ _dialogue.advance_requested.connect(func():_result=text.outcome(session.personal.advance()))
+ _dialogue.group_advance_requested.connect(func(id: StringName):_result=text.outcome(session.narrative.advance_manual(id)))
+ _dialogue.group_leave_requested.connect(func(id: StringName):session.narrative.leave_peer(id))
+ _dialogue.leave_requested.connect(func():session.personal.leave();_present_dialogue())
+ _dialogue.topic_selected.connect(_select_topic)
  UiText.refresh_tree(_sheets)
+func _select_topic(key: String)->void:
+ if _blocked():return
+ _dispatching=true
+ var result:=await session.personal.select_topic(key)
+ _dispatch_result(result)
+ _dispatching=false
+ _present_dialogue()
+func _present_dialogue()->void:
+ if _modals.blocking() or session.build.active or _loading:
+  _dialogue.hide();return
+ if session.personal.active():
+  _dialogue.present_personal(session.personal.view(),session.narrative);return
+ var focused:=session.narrative.focused_session()
+ var speaker_name: String=""
+ if focused!=null and focused.context_extra.has("peer_id"):
+  var actor:=str(focused.current.speaker_id)
+  speaker_name=LocalizedNarrative.speaker(actor,session.tuning.display_name(actor,str(session.presence.profile(StringName(actor)).get("name",actor))))
+ _dialogue.present(focused,session.narrative.choices(focused),speaker_name)
 func _blocked()->bool:
  return _loading or _dispatching or _modals.blocking()
 func _request_save()->void:
@@ -181,6 +207,7 @@ func advance(screen_input: Vector2,delta: float)->void:
  else:
   runtime.advance_simulation(GroundSpace3D.screen_direction(screen_input.limit_length(1.0),camera),delta)
  _save.boundary(session)
+ _present_dialogue()
  for id in actors.keys():
   if id!="player" and not runtime.motors.has(id):actors.erase(id)
  _refresh_visuals()
@@ -196,12 +223,15 @@ func interact(secondary: bool)->void:
  if _blocked() or session.build.active or not _ready_to_play:return
  _dispatching=true
  var result:=await router.execute(secondary)
+ _dispatch_result(result)
+ _dispatching=false
+ _present_dialogue()
+func _dispatch_result(result: ActionResult)->void:
  if result.ok and result.details.has("show_payment"):_payment.present(StringName(result.details.show_payment))
  elif result.ok and result.details.has("show_visitor"):_visitor.present(StringName(result.details.show_visitor))
  elif result.ok and result.details.has("show_recipes"):_recipes.present(StringName(result.details.show_recipes))
  elif result.ok and result.details.get("show_inventory",false):_inventory.open()
  else:_result=text.outcome(result) if result.details.is_empty() else str(result.details)
- _dispatching=false
 func _touch_action(action: StringName)->void:
  match action:
   &"interact_primary":interact(false)
@@ -245,6 +275,9 @@ func _store()->void:
 func _cancel()->void:
  if _modals.blocking():_modals.close_active();return
  if _loading or _dispatching:return
+ if session.personal.active():session.personal.leave();_present_dialogue();return
+ var focused:=session.narrative.focused_session()
+ if focused!=null and focused.context_extra.get("peer_participating",false):session.narrative.leave_peer(focused.id);_present_dialogue();return
  session.build.cancel();choices.clear()
 func _run_smoke()->void:
  await get_tree().physics_frame
@@ -286,6 +319,7 @@ func _run_smoke()->void:
   if arg.begins_with("--capture="):assert(get_viewport().get_texture().get_image().save_png(arg.trim_prefix("--capture="))==OK)
  print("LIVE_3D_SMOKE_PASS player=",session.player_ground," visitor=",visitor.pose.ground," target=",english.id," revision=",session.spaces.revision)
  await _smoke_sheets_and_save()
+ await _smoke_dialogue_payment()
  get_tree().quit()
 
 func _smoke_sheets_and_save()->void:
@@ -327,3 +361,76 @@ func _smoke_sheets_and_save()->void:
    assert(get_viewport().get_texture().get_image().save_png(path)==OK)
  _cancel()
  print("LIVE_3D_MODAL_SAVE_PASS pose=",session.player_ground," slot=",_save.store.root)
+
+func _smoke_dialogue_payment()->void:
+ # Stage a real visitor and order at a clear public spot; no claim of autonomous arrival.
+ runtime.player.teleport(&"kiosk",Vector2(0,3))
+ var visit:=session.visitors.spawn(&"farid")
+ assert(visit!=null)
+ visit.phase=&"staying";visit.pose.ground=Vector2(0.6,3);visit.destination=visit.pose.ground
+ session.service.quote_provider=func(_visit,_food):return session.menu.quote(&"tea/cup/here")
+ var order:=session.service.place_order(visit.id,&"tea")
+ assert(order!=null)
+ visit.order_id=order.id;visit.food_id=&"tea";visit.shopping_state=&"pending";session._sync_experience(visit.id,order.id)
+ advance(Vector2.ZERO,1.0/60.0)
+ var target:=router.nearest();assert(target!=null and target.visit_id==visit.id)
+ await interact(false)
+ assert(session.personal.active() and _dialogue.visible)
+ locale.set_locale("ar_EG");_present_dialogue();assert(_dialogue.layout_direction==Control.LAYOUT_DIRECTION_RTL)
+ locale.set_locale("en");_present_dialogue()
+ _press_topic("order_review")
+ for i in range(3):await get_tree().process_frame
+ assert(_payment.visible and _modals.active_id()=="payment" and not session.personal.active())
+ assert(session.service.decision_visit()==visit.id)
+ var money:=session.wallet.balance
+ var before:=session.service.snapshot()
+ _cancel();assert(not _payment.visible and session.service.decision_visit()==&"")
+ assert(session.service.snapshot()==before and session.wallet.balance==money)
+ await interact(false);assert(session.personal.active())
+ _press_topic("order_recall")
+ for i in range(120):
+  await get_tree().process_frame
+  if not _dispatching:break
+ assert(not _dispatching)
+ var conversation: ConversationSession=session.personal.view().get("conversation")
+ assert(conversation!=null and conversation.encounter_id==&"orders")
+ assert(is_instance_valid(_dialogue._current_line) and not _dialogue._current_line.text.is_empty())
+ _cancel();assert(not session.personal.active() and not _dialogue.visible)
+ # Prepare the ordered drink using the existing workflow, then route and settle it.
+ runtime.player.teleport(&"kiosk",Vector2(-1.5,-0.3))
+ var started:=session.workflow.start(&"tea",&"kiosk",PackedStringArray(["tea"]),false,{}, {"tea":4,"sugar":8})
+ assert(started.ok)
+ var recipe: Dictionary=session.config.section("recipe_workflows").tea
+ var id:=StringName(started.details.job_id)
+ for index in range(2):
+  var seconds:=float(recipe.steps[index].duration)/float(recipe.presentation_minutes_per_second)
+  session.clock.advance(seconds);session.workflow.tick(session.clock.frame(seconds))
+  assert(session.workflow.act(id,&"add_tea" if index==0 else &"pour").ok)
+ assert(session.cooking.held_item()!=null)
+ runtime.player.teleport(&"kiosk",Vector2(0,3))
+ await interact(false)
+ assert(_payment.visible and _modals.active_id()=="payment")
+ assert(session.service.decision_visit()==visit.id)
+ for i in range(3):await get_tree().process_frame
+ await RenderingServer.frame_post_draw
+ for arg in OS.get_cmdline_user_args():
+  if arg.begins_with("--capture="):assert(get_viewport().get_texture().get_image().save_png(arg.trim_prefix("--capture=").get_basename()+"-payment.png")==OK)
+ var paid:=_payment._choices.get_child(0) as Button
+ assert(paid!=null);paid.pressed.emit()
+ assert(not _payment.visible and session.service.decision_visit()==&"")
+ assert(order.status==&"delivered" and order.settlement==&"paid" and order.payment>0)
+ assert(session.wallet.balance==money+order.payment and session.cooking.held_item()==null)
+ print("LIVE_3D_DIALOGUE_PAYMENT_PASS order=",order.id," paid=",order.payment)
+
+func _press_topic(key: String)->void:
+ var label: String=""
+ for topic in session.personal.view().topics:
+  if topic.key==key:label=OutingText.manual_topic(topic)
+ assert(not label.is_empty())
+ var pager:=_dialogue._choice_pager
+ assert(is_instance_valid(pager))
+ for index in range(pager._controls.size()):
+  var child:=pager._controls[index] as Button
+  if child!=null and child.text==label:
+   pager.select(index);assert(child.visible);child.pressed.emit();return
+ assert(false,"Topic button missing: "+key)
