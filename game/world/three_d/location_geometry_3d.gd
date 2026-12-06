@@ -18,9 +18,19 @@ func refresh(source: LocationDefinition, session: GameSession) -> void:
  navigation.configure(definition,SpatialMapping.new(session.config.section("spatial")))
 func interaction_targets(session: GameSession, nearby_only: bool = false) -> Array[InteractionTarget]:
  var targets: Array[InteractionTarget]=[]
+ var authored: Dictionary=session.config.section("locations").get(str(definition.id),{})
+ var labels: Dictionary=session.spaces.definitions().labels
+ var surface_text: Dictionary=session.config.section("ui")
  for record in definition.data.interactions:
   var anchor := Vector2(record.ground[0],record.ground[1])
   if nearby_only and session.player_ground.distance_squared_to(anchor)>float(record.radius)*float(record.radius):continue
   if not session.conditions.permits(record.get("requires",{})):continue
-  targets.append(InteractionTarget.new(StringName(record.id),anchor,float(record.radius)))
+  var target:=InteractionTarget.new(StringName(record.id),anchor,float(record.radius))
+  target.primary=WorldText.interaction(session,str(definition.id),record,"primary",authored,labels)
+  if record.get("action")=="surface":
+   var slots:=session.items.items_in(StringName(record.slot_id))
+   var key:="surface_put" if not session.inventory.held_id().is_empty() else "surface_take" if not slots.is_empty() else "surface_empty"
+   target.primary=ItemText.source("ui."+key,str(surface_text.get(key,key)))
+  if session.conditions.permits(record.get("secondary_requires",{})):target.secondary=WorldText.interaction(session,str(definition.id),record,"secondary",authored,labels)
+  targets.append(target)
  return targets
