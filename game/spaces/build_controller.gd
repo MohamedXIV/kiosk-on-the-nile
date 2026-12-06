@@ -42,7 +42,10 @@ func select(instance_id: StringName) -> ActionResult:
  request = PlacementRequest.from_dict(placed) if not placed.is_empty() else PlacementRequest.new()
  request.instance_id=instance_id
  request.location_id=location_id
- if placed.is_empty(): request.cell=Vector2i(roundi(_pose.ground.x/0.25),roundi(_pose.ground.y/0.25))
+ if placed.is_empty():
+  var space: Dictionary=_spaces.definitions().locations[str(location_id)]
+  var local:=(_pose.ground-Vector2(space.origin[0],space.origin[1]))/float(space.cell_size)
+  request.cell=Vector2i(roundi(local.x),roundi(local.y))
  return preview(request.cell,request.rotation,request.host_id,request.slot_id)
 func instance_at(point: Vector2, height_ratio: float = 0.0) -> StringName:
  var selected := &""
@@ -67,7 +70,8 @@ func select_at(ground: Vector2) -> ActionResult:
  return select(id)
 func preview(cell: Vector2i, rotation: int, host_id: StringName = &"", slot_id: StringName = &"") -> ActionResult:
  if not active or request==null or _pose.location_id!=location_id: return _failure("invalid_destination")
- request.cell=cell
+ var space: Dictionary=_spaces.definitions().locations[str(location_id)]
+ request.cell=GridPlacementRules.snap_cell(cell,space) if host_id==&"" else cell
  request.rotation=rotation
  request.host_id=host_id
  request.slot_id=slot_id
