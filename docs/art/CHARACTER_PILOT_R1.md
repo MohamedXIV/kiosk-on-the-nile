@@ -26,3 +26,11 @@ Both study resolutions returned `HUMAN_PILOT_CAPTURE_PASS bones=16 vertices=1500
 ## Next R2
 
 Owner visual feedback first. Refine silhouette and joints, less exaggerated gait, hand/cup placement, more distinctive hair and clothing pieces; add independently exchangeable meshes/skins or a DCC-ready asset pipeline with real animation clips and a second distinct body variant. Add transitions, authoritative held-item attachments, sit/stand/turn/cancel and drink validation. Test both game resolutions, daylight/dusk/night, populated frame comparison against #69 probe; no final asset production before owner visual acceptance. Keep 2D default and save schema intact; #75 remains open.
+
+## Owner decision — deferred (2026-12-06)
+
+The owner explicitly paused the Character System after Pilot R1. Preserve the implementation and evidence at commit 3c41b443b95bf290c25cbc68a6333d176b4fc9dc; do not start R2, final character art, rig redesign or bulk assets until the owner explicitly resumes #75. #75 remains open, deferred and not accepted; the previous R2 section is a resumption checklist, not the current work queue.
+
+Exact R1 head CI: Native 47689947279 passed 200 cases / 5816 assertions / zero failures on synthetic merge eaf78a1 into #66 base 8a5841e, including the three existing graphical foundation smoke checks. Android APK 47689947282 passed; Web 47689947281 was still running at verification. This does not qualify final character art, animations, physical-device performance or Web behavior. R1 character capture and walk-to-seat probes are the separately documented local evidence above.
+
+The experimental foundation (#69) remains accepted. Preserve the existing placeholder renderer and optional R1 pilot; no production switch, removal, merge or save change. Character-independent portions of #76 may be considered next using placeholders, but final populated visual acceptance and cutover still require the deferred character work. Do not mark #75 complete or silently remove its remaining dependency. Resume only on explicit owner direction; update the master Epic #67 accordingly.
