@@ -2,6 +2,7 @@ extends Control
 ## Developer-only candidate. Uses existing sheets and an isolated native save slot.
 const Candidate=preload("res://tests/qualification/compact_runtime_layout.gd")
 const CornicheVisual=preload("res://tests/qualification/corniche_visual_r1.gd")
+const KioskVisual=preload("res://tests/qualification/kiosk_visual_3d.gd")
 var session: GameSession
 var runtime: KioskActors3D
 var camera: Camera3D
@@ -15,7 +16,7 @@ var choices: OptionButton
 var locale: LocaleService
 var text: UiText
 var props: Node3D
-var roof: MeshInstance3D
+var roof: Node3D
 var preview: MeshInstance3D
 var actors: Dictionary={}
 var revision: int=-1
@@ -63,12 +64,12 @@ func _ready()->void:
  viewport=SubViewport.new();viewport.own_world_3d=true;viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS;display.add_child(viewport)
  _attach_runtime()
  camera=Camera3D.new();viewport.add_child(camera);camera.projection=Camera3D.PROJECTION_ORTHOGONAL;camera.size=10;camera.far=40;camera.position=Vector3(0.3,0.15,0.1)+GroundSpace3D.camera_direction()*18;camera.look_at(Vector3(0.3,0.15,0.1));camera.current=true
- var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.background_mode=Environment.BG_COLOR;env.environment.background_color=Color("#477c8d");env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color("#e8ddd1");env.environment.ambient_light_energy=0.62;viewport.add_child(env)
- var sun:=DirectionalLight3D.new();viewport.add_child(sun);sun.rotation_degrees=Vector3(-50,-35,0);sun.shadow_enabled=true;sun.directional_shadow_max_distance=30
+ var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.background_mode=Environment.BG_COLOR;env.environment.background_color=Color("#234b58");env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color("#c9d6d8");env.environment.ambient_light_energy=0.42;viewport.add_child(env)
+ var sun:=DirectionalLight3D.new();viewport.add_child(sun);sun.light_color=Color("#fff0d4");sun.light_energy=1.12;sun.rotation_degrees=Vector3(-46,-32,0);sun.shadow_enabled=true;sun.directional_shadow_max_distance=30
  var scenery:=Node3D.new();viewport.add_child(scenery)
  CornicheVisual.build(scenery, session.config.section("locations").kiosk)
- _box(scenery,Vector3(0,0.005,-0.5),Vector3(5,0.02,3),Color("#c2aa89"))
- roof=_box(scenery,Vector3(0,2.6,-0.5),Vector3(5.12,0.15,3.12),Color("#437771"))
+ KioskVisual.build_static_floor(scenery)
+ roof=KioskVisual.build_cutaway_roof(scenery)
  hint=Label.new();hint.text_direction=Control.TEXT_DIRECTION_AUTO;layout.add_child(hint)
  status=Label.new();layout.add_child(status)
  touch=MobileControls.new();display.add_child(touch);touch.set_available(true);touch.action_requested.connect(_touch_action)
@@ -165,10 +166,7 @@ func _refresh_visuals()->void:
  revision=session.spaces.revision
  if is_instance_valid(props):runtime.remove_child(props);props.queue_free()
  props=Node3D.new();runtime.add_child(props)
- for solid in GridPlacementRules.structure_solids(session.spaces.definitions().locations.kiosk,session.spaces.snapshot().door_states):
-  var b: Array=solid.rect;var h:=0.85 if solid.id=="kiosk_service_sill" else 0.72
-  _box(props,Vector3((b[0]+b[2])/2,h/2,(b[1]+b[3])/2),Vector3(b[2]-b[0],h,b[3]-b[1]),Color("#447e78"))
- for prop in runtime.geometry.definition.data.props:_prop(prop)
+ KioskVisual.build_dynamic_kiosk(props,session,runtime.geometry)
 func _refresh_preview()->void:
  if is_instance_valid(preview):preview.queue_free();preview=null
  if not session.build.active or session.build.request==null:return
