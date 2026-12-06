@@ -9,10 +9,10 @@ func configure(spaces: SpaceService, items: ItemStore) -> void:
  _spaces=spaces;_items=items;_revision=-1
 func lookup(id: String) -> Dictionary:
  _refresh()
- return _slots.get(id,{})
+ return _slots.get(id,{}).duplicate(true)
 func entries(location: StringName) -> Array:
  _refresh()
- return _slots.values().filter(func(slot):return slot.location_id==str(location))
+ return _slots.values().filter(func(slot):return slot.location_id==str(location)).duplicate(true)
 func revision() -> int:
  _refresh()
  return _revision
@@ -39,10 +39,8 @@ func _refresh() -> void:
     if tables[other].location!=placed.location_id:continue
     var candidate := center.distance_to(tables[other].ground)
     if candidate<distance or (is_equal_approx(candidate,distance) and str(other)<table_id):distance=candidate;table_id=other
-   var slot_id := str(id)+":"+str(seat.id)
-   _slots[slot_id]={"id":slot_id,"item_id":str(id),"location_id":str(placed.location_id),"access":center+turn(Vector2(seat.access[0],seat.access[1]),int(placed.rotation)),"anchor":center+turn(Vector2(seat.anchor[0],seat.anchor[1]),int(placed.rotation)),"facing":turn(Vector2(seat.facing[0],seat.facing[1]),int(placed.rotation)),"height":float(seat.height),"table_id":table_id}
+   var slot_id := SmartObjectTransform.slot_id(str(id),str(seat.id))
+   _slots[slot_id]={"id":slot_id,"item_id":str(id),"location_id":str(placed.location_id),"access":SmartObjectTransform.point(center,Vector2(seat.access[0],seat.access[1]),int(placed.rotation)),"anchor":SmartObjectTransform.point(center,Vector2(seat.anchor[0],seat.anchor[1]),int(placed.rotation)),"facing":turn(Vector2(seat.facing[0],seat.facing[1]),int(placed.rotation)),"height":float(seat.height),"table_id":table_id}
  RuntimePerformance.finish("seat_catalog",perf)
 static func turn(point: Vector2, rotation: int) -> Vector2:
- var result := point
- for i in range(rotation):result=Vector2(-result.y,result.x)
- return result
+ return SmartObjectTransform.turn(point,rotation)
