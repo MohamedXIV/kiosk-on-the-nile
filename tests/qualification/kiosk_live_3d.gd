@@ -1,6 +1,7 @@
 extends Control
 ## Developer-only candidate. Uses existing sheets and an isolated native save slot.
 const Candidate=preload("res://tests/qualification/compact_runtime_layout.gd")
+const CornicheVisual=preload("res://tests/qualification/corniche_visual_r1.gd")
 var session: GameSession
 var runtime: KioskActors3D
 var camera: Camera3D
@@ -65,9 +66,7 @@ func _ready()->void:
  var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.background_mode=Environment.BG_COLOR;env.environment.background_color=Color("#477c8d");env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color("#e8ddd1");env.environment.ambient_light_energy=0.62;viewport.add_child(env)
  var sun:=DirectionalLight3D.new();viewport.add_child(sun);sun.rotation_degrees=Vector3(-50,-35,0);sun.shadow_enabled=true;sun.directional_shadow_max_distance=30
  var scenery:=Node3D.new();viewport.add_child(scenery)
- _box(scenery,Vector3(0,-0.11,0.6),Vector3(34,0.2,7.8),Color("#a89d8a"));_box(scenery,Vector3(0,-0.13,10),Vector3(34,0.2,11),Color("#656d70"))
- _box(scenery,Vector3(0,0.82,-3.3),Vector3(34,0.06,0.06),Color("#35494b"))
- for x in range(-16,17):_box(scenery,Vector3(x,0.425,-3.3),Vector3(0.055,0.85,0.055),Color("#35494b"))
+ CornicheVisual.build(scenery, session.config.section("locations").kiosk)
  _box(scenery,Vector3(0,0.005,-0.5),Vector3(5,0.02,3),Color("#c2aa89"))
  roof=_box(scenery,Vector3(0,2.6,-0.5),Vector3(5.12,0.15,3.12),Color("#437771"))
  hint=Label.new();hint.text_direction=Control.TEXT_DIRECTION_AUTO;layout.add_child(hint)
