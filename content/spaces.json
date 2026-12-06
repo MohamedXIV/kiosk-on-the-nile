@@ -1908,6 +1908,7 @@
       "marker_bindings": {
         "table_a": {
           "instance_id": "table_1",
+          "fallback_marker": "counter_1",
           "offset": [
             -1.2,
             0
@@ -1915,6 +1916,7 @@
         },
         "table_b": {
           "instance_id": "table_1",
+          "fallback_marker": "counter_2",
           "offset": [
             1.2,
             0

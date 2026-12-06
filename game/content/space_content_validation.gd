@@ -51,6 +51,18 @@ static func validate(bundle: Dictionary) -> ActionResult:
    for cell in room.cells:
     if not cell is Array or cell.size()!=2 or not ContentValidation.integer(cell[0]) or not ContentValidation.integer(cell[1]) or cells.has(str(cell)): return ContentValidation.fail("spaces.room_cells")
     cells[str(cell)]=room.id
+  var bindings: Variant=s.get("marker_bindings",{})
+  if not bindings is Dictionary:return ContentValidation.fail("spaces.marker_bindings")
+  var markers: Dictionary=bundle.get("locations",{}).get(id,{}).get("markers",{})
+  for key in bindings:
+   var binding: Variant=bindings[key]
+   if not markers.has(key) or not binding is Dictionary:return ContentValidation.fail("spaces.marker_bindings")
+   var item_id: Variant=binding.get("instance_id")
+   var offset: Variant=binding.get("offset")
+   var fallback: Variant=binding.get("fallback_marker")
+   if not item_id is String or not initial.placements.get(item_id) is Dictionary or initial.placements[item_id].get("location_id")!=id:return ContentValidation.fail("spaces.marker_bindings.instance")
+   if not offset is Array or offset.size()!=2 or not ContentValidation.number(offset[0]) or not ContentValidation.number(offset[1]):return ContentValidation.fail("spaces.marker_bindings.offset")
+   if not fallback is String or not markers.has(fallback) or bindings.has(fallback):return ContentValidation.fail("spaces.marker_bindings.fallback")
   var building_result := BuildingContentValidation.validate(s)
   if not building_result.ok:return building_result
  for id in bundle.items:
