@@ -1,0 +1,81 @@
+class_name KioskActors3D
+extends Node3D
+## Opt-in kiosk only. The GameSession owns every pose, order and seat claim.
+var player: ActorMotor3D
+var geometry: LocationGeometry3D
+var avoidance: NpcAvoidanceWorld
+var motors: Dictionary={}
+var followers: Dictionary={}
+var session: GameSession
+var _source: LocationDefinition
+var _spatial: Dictionary
+var _navigation_settings: Dictionary
+func configure(current: GameSession) -> ActionResult:
+ if session!=null or current.location_id!=&"kiosk":return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"invalid_destination")
+ session=current
+ _source=LocationDefinition.new(&"kiosk",session.config.section("locations").kiosk)
+ _spatial=session.config.section("spatial")
+ _navigation_settings=_spatial.get("navigation",{}).duplicate(true)
+ if not _navigation_settings.has("arrival_radius"):_navigation_settings.arrival_radius=float(session.config.section("visitors").arrival_radius)*0.8
+ geometry=LocationGeometry3D.new();add_child(geometry);geometry.refresh(_source,session)
+ avoidance=NpcAvoidanceWorld.new();add_child(avoidance);avoidance.configure(geometry.navigation,_spatial.get("avoidance",{}))
+ player=_motor(session.player_pose,float(_spatial.player_speed),1|4)
+ session.visitors.route_reachable=func(from: Vector2,to: Vector2):return geometry.navigation.reachable(from,to,float(_navigation_settings.arrival_radius))
+ session.visitors.sight_clear=geometry.navigation.sight_clear
+ session.visitors.observed_actors=func():
+  var actors: Dictionary={"player":session.player_pose}
+  for visit: VisitState in session.visitors.visits.values():actors[str(visit.character_id)]=visit.pose
+  return actors
+ session.visitors.update_markers(geometry.definition.data.markers)
+ session.spaces.set_adapter(_refresh)
+ return ActionResult.success()
+func _motor(pose: ActorPose,speed: float,mask: int) -> ActorMotor3D:
+ var motor:=ActorMotor3D.new();add_child(motor);motor.pose=pose
+ # Foot radius converts legacy canvas units to the conservative ground radius.
+ var mapping:=SpatialMapping.new(_spatial)
+ motor.configure(speed,float(_spatial.foot_radius)/minf(mapping.x_scale,mapping.depth_scale),mask)
+ return motor
+func step_screen(input: Vector2, camera: Camera3D, delta: float) -> void:
+ step(GroundSpace3D.screen_direction(input,camera),delta)
+func step(direction: Vector2, delta: float) -> void:
+ if session==null or session.location_id!=&"kiosk":return
+ avoidance.begin_step(delta)
+ if not direction.is_zero_approx():session.seat_use.stand()
+ player.step_input(direction,delta)
+ avoidance.sync(&"player",session.player_ground,session.seat_use.player_seated(),float(_spatial.player_speed),true)
+ var service:=session.visitors
+ for id in motors.keys():
+  if not service.visits.has(id):
+   avoidance.remove_actor(StringName(id));motors[id].queue_free();motors.erase(id);followers.erase(id)
+ for id in service.visits:
+  var visit: VisitState=service.visits[id]
+  if not motors.has(id):
+   var motor:=_motor(visit.pose,float(_spatial.npc_speed),1|4)
+   motors[id]=motor
+   var follower:=NpcNavigation.new();follower.configure(geometry.navigation,_navigation_settings);followers[id]=follower
+   avoidance.tune_motor(motor,visit.id)
+  var sitting:=service.seating.seated(visit.id)
+  var stationary:=sitting or service.peers.paused(visit.id) or (visit.phase!=&"leaving" and service.busy_in_conversation(visit.id)) or visit.pose.ground.distance_to(service.effective_goal(visit))<=float(_navigation_settings.arrival_radius)
+  var point: Vector2=service.seating.slot_for(visit.id).anchor if sitting else visit.pose.ground
+  var protected:=sitting or service.peers.active(visit.id) or service.meetings.active(visit.id) or service.busy_in_conversation(visit.id)
+  avoidance.sync(visit.id,point,stationary,float(_spatial.npc_speed),false,service.effective_goal(visit),protected)
+ avoidance.prepare_passages(delta)
+ for id in service.visits:
+  var visit: VisitState=service.visits[id]
+  var motor: ActorMotor3D=motors[id]
+  var follower: NpcNavigation=followers[id]
+  var sitting:=service.seating.seated(visit.id)
+  var paused:=sitting or service.peers.paused(visit.id) or (visit.phase!=&"leaving" and service.busy_in_conversation(visit.id)) or avoidance.passage_waiting(visit.id)
+  follower.step(motor,avoidance.movement_target(visit.id,service.effective_goal(visit)),delta,paused,avoidance.movement_path(visit.id))
+  if follower.take_failure() and not avoidance.passage_active(visit.id):
+   if service.peers.active(visit.id):service.finish_peer()
+   if service.meetings.active(visit.id):service.meetings.finish(visit.id)
+   elif service.seating.reserved(visit.id):service.seating.release(visit.id)
+   elif follower.claim_fallback() and service.navigation_alternative(visit.id):RuntimePerformance.observe("npc_route_fallback",0)
+  if sitting:motor.pose.facing=service.seating.slot_for(visit.id).facing
+  service.commit_pose(visit.id,motor.pose)
+func _refresh(id: StringName) -> void:
+ if id!=&"kiosk":return
+ geometry.refresh(_source,session)
+ session.visitors.update_markers(geometry.definition.data.markers)
+ for follower: NpcNavigation in followers.values():follower.invalidate()
