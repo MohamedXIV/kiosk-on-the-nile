@@ -91,7 +91,8 @@ static func location(source: Dictionary, location_id: StringName, spaces: SpaceS
  # Standing markers follow the actual piece, with the authored local offset.
  for marker_id in space.get("marker_bindings",{}):
   var binding: Dictionary = space.marker_bindings[marker_id]
-  if spaces.placement(StringName(binding.instance_id)).is_empty(): continue
-  var anchor := spaces.ground(StringName(binding.instance_id))+Vector2(binding.offset[0],binding.offset[1])
+  var placed := spaces.placement(StringName(binding.instance_id))
+  if placed.is_empty(): continue
+  var anchor := SmartObjectTransform.point(spaces.ground(StringName(binding.instance_id)),Vector2(binding.offset[0],binding.offset[1]),int(placed.rotation))
   result.markers[marker_id]=[anchor.x,anchor.y]
  return result
