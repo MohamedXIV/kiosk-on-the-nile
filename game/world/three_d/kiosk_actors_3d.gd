@@ -10,8 +10,9 @@ var session: GameSession
 var _source: LocationDefinition
 var _spatial: Dictionary
 var _navigation_settings: Dictionary
+var _simulation_input := Vector2.ZERO
 func configure(current: GameSession) -> ActionResult:
- if session!=null or current.location_id!=&"kiosk":return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"invalid_destination")
+ if session!=null or current.location_id!=&"kiosk" or current.motion_step.is_valid():return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"invalid_destination")
  session=current
  _source=LocationDefinition.new(&"kiosk",session.config.section("locations").kiosk)
  _spatial=session.config.section("spatial")
@@ -28,7 +29,24 @@ func configure(current: GameSession) -> ActionResult:
   return actors
  session.visitors.update_markers(geometry.definition.data.markers)
  session.spaces.set_adapter(_refresh)
+ session.motion_step=_simulation_motion
  return ActionResult.success()
+## Normal gameplay uses the existing coordinator: one clock tick and one motion phase.
+func advance_simulation(direction: Vector2, delta: float) -> void:
+ if session==null or session.location_id!=&"kiosk" or not session.running:return
+ _simulation_input=direction.limit_length(1.0)
+ session.tick(delta)
+ _simulation_input=Vector2.ZERO
+func _simulation_motion(delta: float) -> void:
+ step(_simulation_input,delta)
+func _exit_tree() -> void:
+ if not is_instance_valid(session):return
+ if session.motion_step==_simulation_motion:
+  session.motion_step=Callable()
+  session.spaces.set_adapter(Callable())
+  session.visitors.route_reachable=Callable()
+  session.visitors.sight_clear=Callable()
+  session.visitors.observed_actors=Callable()
 func _motor(pose: ActorPose,speed: float,mask: int) -> ActorMotor3D:
  var motor:=ActorMotor3D.new();add_child(motor);motor.pose=pose
  # Foot radius converts legacy canvas units to the conservative ground radius.

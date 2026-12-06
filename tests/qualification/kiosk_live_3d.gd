@@ -31,7 +31,9 @@ func _ready()->void:
  text=UiText.new(store.section("ui"))
  session=GameSession.new();add_child(session)
  assert(session.configure(SessionConfig.new(Candidate.bundle(store.bundle()),store.fingerprint,store.source_root)).ok)
- store.free();session.start_new();session.running=false
+ store.free();session.start_new()
+ _smoke="--smoke" in OS.get_cmdline_user_args()
+ session.running=not _smoke
  session.location_id=&"kiosk";session.player_ground=Vector2(-0.5,-0.5)
  var layout:=VBoxContainer.new();add_child(layout);layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  var top:=HBoxContainer.new();layout.add_child(top)
@@ -54,13 +56,15 @@ func _ready()->void:
  hint=Label.new();hint.text_direction=Control.TEXT_DIRECTION_AUTO;layout.add_child(hint)
  status=Label.new();layout.add_child(status)
  touch=MobileControls.new();display.add_child(touch);touch.set_available(true);touch.action_requested.connect(_touch_action)
- # Reserve an actual visit; do not hand-place a visual stand-in.
+ # Seed a repeatable claim only in the deterministic smoke test.
+ if _smoke:
+  _seed_smoke_visit()
+ _ready_to_play=true
+ if _smoke:call_deferred("_run_smoke")
+func _seed_smoke_visit()->void:
  var visitor:=session.visitors.spawn(&"mahmoud");visitor.phase=&"staying";visitor.pose.ground=Vector2(-7,2.8);visitor.destination=session.visitors.seat_catalog.lookup("chair_1:seat").access
  var claims: Dictionary={str(visitor.id):{"seat":"chair_1:seat","seated":false,"decided":true,"willing":true,"tries":1,"remaining":0.0}}
  assert(session.visitors.seating.restore(claims,session.visitors.visits).ok)
- _ready_to_play=true
- _smoke="--smoke" in OS.get_cmdline_user_args()
- if _smoke:call_deferred("_run_smoke")
 func _box(parent: Node3D, p: Vector3, s: Vector3, color: Color)->MeshInstance3D:
  var node:=MeshInstance3D.new();var mesh:=BoxMesh.new();mesh.size=s
  var mat:=StandardMaterial3D.new();mat.albedo_color=color;mat.roughness=0.9;mesh.material=mat
@@ -109,9 +113,14 @@ func _physics_process(delta: float)->void:
  var d:=Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))-float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
  if not _smoke:advance(d+touch.direction(),delta)
 func advance(screen_input: Vector2,delta: float)->void:
- runtime.step_screen(screen_input.limit_length(1.0),camera,delta)
  var service:=session.visitors
- service.seating.step(delta,service.visits,service.meetings,func(_id):return true,session.service.pending_for,service.route_reachable,func(_p,_id):return true,service.sight_clear)
+ if _smoke:
+  runtime.step_screen(screen_input.limit_length(1.0),camera,delta)
+  service.seating.step(delta,service.visits,service.meetings,func(_id):return true,session.service.pending_for,service.route_reachable,func(_p,_id):return true,service.sight_clear)
+ else:
+  runtime.advance_simulation(GroundSpace3D.screen_direction(screen_input.limit_length(1.0),camera),delta)
+ for id in actors.keys():
+  if id!="player" and not runtime.motors.has(id):actors.erase(id)
  _refresh_visuals()
  _actor("player",runtime.player,session.seat_use.player_slot())
  for id in runtime.motors:_actor(str(id),runtime.motors[id],service.seating.slot_for(StringName(id)) if service.seating.seated(StringName(id)) else {})
@@ -120,7 +129,7 @@ func advance(screen_input: Vector2,delta: float)->void:
  if _status_counter>=0.15:
   _status_counter=0
   var target:=router.nearest();hint.text=target.primary if target!=null else "—"
-  status.text="3D qualification | %s | rev %d | %s"%[session.player_ground,revision,_result]
+  status.text="3D qualification | Day %d %02d:%02d | rev %d | %s"%[session.clock.day,floori(session.clock.minutes/60.0),int(session.clock.minutes)%60,revision,_result]
 func interact(secondary: bool)->void:
  if _dispatching or not _ready_to_play:return
  _dispatching=true
