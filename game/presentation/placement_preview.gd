@@ -25,8 +25,14 @@ func _draw() -> void:
   var valid := selected_definition.is_empty() or BuildingGeometry.validate_placement(definition,selected_definition,tile,controller.location_id).ok
   var corners := PackedVector2Array([mapping.to_canvas(start),mapping.to_canvas(start+Vector2(scale,0)),mapping.to_canvas(start+Vector2(scale,scale)),mapping.to_canvas(start+Vector2(0,scale))])
   draw_colored_polygon(corners,Color(0.2,0.6,0.65,0.12) if valid else Color(0.8,0.2,0.2,0.12))
- for x in range(ceili(bounds[0]/scale),floori(bounds[2]/scale)+1): draw_line(mapping.to_canvas(Vector2(x*scale,bounds[1])),mapping.to_canvas(Vector2(x*scale,bounds[3])),Color(1,0.85,0.5,0.2))
- for y in range(ceili(bounds[1]/scale),floori(bounds[3]/scale)+1): draw_line(mapping.to_canvas(Vector2(bounds[0],y*scale)),mapping.to_canvas(Vector2(bounds[2],y*scale)),Color(1,0.85,0.5,0.2))
+ var grid_scale:=scale*GridPlacementRules.placement_stride(definition) if controller.request==null or controller.request.host_id==&"" else scale
+ var origin:=Vector2(definition.origin[0],definition.origin[1])
+ for x in range(ceili((bounds[0]-origin.x)/grid_scale),floori((bounds[2]-origin.x)/grid_scale)+1):
+  var line_x:=origin.x+x*grid_scale
+  draw_line(mapping.to_canvas(Vector2(line_x,bounds[1])),mapping.to_canvas(Vector2(line_x,bounds[3])),Color(1,0.85,0.5,0.2))
+ for y in range(ceili((bounds[1]-origin.y)/grid_scale),floori((bounds[3]-origin.y)/grid_scale)+1):
+  var line_y:=origin.y+y*grid_scale
+  draw_line(mapping.to_canvas(Vector2(bounds[0],line_y)),mapping.to_canvas(Vector2(bounds[2],line_y)),Color(1,0.85,0.5,0.2))
  if controller.request==null: return
  var item := items.get_item(controller.request.instance_id)
  var box := GridPlacementRules.footprint(controller.request.snapshot(),items.definition(StringName(item.definition_id)),definition)

@@ -1,16 +1,18 @@
 class_name InteractionRouter
 extends RefCounted
 var _session: GameSession
-var _room: LocationView
+var _room: Node
+var _target_provider: Callable
 var _text: UiText
 var touch_controls: bool=false
-func _init(session: GameSession, room: LocationView, text: UiText) -> void:
+func _init(session: GameSession, room: Node, text: UiText, provider: Callable = Callable()) -> void:
  _session = session
  _room = room
  _text = text
+ _target_provider=provider
 func nearest() -> InteractionTarget:
  if _room==null or not _session.locations.is_physical(_session.location_id):return null
- var targets := _room.interaction_targets(true)
+ var targets: Array[InteractionTarget] = _target_provider.call(true) if _target_provider.is_valid() else _room.interaction_targets(true)
  var balance: Dictionary = _session.config.section("balance")
  var format: Dictionary = {}
  for key in balance:

@@ -23,7 +23,7 @@ func configure(navigation: KioskNavigation, settings: Dictionary) -> void:
  _settings=settings.duplicate(true)
 func invalidate() -> void:
  _has_goal=false
-func step(motor: ActorMotor, destination: Vector2, delta: float, paused: bool=false, route_override: PackedVector2Array=PackedVector2Array()) -> void:
+func step(motor: Node, destination: Vector2, delta: float, paused: bool=false, route_override: PackedVector2Array=PackedVector2Array()) -> void:
  if not _has_goal or _goal!=destination or _revision!=_navigation.revision:
   if not _has_goal or _revision!=_navigation.revision:_fallbacks=0
   _goal=destination;_has_goal=true;_revision=_navigation.revision
@@ -62,8 +62,8 @@ func step(motor: ActorMotor, destination: Vector2, delta: float, paused: bool=fa
    RuntimePerformance.observe("npc_yield_timeout",0)
   return
  _yield_wait=0;_yield_reported=false
- var cursor := motor.path_cursor()
- var distance := motor.waypoint_distance()
+ var cursor: int = motor.path_cursor()
+ var distance: float = motor.waypoint_distance()
  if cursor!=_cursor:
   _cursor=cursor;_best=distance;_stall=0
  elif distance<float(_best)-float(_settings.get("progress_distance",0.04)):

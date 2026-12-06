@@ -116,7 +116,7 @@ func solids(location_id: StringName, potential: bool = false) -> Array:
  for id in _layout.placements:
   var record: Dictionary = _layout.placements[id]
   if record.location_id!=str(location_id) or record.host_id!="": continue
-  result.append(GridPlacementRules.solid(GridPlacementRules.footprint(record,_items.definition(StringName(_items.get_item(StringName(id)).definition_id)),space),id))
+  result.append(GridPlacementRules.solid(GridPlacementRules.physical_footprint(record,_items.definition(StringName(_items.get_item(StringName(id)).definition_id)),space),id))
  return result
 func ground(id: StringName) -> Vector2:
  var record := placement(id)

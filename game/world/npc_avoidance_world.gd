@@ -72,7 +72,7 @@ func passage_waiting(id: StringName) -> bool:
  return _passages.waiting(id)
 func passage_active(id: StringName) -> bool:
  return _passages.active(id)
-func tune_motor(motor: ActorMotor, id: StringName) -> void:
+func tune_motor(motor: Node, id: StringName) -> void:
  if not enabled():return
  motor.motion_filter=steer.bind(id)
  motor.detour_skip_distance=float(_settings.path_skip_distance)

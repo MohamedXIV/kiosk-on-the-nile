@@ -8,11 +8,13 @@ var external_owner: Callable
 var _data: Dictionary={}
 var _characters: Dictionary={}
 var _records: Dictionary={}
+var _layout_revision: int=-1
 func configure(data: Dictionary, seats: SeatCatalog, characters: Dictionary) -> void:
- _data=data.duplicate(true);catalog=seats;_characters=characters.duplicate(true)
+ _data=data.duplicate(true);catalog=seats;_characters=characters.duplicate(true);_layout_revision=-1
 func step(delta: float, visits: Dictionary, meetings: VisitorMeetings, busy: Callable, pending: Callable, reachable: Callable, available: Callable, sight: Callable) -> void:
  prune(visits)
  if catalog==null:return
+ refresh_claims(visits,reachable)
  for id in visits:
   var visit: VisitState=visits[id]
   if visit.phase==&"leaving":release(visit.id);continue
@@ -58,6 +60,21 @@ func step(delta: float, visits: Dictionary, meetings: VisitorMeetings, busy: Cal
    RuntimePerformance.observe("seat_reserved",0)
    break
   RuntimePerformance.finish("seat_search",perf)
+## Only recheck routes on committed geometry revisions, not every simulation tick.
+func refresh_claims(visits: Dictionary, reachable: Callable) -> void:
+ if catalog==null:return
+ var revision := catalog.revision()
+ if _layout_revision==revision:return
+ if reachable.is_valid():_layout_revision=revision
+ for id in _records.keys():
+  if not visits.has(id) or str(_records[id].seat).is_empty():continue
+  var visit: VisitState=visits[id]
+  var slot := slot_for(visit.id)
+  if slot.is_empty() or slot.location_id!=str(visit.pose.location_id):
+   release(visit.id);continue
+  if not _records[id].seated and reachable.is_valid() and not reachable.call(visit.pose.ground,slot.access):
+   release(visit.id);continue
+  visit.destination=slot.access
 func _being_cleaned(slot: Dictionary) -> bool:
  return item_busy.is_valid() and (item_busy.call(StringName(slot.item_id)) or (slot.table_id!="" and item_busy.call(StringName(slot.table_id))))
 func slot_for(id: StringName) -> Dictionary:
@@ -109,7 +126,7 @@ func restore(data: Variant, visits: Dictionary) -> ActionResult:
   var visit: VisitState=visits[id]
   if slot.location_id!=str(visit.pose.location_id) or visit.phase==&"leaving":return _fail()
   if record.seated and (visit.phase!=&"staying" or visit.pose.ground.distance_to(slot.access)>float(_data.arrival_radius)+0.001):return _fail()
- _records=candidate
+ _records=candidate;_layout_revision=-1
  return ActionResult.success()
 static func _sample(id: StringName, salt: String) -> float:
  return float((str(id)+":seat:"+salt).sha256_text().substr(0,8).hex_to_int())/4294967296.0

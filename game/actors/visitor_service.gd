@@ -243,9 +243,14 @@ func _return_to_leisure(visit: VisitState) -> void:
  visit.destination=Vector2(marker[0],marker[1])
 func _seat_released(id: StringName) -> void:
  var visit: VisitState=visits.get(str(id))
- if visit==null or visit.phase==&"leaving" or _orders.pending_for(id)!=null:return
- if visit.shopping_state==&"approaching":visit.destination=_service_point(visit)
+ if visit==null or visit.phase==&"leaving":return
+ if _orders.pending_for(id)!=null:
+  _redirect_pending(visit,_service_point(visit));return
+ if visit.shopping_state in [&"approaching",&"requesting"]:visit.destination=_service_point(visit)
  elif visit.shopping_state in [&"undecided",&"declined",&"served"]:_return_to_leisure(visit)
+## A displaced waiting customer keeps the same order and may wait in place if blocked.
+func _redirect_pending(visit: VisitState, target: Vector2) -> void:
+ visit.destination=target if not route_reachable.is_valid() or route_reachable.call(visit.pose.ground,target) else visit.pose.ground
 func caption_ground(visit: VisitState) -> Vector2:
  return seating.slot_for(visit.id).anchor if seating.seated(visit.id) else visit.pose.ground
  # Keep staying phase: movement follows destination independently.
@@ -400,14 +405,20 @@ func _eligible(id: String) -> bool:
  return _position_available(Vector2(marker[0],marker[1]))
 
 func update_markers(markers: Dictionary) -> void:
+ var previous := _markers
  _markers = markers.duplicate(true)
+ seating.refresh_claims(visits,route_reachable)
  for visit in visits.values():
   if visit.phase==&"leaving": continue
   var slot := seating.slot_for(visit.id)
   if not slot.is_empty():visit.destination=slot.access;continue
-  if _orders.pending_for(visit.id)!=null:continue
   var definition := character(visit.character_id)
-  var key := str(definition.marker) if visit.shopping_state in [&"approaching",&"requesting",&"pending",&"served"] else leisure.marker(visit.id,str(definition.leisure_marker))
+  if _orders.pending_for(visit.id)!=null:
+   var service_key := str(definition.marker)
+   if _markers.has(service_key) and (previous.get(service_key)!=_markers.get(service_key) or visit.destination.is_equal_approx(visit.pose.ground)):
+    _redirect_pending(visit,Vector2(_markers[service_key][0],_markers[service_key][1]))
+   continue
+  var key := str(definition.marker) if visit.shopping_state in [&"approaching",&"requesting",&"pending"] else leisure.marker(visit.id,str(definition.leisure_marker))
   var marker: Array = _markers[key]
   var target := Vector2(marker[0],marker[1])
   if visit.destination.distance_to(target)>0.01:
