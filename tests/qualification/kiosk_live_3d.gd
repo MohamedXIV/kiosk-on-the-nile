@@ -3,6 +3,7 @@ extends Control
 const Candidate=preload("res://tests/qualification/compact_runtime_layout.gd")
 const CornicheVisual=preload("res://tests/qualification/corniche_visual_r1.gd")
 const KioskVisual=preload("res://tests/qualification/kiosk_visual_3d.gd")
+const PsxPostFx=preload("res://tests/qualification/psx_post_fx.gd")
 var session: GameSession
 var runtime: KioskActors3D
 var camera: Camera3D
@@ -24,6 +25,9 @@ var _dispatching:=false
 var _ready_to_play:=false
 var _smoke:=false
 var _roof_auto:=true
+var _psx_preset: String="bayer_4x4_psx"
+var _psx_material: ShaderMaterial
+var _psx_button: Button
 var _result: String=""
 var _status_counter: float=0.0
 var _modals := ModalCoordinator.new()
@@ -59,9 +63,17 @@ func _ready()->void:
  for pair in [["EN",func():locale.set_locale("en")],["عربي",func():locale.set_locale("ar_EG")],["A / Interact",func():interact(false)],["B",func():interact(true)],["Build",_begin_build],["Rotate",_rotate],["Place",_confirm],["Store",_store],["Cancel",_cancel],["Roof",func():_roof_auto=not _roof_auto],["Save",_request_save],["Load",_request_load]]:
   var button:=Button.new();button.text=pair[0];button.pressed.connect(pair[1]);top.add_child(button)
   if OS.has_feature("web") and pair[0] in ["Save","Load"]:button.disabled=true
+ _psx_button=Button.new();_psx_button.text="PSX: 4x4";_psx_button.pressed.connect(_cycle_psx);top.add_child(_psx_button)
  choices=OptionButton.new();top.add_child(choices);choices.item_selected.connect(_select)
  display=SubViewportContainer.new();display.stretch=true;display.stretch_shrink=2;display.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST;display.size_flags_vertical=Control.SIZE_EXPAND_FILL;layout.add_child(display)
  viewport=SubViewport.new();viewport.own_world_3d=true;viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS;display.add_child(viewport)
+ for arg in OS.get_cmdline_user_args():
+  if arg.begins_with("--psx="):_psx_preset=arg.trim_prefix("--psx=")
+ _psx_material=PsxPostFx.create_material(_psx_preset)
+ _psx_button.text=PsxPostFx.apply_preset(_psx_material,_psx_preset)
+ display.material=_psx_material
+ viewport.size_changed.connect(func():PsxPostFx.sync_resolution(_psx_material,viewport))
+ call_deferred("_sync_psx_resolution")
  _attach_runtime()
  camera=Camera3D.new();viewport.add_child(camera);camera.projection=Camera3D.PROJECTION_ORTHOGONAL;camera.size=10;camera.far=40;camera.position=Vector3(0.3,0.15,0.1)+GroundSpace3D.camera_direction()*18;camera.look_at(Vector3(0.3,0.15,0.1));camera.current=true
  var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.background_mode=Environment.BG_COLOR;env.environment.background_color=Color("#234b58");env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color("#c9d6d8");env.environment.ambient_light_energy=0.42;viewport.add_child(env)
@@ -431,3 +443,11 @@ func _press_topic(key: String)->void:
   if child!=null and child.text==label:
    pager.select(index);assert(child.visible);child.pressed.emit();return
  assert(false,"Topic button missing: "+key)
+
+func _sync_psx_resolution()->void:
+ PsxPostFx.sync_resolution(_psx_material,viewport)
+func set_psx_preset(preset_id: String)->void:
+ _psx_preset=preset_id
+ if _psx_material!=null:_psx_button.text=PsxPostFx.apply_preset(_psx_material,_psx_preset)
+func _cycle_psx()->void:
+ set_psx_preset(PsxPostFx.next_preset(_psx_preset))
