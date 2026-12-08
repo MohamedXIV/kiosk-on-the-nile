@@ -37,7 +37,7 @@ static func build_static_floor(parent: Node3D) -> void:
 	], false)
 	var floor_mesh := BoxMesh.new()
 	floor_mesh.size = Vector3(4.84, 0.02, 2.84)
-	floor_mesh.material = _textured_material(TEX_FLOOR, 1.0)
+	floor_mesh.material = _textured_material(TEX_FLOOR, 0.5)
 	var floor_node := MeshInstance3D.new()
 	floor_node.name = "KioskFloorTiles"
 	floor_node.mesh = floor_mesh
@@ -108,8 +108,8 @@ static func build_dynamic_kiosk(parent: Node3D, session: GameSession, geometry: 
 		trim_boxes.append([post_pos, Vector3(0.18, WALL_FULL_H, 0.18), COL_WOOD_DARK])
 	trim_boxes.append([Vector3(-2.5, DOOR_H + (WALL_FULL_H - DOOR_H) * 0.5, -0.5), Vector3(0.16, WALL_FULL_H - DOOR_H, 1.02), COL_WOOD_DARK])
 
-	_batch_textured(parent, "KioskWallsTeal", teal_boxes, TEX_WALL_TEAL, 0.75, true)
-	_batch_textured(parent, "KioskWallsPlaster", plaster_boxes, TEX_WALL_PLASTER, 0.55, true)
+	_batch_textured(parent, "KioskWallsTeal", teal_boxes, TEX_WALL_TEAL, 0.25, true)
+	_batch_textured(parent, "KioskWallsPlaster", plaster_boxes, TEX_WALL_PLASTER, 0.25, true)
 	_batch_colored(parent, "KioskWallsTrim", trim_boxes, true)
 
 	if BACK_DETAILS_SCENE != null:

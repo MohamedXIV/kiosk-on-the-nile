@@ -26,7 +26,7 @@ static func build(parent: Node3D, location: Dictionary) -> void:
 	var mid := (river_edge + street_edge) * 0.5
 
 	# Aseprite-textured warm Cairo limestone promenade (single draw call, world triplanar nearest).
-	_textured_box(parent, "Pavement", Vector3(center, -0.10, mid), Vector3(width, 0.20, depth), TEX_PAVEMENT, 0.35, Color.WHITE, false)
+	_textured_box(parent, "Pavement", Vector3(center, -0.10, mid), Vector3(width, 0.20, depth), TEX_PAVEMENT, 0.25, Color.WHITE, false)
 
 	# River retaining wall, damp waterline plinth, and warm beveled sandstone coping.
 	_box(parent, "RiverRetainingFace", Vector3(center, -0.24, river_edge - 0.09), Vector3(width, 0.44, 0.18), Color("#636761"))
@@ -35,7 +35,7 @@ static func build(parent: Node3D, location: Dictionary) -> void:
 	_box(parent, "StoneCopingLip", Vector3(center, 0.072, river_edge + 0.03), Vector3(width, 0.025, 0.28), Color("#a89c85"))
 
 	# Aseprite-textured Cairo asphalt road, stone curb, and muted dashed lane markings.
-	_textured_box(parent, "Road", Vector3(center, -0.16, street_edge + ROAD_DEPTH_M * 0.5), Vector3(width, 0.20, ROAD_DEPTH_M), TEX_ASPHALT, 0.35, Color.WHITE, false)
+	_textured_box(parent, "Road", Vector3(center, -0.16, street_edge + ROAD_DEPTH_M * 0.5), Vector3(width, 0.20, ROAD_DEPTH_M), TEX_ASPHALT, 0.25, Color.WHITE, false)
 	_box(parent, "RoadGutter", Vector3(center, -0.058, street_edge + 0.18), Vector3(width, 0.008, 0.28), Color("#474a49"), false)
 	_box(parent, "RoadCurb", Vector3(center, -0.015, street_edge), Vector3(width, 0.13, 0.18), Color("#787266"))
 
@@ -48,9 +48,9 @@ static func build(parent: Node3D, location: Dictionary) -> void:
 	_batch(parent, "RoadMarkings", marks, Color("#878070"), false)
 
 	# Aseprite-textured layered Nile water (deep/mid/nearshore depth tinting + pixel ripples).
-	_textured_box(parent, "NileDeep", Vector3(center, WATER_LEVEL_M - 0.08, river_edge - WATER_DEPTH_M * 0.5), Vector3(width + 24.0, 0.12, WATER_DEPTH_M), TEX_NILE, 0.22, Color("#cde2eb"), false)
-	_textured_box(parent, "NileMid", Vector3(center, WATER_LEVEL_M - 0.04, river_edge - 7.5), Vector3(width + 24.0, 0.08, 15.0), TEX_NILE, 0.24, Color("#e4f2f5"), false)
-	_textured_box(parent, "NileNearshore", Vector3(center, WATER_LEVEL_M - 0.01, river_edge - 1.5), Vector3(width + 24.0, 0.04, 3.0), TEX_NILE, 0.28, Color("#f2fbf8"), false)
+	_textured_box(parent, "NileDeep", Vector3(center, WATER_LEVEL_M - 0.08, river_edge - WATER_DEPTH_M * 0.5), Vector3(width + 24.0, 0.12, WATER_DEPTH_M), TEX_NILE, 0.25, Color("#cde2eb"), false)
+	_textured_box(parent, "NileMid", Vector3(center, WATER_LEVEL_M - 0.04, river_edge - 7.5), Vector3(width + 24.0, 0.08, 15.0), TEX_NILE, 0.25, Color("#e4f2f5"), false)
+	_textured_box(parent, "NileNearshore", Vector3(center, WATER_LEVEL_M - 0.01, river_edge - 1.5), Vector3(width + 24.0, 0.04, 3.0), TEX_NILE, 0.25, Color("#f2fbf8"), false)
 
 	# Authored rail & street lamp anchors.
 	for prop in location.props:
