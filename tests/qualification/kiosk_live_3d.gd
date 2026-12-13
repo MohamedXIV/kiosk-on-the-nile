@@ -4,6 +4,7 @@ const Candidate=preload("res://tests/qualification/compact_runtime_layout.gd")
 const CornicheVisual=preload("res://tests/qualification/corniche_visual_r1.gd")
 const KioskVisual=preload("res://tests/qualification/kiosk_visual_3d.gd")
 const PsxPostFx=preload("res://tests/qualification/psx_post_fx.gd")
+const KioskAtmosphere=preload("res://tests/qualification/kiosk_atmosphere_3d.gd")
 var session: GameSession
 var runtime: KioskActors3D
 var camera: Camera3D
@@ -28,6 +29,11 @@ var _roof_auto:=true
 var _psx_preset: String="bayer_4x4_psx"
 var _psx_material: ShaderMaterial
 var _psx_button: Button
+var _visuals_button: Button
+var _visual_cfg: Dictionary={}
+var _visual_panel: Control
+var _visual_sync: Callable
+var atmosphere: Node3D
 var _result: String=""
 var _status_counter: float=0.0
 var _modals := ModalCoordinator.new()
@@ -64,13 +70,18 @@ func _ready()->void:
   var button:=Button.new();button.text=pair[0];button.pressed.connect(pair[1]);top.add_child(button)
   if OS.has_feature("web") and pair[0] in ["Save","Load"]:button.disabled=true
  _psx_button=Button.new();_psx_button.text="PSX: 4x4";_psx_button.pressed.connect(_cycle_psx);top.add_child(_psx_button)
+ _visuals_button=Button.new();_visuals_button.text="Visuals";_visuals_button.pressed.connect(_toggle_visual_panel);top.add_child(_visuals_button)
  choices=OptionButton.new();top.add_child(choices);choices.item_selected.connect(_select)
  display=SubViewportContainer.new();display.stretch=true;display.stretch_shrink=2;display.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST;display.size_flags_vertical=Control.SIZE_EXPAND_FILL;layout.add_child(display)
  viewport=SubViewport.new();viewport.own_world_3d=true;viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS;display.add_child(viewport)
+ _visual_cfg=PsxPostFx.load_config(not _smoke)
  for arg in OS.get_cmdline_user_args():
-  if arg.begins_with("--psx="):_psx_preset=arg.trim_prefix("--psx=")
+  if arg.begins_with("--psx="):_visual_cfg=PsxPostFx.config_for_preset(arg.trim_prefix("--psx="),str(_visual_cfg.time_mode))
+  elif arg.begins_with("--time="):_visual_cfg.time_mode=arg.trim_prefix("--time=")
+ _visual_cfg=PsxPostFx.sanitize_config(_visual_cfg)
+ _psx_preset=str(_visual_cfg.preset)
  _psx_material=PsxPostFx.create_material(_psx_preset)
- _psx_button.text=PsxPostFx.apply_preset(_psx_material,_psx_preset)
+ _psx_button.text=PsxPostFx.apply_config(_psx_material,_visual_cfg)
  display.material=_psx_material
  viewport.size_changed.connect(func():PsxPostFx.sync_resolution(_psx_material,viewport))
  call_deferred("_sync_psx_resolution")
@@ -82,11 +93,17 @@ func _ready()->void:
  CornicheVisual.build(scenery, session.config.section("locations").kiosk)
  KioskVisual.build_static_floor(scenery)
  roof=KioskVisual.build_cutaway_roof(scenery)
+ atmosphere=KioskAtmosphere.new();viewport.add_child(atmosphere)
+ atmosphere.configure(env,sun,roof,session.config.section("atmosphere"),session.config.section("locations").kiosk)
+ atmosphere.set_time_mode(str(_visual_cfg.time_mode))
  hint=Label.new();hint.text_direction=Control.TEXT_DIRECTION_AUTO;layout.add_child(hint)
  status=Label.new();layout.add_child(status)
  touch=MobileControls.new();display.add_child(touch);touch.set_available(true);touch.action_requested.connect(_touch_action)
  touch.available=func():return not _blocked()
  _attach_sheets()
+ var vpanel:=PsxPostFx.build_settings_panel(_visual_cfg,_on_visual_config_changed,_on_visual_config_reset)
+ _visual_panel=vpanel.panel;_visual_sync=vpanel.sync;add_child(_visual_panel)
+ if "--visuals-panel" in OS.get_cmdline_user_args():_visual_panel.visible=true
  locale.changed.connect(func():UiText.refresh_tree(_sheets))
  # Seed a repeatable claim only in the deterministic smoke test.
  if _smoke:
@@ -220,6 +237,7 @@ func advance(screen_input: Vector2,delta: float)->void:
  for id in actors.keys():
   if id!="player" and not runtime.motors.has(id):actors.erase(id)
  _refresh_visuals()
+ if is_instance_valid(atmosphere):atmosphere.step(session,props,delta)
  _actor("player",runtime.player,session.seat_use.player_slot())
  for id in runtime.motors:_actor(str(id),runtime.motors[id],service.seating.slot_for(StringName(id)) if service.seating.seated(StringName(id)) else {})
  roof.visible=not _roof_auto or session.spaces.building_at(&"kiosk",session.player_ground)==&""
@@ -446,8 +464,25 @@ func _press_topic(key: String)->void:
 
 func _sync_psx_resolution()->void:
  PsxPostFx.sync_resolution(_psx_material,viewport)
+func _toggle_visual_panel()->void:
+ if is_instance_valid(_visual_panel):_visual_panel.visible=not _visual_panel.visible
+func _on_visual_config_changed(cfg: Dictionary)->void:
+ _visual_cfg=PsxPostFx.sanitize_config(cfg)
+ _psx_preset=str(_visual_cfg.preset)
+ if _psx_material!=null:_psx_button.text=PsxPostFx.apply_config(_psx_material,_visual_cfg)
+ if is_instance_valid(atmosphere):atmosphere.set_time_mode(str(_visual_cfg.time_mode))
+ if not _smoke:PsxPostFx.save_config(_visual_cfg)
+func _on_visual_config_reset()->Dictionary:
+ var defaults:=PsxPostFx.default_config()
+ _on_visual_config_changed(defaults)
+ return defaults
 func set_psx_preset(preset_id: String)->void:
- _psx_preset=preset_id
- if _psx_material!=null:_psx_button.text=PsxPostFx.apply_preset(_psx_material,_psx_preset)
+ var next:=PsxPostFx.config_for_preset(preset_id,str(_visual_cfg.get("time_mode","auto")))
+ _on_visual_config_changed(next)
+ if _visual_sync.is_valid():_visual_sync.call(_visual_cfg)
+func set_time_mode(mode: String)->void:
+ _visual_cfg.time_mode=mode
+ _on_visual_config_changed(_visual_cfg)
+ if _visual_sync.is_valid():_visual_sync.call(_visual_cfg)
 func _cycle_psx()->void:
  set_psx_preset(PsxPostFx.next_preset(_psx_preset))
