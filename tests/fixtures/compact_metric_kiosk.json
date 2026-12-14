@@ -1,0 +1,30 @@
+{
+ "cell_size": 0.5,
+ "navigation_cell": 0.25,
+ "room": [-3, -2, 3, 1],
+ "pavement": [-17, -3.3, 17, 4.5],
+ "door": {"cell": [-6, -2], "length": 2},
+ "wall_height": 2.4,
+ "wall_thickness": 0.08,
+ "actor_height": 1.72,
+ "actor_radius": 0.15,
+ "actor_speed": 1.4,
+ "clearance": 0.2,
+ "dimensions": {
+  "counter": [0.95, 0.5, 0.9],
+  "fridge": [0.65, 0.65, 1.7],
+  "chair": [0.45, 0.45, 0.45],
+  "table": [0.8, 0.8, 0.75],
+  "kettle": [0.2, 0.2, 0.25],
+  "gas_burner": [0.4, 0.35, 0.16],
+  "oven": [0.95, 0.5, 0.9]
+ },
+ "placements": {
+  "counter_1": [-5, 0], "counter_2": [-3, 0], "counter_3": [-1, 0], "counter_4": [1, 0],
+  "counter_5": [-5, -3], "counter_6": [-3, -3], "kiosk_fridge": [3, -3],
+  "tea": [-5, 0], "kebda": [-1, 0],
+  "chair_1": [-12, 0], "chair_2": [-9, 0], "table_1": [-11, 0]
+ },
+ "worker_start": [-4, -0.5], "work_points": [[-2, -0.5], [0, -0.5], [2, 0]],
+ "customer_start": [-8, 2], "customer_goal": [0, 1.6], "walkthrough_goal": [8, 2]
+}

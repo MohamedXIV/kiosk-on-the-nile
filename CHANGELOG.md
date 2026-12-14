@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed — movable furniture and visitor destinations
+
+- Reserved chairs and table destinations follow committed placement and rotation; unreachable reservations are released, occupied chairs cannot be moved, and storing a table redirects waiting visitors to its authored service-window fallback without changing their pending order. Mounted equipment keeps its host and follows host rotation. No save-format or version change.
+
 ### Added — native mobile playtest controls
 
 - Native mobile uses a left touch pad and independent A/B/close actions wired into the existing motor and interaction router. Input is cleared on focus loss, application pause, transitions and modal panels; world prompts use the touch keys and a separate central lane. Desktop keyboard controls remain unchanged (desktop test opt-in: `--touch-controls`). Bilingual compact native synthetic touch qualification is part of CI. An independent ARM64 debug APK export pipeline uses the pinned Android template and checks packaged content and signing; actual Android hardware acceptance remains open. Enable ETC2/ASTC texture imports required by the Android export preset. No save-format or game version change.
