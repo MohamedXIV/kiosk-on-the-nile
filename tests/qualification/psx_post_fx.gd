@@ -62,6 +62,7 @@ static func default_config() -> Dictionary:
 		"dither_strength": 0.75,
 		"warmth": 0.08,
 		"time_mode": "auto",
+		"water_snap": 0.0,
 	}
 	var parsed := _read_json(DEFAULT_CONFIG_PATH)
 	if not parsed.is_empty():
@@ -107,6 +108,7 @@ static func sanitize_config(raw: Dictionary) -> Dictionary:
 		"dither_strength": clampf(float(raw.get("dither_strength", 0.75)), 0.0, 1.5),
 		"warmth": clampf(float(raw.get("warmth", 0.08)), 0.0, 0.5),
 		"time_mode": tmode,
+		"water_snap": clampf(float(raw.get("water_snap", 0.0)), 0.0, 32.0),
 	}
 
 
@@ -121,6 +123,7 @@ static func config_for_preset(preset_id: String, current_time_mode: String = "au
 		"dither_strength": p.dither_strength,
 		"warmth": p.warmth,
 		"time_mode": current_time_mode,
+		"water_snap": 0.0,
 	})
 
 
@@ -185,7 +188,7 @@ static func build_settings_panel(initial_cfg: Dictionary, on_change: Callable, o
 	panel.offset_left = -304
 	panel.offset_right = -12
 	panel.offset_top = 42
-	panel.offset_bottom = 352
+	panel.offset_bottom = 386
 
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color(0.08, 0.11, 0.14, 0.90)
@@ -263,6 +266,19 @@ static func build_settings_panel(initial_cfg: Dictionary, on_change: Callable, o
 	time_opt.selected = maxi(TIME_MODES.find(str(state.time_mode)), 0)
 	time_row.add_child(time_opt)
 
+	# Water style selector (Smooth + PSX vs Hybrid 16 px/m world snap)
+	var water_row := HBoxContainer.new()
+	vbox.add_child(water_row)
+	var water_lbl := Label.new()
+	water_lbl.text = "Nile Water"
+	water_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	water_row.add_child(water_lbl)
+	var water_opt := OptionButton.new()
+	water_opt.add_item("Smooth + PSX", 0)
+	water_opt.add_item("Hybrid 16 px/m", 1)
+	water_opt.selected = 1 if float(state.water_snap) >= 8.0 else 0
+	water_row.add_child(water_opt)
+
 	# Reset button
 	var reset_btn := Button.new()
 	reset_btn.text = "Reset Defaults"
@@ -282,6 +298,7 @@ static func build_settings_panel(initial_cfg: Dictionary, on_change: Callable, o
 		warmth_ctrl.slider.value = float(state.warmth)
 		warmth_ctrl.value_label.text = "%.2f" % float(state.warmth)
 		time_opt.selected = maxi(TIME_MODES.find(str(state.time_mode)), 0)
+		water_opt.selected = 1 if float(state.water_snap) >= 8.0 else 0
 		syncing[0] = false
 
 	var emit_change := func() -> void:
@@ -326,6 +343,10 @@ static func build_settings_panel(initial_cfg: Dictionary, on_change: Callable, o
 
 	time_opt.item_selected.connect(func(idx: int):
 		state.time_mode = TIME_MODES[clampi(idx, 0, TIME_MODES.size() - 1)]
+		emit_change.call())
+
+	water_opt.item_selected.connect(func(idx: int):
+		state.water_snap = 16.0 if idx == 1 else 0.0
 		emit_change.call())
 
 	reset_btn.pressed.connect(func():

@@ -11,7 +11,7 @@ const WATER_SEED := 7602
 const LAMP_SCENE: PackedScene = preload("res://assets/three_d/kiosk/corniche_lamp.glb")
 const TEX_PAVEMENT: Texture2D = preload("res://assets/three_d/textures/pavement_limestone.png")
 const TEX_ASPHALT: Texture2D = preload("res://assets/three_d/textures/asphalt_road.png")
-const TEX_NILE: Texture2D = preload("res://assets/three_d/textures/nile_water.png")
+const NILE_SHADER: Shader = preload("res://assets/shaders/nile_water.gdshader")
 
 
 static func build(parent: Node3D, location: Dictionary) -> void:
@@ -47,10 +47,13 @@ static func build(parent: Node3D, location: Dictionary) -> void:
 		marks.append([Vector3(x, -0.056, street_edge + ROAD_DEPTH_M * 0.42), Vector3(2.0, 0.006, 0.11)])
 	_batch(parent, "RoadMarkings", marks, Color("#878070"), false)
 
-	# Aseprite-textured layered Nile water (deep/mid/nearshore depth tinting + pixel ripples).
-	_textured_box(parent, "NileDeep", Vector3(center, WATER_LEVEL_M - 0.08, river_edge - WATER_DEPTH_M * 0.5), Vector3(width + 24.0, 0.12, WATER_DEPTH_M), TEX_NILE, 0.25, Color("#cde2eb"), false)
-	_textured_box(parent, "NileMid", Vector3(center, WATER_LEVEL_M - 0.04, river_edge - 7.5), Vector3(width + 24.0, 0.08, 15.0), TEX_NILE, 0.25, Color("#e4f2f5"), false)
-	_textured_box(parent, "NileNearshore", Vector3(center, WATER_LEVEL_M - 0.01, river_edge - 1.5), Vector3(width + 24.0, 0.04, 3.0), TEX_NILE, 0.25, Color("#f2fbf8"), false)
+	# Stylized live Nile river surface (single draw call GL Compatibility spatial shader).
+	var lamp_x := 7.5
+	for prop in location.props:
+		if str(prop.get("kind", "")) == "lamp":
+			lamp_x = absf(float(prop.ground[0]))
+			break
+	_nile_water(parent, center, river_edge, width + 24.0, lamp_x)
 
 	# Authored rail & street lamp anchors.
 	for prop in location.props:
@@ -173,4 +176,22 @@ static func _batch(parent: Node3D, label: String, entries: Array, color: Color, 
 	node.multimesh = multi
 	if not shadows:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+
+static func _nile_water(parent: Node3D, center_x: float, river_edge: float, span_x: float, lamp_x: float) -> void:
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(span_x, WATER_DEPTH_M)
+	mesh.subdivide_width = 1
+	mesh.subdivide_depth = 1
+	var mat := ShaderMaterial.new()
+	mat.shader = NILE_SHADER
+	mat.set_shader_parameter("river_edge_z", river_edge)
+	mat.set_shader_parameter("lamp_x_left", -lamp_x)
+	mat.set_shader_parameter("lamp_x_right", lamp_x)
+	mesh.material = mat
+	var node := MeshInstance3D.new()
+	node.name = "NileWaterSurface"
+	node.mesh = mesh
+	node.position = Vector3(center_x, WATER_LEVEL_M, river_edge - WATER_DEPTH_M * 0.5)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)

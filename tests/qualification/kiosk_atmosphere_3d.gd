@@ -19,6 +19,7 @@ var _time_mode: String = "auto"
 var _lamp_lights: Array[Dictionary] = []
 var _bulb_materials: Array[StandardMaterial3D] = []
 var _sign_material: StandardMaterial3D
+var _water_material: ShaderMaterial
 
 var _equipment_root: Node3D
 var _equipment_nodes: Dictionary = {} # instance_id -> Dictionary of indicator/steam visuals
@@ -33,6 +34,7 @@ func configure(world_env: WorldEnvironment, sun: DirectionalLight3D, roof: Node3
 	_atmosphere_data = atmosphere_data.duplicate(true)
 	_build_local_lamps(location)
 	_find_sign_material()
+	_find_water_material()
 	_equipment_root = Node3D.new()
 	_equipment_root.name = "EquipmentAtmosphereFX"
 	add_child(_equipment_root)
@@ -151,6 +153,31 @@ func update_lighting(minutes: float, force: bool = false) -> void:
 		_sign_material.emission = Color("#ffd591")
 		_sign_material.emission_energy_multiplier = 0.42 * lamp_factor
 
+	if _water_material != null:
+		var sh_day := Color("#2e6a6d")
+		var sh_dusk := Color("#3b6475")
+		var sh_night := Color("#152c44")
+		var md_day := Color("#1e4e5e")
+		var md_dusk := Color("#284863")
+		var md_night := Color("#0e1f36")
+		var dp_day := Color("#143647")
+		var dp_dusk := Color("#1a304a")
+		var dp_night := Color("#081324")
+		var fm_day := Color("#cbe0dc")
+		var fm_dusk := Color("#d9b4a0")
+		var fm_night := Color("#556e94")
+		var gl_day := Color("#fff3d1")
+		var gl_dusk := Color("#ffb878")
+		var gl_night := Color("#9dbcf0")
+		_water_material.set_shader_parameter("shallow_color", _blend3(sh_day, sh_dusk, sh_night, day_w, dusk_w, night_w))
+		_water_material.set_shader_parameter("mid_color", _blend3(md_day, md_dusk, md_night, day_w, dusk_w, night_w))
+		_water_material.set_shader_parameter("deep_color", _blend3(dp_day, dp_dusk, dp_night, day_w, dusk_w, night_w))
+		_water_material.set_shader_parameter("foam_color", _blend3(fm_day, fm_dusk, fm_night, day_w, dusk_w, night_w))
+		_water_material.set_shader_parameter("glint_color", _blend3(gl_day, gl_dusk, gl_night, day_w, dusk_w, night_w))
+		_water_material.set_shader_parameter("glint_strength", day_w * 0.72 + dusk_w * 0.92 + night_w * 0.45)
+		_water_material.set_shader_parameter("lamp_glow", lamp_factor)
+		_water_material.set_shader_parameter("lamp_color", base_lamp_col)
+
 
 func _build_local_lamps(location: Dictionary) -> void:
 	var light_cfg: Dictionary = _atmosphere_data.get("light", {})
@@ -206,6 +233,21 @@ func _add_lamp(label: String, pos: Vector3, light_range: float, peak_energy: flo
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 		_bulb_materials.append(mat)
+
+
+func set_water_pixel_snap(density: float) -> void:
+	if _water_material != null:
+		_water_material.set_shader_parameter("pixel_snap_density", density)
+
+
+func _find_water_material() -> void:
+	if _roof == null or _roof.get_parent() == null:
+		return
+	var water_node := _roof.get_parent().get_node_or_null("NileWaterSurface") as MeshInstance3D
+	if water_node != null and water_node.mesh != null:
+		var mat := water_node.mesh.surface_get_material(0)
+		if mat is ShaderMaterial:
+			_water_material = mat
 
 
 func _find_sign_material() -> void:

@@ -96,6 +96,7 @@ func _ready()->void:
  atmosphere=KioskAtmosphere.new();viewport.add_child(atmosphere)
  atmosphere.configure(env,sun,roof,session.config.section("atmosphere"),session.config.section("locations").kiosk)
  atmosphere.set_time_mode(str(_visual_cfg.time_mode))
+ atmosphere.set_water_pixel_snap(float(_visual_cfg.water_snap))
  hint=Label.new();hint.text_direction=Control.TEXT_DIRECTION_AUTO;layout.add_child(hint)
  status=Label.new();layout.add_child(status)
  touch=MobileControls.new();display.add_child(touch);touch.set_available(true);touch.action_requested.connect(_touch_action)
@@ -470,7 +471,9 @@ func _on_visual_config_changed(cfg: Dictionary)->void:
  _visual_cfg=PsxPostFx.sanitize_config(cfg)
  _psx_preset=str(_visual_cfg.preset)
  if _psx_material!=null:_psx_button.text=PsxPostFx.apply_config(_psx_material,_visual_cfg)
- if is_instance_valid(atmosphere):atmosphere.set_time_mode(str(_visual_cfg.time_mode))
+ if is_instance_valid(atmosphere):
+  atmosphere.set_time_mode(str(_visual_cfg.time_mode))
+  atmosphere.set_water_pixel_snap(float(_visual_cfg.water_snap))
  if not _smoke:PsxPostFx.save_config(_visual_cfg)
 func _on_visual_config_reset()->Dictionary:
  var defaults:=PsxPostFx.default_config()

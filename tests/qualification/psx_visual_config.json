@@ -5,5 +5,6 @@
   "color_levels": 20.0,
   "dither_strength": 0.75,
   "warmth": 0.08,
-  "time_mode": "auto"
+  "time_mode": "auto",
+  "water_snap": 0.0
 }
