@@ -6,5 +6,9 @@
   "dither_strength": 0.75,
   "warmth": 0.08,
   "time_mode": "auto",
-  "water_snap": 0.0
+  "water_style": "hybrid",
+  "water_speed": 0.48,
+  "water_foam": 0.58,
+  "water_glint": 0.85,
+  "water_reflections": 1.0
 }

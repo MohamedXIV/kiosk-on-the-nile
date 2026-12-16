@@ -20,6 +20,8 @@ var _lamp_lights: Array[Dictionary] = []
 var _bulb_materials: Array[StandardMaterial3D] = []
 var _sign_material: StandardMaterial3D
 var _water_material: ShaderMaterial
+var _water_glint_mult: float = 0.85
+var _water_refl_mult: float = 1.0
 
 var _equipment_root: Node3D
 var _equipment_nodes: Dictionary = {} # instance_id -> Dictionary of indicator/steam visuals
@@ -174,8 +176,9 @@ func update_lighting(minutes: float, force: bool = false) -> void:
 		_water_material.set_shader_parameter("deep_color", _blend3(dp_day, dp_dusk, dp_night, day_w, dusk_w, night_w))
 		_water_material.set_shader_parameter("foam_color", _blend3(fm_day, fm_dusk, fm_night, day_w, dusk_w, night_w))
 		_water_material.set_shader_parameter("glint_color", _blend3(gl_day, gl_dusk, gl_night, day_w, dusk_w, night_w))
-		_water_material.set_shader_parameter("glint_strength", day_w * 0.72 + dusk_w * 0.92 + night_w * 0.45)
+		_water_material.set_shader_parameter("glint_strength", (day_w * 0.78 + dusk_w * 0.96 + night_w * 0.48) * _water_glint_mult)
 		_water_material.set_shader_parameter("lamp_glow", lamp_factor)
+		_water_material.set_shader_parameter("reflection_strength", _water_refl_mult)
 		_water_material.set_shader_parameter("lamp_color", base_lamp_col)
 
 
@@ -238,6 +241,24 @@ func _add_lamp(label: String, pos: Vector3, light_range: float, peak_energy: flo
 func set_water_pixel_snap(density: float) -> void:
 	if _water_material != null:
 		_water_material.set_shader_parameter("pixel_snap_density", density)
+
+
+func apply_water_config(cfg: Dictionary) -> void:
+	var style := str(cfg.get("water_style", "hybrid"))
+	var density := 16.0 if style == "hybrid" else 12.0 if style == "calm_pixel" else 0.0
+	var speed := clampf(float(cfg.get("water_speed", 0.48)), 0.0, 1.5)
+	var foam := clampf(float(cfg.get("water_foam", 0.58)), 0.0, 1.0)
+	_water_glint_mult = clampf(float(cfg.get("water_glint", 0.85)), 0.0, 1.5)
+	_water_refl_mult = clampf(float(cfg.get("water_reflections", 1.0)), 0.0, 1.5)
+	if style == "calm_pixel":
+		speed *= 0.65
+		_water_glint_mult *= 0.55
+	if _water_material != null:
+		_water_material.set_shader_parameter("pixel_snap_density", density)
+		_water_material.set_shader_parameter("wave_speed", speed)
+		_water_material.set_shader_parameter("foam_strength", foam)
+		_water_material.set_shader_parameter("reflection_strength", _water_refl_mult)
+	_last_minutes = -1.0
 
 
 func _find_water_material() -> void:

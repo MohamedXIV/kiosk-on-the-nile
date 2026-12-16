@@ -76,7 +76,7 @@ func _ready()->void:
  viewport=SubViewport.new();viewport.own_world_3d=true;viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS;display.add_child(viewport)
  _visual_cfg=PsxPostFx.load_config(not _smoke)
  for arg in OS.get_cmdline_user_args():
-  if arg.begins_with("--psx="):_visual_cfg=PsxPostFx.config_for_preset(arg.trim_prefix("--psx="),str(_visual_cfg.time_mode))
+  if arg.begins_with("--psx="):_visual_cfg=PsxPostFx.config_for_preset(arg.trim_prefix("--psx="),_visual_cfg)
   elif arg.begins_with("--time="):_visual_cfg.time_mode=arg.trim_prefix("--time=")
  _visual_cfg=PsxPostFx.sanitize_config(_visual_cfg)
  _psx_preset=str(_visual_cfg.preset)
@@ -96,7 +96,7 @@ func _ready()->void:
  atmosphere=KioskAtmosphere.new();viewport.add_child(atmosphere)
  atmosphere.configure(env,sun,roof,session.config.section("atmosphere"),session.config.section("locations").kiosk)
  atmosphere.set_time_mode(str(_visual_cfg.time_mode))
- atmosphere.set_water_pixel_snap(float(_visual_cfg.water_snap))
+ atmosphere.apply_water_config(_visual_cfg)
  hint=Label.new();hint.text_direction=Control.TEXT_DIRECTION_AUTO;layout.add_child(hint)
  status=Label.new();layout.add_child(status)
  touch=MobileControls.new();display.add_child(touch);touch.set_available(true);touch.action_requested.connect(_touch_action)
@@ -473,14 +473,14 @@ func _on_visual_config_changed(cfg: Dictionary)->void:
  if _psx_material!=null:_psx_button.text=PsxPostFx.apply_config(_psx_material,_visual_cfg)
  if is_instance_valid(atmosphere):
   atmosphere.set_time_mode(str(_visual_cfg.time_mode))
-  atmosphere.set_water_pixel_snap(float(_visual_cfg.water_snap))
+  atmosphere.apply_water_config(_visual_cfg)
  if not _smoke:PsxPostFx.save_config(_visual_cfg)
 func _on_visual_config_reset()->Dictionary:
  var defaults:=PsxPostFx.default_config()
  _on_visual_config_changed(defaults)
  return defaults
 func set_psx_preset(preset_id: String)->void:
- var next:=PsxPostFx.config_for_preset(preset_id,str(_visual_cfg.get("time_mode","auto")))
+ var next:=PsxPostFx.config_for_preset(preset_id,_visual_cfg)
  _on_visual_config_changed(next)
  if _visual_sync.is_valid():_visual_sync.call(_visual_cfg)
 func set_time_mode(mode: String)->void:

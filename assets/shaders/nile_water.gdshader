@@ -19,6 +19,7 @@ uniform vec4 foam_color : source_color = vec4(0.80, 0.88, 0.86, 1.0);
 uniform vec4 glint_color : source_color = vec4(1.0, 0.95, 0.82, 1.0);
 
 uniform float lamp_glow : hint_range(0.0, 1.5) = 0.0;
+uniform float reflection_strength : hint_range(0.0, 1.5) = 1.0;
 uniform vec4 lamp_color : source_color = vec4(1.0, 0.77, 0.42, 1.0);
 uniform float lamp_x_left = -7.5;
 uniform float lamp_x_right = 7.5;
@@ -128,7 +129,7 @@ void fragment() {
 			shimmer_bars = floor(shimmer_bars * 3.0 + 0.3) / 3.0;
 		}
 		float total_lamp = (col_l + col_r + col_k) * (0.28 + 0.92 * shimmer_bars) * lamp_glow;
-		lamp_refl = lamp_color.rgb * total_lamp * 0.95;
+		lamp_refl = lamp_color.rgb * total_lamp * 0.95 * reflection_strength;
 	}
 
 	ALBEDO = water_col;
