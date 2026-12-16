@@ -663,6 +663,30 @@ def build_rooftop_plant_pot(col):
     b.ico(-0.09, 0.07, 0.52, 0.14, 1, "foliage_dark")
     return b.finish(col)
 
+
+def build_nile_felucca(col):
+    """Iconic Egyptian Nile Felucca wooden sailboat with tall triangular lateen sail."""
+    b = MeshBuilder("NileFelucca")
+    # Tapered wooden hull (keel + bow/stern)
+    b.box_z0(0.0, 0.0, 0.0, 2.2, 0.72, 0.28, "wood_dark")
+    b.box_z0(0.0, 0.0, 0.24, 2.5, 0.78, 0.14, "wood_warm")
+    b.box_z0(1.25, 0.0, 0.28, 0.52, 0.42, 0.18, "wood_warm")
+    b.box_z0(-1.22, 0.0, 0.26, 0.46, 0.46, 0.16, "wood_warm")
+    # Deck benches
+    for bx in (-0.55, 0.15, 0.75):
+        b.box_z0(bx, 0.0, 0.34, 0.24, 0.68, 0.05, "wood_top")
+    # Mast + angled lateen yard
+    b.cyl_z0(0.15, 0.0, 0.36, 0.045, 0.032, 2.15, 6, "wood_dark")
+    # Sculpted stepped triangular lateen sail (clean low-poly silhouette)
+    b.box_z0(0.05, 0.03, 0.78, 1.85, 0.05, 0.48, "pillow_white")
+    b.box_z0(-0.10, 0.03, 1.24, 1.45, 0.05, 0.46, "pillow_white")
+    b.box_z0(-0.24, 0.03, 1.68, 1.05, 0.05, 0.44, "pillow_white")
+    b.box_z0(-0.36, 0.03, 2.10, 0.62, 0.05, 0.42, "pillow_white")
+    b.box_z0(-0.46, 0.03, 2.48, 0.28, 0.05, 0.34, "pillow_white")
+    # Subtle warm bow lantern for night sailing
+    b.cyl_z0(1.38, 0.0, 0.48, 0.06, 0.05, 0.14, 6, "lamp_glass")
+    return b.finish(col)
+
 def export_glb(obj, filename):
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
@@ -714,6 +738,7 @@ def main():
         ("home_chair.glb", build_home_chair),
         ("rooftop_water_tank.glb", build_rooftop_water_tank),
         ("rooftop_plant_pot.glb", build_rooftop_plant_pot),
+        ("nile_felucca.glb", build_nile_felucca),
     ]
 
     objects = []

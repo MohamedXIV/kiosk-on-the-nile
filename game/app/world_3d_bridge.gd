@@ -9,6 +9,7 @@ const RooftopVisual = preload("res://tests/qualification/rooftop_visual_3d.gd")
 const RooftopActors = preload("res://game/world/three_d/rooftop_actors_3d.gd")
 const PsxPostFx = preload("res://tests/qualification/psx_post_fx.gd")
 const KioskAtmosphere = preload("res://tests/qualification/kiosk_atmosphere_3d.gd")
+const FELUCCA_GLB = preload("res://assets/three_d/kiosk/nile_felucca.glb")
 
 var display: SubViewportContainer
 var viewport: SubViewport
@@ -28,6 +29,9 @@ var _location_id: StringName = &""
 var _kiosk_scenery: Node3D
 var _rooftop_scenery: Node3D
 var _rooftop_lights: Array = []
+var _city_lit_mat: StandardMaterial3D
+var _felucca: Node3D
+var _anim_time: float = 0.0
 var _env: WorldEnvironment
 var _sun: DirectionalLight3D
 var _psx_material: ShaderMaterial
@@ -70,7 +74,7 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  viewport.add_child(camera)
  camera.projection = Camera3D.PROJECTION_ORTHOGONAL
  camera.size = 10.0
- camera.far = 45.0
+ camera.far = 85.0
  _frame_camera(Vector3(0.3, 0.15, 0.1), 10.0)
  camera.current = true
 
@@ -97,6 +101,10 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  CornicheVisual.build(_kiosk_scenery, session.config.section("locations").kiosk)
  KioskVisual.build_static_floor(_kiosk_scenery)
  roof = KioskVisual.build_cutaway_roof(_kiosk_scenery)
+ _felucca = FELUCCA_GLB.instantiate()
+ _felucca.position = Vector3(-1.5, -1.16, -6.8)
+ _felucca.rotation.y = deg_to_rad(6.0)
+ _kiosk_scenery.add_child(_felucca)
  _kiosk_scenery.visible = false
 
  # Static scenery root 2: Cairo Rooftop Home
@@ -105,6 +113,7 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  var roof_handles := RooftopVisual.build_static_terrace(_rooftop_scenery, session.config.section("locations").rooftop)
  rooftop_roof = roof_handles.roof
  _rooftop_lights = roof_handles.lights
+ _city_lit_mat = roof_handles.get("city_lit_mat")
  _rooftop_scenery.visible = false
 
  atmosphere = KioskAtmosphere.new()
@@ -228,10 +237,23 @@ func present(session: GameSession, delta: float) -> void:
  _refresh_visuals()
  if is_instance_valid(atmosphere):
   atmosphere.step(session, props, delta)
+ _anim_time += delta
+ if _location_id == &"kiosk" and is_instance_valid(_felucca):
+  var fx := fposmod(_anim_time * 0.42 + 16.5, 32.0) - 16.0
+  _felucca.position.x = fx
+  _felucca.position.y = -1.16 + sin(_anim_time * 1.9) * 0.035
+  _felucca.rotation.z = sin(_anim_time * 1.4) * 0.025
  if _location_id == &"rooftop":
   var warm := _rooftop_warm_energy(session)
   for light in _rooftop_lights:
    if is_instance_valid(light): light.light_energy = warm
+  if is_instance_valid(_city_lit_mat):
+   _city_lit_mat.emission_energy_multiplier = 1.65 if warm > 0.5 else 0.0
+   _city_lit_mat.albedo_color = Color("#ffcf7a") if warm > 0.5 else Color("#24333a")
+  if is_instance_valid(props):
+   for child in props.get_children():
+    var blades := child.get_node_or_null("FanBlades")
+    if blades != null: blades.rotation.z += delta * 14.0
  _actor("player", runtime.player, session.seat_use.player_slot())
  if _location_id == &"kiosk":
   var service := session.visitors

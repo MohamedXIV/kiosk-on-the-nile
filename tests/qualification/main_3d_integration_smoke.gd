@@ -28,7 +28,7 @@ func _run() -> void:
  if not _require(main._session.location_id == &"rooftop", "Expected initial location rooftop"): return
  if not _require(not main._world.visible, "Expected 2D world hidden on 3D rooftop"): return
  if not _require(is_instance_valid(main._hud), "Expected full production HUD mounted"): return
- await _save_shot(out_dir + "/31_rooftop_home_3d_day.png")
+ await _save_shot(out_dir + "/33_rooftop_cairo_city_day.png")
 
  # Capture Cairo Night on the 3D Rooftop with warm glowing interior/stairwell lights
  var night_cfg := main._world_3d._visual_cfg.duplicate(true)
@@ -36,7 +36,7 @@ func _run() -> void:
  main._world_3d._on_visual_config_changed(night_cfg)
  for _i in range(6):
   await process_frame
- await _save_shot(out_dir + "/32_rooftop_home_3d_night.png")
+ await _save_shot(out_dir + "/34_rooftop_cairo_city_night.png")
  var live_cfg := main._world_3d._visual_cfg.duplicate(true)
  live_cfg.time_mode = "live"
  main._world_3d._on_visual_config_changed(live_cfg)
@@ -49,6 +49,9 @@ func _run() -> void:
   await process_frame
  if not _require(main._is_3d_active(), "Expected 3D bridge active at kiosk"): return
  if not _require(not main._world.visible, "Expected 2D world hidden at 3D kiosk"): return
+ main._world_3d._anim_time = 2.0
+ for _f in range(3): await process_frame
+ await _save_shot(out_dir + "/35_kiosk_nile_felucca_day.png")
  main._recipe_panel.present(&"tea")
  for _i in range(4):
   await process_frame
