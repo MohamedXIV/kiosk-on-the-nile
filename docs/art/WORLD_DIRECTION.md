@@ -1,5 +1,7 @@
 # World direction: a quiet Nile corner in the Egyptian 2000s
 
+> **2026-12-06 owner decision:** [Real-time 3D world and pixelated art](REALTIME_3D_DIRECTION.md) is now the presentation authority. The place, pace, period, people and sound principles below remain binding. Existing 2D implementation is a migration baseline, not the future rendering direction.
+
 Design baseline recorded2026-10-28 (Africa/Cairo), under [GAME_VISION](../GAME_VISION.md). This directs subsequent work; it is not a claim that new artwork/audio has shipped or that the user has approved final art. Existing procedural visuals, assets and sounds remain in this increment.
 
 ## What the place should feel like

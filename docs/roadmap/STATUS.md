@@ -1,3 +1,9 @@
+## Accepted 3D direction — 2026-12-06 (Africa/Cairo)
+
+[#67](https://github.com/MohamedXIV/kiosk-on-the-nile/issues/67) tracks the owner-approved [real-time 3D / detailed pixelated direction](../art/REALTIME_3D_DIRECTION.md). This supersedes earlier 2D presentation choices, not existing gameplay or UI requirements. PR #66 remains draft; #55 platform qualification remains open. This is a direction/roadmap update, not implementation or device acceptance. Next gate: isolated ground-space 3D adapter and character pilot.
+
+---
+
 # Proposed next phase — Cozy gameplay UX / market / object-centric cooking (2026-11-03)
 
 > **2026-11-25 visual direction update:** The approved [Game UI Bible v0.1](../ui/2026-11-25-game-ui-bible.md) is now the visual and interaction design authority for #48. It supersedes conflicting web-like layout, typography, and restrained theme interpretations below. Preserve the existing functional, architectural, accessibility, and gameplay requirements; #48 still covers all existing player-facing screens. This is a design update, not implementation or release acceptance.
