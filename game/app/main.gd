@@ -326,7 +326,7 @@ func _install(candidate: GameSession) -> void:
  if _probe: _probe.session = _session
 func _sync_world_presentation() -> void:
  if _session == null: return
- if _use_world_3d and is_instance_valid(_world_3d) and _session.location_id == &"kiosk":
+ if _use_world_3d and is_instance_valid(_world_3d) and _session.location_id in [&"kiosk", &"rooftop"]:
   var res := _world_3d.activate(_session)
   if res.ok:
    _session.motion_step = _step_motion

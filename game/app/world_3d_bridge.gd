@@ -1,19 +1,22 @@
 class_name World3DBridge
 extends CanvasLayer
-## Opt-in 3D world presentation bridge for Main.
+## Opt-in 3D world presentation bridge for Main (supports both Kiosk and Rooftop).
 ## Strictly presentation-only: reads authoritative GameSession state and never duplicates gameplay truth.
 
 const CornicheVisual = preload("res://tests/qualification/corniche_visual_r1.gd")
 const KioskVisual = preload("res://tests/qualification/kiosk_visual_3d.gd")
+const RooftopVisual = preload("res://tests/qualification/rooftop_visual_3d.gd")
+const RooftopActors = preload("res://game/world/three_d/rooftop_actors_3d.gd")
 const PsxPostFx = preload("res://tests/qualification/psx_post_fx.gd")
 const KioskAtmosphere = preload("res://tests/qualification/kiosk_atmosphere_3d.gd")
 
 var display: SubViewportContainer
 var viewport: SubViewport
 var camera: Camera3D
-var runtime: KioskActors3D
+var runtime: Node3D
 var atmosphere: Node3D
 var roof: Node3D
+var rooftop_roof: Node3D
 var props: Node3D
 var preview: MeshInstance3D
 var actors: Dictionary = {}
@@ -21,7 +24,10 @@ var revision: int = -1
 var roof_auto: bool = true
 
 var _session: GameSession
-var _scenery: Node3D
+var _location_id: StringName = &""
+var _kiosk_scenery: Node3D
+var _rooftop_scenery: Node3D
+var _rooftop_lights: Array = []
 var _env: WorldEnvironment
 var _sun: DirectionalLight3D
 var _psx_material: ShaderMaterial
@@ -64,9 +70,8 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  viewport.add_child(camera)
  camera.projection = Camera3D.PROJECTION_ORTHOGONAL
  camera.size = 10.0
- camera.far = 40.0
- camera.position = Vector3(0.3, 0.15, 0.1) + GroundSpace3D.camera_direction() * 18.0
- camera.look_at(Vector3(0.3, 0.15, 0.1))
+ camera.far = 45.0
+ _frame_camera(Vector3(0.3, 0.15, 0.1), 10.0)
  camera.current = true
 
  _env = WorldEnvironment.new()
@@ -84,13 +89,23 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _sun.light_energy = 1.12
  _sun.rotation_degrees = Vector3(-46, -32, 0)
  _sun.shadow_enabled = true
- _sun.directional_shadow_max_distance = 30.0
+ _sun.directional_shadow_max_distance = 32.0
 
- _scenery = Node3D.new()
- viewport.add_child(_scenery)
- CornicheVisual.build(_scenery, session.config.section("locations").kiosk)
- KioskVisual.build_static_floor(_scenery)
- roof = KioskVisual.build_cutaway_roof(_scenery)
+ # Static scenery root 1: Corniche & Kiosk
+ _kiosk_scenery = Node3D.new()
+ viewport.add_child(_kiosk_scenery)
+ CornicheVisual.build(_kiosk_scenery, session.config.section("locations").kiosk)
+ KioskVisual.build_static_floor(_kiosk_scenery)
+ roof = KioskVisual.build_cutaway_roof(_kiosk_scenery)
+ _kiosk_scenery.visible = false
+
+ # Static scenery root 2: Cairo Rooftop Home
+ _rooftop_scenery = Node3D.new()
+ viewport.add_child(_rooftop_scenery)
+ var roof_handles := RooftopVisual.build_static_terrace(_rooftop_scenery, session.config.section("locations").rooftop)
+ rooftop_roof = roof_handles.roof
+ _rooftop_lights = roof_handles.lights
+ _rooftop_scenery.visible = false
 
  atmosphere = KioskAtmosphere.new()
  viewport.add_child(atmosphere)
@@ -98,7 +113,6 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  atmosphere.set_time_mode(str(_visual_cfg.time_mode))
  atmosphere.apply_water_config(_visual_cfg)
 
- # Mount the end-user Visuals & Nile Water settings drawer on a top UI layer.
  var overlay_host: Node = ui_parent
  if overlay_host == null:
   _ui_overlay = CanvasLayer.new()
@@ -125,6 +139,11 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  visible = false
  _visual_toggle_btn.visible = false
 
+func _frame_camera(target: Vector3, ortho_size: float) -> void:
+ camera.size = ortho_size
+ camera.position = target + GroundSpace3D.camera_direction() * 18.0
+ camera.look_at(target)
+
 func is_active() -> bool:
  return _active and is_instance_valid(runtime)
 
@@ -133,12 +152,27 @@ func geometry() -> LocationGeometry3D:
 
 func activate(session: GameSession) -> ActionResult:
  _session = session
+ var loc := session.location_id
+ if not (loc in [&"kiosk", &"rooftop"]):
+  return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE, &"invalid_destination")
  if is_instance_valid(runtime):
   deactivate()
+ _location_id = loc
  session.motion_step = Callable()
- runtime = KioskActors3D.new()
+ if loc == &"kiosk":
+  runtime = KioskActors3D.new()
+  _kiosk_scenery.visible = true
+  _rooftop_scenery.visible = false
+  if is_instance_valid(atmosphere): atmosphere.visible = true
+  _frame_camera(Vector3(0.3, 0.15, 0.1), 10.0)
+ else:
+  runtime = RooftopActors.new()
+  _kiosk_scenery.visible = false
+  _rooftop_scenery.visible = true
+  if is_instance_valid(atmosphere): atmosphere.visible = false
+  _frame_camera(Vector3(0.0, 0.15, 0.55), 11.2)
  viewport.add_child(runtime)
- var res := runtime.configure(session)
+ var res: ActionResult = runtime.configure(session)
  if not res.ok:
   runtime.queue_free()
   runtime = null
@@ -159,7 +193,10 @@ func activate(session: GameSession) -> ActionResult:
 
 func deactivate() -> void:
  _active = false
+ _location_id = &""
  visible = false
+ if is_instance_valid(_kiosk_scenery): _kiosk_scenery.visible = false
+ if is_instance_valid(_rooftop_scenery): _rooftop_scenery.visible = false
  if is_instance_valid(_visual_panel): _visual_panel.visible = false
  if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = false
  if is_instance_valid(viewport):
@@ -191,12 +228,33 @@ func present(session: GameSession, delta: float) -> void:
  _refresh_visuals()
  if is_instance_valid(atmosphere):
   atmosphere.step(session, props, delta)
+ if _location_id == &"rooftop":
+  var warm := _rooftop_warm_energy(session)
+  for light in _rooftop_lights:
+   if is_instance_valid(light): light.light_energy = warm
  _actor("player", runtime.player, session.seat_use.player_slot())
- var service := session.visitors
- for id in runtime.motors:
-  _actor(str(id), runtime.motors[id], service.seating.slot_for(StringName(id)) if service.seating.seated(StringName(id)) else {})
- if is_instance_valid(roof):
-  roof.visible = not roof_auto or session.spaces.building_at(&"kiosk", session.player_ground) == &""
+ if _location_id == &"kiosk":
+  var service := session.visitors
+  for id in runtime.motors:
+   _actor(str(id), runtime.motors[id], service.seating.slot_for(StringName(id)) if service.seating.seated(StringName(id)) else {})
+  if is_instance_valid(roof):
+   roof.visible = not roof_auto or session.spaces.building_at(&"kiosk", session.player_ground) == &""
+ else:
+  for id in runtime.motors:
+   var gid := StringName(id)
+   _actor(str(id), runtime.motors[id], session.seat_use.guest_slot() if session.seat_use.guest_seated(gid) else {})
+  if is_instance_valid(rooftop_roof):
+   rooftop_roof.visible = not roof_auto or session.spaces.building_at(&"rooftop", session.player_ground) == &""
+
+func _rooftop_warm_energy(session: GameSession) -> float:
+ var mode := str(_visual_cfg.get("time_mode", "live"))
+ if mode == "night": return 1.85
+ if mode == "dusk": return 1.15
+ if mode == "day": return 0.15
+ var h := float(session.clock.minutes) / 60.0
+ if h >= 18.5 or h < 6.0: return 1.85
+ if h >= 16.5 or h < 7.0: return 1.05
+ return 0.15
 
 func project_ground(ground: Vector2, height: float = 1.8) -> Vector2:
  if not is_active() or not is_instance_valid(camera) or not is_instance_valid(display):
@@ -226,7 +284,7 @@ func refresh_preview() -> void:
   preview = null
  if not is_active() or not _session.build.active or _session.build.request == null: return
  var request := _session.build.request
- var space: Dictionary = _session.spaces.definitions().locations.kiosk
+ var space: Dictionary = _session.spaces.definitions().locations[str(_location_id)]
  var item := _session.items.get_item(request.instance_id)
  var definition := _session.items.definition(StringName(item.definition_id))
  var rect := GridPlacementRules.footprint(request.snapshot(), definition, space)
@@ -244,7 +302,10 @@ func _refresh_visuals() -> void:
   props.queue_free()
  props = Node3D.new()
  runtime.add_child(props)
- KioskVisual.build_dynamic_kiosk(props, _session, runtime.geometry)
+ if _location_id == &"kiosk":
+  KioskVisual.build_dynamic_kiosk(props, _session, runtime.geometry)
+ else:
+  RooftopVisual.build_dynamic_rooftop(props, _session, runtime.geometry)
 
 func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary) -> void:
  if not actors.has(id) or not is_instance_valid(actors[id]):

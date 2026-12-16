@@ -74,6 +74,11 @@ PALETTE_LIST = [
     ("bark_trunk",      "#5a4534", False),
     ("soil_dark",       "#3c3128", False),
     ("crate_red",       "#a63a2e", False),
+    ("bed_mattress",    "#d6ccb8", False),
+    ("bed_blanket",     "#8c4338", False),
+    ("pillow_white",    "#ebe4d8", False),
+    ("tank_blue",       "#366c91", False),
+    ("terracotta",      "#a85c3b", False),
 ]
 
 PALETTE_INDEX = {name: idx for idx, (name, _, _) in enumerate(PALETTE_LIST)}
@@ -575,6 +580,89 @@ def clear_scene():
     SHARED_MATS.clear()
 
 
+
+def build_rooftop_bed(col):
+    """Cozy wooden bed with headboard, cream mattress, white pillow, and folded blanket (2.05 x 1.25 m)."""
+    b = MeshBuilder("RooftopBed")
+    for sx in (-0.95, 0.95):
+        for sy in (-0.56, 0.56):
+            b.box_z0(sx, sy, 0.0, 0.08, 0.08, 0.34, "wood_dark")
+    b.box_z0(0.0, 0.0, 0.17, 2.02, 1.22, 0.14, "wood_warm")
+    b.box_z0(-0.98, 0.0, 0.0, 0.09, 1.24, 0.82, "wood_dark")
+    b.box_z0(0.98, 0.0, 0.0, 0.08, 1.24, 0.52, "wood_dark")
+    b.box_z0(0.0, 0.0, 0.31, 1.88, 1.14, 0.18, "bed_mattress")
+    b.box_z0(0.34, 0.0, 0.47, 1.18, 1.18, 0.06, "bed_blanket")
+    b.box_z0(-0.68, 0.0, 0.48, 0.38, 0.72, 0.12, "pillow_white")
+    return b.finish(col)
+
+
+def build_rooftop_desk(col):
+    """Wooden study desk with drawer, notebook, mug, and small warm lamp (1.20 x 0.70 x 0.74 m)."""
+    b = MeshBuilder("RooftopDesk")
+    for sx in (-0.54, 0.54):
+        for sy in (-0.30, 0.30):
+            b.box_z0(sx, sy, 0.0, 0.06, 0.06, 0.70, "wood_dark")
+    b.box_z0(0.0, 0.0, 0.70, 1.20, 0.70, 0.05, "wood_top")
+    b.box_z0(0.36, 0.0, 0.36, 0.34, 0.58, 0.32, "wood_warm")
+    b.box_z0(0.36, -0.30, 0.56, 0.10, 0.03, 0.03, "brass")
+    b.box_z0(0.36, -0.30, 0.42, 0.10, 0.03, 0.03, "brass")
+    b.box_z0(-0.12, -0.05, 0.75, 0.32, 0.24, 0.025, "pillow_white")
+    b.cyl_z0(0.28, -0.14, 0.75, 0.045, 0.045, 0.09, 8, "glass_cup")
+    b.cyl_z0(-0.42, 0.18, 0.75, 0.07, 0.06, 0.03, 8, "brass")
+    b.cyl_z0(-0.42, 0.18, 0.78, 0.018, 0.018, 0.24, 6, "brass")
+    b.cyl_z0(-0.42, 0.18, 1.00, 0.10, 0.06, 0.13, 8, "lamp_glass")
+    return b.finish(col)
+
+
+def build_rooftop_fan(col):
+    """Classic Egyptian standing pedestal fan (height ~1.15 m)."""
+    b = MeshBuilder("RooftopFan")
+    b.cyl_z0(0.0, 0.0, 0.0, 0.20, 0.18, 0.05, 10, "enamel_trim")
+    b.cyl_z0(0.0, 0.0, 0.05, 0.024, 0.022, 0.86, 8, "chrome")
+    b.box_z0(0.0, 0.04, 0.88, 0.12, 0.18, 0.12, "kiosk_teal")
+    b.box_z0(0.0, -0.06, 0.76, 0.38, 0.06, 0.38, "chrome")
+    b.box_z0(0.0, -0.08, 0.90, 0.10, 0.06, 0.10, "kiosk_teal_dark")
+    return b.finish(col)
+
+
+def build_home_chair(col):
+    """Cozy wooden Egyptian home chair with slatted backrest (0.45 x 0.45 x 0.86 m)."""
+    b = MeshBuilder("HomeChair")
+    for sx in (-0.18, 0.18):
+        for sy in (-0.18, 0.18):
+            h = 0.86 if sy > 0 else 0.45
+            b.box_z0(sx, sy, 0.0, 0.045, 0.045, h, "wood_dark")
+    b.box_z0(0.0, 0.0, 0.43, 0.42, 0.42, 0.045, "woven_seat")
+    b.box_z0(0.0, 0.18, 0.76, 0.40, 0.035, 0.08, "wood_warm")
+    b.box_z0(0.0, 0.18, 0.62, 0.40, 0.035, 0.06, "wood_warm")
+    return b.finish(col)
+
+
+def build_rooftop_water_tank(col):
+    """Iconic Cairo blue rooftop water tank on iron stand (1.1 x 1.1 x 1.85 m)."""
+    b = MeshBuilder("RooftopWaterTank")
+    for sx in (-0.42, 0.42):
+        for sy in (-0.42, 0.42):
+            b.box_z0(sx, sy, 0.0, 0.06, 0.06, 0.65, "iron_dark")
+    b.box_z0(0.0, 0.0, 0.62, 0.92, 0.92, 0.06, "iron_dark")
+    b.cyl_z0(0.0, 0.0, 0.68, 0.48, 0.48, 1.12, 12, "tank_blue")
+    b.cyl_z0(0.0, 0.0, 0.98, 0.50, 0.50, 0.07, 12, "bottle_blue")
+    b.cyl_z0(0.0, 0.0, 1.40, 0.50, 0.50, 0.07, 12, "bottle_blue")
+    b.cyl_z0(0.0, 0.0, 1.80, 0.18, 0.16, 0.08, 8, "iron_dark")
+    return b.finish(col)
+
+
+def build_rooftop_plant_pot(col):
+    """Terracotta clay pot with lush green rooftop mint/bougainvillea bush."""
+    b = MeshBuilder("RooftopPlantPot")
+    b.cyl_z0(0.0, 0.0, 0.0, 0.17, 0.21, 0.34, 10, "terracotta")
+    b.cyl_z0(0.0, 0.0, 0.30, 0.22, 0.23, 0.06, 10, "terracotta")
+    b.cyl_z0(0.0, 0.0, 0.35, 0.18, 0.18, 0.03, 10, "soil_dark")
+    b.ico(0.0, 0.0, 0.56, 0.21, 1, "foliage_mid")
+    b.ico(0.10, -0.06, 0.64, 0.15, 1, "foliage_light")
+    b.ico(-0.09, 0.07, 0.52, 0.14, 1, "foliage_dark")
+    return b.finish(col)
+
 def export_glb(obj, filename):
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
@@ -620,6 +708,12 @@ def main():
         ("corniche_trash_bin.glb", build_corniche_trash_bin),
         ("soda_crate.glb", build_soda_crate),
         ("corniche_bench.glb", build_corniche_bench),
+        ("rooftop_bed.glb", build_rooftop_bed),
+        ("rooftop_desk.glb", build_rooftop_desk),
+        ("rooftop_fan.glb", build_rooftop_fan),
+        ("home_chair.glb", build_home_chair),
+        ("rooftop_water_tank.glb", build_rooftop_water_tank),
+        ("rooftop_plant_pot.glb", build_rooftop_plant_pot),
     ]
 
     objects = []
