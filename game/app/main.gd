@@ -1,8 +1,10 @@
 class_name Main
 extends Node2D
+const Candidate3D = preload("res://tests/qualification/compact_runtime_layout.gd")
 var _content := ContentStore.new()
 var _save := SaveCoordinator.new()
 var _config: SessionConfig
+var _config_3d: SessionConfig
 var _locale := LocaleService.new()
 var _text: UiText
 var _session: GameSession
@@ -25,6 +27,9 @@ var _build_panel: BuildPanel
 var _placement_preview: PlacementPreview
 var _physical: PhysicalWorldController
 var _world: Node2D
+var _world_3d: World3DBridge
+var _use_world_3d: bool = false
+var _start_kiosk_3d: bool = false
 var _rooms: Dictionary = {}
 var _motor: ActorMotor
 var _character: CharacterView
@@ -91,7 +96,12 @@ func _ready() -> void:
  _locale.changed.connect(func():UiText.refresh_tree(self))
  Engine.physics_ticks_per_second = roundi(1.0/float(_config.section("time").fixed_step))
  _configure_input()
- _touch_enabled=OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch-controls")
+ var user_args := OS.get_cmdline_user_args()
+ _touch_enabled=OS.has_feature("mobile") or user_args.has("--touch-controls")
+ _use_world_3d=user_args.has("--world-3d")
+ _start_kiosk_3d=user_args.has("--start-kiosk")
+ if _use_world_3d:
+  _save.store = SaveStore.new("user://saves/kiosk_3d_preview.json")
  _sound = Soundscape.new()
  add_child(_sound)
  _sound.configure(_config.section("atmosphere").audio)
@@ -111,12 +121,26 @@ func _ready() -> void:
  _title = TitleScreen.new()
  _ui_layer.add_child(_title)
  _title.configure(_text,_save.store.has_save(),_config)
+ _title.set_world_3d(_use_world_3d)
  UiText.refresh_tree(_title)
  _title.new_requested.connect(begin_new_game)
  _title.continue_requested.connect(continue_game)
+ _title.world_3d_toggled.connect(_on_world_3d_toggled)
  if OS.is_debug_build():
   _probe = QaProbe.new()
   add_child(_probe)
+func _on_world_3d_toggled(enabled: bool) -> void:
+ _use_world_3d = enabled
+ _save.store = SaveStore.new("user://saves/kiosk_3d_preview.json") if _use_world_3d else SaveStore.new()
+ if is_instance_valid(_title):
+  _title.set_can_continue(_save.store.has_save())
+func _active_config() -> SessionConfig:
+ if not _use_world_3d: return _config
+ if _config_3d == null:
+  _config_3d = SessionConfig.new(Candidate3D.bundle(_content.bundle()),_content.fingerprint,_content.source_root)
+ return _config_3d
+func _is_3d_active() -> bool:
+ return _use_world_3d and is_instance_valid(_world_3d) and _world_3d.is_active()
 func _configure_input() -> void:
  for action in _text.data.input:
   if not InputMap.has_action(action): InputMap.add_action(action)
@@ -130,12 +154,15 @@ func begin_new_game() -> void:
  _busy = true
  var candidate := GameSession.new()
  add_child(candidate)
- var result := candidate.configure(_config)
+ var result := candidate.configure(_active_config())
  if not result.ok:
   candidate.queue_free()
   push_error("Session rejected: "+str(result.details))
   _busy = false
   return
+ if _use_world_3d and _start_kiosk_3d:
+  candidate.location_id = &"kiosk"
+  candidate.player_ground = Vector2(-0.5,-0.5)
  var local := candidate.tuning.load_local()
  if not local.ok:push_warning("Invalid local tuning ignored")
  _install(candidate)
@@ -143,7 +170,7 @@ func begin_new_game() -> void:
 func continue_game() -> void:
  if _busy: return
  _busy = true
- var result := await _save.load_candidate(_config)
+ var result := await _save.load_candidate(_active_config())
  if result.ok:
   var candidate: GameSession = result.details.session
   _install(candidate)
@@ -156,6 +183,7 @@ func continue_game() -> void:
  _busy = false
 func _install(candidate: GameSession) -> void:
  if _fatigue_layer:_fatigue_layer.free()
+ if is_instance_valid(_world_3d): _world_3d.deactivate(); _world_3d.free(); _world_3d = null
  if _world: _world.free()
  if _session: _session.queue_free()
  _session = candidate
@@ -174,7 +202,7 @@ func _install(candidate: GameSession) -> void:
  _motor = _physical.motor
  _character = _physical.character
  _camera = _physical.camera
- AdaptiveViewport.fit_camera(_camera,get_viewport_rect().size,float(_config.section("spatial").camera_vertical_anchor))
+ AdaptiveViewport.fit_camera(_camera,get_viewport_rect().size,float(_session.config.section("spatial").camera_vertical_anchor))
  _visitors = _physical.visitors
  _physical.input_provider = func():
   var locked := _transition.active or _hud==null or _hud.notebook.visible or _hud.sleep_panel.visible or _session.build.active or _modals.blocking()
@@ -187,6 +215,10 @@ func _install(candidate: GameSession) -> void:
  var room: LocationView = _rooms.get(str(_session.location_id))
  _router = InteractionRouter.new(_session,room,_text)
  _router.touch_controls=_touch_enabled
+ if _use_world_3d:
+  _world_3d = World3DBridge.new()
+  add_child(_world_3d)
+  _world_3d.configure(_session)
  _mobile_controls=null
  if _hud: _hud.free()
  _hud = Hud.new()
@@ -289,12 +321,33 @@ func _install(candidate: GameSession) -> void:
  _title.queue_free()
  _title=null
  _session.start_new()
+ _sync_world_presentation()
  _sound.set_muted(false)
  if _probe: _probe.session = _session
-func _process(_delta: float) -> void:
+func _sync_world_presentation() -> void:
+ if _session == null: return
+ if _use_world_3d and is_instance_valid(_world_3d) and _session.location_id == &"kiosk":
+  var res := _world_3d.activate(_session)
+  if res.ok:
+   _session.motion_step = _step_motion
+   _world.visible = false
+   _atmosphere.visible = false
+   _router = InteractionRouter.new(_session,_world_3d.geometry(),_text,func(nearby: bool):return _world_3d.geometry().interaction_targets(_session,nearby))
+   _router.touch_controls = _touch_enabled
+   return
+ if is_instance_valid(_world_3d) and _world_3d.is_active():
+  _world_3d.deactivate()
+  _physical.rebind_session_adapters()
+ _session.motion_step = _step_motion
+ _world.visible = true
+ _atmosphere.visible = true
+ _physical.set_active_location(_session.location_id)
+ _router = InteractionRouter.new(_session,_rooms.get(str(_session.location_id)),_text)
+ _router.touch_controls = _touch_enabled
+func _process(delta: float) -> void:
  RuntimePerformance.frame()
  if _session==null or not _focused or _application_paused:return
- _present()
+ _present(delta)
 func _physics_process(delta: float) -> void:
  if _session==null or not _focused or _application_paused:return
  var perf := RuntimePerformance.begin()
@@ -302,18 +355,21 @@ func _physics_process(delta: float) -> void:
  RuntimePerformance.finish("simulation_tick",perf)
  _save.transition_active = _transition.active
  _save.boundary(_session)
-func _present() -> void:
+func _present(delta: float = 0.0) -> void:
  _fatigue_overlay.present(_session.fatigue.view())
  var perf := RuntimePerformance.begin()
  _sound.present(_session.location_id,_session.cooking,_session.home,_session.items,_session.spaces,_session.workflow)
  RuntimePerformance.finish("audio_projection",perf)
- _atmosphere.present(_session.clock.minutes,_session.location_id)
- _character.present(_session.player_pose,Color(_config.section("spatial").character.player_color),true)
- var slot := _session.seat_use.player_slot()
- _character.present_seat(not slot.is_empty(),(_motor._mapping.to_canvas(slot.anchor,float(slot.height))-_motor._mapping.to_canvas(_session.player_ground)+Vector2(0,14)) if not slot.is_empty() else Vector2.ZERO,float(slot.height)*_motor._mapping.height_scale if not slot.is_empty() else 0.0)
- _character.get_node("HeldItem").present_record(_session.items.get_item(_session.inventory.held_id()))
- _camera.global_position = _motor.global_position
- AdaptiveViewport.fit_camera(_camera,get_viewport_rect().size,float(_config.section("spatial").camera_vertical_anchor))
+ if _is_3d_active():
+  _world_3d.present(_session,delta)
+ else:
+  _atmosphere.present(_session.clock.minutes,_session.location_id)
+  _character.present(_session.player_pose,Color(_session.config.section("spatial").character.player_color),true)
+  var slot := _session.seat_use.player_slot()
+  _character.present_seat(not slot.is_empty(),(_motor._mapping.to_canvas(slot.anchor,float(slot.height))-_motor._mapping.to_canvas(_session.player_ground)+Vector2(0,14)) if not slot.is_empty() else Vector2.ZERO,float(slot.height)*_motor._mapping.height_scale if not slot.is_empty() else 0.0)
+  _character.get_node("HeldItem").present_record(_session.items.get_item(_session.inventory.held_id()))
+  _camera.global_position = _motor.global_position
+  AdaptiveViewport.fit_camera(_camera,get_viewport_rect().size,float(_session.config.section("spatial").camera_vertical_anchor))
  perf=RuntimePerformance.begin()
  var nearest := _router.nearest()
  RuntimePerformance.finish("interaction_projection",perf)
@@ -346,7 +402,7 @@ func _present() -> void:
   _hud.dialogue.hide()
   _hud.suppress_prompts()
  perf=RuntimePerformance.begin()
- if _captions.visible:_captions.present(_session,_rooms[str(_session.location_id)],_camera)
+ if _captions.visible:_captions.present(_session,_rooms[str(_session.location_id)],_camera,_world_3d.project_ground if _is_3d_active() else Callable())
  RuntimePerformance.finish("captions_projection",perf)
  if _mobile_controls!=null:_mobile_controls.set_available(_touch_available())
 
@@ -362,6 +418,10 @@ func _touch_action(action: StringName) -> void:
 func _unhandled_input(event: InputEvent) -> void:
  if _session==null or not _focused or _application_paused or _busy or _transition.active: return
  if event is InputEventKey and event.echo: return
+ if event is InputEventKey and event.pressed and event.keycode==KEY_F9 and _is_3d_active():
+  _world_3d.toggle_visuals_panel()
+  get_viewport().set_input_as_handled()
+  return
  if _modals.blocking() and event.is_action_pressed("cancel"):
   _modals.close_active()
   return
@@ -391,12 +451,17 @@ func _unhandled_input(event: InputEvent) -> void:
   if event.is_action_pressed("cancel"):
    _session.build.cancel()
    _build_panel.hide()
+   if is_instance_valid(_world_3d): _world_3d.refresh_preview()
   elif event is InputEventKey and event.pressed and event.keycode==KEY_R: _build_panel.rotate_selection()
   elif event is InputEventKey and event.pressed and event.keycode==KEY_ENTER: _session.build.confirm()
   elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-   var room: LocationView=_rooms[str(_session.location_id)]
-   var ground := room.mapping.to_ground(room.get_local_mouse_position())
-   _build_panel.ground_clicked(ground,room.mapping.height_scale/room.mapping.depth_scale)
+   if _is_3d_active():
+    var ground_3d := _world_3d.screen_to_ground(get_viewport().get_mouse_position())
+    _build_panel.ground_clicked(ground_3d,1.0)
+   else:
+    var room: LocationView=_rooms[str(_session.location_id)]
+    var ground := room.mapping.to_ground(room.get_local_mouse_position())
+    _build_panel.ground_clicked(ground,room.mapping.height_scale/room.mapping.depth_scale)
   get_viewport().set_input_as_handled()
   return
  if _hud.sleep_panel.visible:
@@ -500,7 +565,11 @@ func _notification(what: int) -> void:
   if _sound and _session and _focused:_sound.set_muted(false)
 
 func _step_motion(delta: float) -> void:
- _physical.step(delta)
+ if _is_3d_active():
+  var dir: Vector2 = _physical.input_provider.call() if _physical.input_provider.is_valid() else Vector2.ZERO
+  _world_3d.step(dir,delta)
+ else:
+  _physical.step(delta)
 
 func _diagnostics() -> void:
  var diagnostics := Diagnostics.new()
@@ -543,20 +612,22 @@ func _begin_arrange() -> void:
  if not result.ok:
   _hud.toast.show_message(_text.outcome(result))
   return
- if _placement_preview: _placement_preview.queue_free()
- var room: LocationView=_rooms[str(_session.location_id)]
- _placement_preview=PlacementPreview.new()
- room.add_child(_placement_preview)
- _placement_preview.configure(_session.build,_session.spaces,_session.items,room.mapping)
+ if _placement_preview: _placement_preview.queue_free(); _placement_preview = null
+ if _is_3d_active():
+  _world_3d.refresh_preview()
+ else:
+  var room: LocationView=_rooms[str(_session.location_id)]
+  _placement_preview=PlacementPreview.new()
+  room.add_child(_placement_preview)
+  _placement_preview.configure(_session.build,_session.spaces,_session.items,room.mapping)
  _build_panel.open()
 
 func _travel_changed() -> void:
- _physical.set_active_location(_session.location_id)
- _router=InteractionRouter.new(_session,_rooms.get(str(_session.location_id)),_text)
- _router.touch_controls=_touch_enabled
+ _sync_world_presentation()
  if _session.build.active:
   _session.build.cancel()
   _build_panel.hide()
+  if is_instance_valid(_world_3d): _world_3d.refresh_preview()
  _menu_panel.hide()
  _inventory_panel.hide()
  _recipe_panel.hide()
@@ -566,3 +637,4 @@ func _end_arrange() -> void:
  _build_panel.hide()
  if is_instance_valid(_placement_preview):_placement_preview.queue_free()
  _placement_preview=null
+ if is_instance_valid(_world_3d): _world_3d.refresh_preview()

@@ -2,6 +2,7 @@ class_name TitleScreen
 extends Control
 signal new_requested
 signal continue_requested
+signal world_3d_toggled(enabled: bool)
 var _feedback := SheetControls.label()
 var _error: ActionResult
 var _text: UiText
@@ -9,6 +10,8 @@ const SCENERY = preload("res://game/ui/title_scenery.gd")
 var _masthead: VBoxContainer
 var _actions: PanelContainer
 var _heading: Label
+var _continue_button: Button
+var _world_3d_toggle: CheckButton
 func configure(text: UiText, can_continue: bool, config: SessionConfig=null) -> void:
  _text=text
  set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -45,12 +48,12 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig=null) -> 
  var content := VBoxContainer.new()
  content.add_theme_constant_override("separation",8)
  _actions.add_child(content)
- var continue_button := text.key_button("continue",func():continue_requested.emit())
- continue_button.disabled=not can_continue
+ _continue_button = text.key_button("continue",func():continue_requested.emit())
+ _continue_button.disabled=not can_continue
  var new_button := text.key_button("new_game",func():new_requested.emit())
- if can_continue:SheetControls.primary(continue_button);content.add_child(continue_button);content.add_child(new_button)
- else:SheetControls.primary(new_button);content.add_child(new_button);content.add_child(continue_button)
- for button in [continue_button,new_button]:button.custom_minimum_size.y=48
+ if can_continue:SheetControls.primary(_continue_button);content.add_child(_continue_button);content.add_child(new_button)
+ else:SheetControls.primary(new_button);content.add_child(new_button);content.add_child(_continue_button)
+ for button in [_continue_button,new_button]:button.custom_minimum_size.y=48
  var settings := HBoxContainer.new()
  content.add_child(settings)
  var language := SheetControls.label(UiText.localized("cozy.language",{},"Language"))
@@ -59,6 +62,10 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig=null) -> 
  var picker := LocaleService.current.picker()
  picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  settings.add_child(picker)
+ _world_3d_toggle = CheckButton.new()
+ _world_3d_toggle.toggled.connect(func(on: bool):world_3d_toggled.emit(on))
+ content.add_child(_world_3d_toggle)
+ _update_world_3d_label()
  var hint := SheetControls.label(UiText.localized("cozy.title_hint",{},"Take your time. The corniche has room for a quiet day."))
  UiText.bind_control(hint,"cozy.title_hint")
  SheetControls.muted(hint)
@@ -67,11 +74,24 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig=null) -> 
  content.add_child(_feedback)
  _feedback.hide()
  LocaleService.current.changed.connect(_update_error)
+ LocaleService.current.changed.connect(_update_world_3d_label)
  LocaleService.current.changed.connect(_fit)
  resized.connect(_fit)
  _actions.minimum_size_changed.connect(_fit)
  _fit.call_deferred()
- (continue_button if can_continue else new_button).call_deferred("grab_focus")
+ (_continue_button if can_continue else new_button).call_deferred("grab_focus")
+
+func set_world_3d(enabled: bool) -> void:
+ if is_instance_valid(_world_3d_toggle):
+  _world_3d_toggle.set_pressed_no_signal(enabled)
+
+func set_can_continue(can_continue: bool) -> void:
+ if is_instance_valid(_continue_button):
+  _continue_button.disabled = not can_continue
+
+func _update_world_3d_label() -> void:
+ if not is_instance_valid(_world_3d_toggle): return
+ _world_3d_toggle.text = "الكشك 3D (معاينة تجريبية)" if LocaleService.current.rtl() else "3D Kiosk Preview (Beta)"
 
 func _title_ink(label: Label,ink: Color,point_size: int) -> void:
  label.set_meta("centered",true)

@@ -3,8 +3,8 @@ extends Control
 var _labels: Dictionary = {}
 var _orders: Dictionary = {}
 var top_inset: float = 12
-func present(session: GameSession, room: LocationView, camera: Camera2D) -> void:
- _present_orders(session,room,camera)
+func present(session: GameSession, room: LocationView, camera: Camera2D, projector: Callable = Callable()) -> void:
+ _present_orders(session,room,camera,projector)
  var active: Dictionary = {}
  var caption_boxes: Array[Rect2]=[]
  var focused := session.narrative.focused_session()
@@ -33,8 +33,12 @@ func present(session: GameSession, room: LocationView, camera: Camera2D) -> void
     var label: Label = _labels[id]
     label.text = LocalizedNarrative.line(conversation.current)
     label.size.x = 300
-    var canvas := room.global_position+room.mapping.to_canvas(session.visitors.caption_ground(visit))-Vector2(0,113)
-    var screen: Vector2 = camera.get_canvas_transform()*canvas
+    var screen: Vector2
+    if projector.is_valid():
+     screen = projector.call(session.visitors.caption_ground(visit), 2.05)
+    else:
+     var canvas := room.global_position+room.mapping.to_canvas(session.visitors.caption_ground(visit))-Vector2(0,113)
+     screen = camera.get_canvas_transform()*canvas
     var ceiling := screen.y
     for key in _orders:
      if str(key).begins_with(str(visit_id)+":"):ceiling=minf(ceiling,_orders[key].position.y-8)
@@ -57,7 +61,7 @@ func present(session: GameSession, room: LocationView, camera: Camera2D) -> void
    _labels[id].queue_free()
    _labels.erase(id)
 
-func _present_orders(session: GameSession, room: LocationView, camera: Camera2D) -> void:
+func _present_orders(session: GameSession, room: LocationView, camera: Camera2D, projector: Callable = Callable()) -> void:
  var active: Dictionary={}
  var occupied: Array[Rect2]=[]
  if session.location_id==&"kiosk":
@@ -74,8 +78,12 @@ func _present_orders(session: GameSession, room: LocationView, camera: Camera2D)
    var badge: OrderBadge=_orders[key]
    badge.present(session,order.food_id)
    badge.reset_size()
-   var canvas := room.global_position+room.mapping.to_canvas(session.visitors.caption_ground(visit))-Vector2(0,57)
-   var screen: Vector2=camera.get_canvas_transform()*canvas
+   var screen: Vector2
+   if projector.is_valid():
+    screen = projector.call(session.visitors.caption_ground(visit), 1.65)
+   else:
+    var canvas := room.global_position+room.mapping.to_canvas(session.visitors.caption_ground(visit))-Vector2(0,57)
+    screen = camera.get_canvas_transform()*canvas
    badge.position=Vector2(clampf(screen.x-badge.size.x/2,8,get_viewport_rect().size.x-badge.size.x-8),clampf(screen.y-badge.size.y,top_inset,get_viewport_rect().size.y-badge.size.y-145))
    for attempt in range(8):
     var overlap := false
