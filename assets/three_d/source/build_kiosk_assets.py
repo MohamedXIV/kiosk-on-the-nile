@@ -68,6 +68,12 @@ PALETTE_LIST = [
     ("lamp_glass",      "#f5d284", True),
     ("sign_bg",         "#ded2b6", False),
     ("sign_accent",     "#a84832", False),
+    ("foliage_dark",    "#294933", False),
+    ("foliage_mid",     "#3b6542", False),
+    ("foliage_light",   "#548050", False),
+    ("bark_trunk",      "#5a4534", False),
+    ("soil_dark",       "#3c3128", False),
+    ("crate_red",       "#a63a2e", False),
 ]
 
 PALETTE_INDEX = {name: idx for idx, (name, _, _) in enumerate(PALETTE_LIST)}
@@ -205,6 +211,17 @@ class MeshBuilder:
         verts = set(res["verts"])
         faces = [f for f in self.bm.faces if all(v in verts for v in f.verts)]
         self._paint(faces, color_name)
+
+    def cyl_z0(self, cx, cy, z_bottom, r_bot, r_top, h, segments, color_name):
+        self.cylinder((cx, cy, z_bottom + h * 0.5), r_bot, r_top, h, segments, color_name)
+
+    def ico(self, x, y, z, radius, subdivisions, color_name, scale=(1.0, 1.0, 1.0)):
+        before = set(self.bm.faces)
+        ret = bmesh.ops.create_icosphere(self.bm, subdivisions=subdivisions, radius=radius)
+        mat = Matrix.Translation((x, y, z)) @ Matrix.Diagonal((scale[0], scale[1], scale[2], 1.0))
+        bmesh.ops.transform(self.bm, matrix=mat, verts=ret["verts"])
+        new_faces = [f for f in self.bm.faces if f not in before]
+        self._paint(new_faces, color_name)
 
     def finish(self, collection):
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
@@ -466,6 +483,90 @@ def build_kiosk_back_details(col):
     return b.finish(col)
 
 
+def build_corniche_ficus_tree(col):
+    """Classic Cairo Corniche Ficus tree in a warm sandstone street planter (~340 tris)."""
+    b = MeshBuilder("CornicheFicusTree")
+    # Low sandstone planter curb + dark soil bed
+    b.box_z0(0.0, 0.0, 0.0, 1.18, 1.18, 0.22, "lamp_stone")
+    b.box_z0(0.0, 0.0, 0.22, 1.24, 1.24, 0.05, "kiosk_cream")
+    b.box_z0(0.0, 0.0, 0.24, 0.96, 0.96, 0.045, "soil_dark")
+    # Slightly gnarled trunk + two subtle upper limbs
+    b.cyl_z0(0.0, 0.0, 0.24, 0.16, 0.12, 1.25, 7, "bark_trunk")
+    b.cyl_z0(-0.08, 0.04, 1.38, 0.11, 0.08, 0.72, 6, "bark_trunk")
+    b.cyl_z0(0.11, -0.05, 1.42, 0.10, 0.07, 0.65, 6, "bark_trunk")
+    # Sculpted low-poly clustered foliage canopy (clean Noio/PSX silhouette)
+    b.ico(0.0, 0.0, 2.55, 0.92, 1, "foliage_dark", scale=(1.15, 1.10, 0.82))
+    b.ico(-0.55, 0.28, 2.42, 0.66, 1, "foliage_mid", scale=(1.05, 0.98, 0.85))
+    b.ico(0.58, -0.22, 2.48, 0.68, 1, "foliage_mid", scale=(1.02, 1.05, 0.82))
+    b.ico(0.08, 0.48, 2.86, 0.62, 1, "foliage_light", scale=(1.08, 0.96, 0.78))
+    b.ico(-0.22, -0.36, 2.95, 0.58, 1, "foliage_light", scale=(1.00, 1.00, 0.76))
+    b.ico(0.12, 0.05, 3.22, 0.52, 1, "foliage_light", scale=(1.06, 1.02, 0.72))
+    return b.finish(col)
+
+
+def build_corniche_trash_bin(col):
+    """Early-2000s Cairo teal metal corniche bin on a slim iron post."""
+    b = MeshBuilder("CornicheTrashBin")
+    b.cyl_z0(0.0, 0.0, 0.0, 0.14, 0.12, 0.10, 8, "lamp_stone")
+    b.cyl_z0(0.0, 0.0, 0.10, 0.032, 0.032, 0.92, 6, "iron_dark")
+    # Cylindrical teal bin body + dark inner rim + side brackets
+    b.cyl_z0(0.0, -0.18, 0.28, 0.18, 0.20, 0.52, 10, "kiosk_teal")
+    b.cyl_z0(0.0, -0.18, 0.78, 0.21, 0.21, 0.04, 10, "kiosk_teal_dark")
+    b.cyl_z0(0.0, -0.18, 0.80, 0.16, 0.16, 0.03, 8, "iron_dark")
+    b.box_z0(0.0, -0.09, 0.42, 0.05, 0.14, 0.04, "iron_dark")
+    b.box_z0(0.0, -0.09, 0.70, 0.05, 0.14, 0.04, "iron_dark")
+    # Small rain hood on top of post
+    b.cyl_z0(0.0, -0.18, 0.98, 0.22, 0.14, 0.06, 8, "kiosk_teal_dark")
+    return b.finish(col)
+
+
+def build_soda_crate(col):
+    """Classic Egyptian plastic beverage crate with glass soda bottles."""
+    b = MeshBuilder("SodaCrate")
+    # Outer crate walls + base + corner posts
+    b.box_z0(0.0, 0.0, 0.0, 0.42, 0.34, 0.04, "crate_red")
+    for sy in (-0.155, 0.155):
+        b.box_z0(0.0, sy, 0.04, 0.42, 0.03, 0.24, "crate_red")
+    for sx in (-0.195, 0.195):
+        b.box_z0(sx, 0.0, 0.04, 0.03, 0.31, 0.24, "crate_red")
+    # Inner dark divider grid
+    b.box_z0(0.0, 0.0, 0.04, 0.36, 0.02, 0.16, "wood_dark")
+    for bx in (-0.06, 0.06):
+        b.box_z0(bx, 0.0, 0.04, 0.02, 0.28, 0.16, "wood_dark")
+    # 6 glass soda bottles peeking above the crate rim
+    colors = ["bottle_green", "bottle_amber", "bottle_green", "bottle_red", "bottle_green", "bottle_amber"]
+    idx = 0
+    for bx in (-0.12, 0.0, 0.12):
+        for by in (-0.075, 0.075):
+            col_name = colors[idx % len(colors)]
+            b.cyl_z0(bx, by, 0.05, 0.034, 0.032, 0.22, 6, col_name)
+            b.cyl_z0(bx, by, 0.27, 0.028, 0.015, 0.07, 6, col_name)
+            b.cyl_z0(bx, by, 0.34, 0.016, 0.016, 0.015, 6, "chrome")
+            idx += 1
+    return b.finish(col)
+
+
+def build_corniche_bench(col):
+    """Classic Cairo Corniche cast-iron and warm wood-slat bench."""
+    b = MeshBuilder("CornicheBench")
+    # Two cast-iron side legs + armrests
+    for sx in (-0.64, 0.64):
+        b.box_z0(sx, -0.22, 0.0, 0.06, 0.06, 0.44, "iron_dark")
+        b.box_z0(sx, 0.22, 0.0, 0.06, 0.06, 0.80, "iron_dark")
+        b.box_z0(sx, 0.0, 0.40, 0.05, 0.48, 0.05, "iron_dark")
+        b.box_z0(sx, -0.02, 0.60, 0.05, 0.44, 0.045, "iron_dark")
+        b.box_z0(sx, -0.22, 0.44, 0.05, 0.05, 0.18, "iron_dark")
+    # 3 wooden seat slats
+    for sy in (-0.16, 0.0, 0.16):
+        b.box_z0(0.0, sy, 0.44, 1.54, 0.12, 0.04, "wood_warm")
+    # 2 wooden backrest slats
+    for sz in (0.58, 0.74):
+        b.box_z0(0.0, 0.21, sz, 1.54, 0.045, 0.11, "wood_warm")
+    # Center support iron strap
+    b.box_z0(0.0, 0.0, 0.39, 0.04, 0.44, 0.04, "iron_dark")
+    return b.finish(col)
+
+
 # ---------------------------------------------------------------------------
 # Export Pipeline
 # ---------------------------------------------------------------------------
@@ -515,6 +616,10 @@ def main():
         ("kiosk_door.glb", build_kiosk_door),
         ("kiosk_roof_shell.glb", build_kiosk_roof_shell),
         ("kiosk_back_details.glb", build_kiosk_back_details),
+        ("corniche_ficus_tree.glb", build_corniche_ficus_tree),
+        ("corniche_trash_bin.glb", build_corniche_trash_bin),
+        ("soda_crate.glb", build_soda_crate),
+        ("corniche_bench.glb", build_corniche_bench),
     ]
 
     objects = []

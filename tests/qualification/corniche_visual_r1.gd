@@ -9,6 +9,10 @@ const RAIL_BALUSTER_SPACING_M := 0.25
 const WATER_SEED := 7602
 
 const LAMP_SCENE: PackedScene = preload("res://assets/three_d/kiosk/corniche_lamp.glb")
+const FICUS_SCENE: PackedScene = preload("res://assets/three_d/kiosk/corniche_ficus_tree.glb")
+const TRASH_BIN_SCENE: PackedScene = preload("res://assets/three_d/kiosk/corniche_trash_bin.glb")
+const SODA_CRATE_SCENE: PackedScene = preload("res://assets/three_d/kiosk/soda_crate.glb")
+const BENCH_SCENE: PackedScene = preload("res://assets/three_d/kiosk/corniche_bench.glb")
 const TEX_PAVEMENT: Texture2D = preload("res://assets/three_d/textures/pavement_limestone.png")
 const TEX_ASPHALT: Texture2D = preload("res://assets/three_d/textures/asphalt_road.png")
 const NILE_SHADER: Shader = preload("res://assets/shaders/nile_water.gdshader")
@@ -65,6 +69,14 @@ static func build(parent: Node3D, location: Dictionary) -> void:
 			_place_lamp(parent, "CornicheLampLeft", Vector3(float(lg[0]), 0.0, float(lg[1])))
 			_place_lamp(parent, "CornicheLampRight", Vector3(-float(lg[0]), 0.0, float(lg[1])))
 
+	# Presentation-only early-2000s Cairo corniche life micro-props (zero collision, clear of all walkways).
+	_place_scene(parent, FICUS_SCENE, "CornicheFicusLeft", Vector3(-9.8, 0.0, river_edge + 0.90), deg_to_rad(14.0))
+	_place_scene(parent, FICUS_SCENE, "CornicheFicusRight", Vector3(9.6, 0.0, river_edge + 0.90), deg_to_rad(-22.0))
+	_place_scene(parent, BENCH_SCENE, "CornicheBenchLeft", Vector3(-5.85, 0.0, river_edge + 0.72), PI)
+	_place_scene(parent, TRASH_BIN_SCENE, "CornicheTrashBinRight", Vector3(6.65, 0.0, river_edge + 0.52), 0.0)
+	_place_scene(parent, SODA_CRATE_SCENE, "KioskSodaCrateBottom", Vector3(2.84, 0.0, -1.45), deg_to_rad(4.0))
+	_place_scene(parent, SODA_CRATE_SCENE, "KioskSodaCrateTop", Vector3(2.85, 0.28, -1.44), deg_to_rad(-11.0))
+
 
 static func _railing(parent: Node3D, prop: Dictionary) -> void:
 	var center := float(prop.ground[0])
@@ -101,6 +113,16 @@ static func _railing(parent: Node3D, prop: Dictionary) -> void:
 			continue
 		bars.append([Vector3(x, (height + 0.16) * 0.5, z), Vector3(0.024, height - 0.22, 0.024)])
 	_batch(parent, "RailBalusters", bars, iron, true)
+
+
+static func _place_scene(parent: Node3D, scene: PackedScene, label: String, pos: Vector3, yaw_rad: float = 0.0) -> void:
+	if scene == null:
+		return
+	var node: Node3D = scene.instantiate()
+	node.name = label
+	node.position = pos
+	node.rotation.y = yaw_rad
+	parent.add_child(node)
 
 
 static func _place_lamp(parent: Node3D, label: String, pos: Vector3) -> void:
