@@ -27,6 +27,9 @@ var _equipment_root: Node3D
 var _equipment_nodes: Dictionary = {} # instance_id -> Dictionary of indicator/steam visuals
 var _last_minutes: float = -1.0
 var _anim_time: float = 0.0
+var _last_day_w: float = 1.0
+var _last_dusk_w: float = 0.0
+var _last_night_w: float = 0.0
 
 
 func configure(world_env: WorldEnvironment, sun: DirectionalLight3D, roof: Node3D, atmosphere_data: Dictionary, location: Dictionary) -> void:
@@ -108,6 +111,9 @@ func update_lighting(minutes: float, force: bool = false) -> void:
 	day_w /= total
 	dusk_w /= total
 	night_w /= total
+	_last_day_w = day_w
+	_last_dusk_w = dusk_w
+	_last_night_w = night_w
 
 	# Directional sun/moon key light
 	if _sun != null:
@@ -142,9 +148,11 @@ func update_lighting(minutes: float, force: bool = false) -> void:
 	for entry in _lamp_lights:
 		var light: OmniLight3D = entry.light
 		if is_instance_valid(light):
-			light.light_color = base_lamp_col.lerp(entry.tint, 0.25)
-			light.light_energy = float(entry.peak_energy) * base_energy * lamp_factor
-			light.visible = lamp_factor > 0.02
+			var floor_e := float(entry.get("day_floor", 0.0))
+			var eff_factor := lerpf(floor_e, 1.0, lamp_factor)
+			light.light_color = base_lamp_col.lerp(entry.tint, 0.35)
+			light.light_energy = float(entry.peak_energy) * base_energy * eff_factor
+			light.visible = eff_factor > 0.02
 
 	for bmat in _bulb_materials:
 		bmat.emission_energy_multiplier = 2.8 * lamp_factor
@@ -195,14 +203,21 @@ func _build_local_lamps(location: Dictionary) -> void:
 			_add_lamp("CornicheLampLightL", Vector3(lx, 3.12, lz + 0.36), 9.5, 2.15, warm_col, 0.13)
 			_add_lamp("CornicheLampLightR", Vector3(-lx, 3.12, lz + 0.36), 9.5, 2.15, warm_col, 0.13)
 
-	# 2. Kiosk warm hanging bulb inside the room
-	_add_lamp("KioskInteriorBulb", Vector3(0.0, 2.18, -0.35), 7.8, 1.85, Color("#ffbe62"), 0.08)
+	# 2. Kiosk warm hanging bulb inside the roof-shaded room (always warmly on during day too!)
+	_add_lamp("KioskInteriorBulb", Vector3(0.0, 2.18, -0.35), 6.4, 1.85, Color("#ffc46b"), 0.08, 0.48)
 
-	# 3. Warm service-window spill illuminating the front counter & limestone promenade
-	_add_lamp("KioskServiceSpill", Vector3(-0.35, 1.55, 1.55), 6.2, 1.10, Color("#ffaa4c"), 0.0)
+	# 2b. Soft interior bounce GI fill inside the shaded kiosk (warm wood/plaster indirect light)
+	_add_lamp("KioskBounceFill", Vector3(0.15, 0.90, -0.55), 4.4, 0.78, Color("#ffad60"), 0.0, 0.42)
+
+	# 3. Warm service-window spill illuminating the front counter & limestone promenade at dusk/night
+	_add_lamp("KioskServiceSpill", Vector3(-0.35, 1.55, 1.55), 6.2, 1.10, Color("#ffaa4c"), 0.0, 0.0)
 
 
-func _add_lamp(label: String, pos: Vector3, light_range: float, peak_energy: float, tint: Color, bulb_radius: float) -> void:
+func get_time_weights() -> Dictionary:
+	return {"day": _last_day_w, "dusk": _last_dusk_w, "night": _last_night_w}
+
+
+func _add_lamp(label: String, pos: Vector3, light_range: float, peak_energy: float, tint: Color, bulb_radius: float, day_floor: float = 0.0) -> void:
 	var light := OmniLight3D.new()
 	light.name = label
 	light.position = pos
@@ -214,7 +229,7 @@ func _add_lamp(label: String, pos: Vector3, light_range: float, peak_energy: flo
 	light.shadow_enabled = false
 	light.visible = false
 	add_child(light)
-	_lamp_lights.append({"light": light, "peak_energy": peak_energy, "tint": tint})
+	_lamp_lights.append({"light": light, "peak_energy": peak_energy, "tint": tint, "day_floor": day_floor})
 
 	if bulb_radius > 0.0:
 		var mesh := SphereMesh.new()

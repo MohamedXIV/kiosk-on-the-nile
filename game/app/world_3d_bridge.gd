@@ -7,6 +7,7 @@ const CornicheVisual = preload("res://tests/qualification/corniche_visual_r1.gd"
 const KioskVisual = preload("res://tests/qualification/kiosk_visual_3d.gd")
 const RooftopVisual = preload("res://tests/qualification/rooftop_visual_3d.gd")
 const RooftopActors = preload("res://game/world/three_d/rooftop_actors_3d.gd")
+const InteriorGIProbes = preload("res://game/world/three_d/interior_gi_probes_3d.gd")
 const PsxPostFx = preload("res://tests/qualification/psx_post_fx.gd")
 const KioskAtmosphere = preload("res://tests/qualification/kiosk_atmosphere_3d.gd")
 const FELUCCA_GLB = preload("res://assets/three_d/kiosk/nile_felucca.glb")
@@ -29,6 +30,10 @@ var _location_id: StringName = &""
 var _kiosk_scenery: Node3D
 var _rooftop_scenery: Node3D
 var _rooftop_lights: Array = []
+var _rooftop_indoor_lights: Array = []
+var _rooftop_outdoor_lights: Array = []
+var _kiosk_gi_probes: InteriorGIProbes3D
+var _rooftop_gi_probes: InteriorGIProbes3D
 var _city_lit_mat: StandardMaterial3D
 var _felucca: Node3D
 var _anim_time: float = 0.0
@@ -105,6 +110,14 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _felucca.position = Vector3(-1.5, -0.78, -6.8)
  _felucca.rotation.y = deg_to_rad(6.0)
  _kiosk_scenery.add_child(_felucca)
+ _kiosk_gi_probes = InteriorGIProbes.build_rig(_kiosk_scenery, "KioskGIProbes", [
+  {"pos": Vector3(0.0, 1.1, -0.5), "radius": 2.6, "indoor": 1.0, "tag": "kiosk_center"},
+  {"pos": Vector3(-1.6, 1.1, -0.5), "radius": 2.0, "indoor": 0.9, "tag": "kiosk_left"},
+  {"pos": Vector3(1.5, 1.1, -0.5), "radius": 2.0, "indoor": 0.95, "tag": "kiosk_right"},
+  {"pos": Vector3(-2.6, 1.1, -0.5), "radius": 1.6, "indoor": 0.45, "tag": "kiosk_door"},
+  {"pos": Vector3(0.0, 1.1, 2.6), "radius": 3.5, "indoor": 0.0, "tag": "corniche_front"},
+  {"pos": Vector3(3.8, 1.1, 1.6), "radius": 3.5, "indoor": 0.0, "tag": "corniche_cafe"},
+ ])
  _kiosk_scenery.visible = false
 
  # Static scenery root 2: Cairo Rooftop Home
@@ -113,7 +126,17 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  var roof_handles := RooftopVisual.build_static_terrace(_rooftop_scenery, session.config.section("locations").rooftop)
  rooftop_roof = roof_handles.roof
  _rooftop_lights = roof_handles.lights
+ _rooftop_indoor_lights = roof_handles.get("indoor_lights", [])
+ _rooftop_outdoor_lights = roof_handles.get("outdoor_lights", [])
  _city_lit_mat = roof_handles.get("city_lit_mat")
+ _rooftop_gi_probes = InteriorGIProbes.build_rig(_rooftop_scenery, "RooftopGIProbes", [
+  {"pos": Vector3(0.0, 1.1, 0.0), "radius": 3.1, "indoor": 1.0, "tag": "room_center"},
+  {"pos": Vector3(-1.8, 1.1, -0.9), "radius": 2.2, "indoor": 1.0, "tag": "room_bed"},
+  {"pos": Vector3(1.8, 1.1, 0.7), "radius": 2.2, "indoor": 0.95, "tag": "room_desk"},
+  {"pos": Vector3(0.0, 1.1, 2.3), "radius": 1.5, "indoor": 0.45, "tag": "room_door"},
+  {"pos": Vector3(0.0, 1.1, 4.4), "radius": 3.4, "indoor": 0.0, "tag": "terrace_stairs"},
+  {"pos": Vector3(-5.2, 1.1, 2.2), "radius": 3.8, "indoor": 0.0, "tag": "terrace_west"},
+ ])
  _rooftop_scenery.visible = false
 
  atmosphere = KioskAtmosphere.new()
@@ -244,12 +267,25 @@ func present(session: GameSession, delta: float) -> void:
   _felucca.position.y = -0.78 + sin(_anim_time * 1.9) * 0.035
   _felucca.rotation.z = sin(_anim_time * 1.4) * 0.025
  if _location_id == &"rooftop":
-  var warm := _rooftop_warm_energy(session)
-  for light in _rooftop_lights:
-   if is_instance_valid(light): light.light_energy = warm
+  var w: Dictionary = atmosphere.get_time_weights() if is_instance_valid(atmosphere) else {"day": 1.0, "dusk": 0.0, "night": 0.0}
+  var day_w: float = w.day
+  var dusk_w: float = w.dusk
+  var night_w: float = w.night
+  var bulb_e := day_w * 1.05 + dusk_w * 1.50 + night_w * 1.95
+  var bounce_e := day_w * 0.48 + dusk_w * 0.62 + night_w * 0.78
+  var outdoor_e := dusk_w * 1.10 + night_w * 1.75
+  if _rooftop_indoor_lights.size() >= 1 and is_instance_valid(_rooftop_indoor_lights[0]):
+   _rooftop_indoor_lights[0].light_energy = bulb_e
+  if _rooftop_indoor_lights.size() >= 2 and is_instance_valid(_rooftop_indoor_lights[1]):
+   _rooftop_indoor_lights[1].light_energy = bounce_e
+  for light in _rooftop_outdoor_lights:
+   if is_instance_valid(light):
+    light.light_energy = outdoor_e
+    light.visible = outdoor_e > 0.03
+  var city_lit := dusk_w * 0.65 + night_w * 1.65
   if is_instance_valid(_city_lit_mat):
-   _city_lit_mat.emission_energy_multiplier = 1.65 if warm > 0.5 else 0.0
-   _city_lit_mat.albedo_color = Color("#ffcf7a") if warm > 0.5 else Color("#24333a")
+   _city_lit_mat.emission_energy_multiplier = city_lit
+   _city_lit_mat.albedo_color = Color("#24333a").lerp(Color("#ffcf7a"), clampf(dusk_w * 0.6 + night_w, 0.0, 1.0))
   if is_instance_valid(props):
    for child in props.get_children():
     var blades := child.get_node_or_null("FanBlades")
@@ -260,13 +296,15 @@ func present(session: GameSession, delta: float) -> void:
   for id in runtime.motors:
    _actor(str(id), runtime.motors[id], service.seating.slot_for(StringName(id)) if service.seating.seated(StringName(id)) else {})
   if is_instance_valid(roof):
-   roof.visible = not roof_auto or session.spaces.building_at(&"kiosk", session.player_ground) == &""
+   var is_cutaway := roof_auto and session.spaces.building_at(&"kiosk", session.player_ground) != &""
+   InteriorGIProbes.set_cutaway_shadow_only(roof, is_cutaway)
  else:
   for id in runtime.motors:
    var gid := StringName(id)
    _actor(str(id), runtime.motors[id], session.seat_use.guest_slot() if session.seat_use.guest_seated(gid) else {})
   if is_instance_valid(rooftop_roof):
-   rooftop_roof.visible = not roof_auto or session.spaces.building_at(&"rooftop", session.player_ground) == &""
+   var is_cutaway := roof_auto and session.spaces.building_at(&"rooftop", session.player_ground) != &""
+   InteriorGIProbes.set_cutaway_shadow_only(rooftop_roof, is_cutaway)
 
 func _rooftop_warm_energy(session: GameSession) -> float:
  var mode := str(_visual_cfg.get("time_mode", "live"))
@@ -344,6 +382,16 @@ func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary) -> void:
  visual.position = Vector3.ZERO
  if not sitting.is_empty():
   visual.position = GroundSpace3D.world(sitting.anchor - motor.pose.ground, float(sitting.height) - 0.7)
+ var rig := _kiosk_gi_probes if _location_id == &"kiosk" else _rooftop_gi_probes
+ if is_instance_valid(rig) and is_instance_valid(atmosphere):
+  var tw: Dictionary = atmosphere.get_time_weights()
+  var probe_tint := rig.sample_actor_tint(motor.global_position + Vector3(0.0, 1.0, 0.0), tw.day, tw.dusk, tw.night)
+  for part in visual.get_children():
+   if part is MeshInstance3D and part.mesh != null and part.mesh.material is StandardMaterial3D:
+    var base_c: Color = part.get_meta(&"base_albedo", part.mesh.material.albedo_color)
+    if not part.has_meta(&"base_albedo"):
+     part.set_meta(&"base_albedo", base_c)
+    (part.mesh.material as StandardMaterial3D).albedo_color = base_c * probe_tint
 
 func _box(parent: Node3D, p: Vector3, s: Vector3, color: Color) -> MeshInstance3D:
  var node := MeshInstance3D.new()

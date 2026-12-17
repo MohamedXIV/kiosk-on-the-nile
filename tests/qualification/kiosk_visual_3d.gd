@@ -67,6 +67,7 @@ static func build_cutaway_roof(parent: Node3D) -> Node3D:
 	sign_node.mesh = sign_mesh
 	sign_node.position = Vector3(0.0, 2.81, 1.715)
 	sign_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sign_node.set_meta(&"no_shadow_only", true)
 	roof_root.add_child(sign_node)
 	parent.add_child(roof_root)
 	return roof_root
@@ -103,6 +104,16 @@ static func build_dynamic_kiosk(parent: Node3D, session: GameSession, geometry: 
 		else:
 			teal_boxes.append([Vector3(cx, CUTAWAY_H * 0.5, cz), Vector3(sx, CUTAWAY_H, sz)])
 			trim_boxes.append([Vector3(cx, CUTAWAY_H + 0.02, cz), Vector3(sx + 0.02, 0.04, sz + 0.02), COL_WOOD_DARK])
+			# Invisible upper wall shadow caster so outdoor sun never cheats through the cutaway wall!
+			var upper_h := WALL_FULL_H - CUTAWAY_H
+			var sh_mesh := BoxMesh.new()
+			sh_mesh.size = Vector3(sx, upper_h, sz)
+			var sh_node := MeshInstance3D.new()
+			sh_node.name = "CutawayWallShadow_" + sid
+			sh_node.mesh = sh_mesh
+			sh_node.position = Vector3(cx, CUTAWAY_H + upper_h * 0.5, cz)
+			sh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			parent.add_child(sh_node)
 
 	for post_pos in [Vector3(-2.5, WALL_FULL_H * 0.5, -2.0), Vector3(2.5, WALL_FULL_H * 0.5, -2.0), Vector3(-2.5, WALL_FULL_H * 0.5, 1.0)]:
 		trim_boxes.append([post_pos, Vector3(0.18, WALL_FULL_H, 0.18), COL_WOOD_DARK])

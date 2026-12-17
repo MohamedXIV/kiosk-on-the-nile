@@ -204,17 +204,29 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
  _box(roof_node, Vector3(-3.11, 2.82, 0.0), Vector3(0.18, 0.16, 4.86), Color("#a89882"), 0.93)
  _box(roof_node, Vector3(3.11, 2.82, 0.0), Vector3(0.18, 0.16, 4.86), Color("#a89882"), 0.93)
 
- # 7. Warm shadowless lights (room ceiling bulb + stairwell warm sconce) for dusk/night
+ # 7. Warm indoor ceiling bulb + warm terracotta/kilim bounce fill (always on inside shaded room) + outdoor stairwell sconce
  var room_light := OmniLight3D.new()
- room_light.position = Vector3(0.0, 2.3, -0.2)
- room_light.light_color = Color("#ffce82")
- room_light.light_energy = 0.0
- room_light.omni_range = 8.5
- room_light.omni_attenuation = 1.4
+ room_light.name = "RooftopRoomBulb"
+ room_light.position = Vector3(0.0, 2.32, -0.15)
+ room_light.light_color = Color("#ffcf84")
+ room_light.light_energy = 1.05
+ room_light.omni_range = 6.2
+ room_light.omni_attenuation = 1.35
  room_light.shadow_enabled = false
  parent.add_child(room_light)
 
+ var room_bounce := OmniLight3D.new()
+ room_bounce.name = "RooftopRoomBounceGI"
+ room_bounce.position = Vector3(0.0, 0.72, 0.15)
+ room_bounce.light_color = Color("#ffaa64")
+ room_bounce.light_energy = 0.48
+ room_bounce.omni_range = 4.6
+ room_bounce.omni_attenuation = 1.65
+ room_bounce.shadow_enabled = false
+ parent.add_child(room_bounce)
+
  var stair_light := OmniLight3D.new()
+ stair_light.name = "RooftopStairSconce"
  stair_light.position = Vector3(1.4, 1.8, 3.8)
  stair_light.light_color = Color("#ffbf70")
  stair_light.light_energy = 0.0
@@ -223,7 +235,13 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
  stair_light.shadow_enabled = false
  parent.add_child(stair_light)
 
- return {"roof": roof_node, "lights": [room_light, stair_light], "city_lit_mat": city_lit_mat}
+ return {
+  "roof": roof_node,
+  "lights": [room_light, stair_light],
+  "indoor_lights": [room_light, room_bounce],
+  "outdoor_lights": [stair_light],
+  "city_lit_mat": city_lit_mat,
+ }
 
 static func build_dynamic_rooftop(parent: Node3D, session: GameSession, geometry: LocationGeometry3D) -> void:
  var door_states: Dictionary = session.spaces.snapshot().get("door_states", {})
@@ -247,6 +265,11 @@ static func build_dynamic_rooftop(parent: Node3D, session: GameSession, geometry
   _box(parent, GroundSpace3D.world(center, h * 0.5), Vector3(maxf(sz.x, 0.14), h, maxf(sz.y, 0.14)), col, 0.92)
   if full_height:
    _box(parent, GroundSpace3D.world(center, 0.44), Vector3(maxf(sz.x, 0.155), 0.88, maxf(sz.y, 0.155)), Color("#8f674b"), 0.92)
+  else:
+   # Shadow-only upper wall enclosure so cutaway walls stay invisible to camera while blocking sun cleanly!
+   var upper_h := 2.6 - h
+   var sh_wall := _box(parent, GroundSpace3D.world(center, h + upper_h * 0.5), Vector3(maxf(sz.x, 0.14), upper_h, maxf(sz.y, 0.14)), col, 0.92)
+   sh_wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
  for rec in geometry.definition.data.props:
   _build_prop(parent, session, rec)
