@@ -262,10 +262,14 @@ static func build_dynamic_rooftop(parent: Node3D, session: GameSession, geometry
   var full_height := id in ["home_back", "home_left"]
   var h := 2.6 if full_height else 0.42
   var col := Color("#cfc1a5") if full_height else Color("#b5a489")
-  _box(parent, GroundSpace3D.world(center, h * 0.5), Vector3(maxf(sz.x, 0.14), h, maxf(sz.y, 0.14)), col, 0.92)
-  if full_height:
-   _box(parent, GroundSpace3D.world(center, 0.44), Vector3(maxf(sz.x, 0.155), 0.88, maxf(sz.y, 0.155)), Color("#8f674b"), 0.92)
+  if id == "home_back":
+   # Back wall with real open Cairo wooden-shuttered window centered at x=0.20 (sill 0.94..2.06)
+   _build_windowed_wall_x(parent, float(b[0]), float(b[2]), center.y, maxf(sz.y, 0.14), h, col, 0.20, 1.32, 0.94, 2.06)
+  elif id == "home_left":
+   # Left wall with real open Cairo wooden-shuttered window centered at z=0.55 (sill 0.96..2.04)
+   _build_windowed_wall_z(parent, float(b[1]), float(b[3]), center.x, maxf(sz.x, 0.14), h, col, 0.55, 1.12, 0.96, 2.04)
   else:
+   _box(parent, GroundSpace3D.world(center, h * 0.5), Vector3(maxf(sz.x, 0.14), h, maxf(sz.y, 0.14)), col, 0.92)
    # Shadow-only upper wall enclosure so cutaway walls stay invisible to camera while blocking sun cleanly!
    var upper_h := 2.6 - h
    var sh_wall := _box(parent, GroundSpace3D.world(center, h + upper_h * 0.5), Vector3(maxf(sz.x, 0.14), upper_h, maxf(sz.y, 0.14)), col, 0.92)
@@ -309,3 +313,63 @@ static func _build_prop(parent: Node3D, session: GameSession, record: Dictionary
 
  for child in record.get("children", []):
   _build_prop(parent, session, child)
+
+static func _build_windowed_wall_x(parent: Node3D, x0: float, x1: float, z: float, thick: float, h: float, col: Color, wx: float, ww: float, wy0: float, wy1: float) -> void:
+ var a0 := wx - ww * 0.5
+ var a1 := wx + ww * 0.5
+ var wain_col := Color("#8f674b")
+ # Left & right full wall piers + wainscoting
+ if a0 > x0:
+  var lw := a0 - x0
+  _box(parent, Vector3(x0 + lw * 0.5, h * 0.5, z), Vector3(lw, h, thick), col, 0.92)
+  _box(parent, Vector3(x0 + lw * 0.5, 0.44, z), Vector3(lw, 0.88, thick + 0.015), wain_col, 0.92)
+ if x1 > a1:
+  var rw := x1 - a1
+  _box(parent, Vector3(a1 + rw * 0.5, h * 0.5, z), Vector3(rw, h, thick), col, 0.92)
+  _box(parent, Vector3(a1 + rw * 0.5, 0.44, z), Vector3(rw, 0.88, thick + 0.015), wain_col, 0.92)
+ # Wall below sill & above lintel
+ _box(parent, Vector3(wx, wy0 * 0.5, z), Vector3(ww, wy0, thick), col, 0.92)
+ _box(parent, Vector3(wx, 0.44, z), Vector3(ww, 0.88, thick + 0.015), wain_col, 0.92)
+ var top_h := h - wy1
+ _box(parent, Vector3(wx, wy1 + top_h * 0.5, z), Vector3(ww, top_h, thick), col, 0.92)
+ # Limestone sill + wooden Cairo window frame & center mullion
+ var frame_col := Color("#5c3f28")
+ var shutter_col := Color("#2f5a52")
+ _box(parent, Vector3(wx, wy0 + 0.02, z + 0.03), Vector3(ww + 0.14, 0.06, thick + 0.14), Color("#c2b39c"), 0.90)
+ _box(parent, Vector3(wx, wy1 - 0.03, z), Vector3(ww + 0.08, 0.06, thick + 0.05), frame_col, 0.86)
+ _box(parent, Vector3(a0 + 0.03, (wy0 + wy1) * 0.5, z), Vector3(0.06, wy1 - wy0, thick + 0.05), frame_col, 0.86)
+ _box(parent, Vector3(a1 - 0.03, (wy0 + wy1) * 0.5, z), Vector3(0.06, wy1 - wy0, thick + 0.05), frame_col, 0.86)
+ _box(parent, Vector3(wx, (wy0 + wy1) * 0.5, z), Vector3(0.04, wy1 - wy0 - 0.08, 0.05), frame_col, 0.86)
+ _box(parent, Vector3(wx, wy0 + (wy1 - wy0) * 0.52, z), Vector3(ww - 0.08, 0.035, 0.04), frame_col, 0.86)
+ # Open green Cairo wooden shutters swung outward on both sides
+ for side in [-1.0, 1.0]:
+  var sh := _box(parent, Vector3(wx + side * (ww * 0.5 + 0.19), (wy0 + wy1) * 0.5, z - 0.14), Vector3(0.36, wy1 - wy0 - 0.06, 0.045), shutter_col, 0.88)
+  sh.rotation.y = deg_to_rad(side * 28.0)
+
+static func _build_windowed_wall_z(parent: Node3D, z0: float, z1: float, x: float, thick: float, h: float, col: Color, wz: float, ww: float, wy0: float, wy1: float) -> void:
+ var a0 := wz - ww * 0.5
+ var a1 := wz + ww * 0.5
+ var wain_col := Color("#8f674b")
+ if a0 > z0:
+  var lw := a0 - z0
+  _box(parent, Vector3(x, h * 0.5, z0 + lw * 0.5), Vector3(thick, h, lw), col, 0.92)
+  _box(parent, Vector3(x, 0.44, z0 + lw * 0.5), Vector3(thick + 0.015, 0.88, lw), wain_col, 0.92)
+ if z1 > a1:
+  var rw := z1 - a1
+  _box(parent, Vector3(x, h * 0.5, a1 + rw * 0.5), Vector3(thick, h, rw), col, 0.92)
+  _box(parent, Vector3(x, 0.44, a1 + rw * 0.5), Vector3(thick + 0.015, 0.88, rw), wain_col, 0.92)
+ _box(parent, Vector3(x, wy0 * 0.5, wz), Vector3(thick, wy0, ww), col, 0.92)
+ _box(parent, Vector3(x, 0.44, wz), Vector3(thick + 0.015, 0.88, ww), wain_col, 0.92)
+ var top_h := h - wy1
+ _box(parent, Vector3(x, wy1 + top_h * 0.5, wz), Vector3(thick, top_h, ww), col, 0.92)
+ var frame_col := Color("#5c3f28")
+ var shutter_col := Color("#2f5a52")
+ _box(parent, Vector3(x + 0.03, wy0 + 0.02, wz), Vector3(thick + 0.14, 0.06, ww + 0.14), Color("#c2b39c"), 0.90)
+ _box(parent, Vector3(x, wy1 - 0.03, wz), Vector3(thick + 0.05, 0.06, ww + 0.08), frame_col, 0.86)
+ _box(parent, Vector3(x, (wy0 + wy1) * 0.5, a0 + 0.03), Vector3(thick + 0.05, wy1 - wy0, 0.06), frame_col, 0.86)
+ _box(parent, Vector3(x, (wy0 + wy1) * 0.5, a1 - 0.03), Vector3(thick + 0.05, wy1 - wy0, 0.06), frame_col, 0.86)
+ _box(parent, Vector3(x, (wy0 + wy1) * 0.5, wz), Vector3(0.05, wy1 - wy0 - 0.08, 0.04), frame_col, 0.86)
+ _box(parent, Vector3(x, wy0 + (wy1 - wy0) * 0.52, wz), Vector3(0.04, 0.035, ww - 0.08), frame_col, 0.86)
+ for side in [-1.0, 1.0]:
+  var sh := _box(parent, Vector3(x - 0.14, (wy0 + wy1) * 0.5, wz + side * (ww * 0.5 + 0.17)), Vector3(0.045, wy1 - wy0 - 0.06, 0.32), shutter_col, 0.88)
+  sh.rotation.y = deg_to_rad(-side * 28.0)

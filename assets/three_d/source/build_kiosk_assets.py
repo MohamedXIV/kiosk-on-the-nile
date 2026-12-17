@@ -371,44 +371,63 @@ class MeshBuilder:
 # Asset Builders (exact metric dimensions matching compact_runtime_layout.gd)
 # ---------------------------------------------------------------------------
 def build_counter(col):
-    """1.00 x 0.75 x 0.96 m Egyptian kiosk service/prep counter."""
+    """1.00 x 0.75 x 0.96 m crafted Egyptian kiosk prep counter with beveled bullnose top, paneled doors & brass rail."""
     b = MeshBuilder("KioskCounter")
     w, d, h = 0.98, 0.73, 0.96
-    b.box_z0(0.0, 0.0, 0.0, w - 0.06, d - 0.08, 0.09, "wood_dark")
-    b.box_z0(0.0, 0.0, 0.09, w - 0.02, d - 0.04, h - 0.16, "wood_warm")
+    # Recessed dark timber toe-kick plinth + brass kick trim
+    b.bevel_box_z0(0.0, 0.0, 0.0, w - 0.08, d - 0.10, 0.095, "wood_dark", bevel=0.010)
+    b.bevel_box_z0(0.0, 0.0, 0.095, w - 0.02, d - 0.04, h - 0.175, "wood_warm", bevel=0.014)
+    # Recessed decorative wainscoting stiles, rails & brass pulls on front & back faces
     for sy_sign in (-1.0, 1.0):
-        y_face = sy_sign * ((d - 0.04) * 0.5 + 0.008)
+        y_face = sy_sign * ((d - 0.04) * 0.5 + 0.009)
         for sx in (-w * 0.42, 0.0, w * 0.42):
-            b.box_z0(sx, y_face, 0.13, 0.06, 0.022, h - 0.24, "wood_dark")
-        b.box_z0(0.0, y_face, 0.12, w - 0.04, 0.022, 0.06, "wood_dark")
-        b.box_z0(0.0, y_face, h - 0.14, w - 0.04, 0.022, 0.06, "wood_dark")
-    b.box_z0(0.0, 0.0, h - 0.07, 1.00, 0.75, 0.055, "wood_top")
-    b.box_z0(0.0, 0.0, h - 0.085, 0.99, 0.74, 0.018, "wood_dark")
+            b.bevel_box_z0(sx, y_face, 0.13, 0.058, 0.024, h - 0.25, "wood_dark", bevel=0.006)
+        b.bevel_box_z0(0.0, y_face, 0.12, w - 0.04, 0.024, 0.058, "wood_dark", bevel=0.006)
+        b.bevel_box_z0(0.0, y_face, h - 0.15, w - 0.04, 0.024, 0.058, "wood_dark", bevel=0.006)
+        # Curved brass cabinet handles on each panel
+        for hx in (-0.20, 0.20):
+            b.tube_path(
+                [(hx, y_face, 0.56), (hx, y_face + sy_sign * 0.028, 0.58), (hx, y_face + sy_sign * 0.028, 0.68), (hx, y_face, 0.70)],
+                0.009, 5, "brass",
+            )
+    # Overhanging chamfered/bullnose wooden butcher-block countertop + dark molding lip
+    b.bevel_box_z0(0.0, 0.0, h - 0.088, 0.99, 0.74, 0.022, "wood_dark", bevel=0.006)
+    b.bevel_box_z0(0.0, 0.0, h - 0.068, 1.01, 0.76, 0.058, "wood_top", bevel=0.016)
     return b.finish(col)
 
 
 def build_fridge(col):
-    """0.75 x 0.75 x 1.75 m Egyptian kiosk glass-front beverage refrigerator."""
+    """0.75 x 0.75 x 1.75 m crafted Egyptian beverage cooler with beveled body, curved chrome handle & shouldered bottles."""
     b = MeshBuilder("KioskFridge")
     w, d, h = 0.74, 0.74, 1.75
+    # Rubber leveling feet
     for sx in (-0.30, 0.30):
         for sy in (-0.30, 0.30):
-            b.box_z0(sx, sy, 0.0, 0.08, 0.08, 0.04, "iron_dark")
-    b.box_z0(0.0, 0.02, 0.04, w, d - 0.04, h - 0.04, "enamel_cream")
-    b.box_z0(0.0, -d * 0.5 + 0.01, 0.06, w - 0.08, 0.03, 0.24, "iron_dark")
-    for gz in (0.10, 0.16, 0.22):
-        b.box_z0(0.0, -d * 0.5 - 0.005, gz, w - 0.12, 0.015, 0.022, "enamel_trim")
-    b.box_z0(0.0, -d * 0.5 + 0.015, h - 0.26, w - 0.04, 0.05, 0.21, "fridge_header")
-    b.box_z0(0.0, -d * 0.5 - 0.012, h - 0.19, w - 0.14, 0.012, 0.06, "sign_bg")
+            b.cyl_z0(sx, sy, 0.0, 0.042, 0.036, 0.045, 7, "iron_dark")
+    # Rounded/beveled cream enamel cooler cabinet
+    b.bevel_box_z0(0.0, 0.02, 0.045, w, d - 0.04, h - 0.045, "enamel_cream", bevel=0.028)
+    # Lower compressor vent bay with angled louver slats
+    b.bevel_box_z0(0.0, -d * 0.5 + 0.01, 0.065, w - 0.08, 0.032, 0.24, "iron_dark", bevel=0.008)
+    for gz in (0.105, 0.160, 0.215):
+        b.bevel_box_z0(0.0, -d * 0.5 - 0.006, gz, w - 0.12, 0.016, 0.020, "enamel_trim", bevel=0.004)
+    # Curved glowing top signage canopy (classic red Egyptian soda cooler header)
+    b.bevel_box_z0(0.0, -d * 0.5 + 0.012, h - 0.265, w - 0.03, 0.062, 0.215, "fridge_header", bevel=0.018)
+    b.bevel_box_z0(0.0, -d * 0.5 - 0.020, h - 0.195, w - 0.14, 0.014, 0.065, "sign_bg", bevel=0.004)
+    # Recessed illuminated display bay + beveled aluminum door frame
     bay_z0, bay_h = 0.34, 1.10
     b.box_z0(0.0, -d * 0.5 + 0.05, bay_z0, w - 0.12, 0.12, bay_h, "fridge_interior")
-    b.box_z0(-w * 0.5 + 0.035, -d * 0.5, bay_z0, 0.055, 0.05, bay_h, "enamel_trim")
-    b.box_z0(w * 0.5 - 0.035, -d * 0.5, bay_z0, 0.055, 0.05, bay_h, "enamel_trim")
-    b.box_z0(0.0, -d * 0.5, bay_z0, w - 0.02, 0.05, 0.045, "enamel_trim")
-    b.box_z0(0.0, -d * 0.5, bay_z0 + bay_h - 0.045, w - 0.02, 0.05, 0.045, "enamel_trim")
-    b.box_z0(-w * 0.5 + 0.055, -d * 0.5 - 0.038, 0.74, 0.026, 0.024, 0.42, "chrome")
-    for hz in (0.76, 1.12):
-        b.box_z0(-w * 0.5 + 0.055, -d * 0.5 - 0.02, hz, 0.026, 0.03, 0.026, "chrome")
+    b.bevel_box_z0(-w * 0.5 + 0.035, -d * 0.5, bay_z0, 0.055, 0.052, bay_h, "enamel_trim", bevel=0.008)
+    b.bevel_box_z0(w * 0.5 - 0.035, -d * 0.5, bay_z0, 0.055, 0.052, bay_h, "enamel_trim", bevel=0.008)
+    b.bevel_box_z0(0.0, -d * 0.5, bay_z0, w - 0.02, 0.052, 0.048, "enamel_trim", bevel=0.008)
+    b.bevel_box_z0(0.0, -d * 0.5, bay_z0 + bay_h - 0.048, w - 0.02, 0.052, 0.048, "enamel_trim", bevel=0.008)
+    # Curved tubular chrome door handle
+    hx = -w * 0.5 + 0.058
+    hy = -d * 0.5 - 0.012
+    b.tube_path(
+        [(hx, hy, 0.72), (hx, hy - 0.042, 0.76), (hx, hy - 0.048, 0.94), (hx, hy - 0.042, 1.12), (hx, hy, 1.16)],
+        0.013, 6, "chrome",
+    )
+    # Shelves with shouldered glass soda bottles (body + tapered shoulder + neck + cap)
     shelf_zs = [0.42, 0.72, 1.02]
     row_colors = [
         ["bottle_red", "bottle_red", "bottle_amber", "bottle_amber"],
@@ -416,54 +435,85 @@ def build_fridge(col):
         ["bottle_amber", "bottle_red", "bottle_green", "bottle_blue"],
     ]
     for sz, colors in zip(shelf_zs, row_colors):
-        b.box_z0(0.0, -d * 0.5 + 0.04, sz, w - 0.14, 0.10, 0.02, "chrome")
+        b.bevel_box_z0(0.0, -d * 0.5 + 0.04, sz, w - 0.14, 0.10, 0.018, "chrome", bevel=0.004)
         for idx, col_name in enumerate(colors):
             bx = -0.20 + idx * 0.133
-            b.cylinder((bx, -d * 0.5 + 0.025, sz + 0.105), 0.038, 0.036, 0.17, 6, col_name)
-            b.cylinder((bx, -d * 0.5 + 0.025, sz + 0.21), 0.022, 0.016, 0.05, 6, col_name)
+            by = -d * 0.5 + 0.025
+            b.cyl_z0(bx, by, sz + 0.018, 0.036, 0.037, 0.135, 7, col_name)
+            b.cyl_z0(bx, by, sz + 0.153, 0.037, 0.016, 0.042, 7, col_name)
+            b.cyl_z0(bx, by, sz + 0.195, 0.016, 0.014, 0.038, 7, col_name)
+            b.cyl_z0(bx, by, sz + 0.233, 0.016, 0.016, 0.012, 6, "chrome")
     return b.finish(col)
 
 
 def build_tea_station(col):
-    """Egyptian kiosk tea station: single gas burner, classic barrad teapot, glass cups & tins."""
+    """Crafted Egyptian kiosk tea station: beveled burner, sculpted copper barrad teapot with S-spout & curved handle, flared glasses."""
     b = MeshBuilder("TeaStation")
-    b.box_z0(0.0, 0.0, 0.0, 0.48, 0.40, 0.02, "steel_brushed")
-    b.box_z0(-0.10, 0.0, 0.02, 0.24, 0.24, 0.07, "iron_dark")
-    b.cylinder((-0.10, 0.0, 0.105), 0.085, 0.085, 0.025, 8, "brass")
-    b.box_z0(-0.10, 0.0, 0.095, 0.21, 0.02, 0.02, "iron_dark")
-    b.box_z0(-0.10, 0.0, 0.095, 0.02, 0.21, 0.02, "iron_dark")
-    b.cylinder((-0.10, -0.135, 0.055), 0.018, 0.018, 0.025, 6, "brass", (math.pi * 0.5, 0.0, 0.0))
-    b.cylinder((-0.10, 0.0, 0.185), 0.085, 0.068, 0.13, 10, "copper_pot")
-    b.cylinder((-0.10, 0.0, 0.265), 0.062, 0.032, 0.032, 10, "brass")
-    b.cylinder((-0.10, 0.0, 0.292), 0.016, 0.016, 0.025, 8, "wood_dark")
-    b.cylinder((-0.01, -0.02, 0.21), 0.018, 0.011, 0.11, 6, "copper_pot", (0.0, 0.78, 0.0))
-    b.box_z0(-0.205, 0.0, 0.15, 0.022, 0.024, 0.10, "iron_dark")
-    b.box_z0(-0.185, 0.0, 0.23, 0.05, 0.022, 0.02, "iron_dark")
-    b.box_z0(-0.185, 0.0, 0.15, 0.05, 0.022, 0.02, "iron_dark")
-    b.cylinder((0.14, 0.10, 0.085), 0.048, 0.048, 0.13, 8, "kiosk_teal")
-    b.cylinder((0.14, 0.10, 0.158), 0.050, 0.050, 0.018, 8, "brass")
-    b.cylinder((0.14, -0.02, 0.075), 0.044, 0.044, 0.11, 8, "bottle_red")
-    b.cylinder((0.14, -0.02, 0.138), 0.046, 0.046, 0.016, 8, "chrome")
+    # Beveled stainless steel serving tray with raised rim
+    b.bevel_box_z0(0.0, 0.0, 0.0, 0.49, 0.41, 0.022, "steel_brushed", bevel=0.006)
+    # Single-burner dark cast-iron stove with rounded edges & brass control knob
+    b.bevel_box_z0(-0.10, 0.0, 0.022, 0.24, 0.24, 0.072, "iron_dark", bevel=0.010)
+    b.cyl_z0(-0.10, 0.0, 0.094, 0.086, 0.078, 0.024, 10, "brass")
+    # Curved cast-iron pot support arms
+    for ang in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
+        ca, sa = math.cos(ang), math.sin(ang)
+        b.tube_path([(-0.10 + ca * 0.05, sa * 0.05, 0.108), (-0.10 + ca * 0.11, sa * 0.11, 0.112), (-0.10 + ca * 0.115, sa * 0.115, 0.092)], 0.009, 5, "iron_dark")
+    b.cylinder((-0.10, -0.132, 0.056), 0.018, 0.015, 0.026, 8, "brass", (math.pi * 0.5, 0.0, 0.0))
+    # Sculpted Egyptian copper barrad teapot (bulged belly, shoulder, domed lid, finial)
+    b.cyl_z0(-0.10, 0.0, 0.116, 0.072, 0.092, 0.068, 10, "copper_pot")
+    b.cyl_z0(-0.10, 0.0, 0.184, 0.092, 0.062, 0.066, 10, "copper_pot")
+    b.cyl_z0(-0.10, 0.0, 0.250, 0.062, 0.024, 0.032, 10, "brass")
+    b.cyl_z0(-0.10, 0.0, 0.282, 0.015, 0.018, 0.024, 8, "wood_dark")
+    # Graceful S-curved pouring spout + arched ergonomic handle
+    b.tube_path(
+        [(-0.025, 0.0, 0.155), (0.018, 0.0, 0.175), (0.042, 0.0, 0.235), (0.058, 0.0, 0.268)],
+        [0.019, 0.015, 0.012, 0.009], 6, "copper_pot",
+    )
+    b.tube_path(
+        [(-0.175, 0.0, 0.238), (-0.228, 0.0, 0.228), (-0.236, 0.0, 0.180), (-0.215, 0.0, 0.145), (-0.175, 0.0, 0.142)],
+        0.011, 6, "iron_dark",
+    )
+    # Tea & sugar canisters with flanged brass/chrome lids
+    b.cyl_z0(0.14, 0.10, 0.022, 0.048, 0.048, 0.128, 10, "kiosk_teal")
+    b.cyl_z0(0.14, 0.10, 0.150, 0.052, 0.048, 0.020, 10, "brass")
+    b.cyl_z0(0.14, 0.10, 0.170, 0.014, 0.014, 0.014, 6, "brass")
+    b.cyl_z0(0.14, -0.02, 0.022, 0.044, 0.044, 0.108, 10, "bottle_red")
+    b.cyl_z0(0.14, -0.02, 0.130, 0.047, 0.044, 0.018, 10, "chrome")
+    # 3 classic Egyptian flared istikanah tea glasses
     for cx, cy in ((0.06, -0.12), (0.14, -0.13), (0.20, -0.09)):
-        b.cylinder((cx, cy, 0.065), 0.024, 0.028, 0.085, 8, "glass_cup")
+        b.cyl_z0(cx, cy, 0.022, 0.022, 0.025, 0.045, 8, "glass_cup")
+        b.cyl_z0(cx, cy, 0.067, 0.025, 0.030, 0.042, 8, "glass_cup")
     return b.finish(col)
 
 
 def build_kebda_grill(col):
-    """Alexandrian kebda flat-top griddle (saj), burner box, spatula & spice jars."""
+    """Crafted Alexandrian kebda flat-top griddle (saj) with beveled steel chassis, splashguard, brass knobs & spice bottles."""
     b = MeshBuilder("KebdaGrill")
-    b.box_z0(0.0, 0.0, 0.0, 0.56, 0.44, 0.11, "steel_brushed")
-    b.box_z0(0.0, -0.225, 0.025, 0.52, 0.02, 0.065, "iron_dark")
+    # Beveled stainless steel chassis + rubber feet
+    for sx in (-0.23, 0.23):
+        for sy in (-0.17, 0.17):
+            b.cyl_z0(sx, sy, 0.0, 0.022, 0.020, 0.018, 6, "iron_dark")
+    b.bevel_box_z0(0.0, 0.0, 0.016, 0.56, 0.44, 0.10, "steel_brushed", bevel=0.014)
+    # Recessed dark control panel + 3 sculpted brass gas dials
+    b.bevel_box_z0(0.0, -0.222, 0.032, 0.50, 0.024, 0.064, "iron_dark", bevel=0.006)
     for kx in (-0.14, 0.0, 0.14):
-        b.cylinder((kx, -0.242, 0.055), 0.018, 0.018, 0.024, 6, "brass", (math.pi * 0.5, 0.0, 0.0))
-    b.box_z0(0.0, 0.0, 0.11, 0.54, 0.42, 0.032, "griddle_iron")
-    b.box_z0(0.0, 0.195, 0.14, 0.54, 0.03, 0.085, "griddle_iron")
-    b.box_z0(-0.255, 0.01, 0.14, 0.03, 0.38, 0.065, "griddle_iron")
-    b.box_z0(0.255, 0.01, 0.14, 0.03, 0.38, 0.065, "griddle_iron")
-    b.box_z0(0.06, -0.04, 0.144, 0.065, 0.11, 0.012, "chrome", (0.0, 0.0, 0.42))
-    b.box_z0(0.01, -0.13, 0.150, 0.022, 0.12, 0.020, "wood_dark", (0.0, 0.0, 0.42))
-    b.cylinder((0.20, 0.12, 0.19), 0.028, 0.022, 0.10, 6, "bottle_amber")
-    b.cylinder((0.12, 0.13, 0.18), 0.026, 0.026, 0.08, 6, "bottle_red")
+        b.cylinder((kx, -0.242, 0.064), 0.020, 0.016, 0.026, 8, "brass", (math.pi * 0.5, 0.0, 0.0))
+    # Heavy beveled cast-iron saj flat-top griddle + tapered side/back splashguards
+    b.bevel_box_z0(0.0, 0.0, 0.116, 0.54, 0.42, 0.032, "griddle_iron", bevel=0.007)
+    b.bevel_box_z0(0.0, 0.195, 0.146, 0.54, 0.028, 0.092, "griddle_iron", bevel=0.006)
+    b.bevel_box_z0(-0.256, 0.01, 0.146, 0.028, 0.38, 0.070, "griddle_iron", bevel=0.006)
+    b.bevel_box_z0(0.256, 0.01, 0.146, 0.028, 0.38, 0.070, "griddle_iron", bevel=0.006)
+    # Curved chrome utensil towel/tongs rail along the front edge
+    b.tube_path([(-0.22, -0.22, 0.105), (-0.22, -0.26, 0.105), (0.22, -0.26, 0.105), (0.22, -0.22, 0.105)], 0.008, 5, "chrome")
+    # Angled steel spatula with turned wooden handle resting on the saj
+    b.box_z0(0.06, -0.04, 0.148, 0.068, 0.11, 0.010, "chrome", (0.0, 0.0, 0.42))
+    b.tube_path([(0.035, -0.09, 0.155), (0.005, -0.155, 0.172), (-0.015, -0.205, 0.182)], [0.008, 0.012, 0.014], 6, "wood_dark")
+    # Tapered cumin/chili spice bottles with caps
+    b.cyl_z0(0.20, 0.12, 0.148, 0.028, 0.026, 0.075, 8, "bottle_amber")
+    b.cyl_z0(0.20, 0.12, 0.223, 0.026, 0.013, 0.028, 8, "bottle_amber")
+    b.cyl_z0(0.20, 0.12, 0.251, 0.015, 0.015, 0.012, 6, "brass")
+    b.cyl_z0(0.12, 0.13, 0.148, 0.026, 0.026, 0.068, 8, "bottle_red")
+    b.cyl_z0(0.12, 0.13, 0.216, 0.020, 0.020, 0.016, 8, "chrome")
     return b.finish(col)
 
 
