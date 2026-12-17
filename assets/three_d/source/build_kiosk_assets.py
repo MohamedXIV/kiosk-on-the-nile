@@ -228,6 +228,133 @@ class MeshBuilder:
         new_faces = [f for f in self.bm.faces if f not in before]
         self._paint(new_faces, color_name)
 
+
+    def bevel_box_z0(self, cx, cy, z_bottom, sx, sy, sz, color_name, bevel=0.02, segments=1, rot_euler=(0.0, 0.0, 0.0)):
+        before_f = set(self.bm.faces)
+        before_e = set(self.bm.edges)
+        mat_rot = Matrix.Identity(4)
+        if any(rot_euler):
+            mat_rot = (
+                Matrix.Rotation(rot_euler[2], 4, "Z")
+                @ Matrix.Rotation(rot_euler[1], 4, "Y")
+                @ Matrix.Rotation(rot_euler[0], 4, "X")
+            )
+        scale = Matrix.Diagonal((sx, sy, sz, 1.0))
+        xform = Matrix.Translation(Vector((cx, cy, z_bottom + sz * 0.5))) @ mat_rot @ scale
+        bmesh.ops.create_cube(self.bm, size=1.0, matrix=xform)
+        new_edges = [e for e in self.bm.edges if e not in before_e]
+        max_b = min(sx, sy, sz) * 0.35
+        bmesh.ops.bevel(
+            self.bm,
+            geom=new_edges,
+            offset=min(bevel, max_b),
+            segments=segments,
+            affect="EDGES",
+            clamp_overlap=True,
+        )
+        new_faces = [f for f in self.bm.faces if f not in before_f]
+        self._paint(new_faces, color_name)
+
+    def tube_path(self, points, radii, segs, color_name, cap=True):
+        before_f = set(self.bm.faces)
+        rings = []
+        n = len(points)
+        for i, pt in enumerate(points):
+            p_vec = Vector(pt)
+            if i == 0:
+                tangent = (Vector(points[1]) - p_vec).normalized()
+            elif i == n - 1:
+                tangent = (p_vec - Vector(points[i - 1])).normalized()
+            else:
+                tangent = (Vector(points[i + 1]) - Vector(points[i - 1])).normalized()
+            if tangent.length < 1e-5:
+                tangent = Vector((0, 0, 1))
+            up = Vector((0, 0, 1)) if abs(tangent.z) < 0.92 else Vector((1, 0, 0))
+            side = tangent.cross(up).normalized()
+            binorm = side.cross(tangent).normalized()
+            r = radii[i] if isinstance(radii, (list, tuple)) else radii
+            ring = []
+            for s in range(segs):
+                ang = (2.0 * math.pi * s) / segs
+                vpos = p_vec + (side * math.cos(ang) + binorm * math.sin(ang)) * r
+                ring.append(self.bm.verts.new(vpos))
+            rings.append(ring)
+        for i in range(n - 1):
+            r0, r1 = rings[i], rings[i + 1]
+            for s in range(segs):
+                sn = (s + 1) % segs
+                self.bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+        if cap:
+            self.bm.faces.new(list(reversed(rings[0])))
+            self.bm.faces.new(rings[-1])
+        new_faces = [f for f in self.bm.faces if f not in before_f]
+        self._paint(new_faces, color_name)
+
+    def loft_hull(self, sections, color_name):
+        """Loft a double-ended wooden boat hull from [(x, half_w, z_keel, z_gunwale), ...]."""
+        before_f = set(self.bm.faces)
+        rings = []
+        for x, hw, zk, zg in sections:
+            zm = zk + (zg - zk) * 0.42
+            hw_mid = hw * 0.84
+            # 6-point cross section: keel -> starboard bilge -> starboard gunwale -> port gunwale -> port bilge
+            pts = [
+                (x, 0.0, zk),
+                (x, -hw_mid, zm),
+                (x, -hw, zg),
+                (x, hw, zg),
+                (x, hw_mid, zm),
+            ]
+            rings.append([self.bm.verts.new(p) for p in pts])
+        for i in range(len(rings) - 1):
+            r0, r1 = rings[i], rings[i + 1]
+            m = len(r0)
+            for s in range(m):
+                sn = (s + 1) % m
+                self.bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+        # Cap ends
+        self.bm.faces.new(list(reversed(rings[0])))
+        self.bm.faces.new(rings[-1])
+        new_faces = [f for f in self.bm.faces if f not in before_f]
+        self._paint(new_faces, color_name)
+
+    def curved_sail(self, p_fore, p_aft, p_peak, belly, color_name, steps=5):
+        """Create a smooth billowing triangular lateen sail with slight thickness."""
+        before_f = set(self.bm.faces)
+        pf, pa, pk = Vector(p_fore), Vector(p_aft), Vector(p_peak)
+        normal = (pa - pf).cross(pk - pf).normalized()
+        grid_f = []
+        grid_b = []
+        thick = 0.035
+        for i in range(steps + 1):
+            v = i / steps
+            row_f = []
+            row_b = []
+            cols = steps - i
+            for j in range(cols + 1):
+                u = (j / cols) * (1.0 - v) if cols > 0 else 0.0
+                w = 1.0 - u - v
+                base = pf * w + pa * u + pk * v
+                # Smooth wind belly peaking in the middle of the sail
+                bulge = math.sin(v * math.pi) * math.sin((j / cols) * math.pi) * belly if cols > 0 else 0.0
+                pos = base + normal * bulge
+                row_f.append(self.bm.verts.new(pos + normal * (thick * 0.5)))
+                row_b.append(self.bm.verts.new(pos - normal * (thick * 0.5)))
+            grid_f.append(row_f)
+            grid_b.append(row_b)
+        for i in range(steps):
+            rf0, rf1 = grid_f[i], grid_f[i + 1]
+            rb0, rb1 = grid_b[i], grid_b[i + 1]
+            c1 = len(rf1) - 1
+            for j in range(c1):
+                self.bm.faces.new((rf0[j], rf0[j + 1], rf1[j + 1], rf1[j]))
+                self.bm.faces.new((rb0[j], rb1[j], rb1[j + 1], rb0[j + 1]))
+            # Trailing triangle on each row
+            self.bm.faces.new((rf0[c1], rf0[c1 + 1], rf1[c1]))
+            self.bm.faces.new((rb0[c1], rb1[c1], rb0[c1 + 1]))
+        new_faces = [f for f in self.bm.faces if f not in before_f]
+        self._paint(new_faces, color_name)
+
     def finish(self, collection):
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
         mesh = bpy.data.meshes.new(self.name)
@@ -341,53 +468,79 @@ def build_kebda_grill(col):
 
 
 def build_cafe_table(col):
-    """0.80 x 0.80 x 0.74 m classic Egyptian corniche ahwa table."""
+    """0.80 x 0.80 x 0.74 m crafted Egyptian corniche ahwa table with tapered splayed legs & beveled top."""
     b = MeshBuilder("CafeTable")
     w, d, h = 0.80, 0.80, 0.74
-    for sx in (-0.31, 0.31):
-        for sy in (-0.31, 0.31):
-            b.box_z0(sx, sy, 0.0, 0.042, 0.042, h - 0.05, "iron_dark")
-    b.box_z0(0.0, -0.31, h - 0.11, 0.62, 0.032, 0.06, "iron_dark")
-    b.box_z0(0.0, 0.31, h - 0.11, 0.62, 0.032, 0.06, "iron_dark")
-    b.box_z0(-0.31, 0.0, h - 0.11, 0.032, 0.62, 0.06, "iron_dark")
-    b.box_z0(0.31, 0.0, h - 0.11, 0.032, 0.62, 0.06, "iron_dark")
-    b.box_z0(0.0, 0.0, 0.22, 0.62, 0.026, 0.026, "iron_dark")
-    b.box_z0(0.0, 0.0, 0.22, 0.026, 0.62, 0.026, "iron_dark")
-    b.box_z0(0.0, 0.0, h - 0.05, w, d, 0.042, "kiosk_teal")
-    b.box_z0(0.0, 0.0, h - 0.015, w - 0.06, d - 0.06, 0.018, "wood_top")
+    # Tapered slightly splayed iron legs with rubber feet
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.tube_path(
+                [(sx * 0.34, sy * 0.34, 0.0), (sx * 0.30, sy * 0.30, h - 0.06)],
+                [0.018, 0.024], 6, "iron_dark",
+            )
+            b.cyl_z0(sx * 0.34, sy * 0.34, 0.0, 0.024, 0.020, 0.03, 6, "wood_dark")
+    # Apron rails + curved lower cross-stretchers + center ring
+    b.bevel_box_z0(0.0, -0.30, h - 0.11, 0.60, 0.030, 0.055, "iron_dark", bevel=0.005)
+    b.bevel_box_z0(0.0, 0.30, h - 0.11, 0.60, 0.030, 0.055, "iron_dark", bevel=0.005)
+    b.bevel_box_z0(-0.30, 0.0, h - 0.11, 0.030, 0.60, 0.055, "iron_dark", bevel=0.005)
+    b.bevel_box_z0(0.30, 0.0, h - 0.11, 0.030, 0.60, 0.055, "iron_dark", bevel=0.005)
+    b.tube_path([(-0.32, 0.0, 0.22), (0.0, 0.0, 0.25), (0.32, 0.0, 0.22)], 0.014, 5, "iron_dark")
+    b.tube_path([(0.0, -0.32, 0.22), (0.0, 0.0, 0.25), (0.0, 0.32, 0.22)], 0.014, 5, "iron_dark")
+    # Beveled painted teal rim + smooth warm wooden tabletop inlay
+    b.bevel_box_z0(0.0, 0.0, h - 0.055, w, d, 0.044, "kiosk_teal", bevel=0.014)
+    b.bevel_box_z0(0.0, 0.0, h - 0.016, w - 0.06, d - 0.06, 0.018, "wood_top", bevel=0.006)
     return b.finish(col)
 
 
 def build_cafe_stool(col):
-    """0.45 x 0.45 x 0.48 m classic Egyptian wooden ahwa stool (kursi ahwa)."""
+    """0.45 x 0.45 x 0.48 m crafted Egyptian wooden ahwa stool (kursi ahwa) with turned legs & woven seat."""
     b = MeshBuilder("CafeStool")
     w, h = 0.44, 0.48
-    for sx in (-0.175, 0.175):
-        for sy in (-0.175, 0.175):
-            b.box_z0(sx, sy, 0.0, 0.046, 0.046, h - 0.03, "wood_dark")
-    for rz in (0.14, h - 0.09):
-        b.box_z0(0.0, -0.175, rz, 0.34, 0.032, 0.04, "wood_warm")
-        b.box_z0(0.0, 0.175, rz, 0.34, 0.032, 0.04, "wood_warm")
-        b.box_z0(-0.175, 0.0, rz, 0.032, 0.34, 0.04, "wood_warm")
-        b.box_z0(0.175, 0.0, rz, 0.032, 0.34, 0.04, "wood_warm")
-    b.box_z0(0.0, 0.0, h - 0.05, w, w, 0.045, "wood_warm")
-    b.box_z0(0.0, 0.0, h - 0.015, w - 0.09, w - 0.09, 0.022, "woven_seat")
+    # Slightly splayed turned wooden legs
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.tube_path(
+                [(sx * 0.195, sy * 0.195, 0.0), (sx * 0.17, sy * 0.17, h - 0.04)],
+                [0.019, 0.025], 6, "wood_dark",
+            )
+    # Rounded stretcher rungs
+    for rz, rspan in ((0.14, 0.185), (h - 0.09, 0.172)):
+        b.tube_path([(-rspan, -rspan, rz), (rspan, -rspan, rz)], 0.015, 5, "wood_warm")
+        b.tube_path([(-rspan, rspan, rz), (rspan, rspan, rz)], 0.015, 5, "wood_warm")
+        b.tube_path([(-rspan, -rspan, rz), (-rspan, rspan, rz)], 0.015, 5, "wood_warm")
+        b.tube_path([(rspan, -rspan, rz), (rspan, rspan, rz)], 0.015, 5, "wood_warm")
+    # Beveled seat frame + plump woven palm-fiber cushion
+    b.bevel_box_z0(0.0, 0.0, h - 0.052, w, w, 0.044, "wood_warm", bevel=0.012)
+    b.bevel_box_z0(0.0, 0.0, h - 0.016, w - 0.08, w - 0.08, 0.026, "woven_seat", bevel=0.010)
     return b.finish(col)
 
 
 def build_corniche_lamp(col):
-    """3.6 m classic Cairo corniche cast-iron street lamp post."""
+    """3.6 m crafted Cairo corniche cast-iron street lamp post with curved scroll bracket & hexagonal lantern."""
     b = MeshBuilder("CornicheLamp")
-    b.cylinder((0.0, 0.0, 0.16), 0.21, 0.18, 0.32, 8, "lamp_stone")
-    b.cylinder((0.0, 0.0, 0.50), 0.14, 0.10, 0.38, 8, "lamp_iron")
-    b.cylinder((0.0, 0.0, 1.95), 0.072, 0.048, 2.55, 8, "lamp_iron")
-    b.cylinder((0.0, 0.0, 0.72), 0.11, 0.11, 0.06, 8, "lamp_iron")
-    b.cylinder((0.0, 0.0, 3.18), 0.085, 0.085, 0.07, 8, "lamp_iron")
-    b.box_z0(0.0, -0.22, 3.22, 0.055, 0.44, 0.055, "lamp_iron")
-    b.box_z0(0.0, -0.14, 3.06, 0.035, 0.26, 0.035, "lamp_iron", (0.72, 0.0, 0.0))
-    b.cylinder((0.0, -0.40, 3.40), 0.11, 0.15, 0.28, 6, "lamp_glass")
-    b.cylinder((0.0, -0.40, 3.58), 0.19, 0.03, 0.12, 6, "lamp_iron")
-    b.cylinder((0.0, -0.40, 3.66), 0.025, 0.01, 0.07, 6, "brass")
+    # Stepped limestone plinth & fluted cast-iron base
+    b.cyl_z0(0.0, 0.0, 0.0, 0.23, 0.20, 0.16, 8, "lamp_stone")
+    b.cyl_z0(0.0, 0.0, 0.16, 0.19, 0.15, 0.18, 8, "lamp_stone")
+    b.cyl_z0(0.0, 0.0, 0.34, 0.145, 0.095, 0.42, 8, "lamp_iron")
+    b.cyl_z0(0.0, 0.0, 0.74, 0.115, 0.085, 0.08, 8, "lamp_iron")
+    # Tapered cast-iron column with decorative mid-collar & capital
+    b.cyl_z0(0.0, 0.0, 0.82, 0.072, 0.046, 2.38, 8, "lamp_iron")
+    b.cyl_z0(0.0, 0.0, 1.95, 0.072, 0.072, 0.06, 8, "brass")
+    b.cyl_z0(0.0, 0.0, 3.16, 0.088, 0.068, 0.09, 8, "lamp_iron")
+    # Graceful curved gooseneck arm + decorative iron scroll brace
+    b.tube_path(
+        [(0.0, 0.0, 3.22), (0.0, -0.10, 3.44), (0.0, -0.26, 3.56), (0.0, -0.40, 3.54), (0.0, -0.42, 3.46)],
+        [0.034, 0.028, 0.025, 0.023, 0.022], 6, "lamp_iron",
+    )
+    b.tube_path(
+        [(0.0, -0.05, 2.94), (0.0, -0.16, 3.12), (0.0, -0.24, 3.36), (0.0, -0.30, 3.48)],
+        0.014, 5, "lamp_iron",
+    )
+    # Hanging hexagonal Cairo lantern with brass finial
+    b.cyl_z0(0.0, -0.42, 3.16, 0.095, 0.145, 0.26, 6, "lamp_glass")
+    b.cyl_z0(0.0, -0.42, 3.12, 0.085, 0.105, 0.04, 6, "lamp_iron")
+    b.cyl_z0(0.0, -0.42, 3.42, 0.185, 0.035, 0.11, 6, "lamp_iron")
+    b.cyl_z0(0.0, -0.42, 3.53, 0.024, 0.008, 0.07, 6, "brass")
     return b.finish(col)
 
 
@@ -489,25 +642,26 @@ def build_kiosk_back_details(col):
 
 
 def build_corniche_ficus_tree(col):
-    """Classic Cairo Corniche Ficus tree in a warm sandstone street planter (~340 tris)."""
+    """Crafted Cairo Corniche Ficus tree with beveled sandstone planter, curved trunk/branches, and layered canopy."""
     b = MeshBuilder("CornicheFicusTree")
-    # Low sandstone planter curb + dark soil bed
-    b.box_z0(0.0, 0.0, 0.0, 1.18, 1.18, 0.22, "lamp_stone")
-    b.box_z0(0.0, 0.0, 0.22, 1.24, 1.24, 0.05, "kiosk_cream")
+    # Molded beveled sandstone planter curb + corner pilasters + recessed soil
+    b.bevel_box_z0(0.0, 0.0, 0.0, 1.18, 1.18, 0.23, "lamp_stone", bevel=0.022)
+    b.bevel_box_z0(0.0, 0.0, 0.22, 1.26, 1.26, 0.055, "kiosk_cream", bevel=0.014)
     b.box_z0(0.0, 0.0, 0.24, 0.96, 0.96, 0.045, "soil_dark")
-    # Slightly gnarled trunk + two subtle upper limbs
-    b.cyl_z0(0.0, 0.0, 0.24, 0.16, 0.12, 1.25, 7, "bark_trunk")
-    b.cyl_z0(-0.08, 0.04, 1.38, 0.11, 0.08, 0.72, 6, "bark_trunk")
-    b.cyl_z0(0.11, -0.05, 1.42, 0.10, 0.07, 0.65, 6, "bark_trunk")
-    # Sculpted low-poly clustered foliage canopy (clean Noio/PSX silhouette)
-    b.ico(0.0, 0.0, 2.55, 0.92, 1, "foliage_dark", scale=(1.15, 1.10, 0.82))
-    b.ico(-0.55, 0.28, 2.42, 0.66, 1, "foliage_mid", scale=(1.05, 0.98, 0.85))
-    b.ico(0.58, -0.22, 2.48, 0.68, 1, "foliage_mid", scale=(1.02, 1.05, 0.82))
-    b.ico(0.08, 0.48, 2.86, 0.62, 1, "foliage_light", scale=(1.08, 0.96, 0.78))
-    b.ico(-0.22, -0.36, 2.95, 0.58, 1, "foliage_light", scale=(1.00, 1.00, 0.76))
-    b.ico(0.12, 0.05, 3.22, 0.52, 1, "foliage_light", scale=(1.06, 1.02, 0.72))
+    # Curved organic main trunk + 3 branching limbs via tube_path
+    b.tube_path([(0.0, 0.0, 0.24), (0.03, -0.02, 0.78), (-0.02, 0.02, 1.38), (0.04, 0.0, 1.95)], [0.16, 0.13, 0.11, 0.08], 7, "bark_trunk")
+    b.tube_path([(-0.02, 0.02, 1.35), (-0.28, 0.14, 1.85), (-0.52, 0.24, 2.28)], [0.095, 0.07, 0.045], 6, "bark_trunk")
+    b.tube_path([(0.02, -0.01, 1.42), (0.30, -0.14, 1.92), (0.52, -0.22, 2.34)], [0.09, 0.068, 0.045], 6, "bark_trunk")
+    b.tube_path([(0.01, 0.02, 1.65), (0.06, 0.28, 2.25), (0.10, 0.42, 2.68)], [0.075, 0.055, 0.035], 6, "bark_trunk")
+    # Sculpted multi-tiered low-poly foliage canopy
+    b.ico(0.0, 0.0, 2.52, 0.88, 1, "foliage_dark", scale=(1.18, 1.12, 0.78))
+    b.ico(-0.56, 0.28, 2.40, 0.64, 1, "foliage_mid", scale=(1.08, 0.96, 0.82))
+    b.ico(0.58, -0.22, 2.46, 0.66, 1, "foliage_mid", scale=(1.04, 1.06, 0.80))
+    b.ico(-0.24, -0.44, 2.58, 0.56, 1, "foliage_mid", scale=(1.02, 0.98, 0.78))
+    b.ico(0.10, 0.48, 2.86, 0.60, 1, "foliage_light", scale=(1.10, 0.96, 0.74))
+    b.ico(-0.22, -0.28, 2.98, 0.56, 1, "foliage_light", scale=(1.02, 1.00, 0.72))
+    b.ico(0.16, 0.04, 3.24, 0.50, 1, "foliage_light", scale=(1.06, 1.02, 0.68))
     return b.finish(col)
-
 
 def build_corniche_trash_bin(col):
     """Early-2000s Cairo teal metal corniche bin on a slim iron post."""
@@ -552,25 +706,31 @@ def build_soda_crate(col):
 
 
 def build_corniche_bench(col):
-    """Classic Cairo Corniche cast-iron and warm wood-slat bench."""
+    """Crafted Cairo Corniche bench with curved cast-iron S-scroll frames and contoured beveled slats."""
     b = MeshBuilder("CornicheBench")
-    # Two cast-iron side legs + armrests
     for sx in (-0.64, 0.64):
-        b.box_z0(sx, -0.22, 0.0, 0.06, 0.06, 0.44, "iron_dark")
-        b.box_z0(sx, 0.22, 0.0, 0.06, 0.06, 0.80, "iron_dark")
-        b.box_z0(sx, 0.0, 0.40, 0.05, 0.48, 0.05, "iron_dark")
-        b.box_z0(sx, -0.02, 0.60, 0.05, 0.44, 0.045, "iron_dark")
-        b.box_z0(sx, -0.22, 0.44, 0.05, 0.05, 0.18, "iron_dark")
-    # 3 wooden seat slats
-    for sy in (-0.16, 0.0, 0.16):
-        b.box_z0(0.0, sy, 0.44, 1.54, 0.12, 0.04, "wood_warm")
-    # 2 wooden backrest slats
-    for sz in (0.58, 0.74):
-        b.box_z0(0.0, 0.21, sz, 1.54, 0.045, 0.11, "wood_warm")
-    # Center support iron strap
-    b.box_z0(0.0, 0.0, 0.39, 0.04, 0.44, 0.04, "iron_dark")
+        # Curved front-to-back cast-iron leg & armrest scroll
+        b.tube_path(
+            [(sx, -0.22, 0.0), (sx, -0.20, 0.42), (sx, -0.18, 0.62), (sx, 0.04, 0.64), (sx, 0.22, 0.58)],
+            [0.030, 0.026, 0.024, 0.024, 0.026], 6, "iron_dark"
+        )
+        # Rear curved leg continuing into angled backrest support
+        b.tube_path(
+            [(sx, 0.22, 0.0), (sx, 0.20, 0.42), (sx, 0.25, 0.64), (sx, 0.30, 0.84)],
+            [0.030, 0.026, 0.026, 0.024], 6, "iron_dark"
+        )
+        # Under-seat arch brace
+        b.tube_path([(sx, -0.20, 0.36), (sx, 0.0, 0.42), (sx, 0.20, 0.38)], 0.020, 5, "iron_dark")
+    # 4 contoured beveled wooden seat slats
+    seat_profile = [(-0.18, 0.435, 0.08), (-0.06, 0.43, 0.02), (0.06, 0.435, -0.04), (0.17, 0.45, -0.10)]
+    for sy, sz, tilt in seat_profile:
+        b.bevel_box_z0(0.0, sy, sz, 1.56, 0.095, 0.036, "wood_warm", bevel=0.008, rot_euler=(tilt, 0.0, 0.0))
+    # 3 beveled angled backrest slats
+    for sy, sz in ((0.24, 0.58), (0.265, 0.70), (0.29, 0.81)):
+        b.bevel_box_z0(0.0, sy, sz, 1.56, 0.038, 0.092, "wood_warm", bevel=0.008, rot_euler=(-0.22, 0.0, 0.0))
+    # Center iron spine bar
+    b.tube_path([(0.0, -0.18, 0.41), (0.0, 0.18, 0.42), (0.0, 0.28, 0.80)], 0.018, 5, "iron_dark")
     return b.finish(col)
-
 
 # ---------------------------------------------------------------------------
 # Export Pipeline
@@ -582,37 +742,48 @@ def clear_scene():
 
 
 def build_rooftop_bed(col):
-    """Cozy wooden bed with headboard, cream mattress, white pillow, and folded blanket (2.05 x 1.25 m)."""
+    """Crafted cozy wooden bed with beveled posts, slatted headboard, plump pillow, and draped blanket."""
     b = MeshBuilder("RooftopBed")
-    for sx in (-0.95, 0.95):
+    # Turned wooden corner posts with brass finials
+    for sx in (-0.96, 0.96):
         for sy in (-0.56, 0.56):
-            b.box_z0(sx, sy, 0.0, 0.08, 0.08, 0.34, "wood_dark")
-    b.box_z0(0.0, 0.0, 0.17, 2.02, 1.22, 0.14, "wood_warm")
-    b.box_z0(-0.98, 0.0, 0.0, 0.09, 1.24, 0.82, "wood_dark")
-    b.box_z0(0.98, 0.0, 0.0, 0.08, 1.24, 0.52, "wood_dark")
-    b.box_z0(0.0, 0.0, 0.31, 1.88, 1.14, 0.18, "bed_mattress")
-    b.box_z0(0.34, 0.0, 0.47, 1.18, 1.18, 0.06, "bed_blanket")
-    b.box_z0(-0.68, 0.0, 0.48, 0.38, 0.72, 0.12, "pillow_white")
+            h = 0.86 if sx < 0 else 0.56
+            b.bevel_box_z0(sx, sy, 0.0, 0.085, 0.085, h, "wood_dark", bevel=0.014)
+            b.cyl_z0(sx, sy, h, 0.048, 0.025, 0.05, 8, "brass")
+    # Beveled side rails & slatted headboard/footboard
+    b.bevel_box_z0(0.0, 0.0, 0.18, 1.98, 1.18, 0.13, "wood_warm", bevel=0.015)
+    b.bevel_box_z0(-0.96, 0.0, 0.74, 0.06, 1.14, 0.09, "wood_dark", bevel=0.012)
+    b.bevel_box_z0(-0.96, 0.0, 0.44, 0.05, 1.12, 0.06, "wood_warm", bevel=0.010)
+    for py in (-0.36, -0.12, 0.12, 0.36):
+        b.bevel_box_z0(-0.96, py, 0.46, 0.04, 0.06, 0.30, "wood_warm", bevel=0.008)
+    b.bevel_box_z0(0.96, 0.0, 0.44, 0.05, 1.12, 0.08, "wood_dark", bevel=0.012)
+    # Soft beveled mattress + tucked crimson blanket + plump rounded pillow
+    b.bevel_box_z0(0.0, 0.0, 0.30, 1.88, 1.12, 0.19, "bed_mattress", bevel=0.045, segments=2)
+    b.bevel_box_z0(0.32, 0.0, 0.44, 1.22, 1.18, 0.09, "bed_blanket", bevel=0.032, segments=2)
+    b.bevel_box_z0(-0.24, 0.0, 0.47, 0.18, 1.16, 0.075, "bed_mattress", bevel=0.025, segments=1)
+    b.bevel_box_z0(-0.66, 0.0, 0.48, 0.38, 0.76, 0.14, "pillow_white", bevel=0.052, segments=2, rot_euler=(0.0, 0.10, 0.0))
     return b.finish(col)
 
-
 def build_rooftop_desk(col):
-    """Wooden study desk with drawer, notebook, mug, and small warm lamp (1.20 x 0.70 x 0.74 m)."""
+    """Crafted wooden study desk with beveled top, drawers, stacked books, tea cup, and curved brass lamp."""
     b = MeshBuilder("RooftopDesk")
     for sx in (-0.54, 0.54):
         for sy in (-0.30, 0.30):
-            b.box_z0(sx, sy, 0.0, 0.06, 0.06, 0.70, "wood_dark")
-    b.box_z0(0.0, 0.0, 0.70, 1.20, 0.70, 0.05, "wood_top")
-    b.box_z0(0.36, 0.0, 0.36, 0.34, 0.58, 0.32, "wood_warm")
-    b.box_z0(0.36, -0.30, 0.56, 0.10, 0.03, 0.03, "brass")
-    b.box_z0(0.36, -0.30, 0.42, 0.10, 0.03, 0.03, "brass")
-    b.box_z0(-0.12, -0.05, 0.75, 0.32, 0.24, 0.025, "pillow_white")
-    b.cyl_z0(0.28, -0.14, 0.75, 0.045, 0.045, 0.09, 8, "glass_cup")
-    b.cyl_z0(-0.42, 0.18, 0.75, 0.07, 0.06, 0.03, 8, "brass")
-    b.cyl_z0(-0.42, 0.18, 0.78, 0.018, 0.018, 0.24, 6, "brass")
-    b.cyl_z0(-0.42, 0.18, 1.00, 0.10, 0.06, 0.13, 8, "lamp_glass")
+            b.cyl_z0(sx, sy, 0.0, 0.026, 0.036, 0.70, 6, "wood_dark")
+    b.bevel_box_z0(0.0, 0.0, 0.69, 1.22, 0.72, 0.055, "wood_top", bevel=0.014)
+    b.bevel_box_z0(0.36, 0.0, 0.35, 0.34, 0.58, 0.34, "wood_warm", bevel=0.012)
+    b.bevel_box_z0(0.36, -0.295, 0.56, 0.11, 0.025, 0.025, "brass", bevel=0.005)
+    b.bevel_box_z0(0.36, -0.295, 0.42, 0.11, 0.025, 0.025, "brass", bevel=0.005)
+    # Open notebook + stacked books + glass tea cup
+    b.bevel_box_z0(-0.10, -0.06, 0.745, 0.32, 0.24, 0.025, "pillow_white", bevel=0.006)
+    b.bevel_box_z0(0.38, 0.16, 0.745, 0.22, 0.16, 0.035, "kiosk_teal", bevel=0.006, rot_euler=(0.0, 0.0, 0.15))
+    b.bevel_box_z0(0.37, 0.16, 0.78, 0.19, 0.14, 0.030, "bed_blanket", bevel=0.006, rot_euler=(0.0, 0.0, -0.10))
+    b.cyl_z0(0.24, -0.14, 0.745, 0.036, 0.044, 0.095, 8, "glass_cup")
+    # Curved brass gooseneck desk lamp with warm shade
+    b.cyl_z0(-0.42, 0.18, 0.745, 0.075, 0.055, 0.032, 8, "brass")
+    b.tube_path([(-0.42, 0.18, 0.77), (-0.44, 0.20, 0.96), (-0.36, 0.14, 1.08), (-0.32, 0.10, 1.03)], 0.015, 6, "brass")
+    b.cylinder((-0.30, 0.08, 0.98), 0.095, 0.045, 0.11, 8, "lamp_glass", rot_euler=(0.35, 0.25, 0.0))
     return b.finish(col)
-
 
 def build_rooftop_fan(col):
     """Classic Egyptian standing pedestal fan (height ~1.15 m)."""
@@ -665,26 +836,35 @@ def build_rooftop_plant_pot(col):
 
 
 def build_nile_felucca(col):
-    """Iconic Egyptian Nile Felucca wooden sailboat with tall triangular lateen sail."""
+    """Sculpted Egyptian Nile Felucca with lofted wooden hull, lateen yard, billowing sail, and lantern."""
     b = MeshBuilder("NileFelucca")
-    # Tapered wooden hull (keel + bow/stern)
-    b.box_z0(0.0, 0.0, 0.0, 2.2, 0.72, 0.28, "wood_dark")
-    b.box_z0(0.0, 0.0, 0.24, 2.5, 0.78, 0.14, "wood_warm")
-    b.box_z0(1.25, 0.0, 0.28, 0.52, 0.42, 0.18, "wood_warm")
-    b.box_z0(-1.22, 0.0, 0.26, 0.46, 0.46, 0.16, "wood_warm")
-    # Deck benches
-    for bx in (-0.55, 0.15, 0.75):
-        b.box_z0(bx, 0.0, 0.34, 0.24, 0.68, 0.05, "wood_top")
-    # Mast + angled lateen yard
-    b.cyl_z0(0.15, 0.0, 0.36, 0.045, 0.032, 2.15, 6, "wood_dark")
-    # Sculpted stepped triangular lateen sail (clean low-poly silhouette)
-    b.box_z0(0.05, 0.03, 0.78, 1.85, 0.05, 0.48, "pillow_white")
-    b.box_z0(-0.10, 0.03, 1.24, 1.45, 0.05, 0.46, "pillow_white")
-    b.box_z0(-0.24, 0.03, 1.68, 1.05, 0.05, 0.44, "pillow_white")
-    b.box_z0(-0.36, 0.03, 2.10, 0.62, 0.05, 0.42, "pillow_white")
-    b.box_z0(-0.46, 0.03, 2.48, 0.28, 0.05, 0.34, "pillow_white")
-    # Subtle warm bow lantern for night sailing
-    b.cyl_z0(1.38, 0.0, 0.48, 0.06, 0.05, 0.14, 6, "lamp_glass")
+    # True double-ended curved wooden hull (bow at +X, stern at -X)
+    sections = [
+        (-1.45, 0.08, 0.28, 0.56),
+        (-1.05, 0.34, 0.06, 0.48),
+        (-0.35, 0.52, 0.00, 0.44),
+        ( 0.45, 0.48, 0.02, 0.46),
+        ( 1.15, 0.28, 0.12, 0.54),
+        ( 1.58, 0.06, 0.36, 0.68),
+    ]
+    b.loft_hull(sections, "wood_warm")
+    # Dark keel & curved gunwale rails along both sides
+    for side in (-1.0, 1.0):
+        rail_pts = [(x, side * hw * 1.02, zg + 0.02) for x, hw, _zk, zg in sections]
+        b.tube_path(rail_pts, 0.035, 6, "wood_dark")
+    # Wooden deck benches & stern rudder tiller
+    for bx, bw in ((-0.72, 0.72), (0.05, 0.94), (0.72, 0.72)):
+        b.bevel_box_z0(bx, 0.0, 0.38, 0.24, bw, 0.055, "wood_top", bevel=0.012)
+    b.tube_path([(-1.42, 0.0, 0.22), (-1.42, 0.0, 0.62), (-1.05, 0.0, 0.64)], [0.03, 0.03, 0.022], 6, "wood_dark")
+    # Mast + long angled lateen spar (yard)
+    b.tube_path([(0.12, 0.0, 0.36), (0.08, 0.0, 2.15)], [0.048, 0.030], 7, "wood_dark")
+    b.tube_path([(1.15, 0.05, 0.88), (0.08, 0.05, 1.98), (-0.98, 0.05, 3.12)], [0.028, 0.034, 0.020], 6, "wood_dark")
+    # Smooth billowing triangular lateen sail!
+    b.curved_sail((1.08, 0.06, 0.90), (-0.88, 0.06, 0.76), (-0.94, 0.06, 3.06), belly=0.26, color_name="pillow_white", steps=5)
+    # Warm glowing brass bow lantern hanging from stempost
+    b.tube_path([(1.54, 0.0, 0.66), (1.64, 0.0, 0.78), (1.64, 0.0, 0.68)], 0.016, 5, "iron_dark")
+    b.cyl_z0(1.64, 0.0, 0.52, 0.055, 0.065, 0.14, 7, "lamp_glass")
+    b.cyl_z0(1.64, 0.0, 0.66, 0.075, 0.02, 0.05, 7, "brass")
     return b.finish(col)
 
 def export_glb(obj, filename):

@@ -102,7 +102,7 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  KioskVisual.build_static_floor(_kiosk_scenery)
  roof = KioskVisual.build_cutaway_roof(_kiosk_scenery)
  _felucca = FELUCCA_GLB.instantiate()
- _felucca.position = Vector3(-1.5, -1.16, -6.8)
+ _felucca.position = Vector3(-1.5, -0.78, -6.8)
  _felucca.rotation.y = deg_to_rad(6.0)
  _kiosk_scenery.add_child(_felucca)
  _kiosk_scenery.visible = false
@@ -241,7 +241,7 @@ func present(session: GameSession, delta: float) -> void:
  if _location_id == &"kiosk" and is_instance_valid(_felucca):
   var fx := fposmod(_anim_time * 0.42 + 16.5, 32.0) - 16.0
   _felucca.position.x = fx
-  _felucca.position.y = -1.16 + sin(_anim_time * 1.9) * 0.035
+  _felucca.position.y = -0.78 + sin(_anim_time * 1.9) * 0.035
   _felucca.rotation.z = sin(_anim_time * 1.4) * 0.025
  if _location_id == &"rooftop":
   var warm := _rooftop_warm_energy(session)
