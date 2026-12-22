@@ -3,6 +3,7 @@ extends RefCounted
 var _session: GameSession
 var _room: LocationView
 var _text: UiText
+var touch_controls: bool=false
 func _init(session: GameSession, room: LocationView, text: UiText) -> void:
  _session = session
  _room = room
@@ -20,7 +21,7 @@ func nearest() -> InteractionTarget:
   target.secondary = target.secondary.format(format)
   var station := _session.cooking.job(target.id)
   if station!=null:
-   target.primary = StationController.new(_session.cooking,str(_text.data.input.interact_primary[0])).status_label(target.id)
+   target.primary = StationController.new(_session.cooking,"A" if touch_controls else str(_text.data.input.interact_primary[0])).status_label(target.id)
    if station.stage!=&"EMPTY": target.secondary="" if _session.cooking.legacy_busy(target.id) else _text.text("station_options")
    elif station.recipe.rules_id==&"tea" or _session.cooking.process_status(target.id).get("process",false):target.secondary=_text.text("station_options")
   if target.id==&"sign": target.primary=_text.text("close_kiosk") if _session.kiosk_open else _text.text("open_kiosk")
