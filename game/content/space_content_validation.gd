@@ -11,6 +11,7 @@ static func validate(bundle: Dictionary) -> ActionResult:
  for id in spaces.locations:
   var s: Variant = spaces.locations[id]
   if not s is Dictionary or not ContentValidation.number(s.get("cell_size")) or s.cell_size!=0.25 or not s.get("origin") is Array or s.origin.size()!=2: return ContentValidation.fail("spaces."+id)
+  if not ContentValidation.integer(s.get("placement_stride",1)) or not int(s.get("placement_stride",1)) in [1,2]:return ContentValidation.fail("spaces.placement_stride")
   for field in ["build_bounds","navigation_bounds"]:
    if not s.get(field) is Array or s[field].size()!=4: return ContentValidation.fail("spaces."+id+"."+field)
    for value in s[field]:
@@ -51,6 +52,18 @@ static func validate(bundle: Dictionary) -> ActionResult:
    for cell in room.cells:
     if not cell is Array or cell.size()!=2 or not ContentValidation.integer(cell[0]) or not ContentValidation.integer(cell[1]) or cells.has(str(cell)): return ContentValidation.fail("spaces.room_cells")
     cells[str(cell)]=room.id
+  var bindings: Variant=s.get("marker_bindings",{})
+  if not bindings is Dictionary:return ContentValidation.fail("spaces.marker_bindings")
+  var markers: Dictionary=bundle.get("locations",{}).get(id,{}).get("markers",{})
+  for key in bindings:
+   var binding: Variant=bindings[key]
+   if not markers.has(key) or not binding is Dictionary:return ContentValidation.fail("spaces.marker_bindings")
+   var item_id: Variant=binding.get("instance_id")
+   var offset: Variant=binding.get("offset")
+   var fallback: Variant=binding.get("fallback_marker")
+   if not item_id is String or not initial.placements.get(item_id) is Dictionary or initial.placements[item_id].get("location_id")!=id:return ContentValidation.fail("spaces.marker_bindings.instance")
+   if not offset is Array or offset.size()!=2 or not ContentValidation.number(offset[0]) or not ContentValidation.number(offset[1]):return ContentValidation.fail("spaces.marker_bindings.offset")
+   if not fallback is String or not markers.has(fallback) or bindings.has(fallback):return ContentValidation.fail("spaces.marker_bindings.fallback")
   var building_result := BuildingContentValidation.validate(s)
   if not building_result.ok:return building_result
  for id in bundle.items:
@@ -59,6 +72,11 @@ static func validate(bundle: Dictionary) -> ActionResult:
   for location_id in value.get("placement",{}).get("allowed_locations",[]):
    if not spaces.locations.has(location_id):return ContentValidation.fail("items.placement_location")
   if not value.get("footprint") is Array or value.footprint.size()!=2: return ContentValidation.fail("items.footprint")
+  if value.has("dimensions_m"):
+   var dimensions: Variant=value.dimensions_m
+   if not dimensions is Array or dimensions.size()!=2:return ContentValidation.fail("items.dimensions_m")
+   for dimension in dimensions:
+    if not ContentValidation.number(dimension) or float(dimension)<=0:return ContentValidation.fail("items.dimensions_m")
   for size in value.footprint:
    if not ContentValidation.integer(size) or size<1: return ContentValidation.fail("items.footprint")
  var instances: Dictionary = {}
