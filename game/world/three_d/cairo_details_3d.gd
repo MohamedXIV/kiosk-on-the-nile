@@ -56,18 +56,6 @@ static func add_rooftop_details(parent: Node3D) -> void:
 	boxes.append([Vector3(2.05, 0.85, 0.78), Vector3(0.26, 0.14, 0.11), Color("#2e3033")])
 	boxes.append([Vector3(1.66, 0.83, 0.72), Vector3(0.08, 0.10, 0.08), Color("#e6dcc5")])
 
-	# 4. Rooftop terrace clothesline with colorful early-2000s Cairo laundry (غسيل السطح)
-	boxes.append([Vector3(-5.8, 1.15, 2.9), Vector3(0.08, 2.30, 0.08), Color("#59412b")])
-	boxes.append([Vector3(-2.6, 1.15, 3.8), Vector3(0.08, 2.30, 0.08), Color("#59412b")])
-	boxes.append([Vector3(-4.2, 2.08, 3.35), Vector3(3.35, 0.022, 0.022), Color("#38342e")])
-	var laundry_cols := [Color("#d9d3c5"), Color("#3e6e8c"), Color("#c4553d"), Color("#d6a847"), Color("#4a7a5c")]
-	for i in range(laundry_cols.size()):
-		var t := (float(i) + 0.5) / float(laundry_cols.size())
-		var lx := lerpf(-5.5, -2.9, t)
-		var lz := lerpf(2.98, 3.72, t)
-		var lh := 0.52 if i % 2 == 0 else 0.40
-		boxes.append([Vector3(lx, 2.04 - lh * 0.5, lz), Vector3(0.42, lh, 0.04), laundry_cols[i]])
-
 	# 5. Classic Cairo wooden rooftop pigeon coop (غية حمام) silhouette on a neighboring building
 	boxes.append([Vector3(-8.2, 1.1, -6.2), Vector3(0.14, 2.2, 0.14), Color("#4a3624")])
 	boxes.append([Vector3(-6.8, 1.1, -6.2), Vector3(0.14, 2.2, 0.14), Color("#4a3624")])

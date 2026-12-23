@@ -52,6 +52,7 @@ var _rooftop_outdoor_lights: Array = []
 var _kiosk_gi_probes: InteriorGIProbes3D
 var _rooftop_gi_probes: InteriorGIProbes3D
 var _city_lit_mat: StandardMaterial3D
+var _rooftop_clothesline: Node3D
 var _felucca: Node3D
 var _anim_time: float = 0.0
 var _env: WorldEnvironment
@@ -61,6 +62,8 @@ var _visual_cfg: Dictionary = {}
 var _visual_panel: Control
 var _visual_sync: Callable
 var _visual_toggle_btn: Button
+var _roof_toggle_btn: Button
+var _roof_view_mode: String = "auto"
 var _ui_overlay: CanvasLayer
 var _active: bool = false
 var _quality_tier: String = "balanced"
@@ -148,6 +151,9 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _rooftop_indoor_lights = roof_handles.get("indoor_lights", [])
  _rooftop_outdoor_lights = roof_handles.get("outdoor_lights", [])
  _city_lit_mat = roof_handles.get("city_lit_mat")
+ _rooftop_clothesline = roof_handles.get("clothesline")
+ if is_instance_valid(_rooftop_clothesline) and _rooftop_clothesline.has_method("sync_day"):
+  _rooftop_clothesline.sync_day(session.clock.day)
  _rooftop_gi_probes = InteriorGIProbes.build_rig(_rooftop_scenery, "RooftopGIProbes", [
   {"pos": Vector3(0.0, 1.1, 0.0), "radius": 3.1, "indoor": 1.0, "tag": "room_center"},
   {"pos": Vector3(-1.8, 1.1, -0.9), "radius": 2.2, "indoor": 1.0, "tag": "room_bed"},
@@ -195,10 +201,22 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _visual_toggle_btn.pressed.connect(toggle_visuals_panel)
  overlay_host.add_child(_visual_toggle_btn)
 
+ _roof_toggle_btn = Button.new()
+ _roof_toggle_btn.text = "Walls: Auto"
+ _roof_toggle_btn.focus_mode = Control.FOCUS_NONE
+ _roof_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+ _roof_toggle_btn.offset_left = -124
+ _roof_toggle_btn.offset_right = -12
+ _roof_toggle_btn.offset_top = 164
+ _roof_toggle_btn.offset_bottom = 194
+ _roof_toggle_btn.pressed.connect(cycle_roof_view_mode)
+ overlay_host.add_child(_roof_toggle_btn)
+
  _quality_tier = QualityProfile.detect_default_tier()
  QualityProfile.apply(_quality_tier, display, _sun)
  visible = false
  _visual_toggle_btn.visible = false
+ _roof_toggle_btn.visible = false
 
 func _frame_camera(target: Vector3, ortho_size: float) -> void:
  camera.size = ortho_size
@@ -254,6 +272,7 @@ func activate(session: GameSession) -> ActionResult:
  visible = true
  viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
  if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = true
+ if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = not _market_mode
  _refresh_visuals()
  call_deferred("_sync_psx_resolution")
  return ActionResult.success()
@@ -273,6 +292,7 @@ func activate_market(session: GameSession) -> void:
  visible = true
  viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
  if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = true
+ if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = not _market_mode
  call_deferred("_sync_psx_resolution")
 
 func present_market(session: GameSession, selected_shop: StringName, delta: float) -> void:
@@ -296,6 +316,8 @@ func deactivate() -> void:
  if is_instance_valid(_market_scenery): _market_scenery.visible = false
  if is_instance_valid(_visual_panel): _visual_panel.visible = false
  if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = false
+ if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = false
+ _roof_toggle_btn.visible = false
  if is_instance_valid(viewport):
   viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
  if is_instance_valid(_session) and _session.build.changed.is_connected(refresh_preview):
@@ -309,6 +331,21 @@ func deactivate() -> void:
  props = null
  preview = null
  revision = -1
+
+func cycle_roof_view_mode() -> void:
+ if _roof_view_mode == "auto":
+  _roof_view_mode = "full"
+ elif _roof_view_mode == "full":
+  _roof_view_mode = "cut"
+ else:
+  _roof_view_mode = "auto"
+ if is_instance_valid(_roof_toggle_btn):
+  _roof_toggle_btn.text = "Walls: Auto" if _roof_view_mode == "auto" else ("Walls: Full" if _roof_view_mode == "full" else "Walls: Cut")
+
+func set_roof_view_mode(mode: String) -> void:
+ _roof_view_mode = mode if mode in ["auto", "full", "cut"] else "auto"
+ if is_instance_valid(_roof_toggle_btn):
+  _roof_toggle_btn.text = "Walls: Auto" if _roof_view_mode == "auto" else ("Walls: Full" if _roof_view_mode == "full" else "Walls: Cut")
 
 func toggle_visuals_panel() -> void:
  if (not _active and not _market_mode) or not is_instance_valid(_visual_panel): return
@@ -334,6 +371,8 @@ func present(session: GameSession, delta: float) -> void:
   _felucca.position.y = -0.78 + sin(_anim_time * 1.9) * 0.035
   _felucca.rotation.z = sin(_anim_time * 1.4) * 0.025
  if _location_id == &"rooftop":
+  if is_instance_valid(_rooftop_clothesline) and _rooftop_clothesline.has_method("sync_day"):
+   _rooftop_clothesline.sync_day(session.clock.day)
   var w: Dictionary = atmosphere.get_time_weights() if is_instance_valid(atmosphere) else {"day": 1.0, "dusk": 0.0, "night": 0.0}
   var day_w: float = w.day
   var dusk_w: float = w.dusk
@@ -364,15 +403,26 @@ func present(session: GameSession, delta: float) -> void:
   for id in runtime.motors:
    _actor(str(id), runtime.motors[id], service.seating.slot_for(StringName(id)) if service.seating.seated(StringName(id)) else {})
   if is_instance_valid(roof):
-   var is_cutaway := roof_auto and (building_open_for_build or session.spaces.building_at(&"kiosk", session.player_ground) != &"")
+   var is_cutaway := _resolve_cutaway(building_open_for_build, session.spaces.building_at(&"kiosk", session.player_ground) != &"")
    InteriorGIProbes.set_cutaway_shadow_only(roof, is_cutaway)
  else:
   for id in runtime.motors:
    var gid := StringName(id)
    _actor(str(id), runtime.motors[id], session.seat_use.guest_slot() if session.seat_use.guest_seated(gid) else {})
+  var rt_cutaway := _resolve_cutaway(building_open_for_build, session.spaces.building_at(&"rooftop", session.player_ground) != &"")
   if is_instance_valid(rooftop_roof):
-   var is_cutaway := roof_auto and (building_open_for_build or session.spaces.building_at(&"rooftop", session.player_ground) != &"")
-   InteriorGIProbes.set_cutaway_shadow_only(rooftop_roof, is_cutaway)
+   InteriorGIProbes.set_cutaway_shadow_only(rooftop_roof, rt_cutaway)
+  if is_instance_valid(props):
+   var upper_walls := props.get_node_or_null("CutawayUpperWalls")
+   if upper_walls != null:
+    InteriorGIProbes.set_cutaway_shadow_only(upper_walls, rt_cutaway)
+
+func _resolve_cutaway(building_open_for_build: bool, player_inside: bool) -> bool:
+ if _roof_view_mode == "full":
+  return false
+ if _roof_view_mode == "cut":
+  return true
+ return roof_auto and (building_open_for_build or player_inside)
 
 func project_ground(ground: Vector2, height: float = 1.8) -> Vector2:
  if not is_active() or not is_instance_valid(camera) or not is_instance_valid(display):
