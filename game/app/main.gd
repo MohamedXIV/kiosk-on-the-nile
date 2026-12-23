@@ -1,6 +1,6 @@
 class_name Main
 extends Node2D
-const Candidate3D = preload("res://tests/qualification/compact_runtime_layout.gd")
+const Candidate3D = preload("res://game/world/three_d/compact_runtime_layout_3d.gd")
 var _content := ContentStore.new()
 var _save := SaveCoordinator.new()
 var _config: SessionConfig
