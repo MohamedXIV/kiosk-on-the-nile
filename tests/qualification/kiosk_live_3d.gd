@@ -2,6 +2,9 @@ extends Control
 ## Developer-only candidate. Uses existing sheets and an isolated native save slot.
 const Candidate=preload("res://tests/qualification/compact_runtime_layout.gd")
 const CornicheVisual=preload("res://tests/qualification/corniche_visual_r1.gd")
+const KioskVisual=preload("res://tests/qualification/kiosk_visual_3d.gd")
+const PsxPostFx=preload("res://tests/qualification/psx_post_fx.gd")
+const KioskAtmosphere=preload("res://tests/qualification/kiosk_atmosphere_3d.gd")
 var session: GameSession
 var runtime: KioskActors3D
 var camera: Camera3D
@@ -15,7 +18,7 @@ var choices: OptionButton
 var locale: LocaleService
 var text: UiText
 var props: Node3D
-var roof: MeshInstance3D
+var roof: Node3D
 var preview: MeshInstance3D
 var actors: Dictionary={}
 var revision: int=-1
@@ -23,6 +26,14 @@ var _dispatching:=false
 var _ready_to_play:=false
 var _smoke:=false
 var _roof_auto:=true
+var _psx_preset: String="bayer_4x4_psx"
+var _psx_material: ShaderMaterial
+var _psx_button: Button
+var _visuals_button: Button
+var _visual_cfg: Dictionary={}
+var _visual_panel: Control
+var _visual_sync: Callable
+var atmosphere: Node3D
 var _result: String=""
 var _status_counter: float=0.0
 var _modals := ModalCoordinator.new()
@@ -58,22 +69,42 @@ func _ready()->void:
  for pair in [["EN",func():locale.set_locale("en")],["عربي",func():locale.set_locale("ar_EG")],["A / Interact",func():interact(false)],["B",func():interact(true)],["Build",_begin_build],["Rotate",_rotate],["Place",_confirm],["Store",_store],["Cancel",_cancel],["Roof",func():_roof_auto=not _roof_auto],["Save",_request_save],["Load",_request_load]]:
   var button:=Button.new();button.text=pair[0];button.pressed.connect(pair[1]);top.add_child(button)
   if OS.has_feature("web") and pair[0] in ["Save","Load"]:button.disabled=true
+ _psx_button=Button.new();_psx_button.text="PSX: 4x4";_psx_button.pressed.connect(_cycle_psx);top.add_child(_psx_button)
+ _visuals_button=Button.new();_visuals_button.text="Visuals";_visuals_button.pressed.connect(_toggle_visual_panel);top.add_child(_visuals_button)
  choices=OptionButton.new();top.add_child(choices);choices.item_selected.connect(_select)
  display=SubViewportContainer.new();display.stretch=true;display.stretch_shrink=2;display.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST;display.size_flags_vertical=Control.SIZE_EXPAND_FILL;layout.add_child(display)
  viewport=SubViewport.new();viewport.own_world_3d=true;viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS;display.add_child(viewport)
+ _visual_cfg=PsxPostFx.load_config(not _smoke)
+ for arg in OS.get_cmdline_user_args():
+  if arg.begins_with("--psx="):_visual_cfg=PsxPostFx.config_for_preset(arg.trim_prefix("--psx="),_visual_cfg)
+  elif arg.begins_with("--time="):_visual_cfg.time_mode=arg.trim_prefix("--time=")
+ _visual_cfg=PsxPostFx.sanitize_config(_visual_cfg)
+ _psx_preset=str(_visual_cfg.preset)
+ _psx_material=PsxPostFx.create_material(_psx_preset)
+ _psx_button.text=PsxPostFx.apply_config(_psx_material,_visual_cfg)
+ display.material=_psx_material
+ viewport.size_changed.connect(func():PsxPostFx.sync_resolution(_psx_material,viewport))
+ call_deferred("_sync_psx_resolution")
  _attach_runtime()
  camera=Camera3D.new();viewport.add_child(camera);camera.projection=Camera3D.PROJECTION_ORTHOGONAL;camera.size=10;camera.far=40;camera.position=Vector3(0.3,0.15,0.1)+GroundSpace3D.camera_direction()*18;camera.look_at(Vector3(0.3,0.15,0.1));camera.current=true
- var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.background_mode=Environment.BG_COLOR;env.environment.background_color=Color("#477c8d");env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color("#e8ddd1");env.environment.ambient_light_energy=0.62;viewport.add_child(env)
- var sun:=DirectionalLight3D.new();viewport.add_child(sun);sun.rotation_degrees=Vector3(-50,-35,0);sun.shadow_enabled=true;sun.directional_shadow_max_distance=30
+ var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.background_mode=Environment.BG_COLOR;env.environment.background_color=Color("#234b58");env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color("#c9d6d8");env.environment.ambient_light_energy=0.42;viewport.add_child(env)
+ var sun:=DirectionalLight3D.new();viewport.add_child(sun);sun.light_color=Color("#fff0d4");sun.light_energy=1.12;sun.rotation_degrees=Vector3(-46,-32,0);sun.shadow_enabled=true;sun.directional_shadow_max_distance=30
  var scenery:=Node3D.new();viewport.add_child(scenery)
  CornicheVisual.build(scenery, session.config.section("locations").kiosk)
- _box(scenery,Vector3(0,0.005,-0.5),Vector3(5,0.02,3),Color("#c2aa89"))
- roof=_box(scenery,Vector3(0,2.6,-0.5),Vector3(5.12,0.15,3.12),Color("#437771"))
+ KioskVisual.build_static_floor(scenery)
+ roof=KioskVisual.build_cutaway_roof(scenery)
+ atmosphere=KioskAtmosphere.new();viewport.add_child(atmosphere)
+ atmosphere.configure(env,sun,roof,session.config.section("atmosphere"),session.config.section("locations").kiosk)
+ atmosphere.set_time_mode(str(_visual_cfg.time_mode))
+ atmosphere.apply_water_config(_visual_cfg)
  hint=Label.new();hint.text_direction=Control.TEXT_DIRECTION_AUTO;layout.add_child(hint)
  status=Label.new();layout.add_child(status)
  touch=MobileControls.new();display.add_child(touch);touch.set_available(true);touch.action_requested.connect(_touch_action)
  touch.available=func():return not _blocked()
  _attach_sheets()
+ var vpanel:=PsxPostFx.build_settings_panel(_visual_cfg,_on_visual_config_changed,_on_visual_config_reset)
+ _visual_panel=vpanel.panel;_visual_sync=vpanel.sync;add_child(_visual_panel)
+ if "--visuals-panel" in OS.get_cmdline_user_args():_visual_panel.visible=true
  locale.changed.connect(func():UiText.refresh_tree(_sheets))
  # Seed a repeatable claim only in the deterministic smoke test.
  if _smoke:
@@ -165,10 +196,7 @@ func _refresh_visuals()->void:
  revision=session.spaces.revision
  if is_instance_valid(props):runtime.remove_child(props);props.queue_free()
  props=Node3D.new();runtime.add_child(props)
- for solid in GridPlacementRules.structure_solids(session.spaces.definitions().locations.kiosk,session.spaces.snapshot().door_states):
-  var b: Array=solid.rect;var h:=0.85 if solid.id=="kiosk_service_sill" else 0.72
-  _box(props,Vector3((b[0]+b[2])/2,h/2,(b[1]+b[3])/2),Vector3(b[2]-b[0],h,b[3]-b[1]),Color("#447e78"))
- for prop in runtime.geometry.definition.data.props:_prop(prop)
+ KioskVisual.build_dynamic_kiosk(props,session,runtime.geometry)
 func _refresh_preview()->void:
  if is_instance_valid(preview):preview.queue_free();preview=null
  if not session.build.active or session.build.request==null:return
@@ -210,6 +238,7 @@ func advance(screen_input: Vector2,delta: float)->void:
  for id in actors.keys():
   if id!="player" and not runtime.motors.has(id):actors.erase(id)
  _refresh_visuals()
+ if is_instance_valid(atmosphere):atmosphere.step(session,props,delta)
  _actor("player",runtime.player,session.seat_use.player_slot())
  for id in runtime.motors:_actor(str(id),runtime.motors[id],service.seating.slot_for(StringName(id)) if service.seating.seated(StringName(id)) else {})
  roof.visible=not _roof_auto or session.spaces.building_at(&"kiosk",session.player_ground)==&""
@@ -433,3 +462,30 @@ func _press_topic(key: String)->void:
   if child!=null and child.text==label:
    pager.select(index);assert(child.visible);child.pressed.emit();return
  assert(false,"Topic button missing: "+key)
+
+func _sync_psx_resolution()->void:
+ PsxPostFx.sync_resolution(_psx_material,viewport)
+func _toggle_visual_panel()->void:
+ if is_instance_valid(_visual_panel):_visual_panel.visible=not _visual_panel.visible
+func _on_visual_config_changed(cfg: Dictionary)->void:
+ _visual_cfg=PsxPostFx.sanitize_config(cfg)
+ _psx_preset=str(_visual_cfg.preset)
+ if _psx_material!=null:_psx_button.text=PsxPostFx.apply_config(_psx_material,_visual_cfg)
+ if is_instance_valid(atmosphere):
+  atmosphere.set_time_mode(str(_visual_cfg.time_mode))
+  atmosphere.apply_water_config(_visual_cfg)
+ if not _smoke:PsxPostFx.save_config(_visual_cfg)
+func _on_visual_config_reset()->Dictionary:
+ var defaults:=PsxPostFx.default_config()
+ _on_visual_config_changed(defaults)
+ return defaults
+func set_psx_preset(preset_id: String)->void:
+ var next:=PsxPostFx.config_for_preset(preset_id,_visual_cfg)
+ _on_visual_config_changed(next)
+ if _visual_sync.is_valid():_visual_sync.call(_visual_cfg)
+func set_time_mode(mode: String)->void:
+ _visual_cfg.time_mode=mode
+ _on_visual_config_changed(_visual_cfg)
+ if _visual_sync.is_valid():_visual_sync.call(_visual_cfg)
+func _cycle_psx()->void:
+ set_psx_preset(PsxPostFx.next_preset(_psx_preset))
