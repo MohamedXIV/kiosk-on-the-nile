@@ -465,9 +465,10 @@ func _unhandled_input(event: InputEvent) -> void:
    if is_instance_valid(_world_3d): _world_3d.refresh_preview()
   elif event is InputEventKey and event.pressed and event.keycode==KEY_R: _build_panel.rotate_selection()
   elif event is InputEventKey and event.pressed and event.keycode==KEY_ENTER: _session.build.confirm()
-  elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+  elif (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
    if _is_3d_active():
-    var ground_3d := _world_3d.screen_to_ground(get_viewport().get_mouse_position())
+    var tap_pos: Vector2 = event.position if event is InputEventScreenTouch else get_viewport().get_mouse_position()
+    var ground_3d := _world_3d.screen_to_ground(tap_pos)
     _build_panel.ground_clicked(ground_3d,1.0)
    else:
     var room: LocationView=_rooms[str(_session.location_id)]

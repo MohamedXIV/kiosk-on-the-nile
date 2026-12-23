@@ -12,6 +12,8 @@ const PsxPostFx = preload("res://game/world/three_d/psx_post_fx_3d.gd")
 const KioskAtmosphere = preload("res://game/world/three_d/kiosk_atmosphere_3d.gd")
 const BuildPreview = preload("res://game/world/three_d/build_preview_3d.gd")
 const MarketVisual = preload("res://game/world/three_d/market_visual_3d.gd")
+const CairoDetails = preload("res://game/world/three_d/cairo_details_3d.gd")
+const QualityProfile = preload("res://game/world/three_d/quality_profile_3d.gd")
 const FELUCCA_GLB = preload("res://assets/three_d/kiosk/nile_felucca.glb")
 
 const MARKET_SHOP_X := {
@@ -61,6 +63,7 @@ var _visual_sync: Callable
 var _visual_toggle_btn: Button
 var _ui_overlay: CanvasLayer
 var _active: bool = false
+var _quality_tier: String = "balanced"
 
 func configure(session: GameSession, ui_parent: Node = null) -> void:
  _session = session
@@ -133,6 +136,7 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
   {"pos": Vector3(0.0, 1.1, 2.6), "radius": 3.5, "indoor": 0.0, "tag": "corniche_front"},
   {"pos": Vector3(3.8, 1.1, 1.6), "radius": 3.5, "indoor": 0.0, "tag": "corniche_cafe"},
  ])
+ CairoDetails.add_kiosk_details(_kiosk_scenery)
  _kiosk_scenery.visible = false
 
  # Static scenery root 2: Cairo Rooftop Home
@@ -152,12 +156,14 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
   {"pos": Vector3(0.0, 1.1, 4.4), "radius": 3.4, "indoor": 0.0, "tag": "terrace_stairs"},
   {"pos": Vector3(-5.2, 1.1, 2.2), "radius": 3.8, "indoor": 0.0, "tag": "terrace_west"},
  ])
+ CairoDetails.add_rooftop_details(_rooftop_scenery)
  _rooftop_scenery.visible = false
 
  # Static scenery root 3: Cairo Market Alley (#77)
  _market_scenery = Node3D.new()
  viewport.add_child(_market_scenery)
  _market_handles = MarketVisual.build_static_alley(_market_scenery)
+ CairoDetails.add_market_details(_market_scenery)
  _market_scenery.visible = false
 
  atmosphere = KioskAtmosphere.new()
@@ -181,14 +187,16 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _visual_toggle_btn = Button.new()
  _visual_toggle_btn.text = "3D Visuals"
  _visual_toggle_btn.focus_mode = Control.FOCUS_NONE
- _visual_toggle_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+ _visual_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
  _visual_toggle_btn.offset_left = -124
  _visual_toggle_btn.offset_right = -12
- _visual_toggle_btn.offset_top = -42
- _visual_toggle_btn.offset_bottom = -10
+ _visual_toggle_btn.offset_top = 128
+ _visual_toggle_btn.offset_bottom = 158
  _visual_toggle_btn.pressed.connect(toggle_visuals_panel)
  overlay_host.add_child(_visual_toggle_btn)
 
+ _quality_tier = QualityProfile.detect_default_tier()
+ QualityProfile.apply(_quality_tier, display, _sun)
  visible = false
  _visual_toggle_btn.visible = false
 
@@ -466,3 +474,15 @@ func _on_visual_config_reset() -> void:
   atmosphere.set_time_mode(str(_visual_cfg.time_mode))
   atmosphere.apply_water_config(_visual_cfg)
  if _visual_sync.is_valid(): _visual_sync.call(_visual_cfg)
+
+func set_quality_tier(tier_name: String) -> Dictionary:
+ _quality_tier = tier_name if QualityProfile.TIERS.has(tier_name) else "balanced"
+ var cfg := QualityProfile.apply(_quality_tier, display, _sun)
+ call_deferred("_sync_psx_resolution")
+ return cfg
+
+func get_quality_tier() -> String:
+ return _quality_tier
+
+func sample_render_metrics() -> Dictionary:
+ return QualityProfile.sample_render_metrics(viewport)
