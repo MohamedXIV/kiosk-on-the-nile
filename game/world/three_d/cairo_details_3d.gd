@@ -7,13 +7,7 @@ extends RefCounted
 static func add_kiosk_details(parent: Node3D) -> void:
 	var boxes: Array = []
 
-	# 1. Classic Egyptian red-and-white painted Corniche curbstone segments along the sidewalk edge
-	for i in range(18):
-		var cx := -8.5 + float(i) * 1.0
-		var col := Color("#b8392e") if i % 2 == 0 else Color("#e6dfd1")
-		boxes.append([Vector3(cx, 0.055, 2.96), Vector3(0.96, 0.11, 0.14), col])
-
-	# 2. Tea counter clutter (glass tea cups, sugar & tea tins, fresh mint jar) around (-1.6, 0.96, 0.15)
+	# 1. Tea counter clutter (glass tea cups, sugar & tea tins, fresh mint jar) around (-1.6, 0.96, 0.15)
 	boxes.append([Vector3(-1.82, 1.02, 0.22), Vector3(0.06, 0.10, 0.06), Color("#d7e8eb")])
 	boxes.append([Vector3(-1.73, 1.02, 0.25), Vector3(0.06, 0.10, 0.06), Color("#b5622c")])
 	boxes.append([Vector3(-1.64, 1.02, 0.21), Vector3(0.06, 0.10, 0.06), Color("#d7e8eb")])
@@ -21,14 +15,14 @@ static func add_kiosk_details(parent: Node3D) -> void:
 	boxes.append([Vector3(-1.78, 1.04, 0.02), Vector3(0.11, 0.14, 0.11), Color("#2b6e56")]) # sugar tin
 	boxes.append([Vector3(-1.32, 1.05, 0.18), Vector3(0.08, 0.14, 0.08), Color("#3f8a48")]) # fresh mint bunch
 
-	# 3. Kebda station clutter (baladi bread stack, spicy pickled pepper tray, oil bottle) around (0.45, 0.96, 0.15)
+	# 2. Kebda station clutter (baladi bread stack, spicy pickled pepper tray, oil bottle) around (0.45, 0.96, 0.15)
 	for b in range(3):
 		boxes.append([Vector3(0.18, 0.99 + float(b) * 0.032, 0.24), Vector3(0.20, 0.026, 0.20), Color("#d4b17b")])
 	boxes.append([Vector3(0.76, 1.00, 0.22), Vector3(0.22, 0.06, 0.16), Color("#9e9a90")]) # steel tray
 	boxes.append([Vector3(0.76, 1.04, 0.22), Vector3(0.16, 0.04, 0.11), Color("#4f8734")]) # green peppers
 	boxes.append([Vector3(0.92, 1.07, 0.06), Vector3(0.07, 0.20, 0.07), Color("#d9a938")]) # oil bottle
 
-	# 4. Kiosk interior back-wall nostalgic props (vintage Cairo wall calendar, price board, cassette radio)
+	# 3. Kiosk interior back-wall nostalgic props (vintage Cairo wall calendar, price board, cassette radio)
 	boxes.append([Vector3(-1.45, 1.65, -1.86), Vector3(0.38, 0.48, 0.03), Color("#efe7d6")]) # wall calendar
 	boxes.append([Vector3(-1.45, 1.78, -1.84), Vector3(0.34, 0.16, 0.02), Color("#2c5a6e")]) # calendar photo
 	boxes.append([Vector3(-0.35, 1.72, -1.86), Vector3(0.72, 0.42, 0.04), Color("#24332a")]) # chalkboard menu
