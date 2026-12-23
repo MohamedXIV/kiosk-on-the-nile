@@ -3,13 +3,13 @@ extends CanvasLayer
 ## Opt-in 3D world presentation bridge for Main (supports both Kiosk and Rooftop).
 ## Strictly presentation-only: reads authoritative GameSession state and never duplicates gameplay truth.
 
-const CornicheVisual = preload("res://tests/qualification/corniche_visual_r1.gd")
-const KioskVisual = preload("res://tests/qualification/kiosk_visual_3d.gd")
-const RooftopVisual = preload("res://tests/qualification/rooftop_visual_3d.gd")
+const CornicheVisual = preload("res://game/world/three_d/corniche_visual_3d.gd")
+const KioskVisual = preload("res://game/world/three_d/kiosk_visual_3d.gd")
+const RooftopVisual = preload("res://game/world/three_d/rooftop_visual_3d.gd")
 const RooftopActors = preload("res://game/world/three_d/rooftop_actors_3d.gd")
 const InteriorGIProbes = preload("res://game/world/three_d/interior_gi_probes_3d.gd")
-const PsxPostFx = preload("res://tests/qualification/psx_post_fx.gd")
-const KioskAtmosphere = preload("res://tests/qualification/kiosk_atmosphere_3d.gd")
+const PsxPostFx = preload("res://game/world/three_d/psx_post_fx_3d.gd")
+const KioskAtmosphere = preload("res://game/world/three_d/kiosk_atmosphere_3d.gd")
 const FELUCCA_GLB = preload("res://assets/three_d/kiosk/nile_felucca.glb")
 
 var display: SubViewportContainer

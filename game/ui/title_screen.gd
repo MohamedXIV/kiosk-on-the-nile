@@ -11,6 +11,7 @@ var _masthead: VBoxContainer
 var _actions: PanelContainer
 var _heading: Label
 var _continue_button: Button
+var _world_3d_pill: PanelContainer
 var _world_3d_toggle: CheckButton
 func configure(text: UiText, can_continue: bool, config: SessionConfig=null) -> void:
  _text=text
@@ -62,9 +63,11 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig=null) -> 
  var picker := LocaleService.current.picker()
  picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  settings.add_child(picker)
+ _world_3d_pill = PanelContainer.new()
+ add_child(_world_3d_pill)
  _world_3d_toggle = CheckButton.new()
  _world_3d_toggle.toggled.connect(func(on: bool):world_3d_toggled.emit(on))
- content.add_child(_world_3d_toggle)
+ _world_3d_pill.add_child(_world_3d_toggle)
  _update_world_3d_label()
  var hint := SheetControls.label(UiText.localized("cozy.title_hint",{},"Take your time. The corniche has room for a quiet day."))
  UiText.bind_control(hint,"cozy.title_hint")
@@ -120,6 +123,7 @@ func _fit() -> void:
  _actions.size=Vector2(width,_actions.get_combined_minimum_size().y)
  var x := (extent.x-width)*0.5 if compact else (24.0 if LocaleService.current.rtl() else extent.x-width-24)
  _actions.position=Vector2(x,maxf(_masthead.position.y+_masthead.size.y+12,extent.y-_actions.size.y-24))
+ _fit_world_3d_pill(extent)
 
 func _fit_short_landscape(extent: Vector2) -> void:
  # The title and action tray occupy separate columns on low landscape windows.
@@ -133,6 +137,7 @@ func _fit_short_landscape(extent: Vector2) -> void:
  _actions.size=Vector2(action_width,_actions.get_combined_minimum_size().y)
  _masthead.position=Vector2(margin+action_width+gap if rtl else margin,maxf(margin,(extent.y-_masthead.size.y)*0.5))
  _actions.position=Vector2(margin if rtl else extent.x-margin-action_width,maxf(margin,(extent.y-_actions.size.y)*0.5))
+ _fit_world_3d_pill(extent)
 
 func show_error(result: ActionResult) -> void:
  _error=result
@@ -154,3 +159,10 @@ static func boot(parent: Node) -> Label:
  parent.add_child(status)
  status.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  return status
+
+func _fit_world_3d_pill(extent: Vector2) -> void:
+ if not is_instance_valid(_world_3d_pill): return
+ var ps := _world_3d_pill.get_combined_minimum_size()
+ _world_3d_pill.size = ps
+ var px := extent.x - ps.x - 16.0 if LocaleService.current.rtl() else 16.0
+ _world_3d_pill.position = Vector2(maxf(8.0, px), maxf(8.0, extent.y - ps.y - 16.0))
