@@ -382,9 +382,20 @@ func _present(delta: float = 0.0) -> void:
   _notebook_refresh_tick=_session.clock.tick
  _captions.top_inset = _hud.top_occupied_height()
  _journey_panel.present()
- _market_backdrop.present(_session)
  _market_hub.present()
  _shop_panel.present(_market_hub.selected_shop if MarketHub.browsing(_session) else null)
+ if _use_world_3d and is_instance_valid(_world_3d) and MarketHub.browsing(_session):
+  if not _world_3d.is_market_active():
+   _world_3d.activate_market(_session)
+  _world_3d.present_market(_session, _market_hub.selected_shop, delta)
+  _market_backdrop.hide()
+  _world.visible = false
+  _atmosphere.visible = false
+ else:
+  if is_instance_valid(_world_3d) and _world_3d.is_market_active():
+   _world_3d.deactivate()
+   _sync_world_presentation()
+  _market_backdrop.present(_session)
  _supplier_panel.present()
  _district_panel.present()
  if _modals.blocking():
@@ -418,7 +429,7 @@ func _touch_action(action: StringName) -> void:
 func _unhandled_input(event: InputEvent) -> void:
  if _session==null or not _focused or _application_paused or _busy or _transition.active: return
  if event is InputEventKey and event.echo: return
- if event is InputEventKey and event.pressed and event.keycode==KEY_F9 and _is_3d_active():
+ if event is InputEventKey and event.pressed and event.keycode==KEY_F9 and (_is_3d_active() or (is_instance_valid(_world_3d) and _world_3d.is_market_active())):
   _world_3d.toggle_visuals_panel()
   get_viewport().set_input_as_handled()
   return
