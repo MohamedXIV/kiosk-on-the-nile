@@ -1,6 +1,6 @@
 class_name World3DBridge
 extends CanvasLayer
-## Opt-in 3D world presentation bridge for Main (supports both Kiosk and Rooftop).
+## Opt-in 3D world presentation bridge for Main (supports Kiosk, Rooftop, and Cairo Market Alley).
 ## Strictly presentation-only: reads authoritative GameSession state and never duplicates gameplay truth.
 
 const CornicheVisual = preload("res://game/world/three_d/corniche_visual_3d.gd")
@@ -10,7 +10,20 @@ const RooftopActors = preload("res://game/world/three_d/rooftop_actors_3d.gd")
 const InteriorGIProbes = preload("res://game/world/three_d/interior_gi_probes_3d.gd")
 const PsxPostFx = preload("res://game/world/three_d/psx_post_fx_3d.gd")
 const KioskAtmosphere = preload("res://game/world/three_d/kiosk_atmosphere_3d.gd")
+const BuildPreview = preload("res://game/world/three_d/build_preview_3d.gd")
+const MarketVisual = preload("res://game/world/three_d/market_visual_3d.gd")
+const CairoDetails = preload("res://game/world/three_d/cairo_details_3d.gd")
+const QualityProfile = preload("res://game/world/three_d/quality_profile_3d.gd")
 const FELUCCA_GLB = preload("res://assets/three_d/kiosk/nile_felucca.glb")
+
+const MARKET_SHOP_X := {
+ &"market": -6.4,
+ &"attar": -3.8,
+ &"cookware": -1.3,
+ &"homewares": 1.3,
+ &"appliances": 3.8,
+ &"second_hand": 6.4,
+}
 
 var display: SubViewportContainer
 var viewport: SubViewport
@@ -20,7 +33,7 @@ var atmosphere: Node3D
 var roof: Node3D
 var rooftop_roof: Node3D
 var props: Node3D
-var preview: MeshInstance3D
+var preview: Node3D
 var actors: Dictionary = {}
 var revision: int = -1
 var roof_auto: bool = true
@@ -29,6 +42,10 @@ var _session: GameSession
 var _location_id: StringName = &""
 var _kiosk_scenery: Node3D
 var _rooftop_scenery: Node3D
+var _market_scenery: Node3D
+var _market_handles: Dictionary = {}
+var _market_mode: bool = false
+var _market_cam_x: float = 0.0
 var _rooftop_lights: Array = []
 var _rooftop_indoor_lights: Array = []
 var _rooftop_outdoor_lights: Array = []
@@ -46,6 +63,7 @@ var _visual_sync: Callable
 var _visual_toggle_btn: Button
 var _ui_overlay: CanvasLayer
 var _active: bool = false
+var _quality_tier: String = "balanced"
 
 func configure(session: GameSession, ui_parent: Node = null) -> void:
  _session = session
@@ -118,6 +136,7 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
   {"pos": Vector3(0.0, 1.1, 2.6), "radius": 3.5, "indoor": 0.0, "tag": "corniche_front"},
   {"pos": Vector3(3.8, 1.1, 1.6), "radius": 3.5, "indoor": 0.0, "tag": "corniche_cafe"},
  ])
+ CairoDetails.add_kiosk_details(_kiosk_scenery)
  _kiosk_scenery.visible = false
 
  # Static scenery root 2: Cairo Rooftop Home
@@ -137,7 +156,15 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
   {"pos": Vector3(0.0, 1.1, 4.4), "radius": 3.4, "indoor": 0.0, "tag": "terrace_stairs"},
   {"pos": Vector3(-5.2, 1.1, 2.2), "radius": 3.8, "indoor": 0.0, "tag": "terrace_west"},
  ])
+ CairoDetails.add_rooftop_details(_rooftop_scenery)
  _rooftop_scenery.visible = false
+
+ # Static scenery root 3: Cairo Market Alley (#77)
+ _market_scenery = Node3D.new()
+ viewport.add_child(_market_scenery)
+ _market_handles = MarketVisual.build_static_alley(_market_scenery)
+ CairoDetails.add_market_details(_market_scenery)
+ _market_scenery.visible = false
 
  atmosphere = KioskAtmosphere.new()
  viewport.add_child(atmosphere)
@@ -160,14 +187,16 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _visual_toggle_btn = Button.new()
  _visual_toggle_btn.text = "3D Visuals"
  _visual_toggle_btn.focus_mode = Control.FOCUS_NONE
- _visual_toggle_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+ _visual_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
  _visual_toggle_btn.offset_left = -124
  _visual_toggle_btn.offset_right = -12
- _visual_toggle_btn.offset_top = -42
- _visual_toggle_btn.offset_bottom = -10
+ _visual_toggle_btn.offset_top = 128
+ _visual_toggle_btn.offset_bottom = 158
  _visual_toggle_btn.pressed.connect(toggle_visuals_panel)
  overlay_host.add_child(_visual_toggle_btn)
 
+ _quality_tier = QualityProfile.detect_default_tier()
+ QualityProfile.apply(_quality_tier, display, _sun)
  visible = false
  _visual_toggle_btn.visible = false
 
@@ -179,6 +208,9 @@ func _frame_camera(target: Vector3, ortho_size: float) -> void:
 func is_active() -> bool:
  return _active and is_instance_valid(runtime)
 
+func is_market_active() -> bool:
+ return _market_mode
+
 func geometry() -> LocationGeometry3D:
  return runtime.geometry if is_instance_valid(runtime) else null
 
@@ -187,20 +219,23 @@ func activate(session: GameSession) -> ActionResult:
  var loc := session.location_id
  if not (loc in [&"kiosk", &"rooftop"]):
   return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE, &"invalid_destination")
- if is_instance_valid(runtime):
+ if is_instance_valid(runtime) or _market_mode:
   deactivate()
  _location_id = loc
+ _market_mode = false
  session.motion_step = Callable()
  if loc == &"kiosk":
   runtime = KioskActors3D.new()
   _kiosk_scenery.visible = true
   _rooftop_scenery.visible = false
+  _market_scenery.visible = false
   if is_instance_valid(atmosphere): atmosphere.visible = true
   _frame_camera(Vector3(0.3, 0.15, 0.1), 10.0)
  else:
   runtime = RooftopActors.new()
   _kiosk_scenery.visible = false
   _rooftop_scenery.visible = true
+  _market_scenery.visible = false
   if is_instance_valid(atmosphere): atmosphere.visible = false
   _frame_camera(Vector3(0.0, 0.15, 0.55), 11.2)
  viewport.add_child(runtime)
@@ -223,18 +258,50 @@ func activate(session: GameSession) -> ActionResult:
  call_deferred("_sync_psx_resolution")
  return ActionResult.success()
 
+func activate_market(session: GameSession) -> void:
+ _session = session
+ if is_instance_valid(runtime) or _active:
+  deactivate()
+ _market_mode = true
+ _location_id = &"market"
+ _kiosk_scenery.visible = false
+ _rooftop_scenery.visible = false
+ _market_scenery.visible = true
+ if is_instance_valid(atmosphere): atmosphere.visible = false
+ _market_cam_x = 0.0
+ _frame_camera(Vector3(0.0, 1.15, -1.0), 9.6)
+ visible = true
+ viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+ if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = true
+ call_deferred("_sync_psx_resolution")
+
+func present_market(session: GameSession, selected_shop: StringName, delta: float) -> void:
+ if not _market_mode: return
+ _anim_time += delta
+ if is_instance_valid(atmosphere):
+  atmosphere.update_lighting(atmosphere.effective_minutes(session.clock.minutes), false)
+ var w: Dictionary = atmosphere.get_time_weights() if is_instance_valid(atmosphere) else {"day": 1.0, "dusk": 0.0, "night": 0.0}
+ MarketVisual.update_atmosphere(_market_handles, float(w.day), float(w.dusk), float(w.night))
+ var target_x: float = float(MARKET_SHOP_X.get(selected_shop, sin(_anim_time * 0.22) * 1.6))
+ _market_cam_x = lerpf(_market_cam_x, target_x, clampf(delta * 3.5, 0.0, 1.0))
+ _frame_camera(Vector3(_market_cam_x, 1.15, -1.0), 9.6 if selected_shop.is_empty() else 8.2)
+
 func deactivate() -> void:
  _active = false
+ _market_mode = false
  _location_id = &""
  visible = false
  if is_instance_valid(_kiosk_scenery): _kiosk_scenery.visible = false
  if is_instance_valid(_rooftop_scenery): _rooftop_scenery.visible = false
+ if is_instance_valid(_market_scenery): _market_scenery.visible = false
  if is_instance_valid(_visual_panel): _visual_panel.visible = false
  if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = false
  if is_instance_valid(viewport):
   viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
  if is_instance_valid(_session) and _session.build.changed.is_connected(refresh_preview):
   _session.build.changed.disconnect(refresh_preview)
+ if is_instance_valid(preview):
+  preview.queue_free()
  if is_instance_valid(runtime):
   runtime.free()
  runtime = null
@@ -244,7 +311,7 @@ func deactivate() -> void:
  revision = -1
 
 func toggle_visuals_panel() -> void:
- if not _active or not is_instance_valid(_visual_panel): return
+ if (not _active and not _market_mode) or not is_instance_valid(_visual_panel): return
  _visual_panel.visible = not _visual_panel.visible
  if _visual_panel.visible and _visual_sync.is_valid():
   _visual_sync.call(_visual_cfg)
@@ -291,30 +358,21 @@ func present(session: GameSession, delta: float) -> void:
     var blades := child.get_node_or_null("FanBlades")
     if blades != null: blades.rotation.z += delta * 14.0
  _actor("player", runtime.player, session.seat_use.player_slot())
+ var building_open_for_build := session.build.active
  if _location_id == &"kiosk":
   var service := session.visitors
   for id in runtime.motors:
    _actor(str(id), runtime.motors[id], service.seating.slot_for(StringName(id)) if service.seating.seated(StringName(id)) else {})
   if is_instance_valid(roof):
-   var is_cutaway := roof_auto and session.spaces.building_at(&"kiosk", session.player_ground) != &""
+   var is_cutaway := roof_auto and (building_open_for_build or session.spaces.building_at(&"kiosk", session.player_ground) != &"")
    InteriorGIProbes.set_cutaway_shadow_only(roof, is_cutaway)
  else:
   for id in runtime.motors:
    var gid := StringName(id)
    _actor(str(id), runtime.motors[id], session.seat_use.guest_slot() if session.seat_use.guest_seated(gid) else {})
   if is_instance_valid(rooftop_roof):
-   var is_cutaway := roof_auto and session.spaces.building_at(&"rooftop", session.player_ground) != &""
+   var is_cutaway := roof_auto and (building_open_for_build or session.spaces.building_at(&"rooftop", session.player_ground) != &"")
    InteriorGIProbes.set_cutaway_shadow_only(rooftop_roof, is_cutaway)
-
-func _rooftop_warm_energy(session: GameSession) -> float:
- var mode := str(_visual_cfg.get("time_mode", "live"))
- if mode == "night": return 1.85
- if mode == "dusk": return 1.15
- if mode == "day": return 0.15
- var h := float(session.clock.minutes) / 60.0
- if h >= 18.5 or h < 6.0: return 1.85
- if h >= 16.5 or h < 7.0: return 1.05
- return 0.15
 
 func project_ground(ground: Vector2, height: float = 1.8) -> Vector2:
  if not is_active() or not is_instance_valid(camera) or not is_instance_valid(display):
@@ -343,16 +401,7 @@ func refresh_preview() -> void:
   preview.queue_free()
   preview = null
  if not is_active() or not _session.build.active or _session.build.request == null: return
- var request := _session.build.request
- var space: Dictionary = _session.spaces.definitions().locations[str(_location_id)]
- var item := _session.items.get_item(request.instance_id)
- var definition := _session.items.definition(StringName(item.definition_id))
- var rect := GridPlacementRules.footprint(request.snapshot(), definition, space)
- var height := 0.025
- if request.host_id != &"":
-  height += float(_session.items.definition(StringName(_session.items.get_item(request.host_id).definition_id)).get("height", 0.96))
- preview = _box(runtime, GroundSpace3D.world(rect.get_center(), height), Vector3(rect.size.x, 0.04, rect.size.y), Color("#429a78") if _session.build.last_result.ok else Color("#d15e53"))
- preview.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ preview = BuildPreview.build_preview(runtime, _session, _location_id)
 
 func _refresh_visuals() -> void:
  if not is_active() or revision == _session.spaces.revision: return
@@ -425,3 +474,15 @@ func _on_visual_config_reset() -> void:
   atmosphere.set_time_mode(str(_visual_cfg.time_mode))
   atmosphere.apply_water_config(_visual_cfg)
  if _visual_sync.is_valid(): _visual_sync.call(_visual_cfg)
+
+func set_quality_tier(tier_name: String) -> Dictionary:
+ _quality_tier = tier_name if QualityProfile.TIERS.has(tier_name) else "balanced"
+ var cfg := QualityProfile.apply(_quality_tier, display, _sun)
+ call_deferred("_sync_psx_resolution")
+ return cfg
+
+func get_quality_tier() -> String:
+ return _quality_tier
+
+func sample_render_metrics() -> Dictionary:
+ return QualityProfile.sample_render_metrics(viewport)
