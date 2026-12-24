@@ -42,6 +42,16 @@ var _session: GameSession
 var _location_id: StringName = &""
 var _kiosk_scenery: Node3D
 var _rooftop_scenery: Node3D
+var _rooftop_upper_level: Node3D
+var _apartment_interior_level: Node3D
+var _apartment_lights: Array = []
+var _apartment_bounce_lights: Array = []
+var _apartment_cutaway_upper: Node3D
+var _apartment_occlusion: WallOcclusionCutaway3D
+var _apt_occlusion_target := Vector3.ZERO
+var _apt_occlusion_has_target := false
+var _viewing_lower_floor: bool = false
+var _floor_toggle_btn: Button
 var _market_scenery: Node3D
 var _market_handles: Dictionary = {}
 var _market_mode: bool = false
@@ -152,6 +162,12 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _rooftop_outdoor_lights = roof_handles.get("outdoor_lights", [])
  _city_lit_mat = roof_handles.get("city_lit_mat")
  _rooftop_clothesline = roof_handles.get("clothesline")
+ _rooftop_upper_level = roof_handles.get("rooftop_upper")
+ _apartment_interior_level = roof_handles.get("apt_interior")
+ _apartment_lights = roof_handles.get("apt_lights", [])
+ _apartment_bounce_lights = roof_handles.get("apt_bounce_lights", [])
+ _apartment_cutaway_upper = roof_handles.get("apt_cutaway_upper")
+ _apartment_occlusion = roof_handles.get("apt_occlusion")
  if is_instance_valid(_rooftop_clothesline) and _rooftop_clothesline.has_method("sync_day"):
   _rooftop_clothesline.sync_day(session.clock.day)
  _rooftop_gi_probes = InteriorGIProbes.build_rig(_rooftop_scenery, "RooftopGIProbes", [
@@ -162,7 +178,7 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
   {"pos": Vector3(0.0, 1.1, 4.4), "radius": 3.4, "indoor": 0.0, "tag": "terrace_stairs"},
   {"pos": Vector3(-5.2, 1.1, 2.2), "radius": 3.8, "indoor": 0.0, "tag": "terrace_west"},
  ])
- CairoDetails.add_rooftop_details(_rooftop_scenery)
+ CairoDetails.add_rooftop_details(_rooftop_upper_level if is_instance_valid(_rooftop_upper_level) else _rooftop_scenery)
  _rooftop_scenery.visible = false
 
  # Static scenery root 3: Cairo Market Alley (#77)
@@ -212,11 +228,23 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _roof_toggle_btn.pressed.connect(cycle_roof_view_mode)
  overlay_host.add_child(_roof_toggle_btn)
 
+ _floor_toggle_btn = Button.new()
+ _floor_toggle_btn.text = "Floor: Roof"
+ _floor_toggle_btn.focus_mode = Control.FOCUS_NONE
+ _floor_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+ _floor_toggle_btn.offset_left = -124
+ _floor_toggle_btn.offset_right = -12
+ _floor_toggle_btn.offset_top = 200
+ _floor_toggle_btn.offset_bottom = 230
+ _floor_toggle_btn.pressed.connect(toggle_rooftop_floor)
+ overlay_host.add_child(_floor_toggle_btn)
+
  _quality_tier = QualityProfile.detect_default_tier()
  QualityProfile.apply(_quality_tier, display, _sun)
  visible = false
  _visual_toggle_btn.visible = false
  _roof_toggle_btn.visible = false
+ _floor_toggle_btn.visible = false
 
 func _frame_camera(target: Vector3, ortho_size: float) -> void:
  camera.size = ortho_size
@@ -246,6 +274,9 @@ func activate(session: GameSession) -> ActionResult:
   runtime = KioskActors3D.new()
   _kiosk_scenery.visible = true
   _rooftop_scenery.visible = false
+  if is_instance_valid(_rooftop_upper_level): _rooftop_upper_level.visible = true
+  if is_instance_valid(_apartment_interior_level): _apartment_interior_level.visible = false
+  _viewing_lower_floor = false
   _market_scenery.visible = false
   if is_instance_valid(atmosphere): atmosphere.visible = true
   _frame_camera(Vector3(0.3, 0.15, 0.1), 10.0)
@@ -253,6 +284,9 @@ func activate(session: GameSession) -> ActionResult:
   runtime = RooftopActors.new()
   _kiosk_scenery.visible = false
   _rooftop_scenery.visible = true
+  if is_instance_valid(_rooftop_upper_level): _rooftop_upper_level.visible = true
+  if is_instance_valid(_apartment_interior_level): _apartment_interior_level.visible = false
+  _viewing_lower_floor = false
   _market_scenery.visible = false
   if is_instance_valid(atmosphere): atmosphere.visible = false
   _frame_camera(Vector3(0.0, 0.15, 0.55), 11.2)
@@ -273,6 +307,9 @@ func activate(session: GameSession) -> ActionResult:
  viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
  if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = true
  if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = not _market_mode
+ if is_instance_valid(_floor_toggle_btn):
+  _floor_toggle_btn.visible = (loc == &"rooftop" and not _market_mode)
+  _floor_toggle_btn.text = "Floor: Roof"
  _refresh_visuals()
  call_deferred("_sync_psx_resolution")
  return ActionResult.success()
@@ -285,6 +322,9 @@ func activate_market(session: GameSession) -> void:
  _location_id = &"market"
  _kiosk_scenery.visible = false
  _rooftop_scenery.visible = false
+ if is_instance_valid(_rooftop_upper_level): _rooftop_upper_level.visible = true
+ if is_instance_valid(_apartment_interior_level): _apartment_interior_level.visible = false
+ _viewing_lower_floor = false
  _market_scenery.visible = true
  if is_instance_valid(atmosphere): atmosphere.visible = false
  _market_cam_x = 0.0
@@ -293,6 +333,7 @@ func activate_market(session: GameSession) -> void:
  viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
  if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = true
  if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = not _market_mode
+ if is_instance_valid(_floor_toggle_btn): _floor_toggle_btn.visible = false
  call_deferred("_sync_psx_resolution")
 
 func present_market(session: GameSession, selected_shop: StringName, delta: float) -> void:
@@ -313,11 +354,14 @@ func deactivate() -> void:
  visible = false
  if is_instance_valid(_kiosk_scenery): _kiosk_scenery.visible = false
  if is_instance_valid(_rooftop_scenery): _rooftop_scenery.visible = false
+ if is_instance_valid(_rooftop_upper_level): _rooftop_upper_level.visible = true
+ if is_instance_valid(_apartment_interior_level): _apartment_interior_level.visible = false
+ _viewing_lower_floor = false
  if is_instance_valid(_market_scenery): _market_scenery.visible = false
  if is_instance_valid(_visual_panel): _visual_panel.visible = false
  if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = false
  if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = false
- _roof_toggle_btn.visible = false
+ if is_instance_valid(_floor_toggle_btn): _floor_toggle_btn.visible = false
  if is_instance_valid(viewport):
   viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
  if is_instance_valid(_session) and _session.build.changed.is_connected(refresh_preview):
@@ -346,6 +390,30 @@ func set_roof_view_mode(mode: String) -> void:
  _roof_view_mode = mode if mode in ["auto", "full", "cut"] else "auto"
  if is_instance_valid(_roof_toggle_btn):
   _roof_toggle_btn.text = "Walls: Auto" if _roof_view_mode == "auto" else ("Walls: Full" if _roof_view_mode == "full" else "Walls: Cut")
+
+func set_apartment_occlusion_target(world_pos: Vector3, active: bool = true) -> void:
+ _apt_occlusion_target = world_pos
+ _apt_occlusion_has_target = active
+
+func toggle_rooftop_floor() -> void:
+ set_rooftop_floor(not _viewing_lower_floor)
+
+func set_rooftop_floor(lower: bool) -> void:
+ if _location_id != &"rooftop": return
+ _viewing_lower_floor = lower
+ # True 3D vertical floor slice INSIDE the exact same building:
+ # Peel away rooftop upper level & drop camera 3.0m down to reveal the physical apartments at y = -2.88m!
+ if is_instance_valid(_rooftop_upper_level): _rooftop_upper_level.visible = not lower
+ if is_instance_valid(_apartment_interior_level): _apartment_interior_level.visible = lower
+ if is_instance_valid(props): props.visible = not lower
+ for a in actors.values():
+  if is_instance_valid(a): a.visible = not lower
+ if is_instance_valid(_floor_toggle_btn):
+  _floor_toggle_btn.text = "Floor: Apts" if lower else "Floor: Roof"
+ if lower:
+  _frame_camera(Vector3(0.0, -2.65, 0.55), 12.8)
+ else:
+  _frame_camera(Vector3(0.0, 0.15, 0.55), 11.2)
 
 func toggle_visuals_panel() -> void:
  if (not _active and not _market_mode) or not is_instance_valid(_visual_panel): return
@@ -388,6 +456,14 @@ func present(session: GameSession, delta: float) -> void:
    if is_instance_valid(light):
     light.light_energy = outdoor_e
     light.visible = outdoor_e > 0.03
+  var apt_bulb_e := day_w * 0.95 + dusk_w * 1.45 + night_w * 1.90
+  var apt_bounce_e := day_w * 0.45 + dusk_w * 0.62 + night_w * 0.78
+  for al in _apartment_lights:
+   if is_instance_valid(al):
+    al.light_energy = apt_bulb_e
+  for bl in _apartment_bounce_lights:
+   if is_instance_valid(bl):
+    bl.light_energy = apt_bounce_e
   var city_lit := dusk_w * 0.65 + night_w * 1.65
   if is_instance_valid(_city_lit_mat):
    _city_lit_mat.emission_energy_multiplier = city_lit
@@ -412,6 +488,17 @@ func present(session: GameSession, delta: float) -> void:
   var rt_cutaway := _resolve_cutaway(building_open_for_build, session.spaces.building_at(&"rooftop", session.player_ground) != &"")
   if is_instance_valid(rooftop_roof):
    InteriorGIProbes.set_cutaway_shadow_only(rooftop_roof, rt_cutaway)
+  if is_instance_valid(_apartment_cutaway_upper):
+   var apt_cut := (_roof_view_mode != "full")
+   InteriorGIProbes.set_cutaway_shadow_only(_apartment_cutaway_upper, apt_cut)
+  if _apartment_occlusion != null and _viewing_lower_floor:
+   var occ_mode := "cut" if (building_open_for_build or _roof_view_mode == "cut") else _roof_view_mode
+   var occ_pos := _apt_occlusion_target
+   var has_occ := _apt_occlusion_has_target
+   if not has_occ and actors.has("player") and is_instance_valid(actors["player"]) and actors["player"].visible:
+    occ_pos = (actors["player"] as Node3D).global_position
+    has_occ = true
+   _apartment_occlusion.update(occ_pos, has_occ, GroundSpace3D.camera_direction(), occ_mode)
   if is_instance_valid(props):
    var upper_walls := props.get_node_or_null("CutawayUpperWalls")
    if upper_walls != null:

@@ -735,6 +735,341 @@ def build_mod_door_cairo(mats):
     export_collection_glb(col, "mod_door_cairo.glb")
 
 
+
+# ===========================================================================
+# 12. MODULAR CAIRO TERRAZZO STAIR FLIGHT (1.94m wide, 10 steps, iron rail)
+#     Origin at top front edge (0, 0, 0). Descends along -Y (Godot +Z) and -Z (Godot -Y).
+# ===========================================================================
+def build_mod_stair_flight_cairo(mats):
+    col = make_collection("mod_stair_flight_cairo")
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    # 0=palette, 1=metal
+    w = 1.94
+    steps = 10
+    step_run = 0.205
+    step_drop = 0.19
+
+    # Solid sloped concrete underside slab supporting the stair flight
+    for i in range(steps):
+        sy = -(0.11 + i * step_run)
+        sz = -(0.095 + i * step_drop)
+        # Main mosaic/terrazzo step tread & riser block
+        step_col = "limestone_sill" if i % 2 == 0 else "plaster_trim"
+        add_palette_box(bm, uv, (0.0, sy, sz), (w, step_run + 0.02, step_drop + 0.02), step_col, mat_idx=0, bevel_amt=0.005)
+        # Crisp dark terrazzo step nosing edge for sharp readability from dimetric camera
+        add_palette_box(bm, uv, (0.0, sy + step_run * 0.44, sz + step_drop * 0.48), (w + 0.01, 0.036, 0.026), "iron_dark", mat_idx=0)
+        # Structural concrete belly beneath each step so the underside reads solid
+        add_palette_box(bm, uv, (0.0, sy - 0.02, sz - 0.15), (w - 0.04, step_run + 0.04, 0.16), "baladi_baseboard", mat_idx=0)
+
+    # Wrought-iron stairwell handrail along right side (+X = 0.86) with vertical balusters & walnut top grip
+    rail_x = w * 0.5 - 0.10
+    for r_i in range(5):
+        t = r_i / 4.0
+        ry = -(0.12 + t * (steps - 1) * step_run)
+        rz = -(0.02 + t * (steps - 1) * step_drop) + 0.42
+        add_palette_box(bm, uv, (rail_x, ry, rz), (0.032, 0.032, 0.82), "iron_dark", mat_idx=1)
+
+    # Continuous sloped handrail top bar (warm weathered wood + iron under-bar)
+    p0 = Vector((rail_x, -0.10, 0.82))
+    p1 = Vector((rail_x, -(0.12 + (steps - 1) * step_run), -(steps - 1) * step_drop + 0.80))
+    mid = (p0 + p1) * 0.5
+    dv = p1 - p0
+    length = dv.length
+    slope_angle = math.atan2(dv.z, -dv.y) # pitch around X
+    add_palette_box(bm, uv, mid, (0.056, length + 0.08, 0.042), "wood_walnut", mat_idx=0, rot_euler=(-slope_angle, 0.0, 0.0), bevel_amt=0.006)
+    add_palette_box(bm, uv, mid + Vector((0.0, 0.0, -0.22)), (0.024, length + 0.04, 0.024), "iron_dark", mat_idx=1, rot_euler=(-slope_angle, 0.0, 0.0))
+
+    create_mesh_object("mod_stair_flight_cairo", bm, [mats["palette"], mats["metal"]], col)
+    export_collection_glb(col, "mod_stair_flight_cairo.glb")
+
+
+# ===========================================================================
+# 13. MODULAR CAIRO ROOFTOP BATHROOM TOILET (compact white ceramic, ~0.42x0.62m)
+#     Origin at floor center; back cistern at +Y (Godot -Z), front bowl at -Y (Godot +Z).
+# ===========================================================================
+def build_prop_toilet_cairo(mats):
+    col = make_collection("prop_toilet_cairo")
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    # 0=palette, 1=metal
+    # Pedestal foot
+    add_palette_cylinder(bm, uv, (0.0, -0.02, 0.14), 0.13, 0.15, 0.28, 10, "mattress_ivory", mat_idx=0)
+    # Sculpted bowl & seat rim
+    add_palette_cylinder(bm, uv, (0.0, -0.06, 0.34), 0.16, 0.20, 0.14, 12, "pillow_white", mat_idx=0)
+    add_palette_box(bm, uv, (0.0, -0.06, 0.425), (0.36, 0.42, 0.032), "pillow_white", mat_idx=0, bevel_amt=0.01)
+    # Rear ceramic cistern/tank
+    add_palette_box(bm, uv, (0.0, 0.19, 0.62), (0.38, 0.17, 0.36), "pillow_white", mat_idx=0, bevel_amt=0.012)
+    add_palette_box(bm, uv, (0.0, 0.19, 0.81), (0.41, 0.19, 0.032), "mattress_ivory", mat_idx=0, bevel_amt=0.008)
+    # Chrome flush lever
+    add_palette_box(bm, uv, (-0.16, 0.10, 0.72), (0.06, 0.025, 0.025), "galv_metal", mat_idx=1)
+
+    create_mesh_object("prop_toilet_cairo", bm, [mats["palette"], mats["metal"]], col)
+    export_collection_glb(col, "prop_toilet_cairo.glb")
+
+
+# ===========================================================================
+# 14. MODULAR CAIRO BATHROOM BASIN & MIRROR (wall-mounted sink + chrome tap)
+#     Origin at floor beneath wall mount; back at +Y (Godot -Z), front at -Y (Godot +Z).
+# ===========================================================================
+def build_prop_sink_cairo(mats):
+    col = make_collection("prop_sink_cairo")
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    # 0=palette, 1=metal
+    # Pedestal / drain pipe down to floor
+    add_palette_cylinder(bm, uv, (0.0, 0.06, 0.38), 0.032, 0.032, 0.76, 8, "galv_metal", mat_idx=1)
+    # Ceramic basin body & top rim
+    add_palette_box(bm, uv, (0.0, -0.02, 0.80), (0.50, 0.38, 0.14), "pillow_white", mat_idx=0, bevel_amt=0.018)
+    add_palette_box(bm, uv, (0.0, -0.02, 0.86), (0.42, 0.28, 0.04), "mattress_ivory", mat_idx=0)
+    # Chrome tap & handles
+    add_palette_cylinder(bm, uv, (0.0, 0.12, 0.94), 0.018, 0.016, 0.14, 8, "galv_metal", mat_idx=1)
+    add_palette_box(bm, uv, (0.0, 0.06, 1.00), (0.03, 0.12, 0.025), "galv_metal", mat_idx=1)
+    # Framed rectangular wall mirror above basin
+    add_palette_box(bm, uv, (0.0, 0.16, 1.46), (0.44, 0.03, 0.56), "wood_walnut", mat_idx=0, bevel_amt=0.005)
+    add_palette_box(bm, uv, (0.0, 0.142, 1.46), (0.37, 0.012, 0.49), "galv_metal", mat_idx=1)
+
+    create_mesh_object("prop_sink_cairo", bm, [mats["palette"], mats["metal"]], col)
+    export_collection_glb(col, "prop_sink_cairo.glb")
+
+
+
+
+# ===========================================================================
+# 15. MODULAR CAIRO APARTMENT ENTRY DOOR (باب شقة خشب محفور)
+#     1.04m wide x 2.22m tall, centered at X=0, facing -Y (Godot +Z).
+# ===========================================================================
+def build_mod_apt_door_cairo(mats):
+    col = make_collection("mod_apt_door_cairo")
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    # 0=palette, 1=metal
+    dw, dh = 1.04, 2.22
+    # Heavy outer wooden casing frame
+    add_palette_box(bm, uv, (-dw * 0.5 - 0.045, 0.0, dh * 0.5), (0.09, 0.22, dh + 0.08), "wood_walnut", mat_idx=0, bevel_amt=0.006)
+    add_palette_box(bm, uv, (dw * 0.5 + 0.045, 0.0, dh * 0.5), (0.09, 0.22, dh + 0.08), "wood_walnut", mat_idx=0, bevel_amt=0.006)
+    add_palette_box(bm, uv, (0.0, 0.0, dh + 0.045), (dw + 0.22, 0.24, 0.10), "wood_walnut", mat_idx=0, bevel_amt=0.008)
+    # Main solid mahogany-walnut door slab
+    add_palette_box(bm, uv, (0.0, 0.0, dh * 0.5), (dw, 0.075, dh), "wood_walnut", mat_idx=0, bevel_amt=0.006)
+    # 6 classic carved raised panels (3 pairs on both faces)
+    for py_s in [-0.036, 0.036]:
+        for pz, ph in [(1.74, 0.42), (1.14, 0.48), (0.50, 0.48)]:
+            add_palette_box(bm, uv, (-0.23, py_s, pz), (0.34, 0.018, ph), "wood_warm", mat_idx=0, bevel_amt=0.005)
+            add_palette_box(bm, uv, (0.23, py_s, pz), (0.34, 0.018, ph), "wood_warm", mat_idx=0, bevel_amt=0.005)
+    # Brass peephole, knocker, apartment plaque & lever handle on exterior (-Y -> Godot +Z)
+    add_palette_cylinder(bm, uv, (0.0, -0.045, 1.56), 0.022, 0.022, 0.02, 8, "brass_knob", mat_idx=1, rot_euler=(math.pi * 0.5, 0.0, 0.0))
+    add_palette_box(bm, uv, (0.0, -0.048, 1.82), (0.14, 0.015, 0.07), "brass_knob", mat_idx=1, bevel_amt=0.004)
+    add_palette_box(bm, uv, (0.38, -0.052, 1.02), (0.055, 0.018, 0.18), "brass_knob", mat_idx=1)
+    add_palette_uv_sphere(bm, uv, (0.38, -0.082, 1.02), 0.035, "brass_knob", mat_idx=1)
+    # Interior knob
+    add_palette_uv_sphere(bm, uv, (0.38, 0.068, 1.02), 0.032, "brass_knob", mat_idx=1)
+
+    create_mesh_object("mod_apt_door_cairo", bm, [mats["palette"], mats["metal"]], col)
+    export_collection_glb(col, "mod_apt_door_cairo.glb")
+
+
+# ===========================================================================
+# 16. MODULAR CAIRO WOODEN WARDROBE (دولاب خشب قاهري)
+#     1.28m wide x 0.56m deep x 2.02m tall, facing -Y (Godot +Z).
+# ===========================================================================
+def build_mod_wardrobe_cairo(mats):
+    col = make_collection("mod_wardrobe_cairo")
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    # 0=palette, 1=metal
+    w, d, h = 1.28, 0.56, 2.02
+    # Main cabinet body & plinth feet
+    add_palette_box(bm, uv, (0.0, 0.0, h * 0.5 + 0.04), (w, d, h - 0.08), "wood_walnut", mat_idx=0, bevel_amt=0.008)
+    add_palette_box(bm, uv, (0.0, 0.0, 0.045), (w + 0.04, d + 0.04, 0.09), "wood_walnut", mat_idx=0, bevel_amt=0.006)
+    # Stepped top crown molding cornice
+    add_palette_box(bm, uv, (0.0, -0.01, h + 0.025), (w + 0.08, d + 0.07, 0.08), "wood_warm", mat_idx=0, bevel_amt=0.008)
+    # Three front door panels (left wood, center tall mirror strip, right wood)
+    for sx in [-0.41, 0.41]:
+        add_palette_box(bm, uv, (sx, -d * 0.5 - 0.012, 1.18), (0.38, 0.026, 1.44), "wood_warm", mat_idx=0, bevel_amt=0.006)
+        add_palette_box(bm, uv, (sx, -d * 0.5 - 0.026, 1.18), (0.28, 0.014, 1.24), "wood_light", mat_idx=0, bevel_amt=0.005)
+    # Center door with vintage vertical dressing mirror
+    add_palette_box(bm, uv, (0.0, -d * 0.5 - 0.012, 1.18), (0.40, 0.026, 1.44), "wood_warm", mat_idx=0, bevel_amt=0.006)
+    add_palette_box(bm, uv, (0.0, -d * 0.5 - 0.028, 1.20), (0.28, 0.012, 1.18), "galv_metal", mat_idx=1)
+    # Two bottom drawers
+    for sx in [-0.31, 0.31]:
+        add_palette_box(bm, uv, (sx, -d * 0.5 - 0.014, 0.28), (0.58, 0.028, 0.24), "wood_warm", mat_idx=0, bevel_amt=0.005)
+        add_palette_uv_sphere(bm, uv, (sx, -d * 0.5 - 0.038, 0.28), 0.022, "brass_knob", mat_idx=1)
+    # Brass door handles
+    for hx in [-0.24, 0.24]:
+        add_palette_box(bm, uv, (hx, -d * 0.5 - 0.036, 1.05), (0.022, 0.022, 0.14), "brass_knob", mat_idx=1)
+
+    create_mesh_object("mod_wardrobe_cairo", bm, [mats["palette"], mats["metal"]], col)
+    export_collection_glb(col, "mod_wardrobe_cairo.glb")
+
+
+# ===========================================================================
+# 17. MODULAR CAIRO SALON SOFA (كنبة صالون قاهري)
+#     1.88m wide x 0.78m deep x 0.88m tall, facing -Y (Godot +Z).
+# ===========================================================================
+def build_mod_salon_sofa_cairo(mats):
+    col = make_collection("mod_salon_sofa_cairo")
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    # 0=palette
+    w, d = 1.88, 0.78
+    # Carved wooden corner legs & base apron rail
+    for lx in [-0.86, 0.86]:
+        for ly in [-0.32, 0.32]:
+            add_palette_cylinder(bm, uv, (lx, ly, 0.11), 0.028, 0.036, 0.22, 8, "wood_walnut")
+    add_palette_box(bm, uv, (0.0, 0.0, 0.24), (w - 0.06, d - 0.06, 0.12), "wood_walnut", bevel_amt=0.01)
+    # Curved/sculpted wooden armrests on left & right
+    for sx in [-0.88, 0.88]:
+        add_palette_box(bm, uv, (sx, 0.02, 0.48), (0.11, d - 0.04, 0.36), "wood_warm", bevel_amt=0.018)
+        add_palette_box(bm, uv, (sx, 0.02, 0.66), (0.13, d - 0.02, 0.07), "wood_walnut", bevel_amt=0.014)
+    # High upholstered backrest + walnut top rail
+    add_palette_box(bm, uv, (0.0, 0.30, 0.62), (w - 0.16, 0.16, 0.50), "blanket_terra", bevel_amt=0.032)
+    add_palette_box(bm, uv, (0.0, 0.34, 0.87), (w - 0.10, 0.09, 0.07), "wood_walnut", bevel_amt=0.014)
+    # Three plush seat cushions
+    for cx in [-0.54, 0.0, 0.54]:
+        add_palette_box(bm, uv, (cx, -0.04, 0.38), (0.52, 0.60, 0.16), "blanket_terra", bevel_amt=0.036)
+        add_palette_box(bm, uv, (cx, -0.04, 0.46), (0.44, 0.14, 0.018), "blanket_stripe")
+    # Two cozy ochre accent throw pillows in corners
+    add_palette_box(bm, uv, (-0.64, 0.14, 0.56), (0.32, 0.14, 0.30), "blanket_stripe", rot_euler=(math.radians(18.0), 0.0, math.radians(-14.0)), bevel_amt=0.04)
+    add_palette_box(bm, uv, (0.64, 0.14, 0.56), (0.32, 0.14, 0.30), "mattress_ivory", rot_euler=(math.radians(18.0), 0.0, math.radians(14.0)), bevel_amt=0.04)
+
+    create_mesh_object("mod_salon_sofa_cairo", bm, [mats["palette"]], col)
+    export_collection_glb(col, "mod_salon_sofa_cairo.glb")
+
+
+# ===========================================================================
+# 18. MODULAR CAIRO KITCHEN COUNTER & SINK (رخامة وحوض مطبخ)
+#     1.60m wide x 0.62m deep x 0.88m tall, facing -Y (Godot +Z).
+# ===========================================================================
+def build_mod_kitchen_counter_cairo(mats):
+    col = make_collection("mod_kitchen_counter_cairo")
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    # 0=palette, 1=metal
+    w, d, h = 1.60, 0.62, 0.88
+    # Wooden base cabinet box & toe kick
+    add_palette_box(bm, uv, (0.0, 0.02, 0.05), (w - 0.06, d - 0.08, 0.10), "wood_walnut", mat_idx=0)
+    add_palette_box(bm, uv, (0.0, 0.0, 0.45), (w - 0.04, d - 0.04, 0.72), "wood_light", mat_idx=0, bevel_amt=0.006)
+    # Three cabinet doors with brass knobs
+    for cx in [-0.50, 0.0, 0.50]:
+        add_palette_box(bm, uv, (cx, -d * 0.5 + 0.005, 0.45), (0.44, 0.028, 0.60), "wood_warm", mat_idx=0, bevel_amt=0.005)
+        add_palette_uv_sphere(bm, uv, (cx + 0.14, -d * 0.5 - 0.018, 0.58), 0.018, "brass_knob", mat_idx=1)
+    # Thick limestone/marble countertop slab + rear splashback strip
+    add_palette_box(bm, uv, (0.0, 0.0, h - 0.03), (w + 0.04, d + 0.04, 0.06), "limestone_sill", mat_idx=0, bevel_amt=0.006)
+    add_palette_box(bm, uv, (0.0, d * 0.5 - 0.02, h + 0.09), (w + 0.04, 0.04, 0.18), "limestone_sill", mat_idx=0)
+    # Stainless steel sink basin & chrome gooseneck tap on right side (+X = 0.36)
+    add_palette_box(bm, uv, (0.36, -0.02, h + 0.005), (0.54, 0.42, 0.022), "galv_metal", mat_idx=1)
+    add_palette_box(bm, uv, (0.36, -0.02, h + 0.012), (0.44, 0.32, 0.012), "galv_dark", mat_idx=1)
+    add_palette_cylinder(bm, uv, (0.36, 0.20, h + 0.11), 0.018, 0.016, 0.20, 8, "galv_metal", mat_idx=1)
+    add_palette_box(bm, uv, (0.36, 0.12, h + 0.20), (0.028, 0.16, 0.024), "galv_metal", mat_idx=1)
+
+    create_mesh_object("mod_kitchen_counter_cairo", bm, [mats["palette"], mats["metal"]], col)
+    export_collection_glb(col, "mod_kitchen_counter_cairo.glb")
+
+
+
+# ===========================================================================
+# 19. MODULAR CAIRO SALON ARMCHAIR (فوتيه صالون قاهري)
+#     0.82m wide x 0.78m deep x 0.88m tall, facing -Y (Godot +Z).
+# ===========================================================================
+def build_mod_armchair_cairo(mats):
+    col = make_collection("mod_armchair_cairo")
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    w, d = 0.82, 0.78
+    for lx in [-0.34, 0.34]:
+        for ly in [-0.30, 0.30]:
+            add_palette_cylinder(bm, uv, (lx, ly, 0.11), 0.026, 0.034, 0.22, 8, "wood_walnut")
+    add_palette_box(bm, uv, (0.0, 0.0, 0.24), (w - 0.06, d - 0.08, 0.11), "wood_walnut", bevel_amt=0.01)
+    for sx in [-0.36, 0.36]:
+        add_palette_box(bm, uv, (sx, 0.02, 0.48), (0.10, d - 0.06, 0.36), "wood_warm", bevel_amt=0.016)
+        add_palette_box(bm, uv, (sx, 0.02, 0.66), (0.12, d - 0.04, 0.065), "wood_walnut", bevel_amt=0.012)
+    add_palette_box(bm, uv, (0.0, 0.29, 0.61), (w - 0.16, 0.16, 0.48), "blanket_terra", bevel_amt=0.03)
+    add_palette_box(bm, uv, (0.0, 0.33, 0.86), (w - 0.10, 0.09, 0.065), "wood_walnut", bevel_amt=0.012)
+    add_palette_box(bm, uv, (0.0, -0.04, 0.38), (0.58, 0.58, 0.16), "blanket_terra", bevel_amt=0.034)
+    add_palette_box(bm, uv, (0.0, -0.04, 0.46), (0.48, 0.14, 0.018), "blanket_stripe")
+    add_palette_box(bm, uv, (0.0, 0.14, 0.55), (0.30, 0.12, 0.26), "mattress_ivory", rot_euler=(math.radians(16.0), 0.0, 0.0), bevel_amt=0.035)
+    create_mesh_object("mod_armchair_cairo", bm, [mats["palette"]], col)
+    export_collection_glb(col, "mod_armchair_cairo.glb")
+
+
+# ===========================================================================
+# 20. MODULAR CAIRO DINING / SALON TABLE (سفرة / ترابيزة صالون خشب)
+#     1.24m wide x 0.78m deep x 0.76m tall.
+# ===========================================================================
+def build_mod_dining_table_cairo(mats):
+    col = make_collection("mod_dining_table_cairo")
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    w, d, h = 1.24, 0.78, 0.76
+    for lx in [-0.52, 0.52]:
+        for ly in [-0.30, 0.30]:
+            add_palette_cylinder(bm, uv, (lx, ly, h * 0.5 - 0.03), 0.026, 0.038, h - 0.06, 8, "wood_walnut")
+    add_palette_box(bm, uv, (0.0, 0.0, h - 0.10), (w - 0.12, d - 0.12, 0.09), "wood_walnut", bevel_amt=0.006)
+    add_palette_box(bm, uv, (0.0, 0.0, h - 0.025), (w, d, 0.05), "wood_warm", bevel_amt=0.010)
+    # Embroidered Cairo table runner strip down the middle
+    add_palette_box(bm, uv, (0.0, 0.0, h + 0.006), (w - 0.16, 0.24, 0.010), "mattress_ivory")
+    add_palette_box(bm, uv, (0.0, 0.0, h + 0.010), (w - 0.24, 0.14, 0.008), "blanket_stripe")
+    create_mesh_object("mod_dining_table_cairo", bm, [mats["palette"]], col)
+    export_collection_glb(col, "mod_dining_table_cairo.glb")
+
+
+# ===========================================================================
+# 21. MODULAR EARLY-2000s CAIRO CRT TV & WOODEN STAND (تلفزيون قديم وترابيزة)
+#     0.92m wide x 0.50m deep x 1.24m tall, facing -Y (Godot +Z).
+# ===========================================================================
+def build_mod_tv_stand_crt_cairo(mats):
+    col = make_collection("mod_tv_stand_crt_cairo")
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    # 0=palette, 1=metal
+    # Wooden TV cabinet with lower shelf & glass-fronted VCR/receiver bay
+    add_palette_box(bm, uv, (0.0, 0.0, 0.32), (0.92, 0.48, 0.58), "wood_walnut", mat_idx=0, bevel_amt=0.008)
+    add_palette_box(bm, uv, (0.0, 0.0, 0.63), (0.96, 0.52, 0.05), "wood_warm", mat_idx=0, bevel_amt=0.006)
+    add_palette_box(bm, uv, (0.0, -0.22, 0.44), (0.76, 0.08, 0.16), "iron_dark", mat_idx=0)
+    # Satellite receiver / VCR box inside bay
+    add_palette_box(bm, uv, (0.0, -0.18, 0.41), (0.48, 0.24, 0.08), "galv_dark", mat_idx=1)
+    for sx in [-0.23, 0.23]:
+        add_palette_box(bm, uv, (sx, -0.245, 0.18), (0.40, 0.025, 0.24), "wood_warm", mat_idx=0, bevel_amt=0.004)
+        add_palette_uv_sphere(bm, uv, (sx + 0.12, -0.265, 0.18), 0.016, "brass_knob", mat_idx=1)
+    # Boxy 21-inch CRT TV body & rear tube housing
+    add_palette_box(bm, uv, (0.0, -0.02, 0.90), (0.62, 0.38, 0.48), "galv_dark", mat_idx=0, bevel_amt=0.018)
+    add_palette_box(bm, uv, (0.0, 0.16, 0.90), (0.42, 0.18, 0.34), "iron_dark", mat_idx=0, bevel_amt=0.012)
+    # Curved dark glass CRT screen + silver speaker strips
+    add_palette_box(bm, uv, (0.0, -0.215, 0.92), (0.46, 0.025, 0.34), "iron_dark", mat_idx=1, bevel_amt=0.008)
+    for sx in [-0.265, 0.265]:
+        add_palette_box(bm, uv, (sx, -0.21, 0.92), (0.05, 0.02, 0.34), "galv_metal", mat_idx=1)
+    # Classic V-shaped rabbit-ear antenna on top of CRT
+    add_palette_cylinder(bm, uv, (-0.12, 0.04, 1.24), 0.006, 0.008, 0.34, 6, "galv_metal", mat_idx=1, rot_euler=(0.0, math.radians(-26.0), 0.0))
+    add_palette_cylinder(bm, uv, (0.12, 0.04, 1.24), 0.006, 0.008, 0.34, 6, "galv_metal", mat_idx=1, rot_euler=(0.0, math.radians(26.0), 0.0))
+    create_mesh_object("mod_tv_stand_crt_cairo", bm, [mats["palette"], mats["metal"]], col)
+    export_collection_glb(col, "mod_tv_stand_crt_cairo.glb")
+
+
+# ===========================================================================
+# 22. MODULAR CAIRO INTERIOR ROOM DOOR (باب أوضة داخلي بشراعة زجاج)
+#     0.92m wide x 0.08m thick x 2.16m tall.
+# ===========================================================================
+def build_mod_interior_door_cairo(mats):
+    col = make_collection("mod_interior_door_cairo")
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    # 0=palette, 1=metal
+    w, h = 0.92, 2.16
+    # Painted cream/wood frame + door leaf
+    add_palette_box(bm, uv, (0.0, 0.0, h * 0.5), (w, 0.055, h), "wood_light", mat_idx=0, bevel_amt=0.005)
+    # Lower carved recess panel
+    add_palette_box(bm, uv, (0.0, -0.028, 0.58), (0.64, 0.016, 0.82), "wood_warm", mat_idx=0, bevel_amt=0.004)
+    add_palette_box(bm, uv, (0.0,  0.028, 0.58), (0.64, 0.016, 0.82), "wood_warm", mat_idx=0, bevel_amt=0.004)
+    # Upper frosted glass transom pane (شراعة زجاج)
+    add_palette_box(bm, uv, (0.0, -0.026, 1.56), (0.64, 0.014, 0.72), "mattress_ivory", mat_idx=0, bevel_amt=0.004)
+    add_palette_box(bm, uv, (0.0,  0.026, 1.56), (0.64, 0.014, 0.72), "mattress_ivory", mat_idx=0, bevel_amt=0.004)
+    # Brass door handles on both sides
+    for sy in [-0.055, 0.055]:
+        add_palette_box(bm, uv, (0.34, sy, 1.02), (0.11, 0.025, 0.024), "brass_knob", mat_idx=1)
+    create_mesh_object("mod_interior_door_cairo", bm, [mats["palette"], mats["metal"]], col)
+    export_collection_glb(col, "mod_interior_door_cairo.glb")
+
+
 def main():
     reset_scene()
     mats = init_materials()
@@ -750,6 +1085,17 @@ def main():
     build_prop_bucket_plastic(mats)
     build_mod_facade_window_shish(mats)
     build_mod_door_cairo(mats)
+    build_mod_stair_flight_cairo(mats)
+    build_prop_toilet_cairo(mats)
+    build_prop_sink_cairo(mats)
+    build_mod_apt_door_cairo(mats)
+    build_mod_wardrobe_cairo(mats)
+    build_mod_salon_sofa_cairo(mats)
+    build_mod_kitchen_counter_cairo(mats)
+    build_mod_armchair_cairo(mats)
+    build_mod_dining_table_cairo(mats)
+    build_mod_tv_stand_crt_cairo(mats)
+    build_mod_interior_door_cairo(mats)
 
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUT)
     print(f"BLEND_SAVED {BLEND_OUT}")
