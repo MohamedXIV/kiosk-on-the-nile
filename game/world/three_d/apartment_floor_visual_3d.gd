@@ -3,12 +3,15 @@ extends RefCounted
 ## Embedded Lower Apartment Floor (الدور اللي تحته) mounted physically at y = -2.88m
 ## INSIDE the exact same Cairo apartment building beneath the rooftop terrace.
 ## Features:
-## - True vertical stairwell shaft alignment (x in [-1, 1], z in [3.55, 5.75]) matching rooftop opening 1:1.
+## - Real open stairwell shaft (x in [-1, 1], z in [3.55, 5.75]) with BOTH a descending flight
+##   (left half, x = -0.50) AND an ascending flight (right half, x = +0.50) matching the rooftop opening 1:1.
 ## - Watertight, corner-to-corner connected interior & perimeter walls with full lintels above all doorways.
 ## - SHADOWS_ONLY rooftop ceiling slab + South/East upper exterior walls with real balcony/window cutouts.
+## - Sims 3/4 Unowned Apartment Shroud System: hides all interior furniture, rugs & lights of unowned
+##   apartments (saving draw calls!) and places a dark matte shroud cap across their top walls.
 ## - Dynamic per-wall Ray-AABB occlusion cutaway (WallOcclusionCutaway3D).
-## - Live Mini-Sims-4 Surface Customization: per-wall (حائط حائط) & per-room (غرفة كاملة) wall painting
-##   and per-room floor tile/parquet/ceramic pattern swapping via CairoSurfaceCatalog3D!
+## - Live Mini-Sims-4 Surface Customization: per-wall & per-room paints, authentic early-2000s Egyptian
+##   wallpapers (via flush WallpaperOverlay quads), and 8 procedural floor patterns!
 
 const PLASTER_INT_TEX = preload("res://assets/three_d/textures/cairo_plaster_interior.png")
 const BALADI_TILE_TEX = preload("res://assets/three_d/textures/baladi_tile_white.png")
@@ -73,6 +76,21 @@ static func _add_batched_boxes(parent: Node3D, items: Array, mat: Material, cast
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(inst)
 	return inst
+
+static func _add_wallpaper_quad(parent: Node3D, surface_cat: CairoSurfaceCatalog3D, wall_id: StringName, room_id: StringName, pos: Vector3, size_wh: Vector2, rot_y: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "WP_" + str(wall_id)
+	var q := QuadMesh.new()
+	q.size = size_wh
+	mi.mesh = q
+	mi.position = pos
+	mi.rotation.y = rot_y
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	parent.add_child(mi)
+	if surface_cat != null:
+		surface_cat.register_wallpaper_overlay(wall_id, room_id, mi)
+	return mi
 
 static func _add_room_floor(parent: Node3D, surface_cat: CairoSurfaceCatalog3D, room_id: StringName, label_ar: String, pos: Vector3, size_xz: Vector2, floor_y: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -164,6 +182,41 @@ static func _build_occluder_group(parent: Node3D, occlusion: WallOcclusionCutawa
 	occlusion.register_wall(id, holder, aabb, parent)
 	return holder
 
+static func _build_shroud_cap(parent: Node3D, node_name: String, center_x: float, width_x: float, _h_full: float) -> Node3D:
+	# Sims 3/4 unowned apartment shroud: sits cleanly INSIDE the apartment perimeter at cutaway plinth
+	# height (y = 0.44m) so exterior cream walls/balconies & the central stairwell shaft stay 100% unobstructed!
+	var shroud := Node3D.new()
+	shroud.name = node_name
+	parent.add_child(shroud)
+
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color("#181b20")
+	var cap := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(width_x - 0.28, 0.44, 11.76)
+	box.material = mat
+	cap.mesh = box
+	cap.position = Vector3(center_x, 0.24, 0.0)
+	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shroud.add_child(cap)
+
+	return shroud
+
+static func apply_apartment_ownership(ownership_nodes: Dictionary, surface_cat: CairoSurfaceCatalog3D, apt_id: StringName, owned: bool) -> void:
+	if surface_cat != null:
+		surface_cat.set_apartment_owned(apt_id, owned)
+	var rec: Dictionary = ownership_nodes.get(apt_id, {})
+	if not rec.is_empty():
+		var interior: Node3D = rec.get("interior")
+		var shroud: Node3D = rec.get("shroud")
+		if is_instance_valid(interior):
+			interior.visible = owned
+		if is_instance_valid(shroud):
+			shroud.visible = not owned
+	if surface_cat != null:
+		surface_cat.apply_all_walls()
+
 static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalog3D = null) -> Dictionary:
 	# Mounted physically at y = -2.88m (floor slab top = 0.0 local; rooftop slab underside = 2.70 local).
 	var floor_y := -2.88
@@ -176,15 +229,24 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	if surface_cat == null:
 		surface_cat = SurfaceCatalog.new()
 
-	# 1. Per-Room Customizable Floor Surfaces (6 crisp room slabs: Baladi / Checker / Diamond / Terrazzo / Parquet / Concrete!)
-	_add_room_floor(parent, surface_cat, &"apt1_reception", "شقة ١ - الصالة", Vector3(-5.10, 0.0, 3.05), Vector2(7.70, 5.80), floor_y)
-	_add_room_floor(parent, surface_cat, &"apt1_bedroom",   "شقة ١ - أوضة النوم", Vector3(-6.775, 0.0, -2.90), Vector2(4.35, 6.10), floor_y)
-	_add_room_floor(parent, surface_cat, &"apt1_wet",       "شقة ١ - المطبخ والحمام", Vector3(-2.925, 0.006, -2.90), Vector2(3.35, 6.10), floor_y)
-	_add_room_floor(parent, surface_cat, &"apt2_reception", "شقة ٢ - الصالة", Vector3(5.10, 0.0, 3.05), Vector2(7.70, 5.80), floor_y)
-	_add_room_floor(parent, surface_cat, &"apt2_bedroom",   "شقة ٢ - أوضة النوم", Vector3(6.775, 0.0, -2.90), Vector2(4.35, 6.10), floor_y)
-	_add_room_floor(parent, surface_cat, &"apt2_wet",       "شقة ٢ - المطبخ والحمام", Vector3(2.925, 0.006, -2.90), Vector2(3.35, 6.10), floor_y)
+	# Separate interior containers per apartment for Sims 3/4 shroud & draw-call culling!
+	var apt1_interior := Node3D.new()
+	apt1_interior.name = "Apt1Interior"
+	parent.add_child(apt1_interior)
 
-	# Central Stairwell Terrazzo Landing (z = 0.15..3.55) + exact stairwell opening at x in [-1, 1], z in [3.55, 5.75]
+	var apt2_interior := Node3D.new()
+	apt2_interior.name = "Apt2Interior"
+	parent.add_child(apt2_interior)
+
+	# 1. Per-Room Customizable Floor Surfaces (6 crisp room slabs)
+	_add_room_floor(apt1_interior, surface_cat, &"apt1_reception", "شقة ١ - الصالة", Vector3(-5.10, 0.0, 3.05), Vector2(7.70, 5.80), floor_y)
+	_add_room_floor(apt1_interior, surface_cat, &"apt1_bedroom",   "شقة ١ - أوضة النوم", Vector3(-6.775, 0.0, -2.90), Vector2(4.35, 6.10), floor_y)
+	_add_room_floor(apt1_interior, surface_cat, &"apt1_wet",       "شقة ١ - المطبخ والحمام", Vector3(-2.925, 0.006, -2.90), Vector2(3.35, 6.10), floor_y)
+	_add_room_floor(apt2_interior, surface_cat, &"apt2_reception", "شقة ٢ - الصالة", Vector3(5.10, 0.0, 3.05), Vector2(7.70, 5.80), floor_y)
+	_add_room_floor(apt2_interior, surface_cat, &"apt2_bedroom",   "شقة ٢ - أوضة النوم", Vector3(6.775, 0.0, -2.90), Vector2(4.35, 6.10), floor_y)
+	_add_room_floor(apt2_interior, surface_cat, &"apt2_wet",       "شقة ٢ - المطبخ والحمام", Vector3(2.925, 0.006, -2.90), Vector2(3.35, 6.10), floor_y)
+
+	# Central Stairwell Terrazzo Landing (z = 0.15..3.55) + GENUINELY OPEN stairwell shaft at x in [-1, 1], z in [3.55, 5.75]!
 	var landing_mat := StandardMaterial3D.new()
 	landing_mat.vertex_color_use_as_albedo = true
 	landing_mat.albedo_texture = CONCRETE_TEX
@@ -198,9 +260,18 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 		{"pos": Vector3(1.125, 0.0, 4.65), "size": Vector3(0.25, 0.05, 2.20), "color": Color("#c8c0b2")},
 		{"pos": Vector3(0.0, 0.0, 5.85), "size": Vector3(2.50, 0.05, 0.22), "color": Color("#c8c0b2")},
 		{"pos": Vector3(0.0, -0.04, -2.90), "size": Vector3(2.50, 0.06, 6.10), "color": Color("#7c776f")},
+		# Open stairwell shaft inner lining walls descending into the hollow lower building core!
+		{"pos": Vector3(-1.02, -1.25, 4.65), "size": Vector3(0.08, 2.50, 2.20), "color": Color("#a89d8a")},
+		{"pos": Vector3( 1.02, -1.25, 4.65), "size": Vector3(0.08, 2.50, 2.20), "color": Color("#a89d8a")},
+		{"pos": Vector3( 0.00, -1.25, 5.74), "size": Vector3(2.08, 2.50, 0.08), "color": Color("#9c917e")},
+		{"pos": Vector3( 0.00, -1.25, 3.55), "size": Vector3(2.08, 2.50, 0.08), "color": Color("#948977")},
+		# Lower half-landing slab at bottom of descending flight (y = -1.52)
+		{"pos": Vector3(0.0, -1.56, 5.56), "size": Vector3(2.02, 0.12, 0.42), "color": Color("#bfb7a8")},
+		# Upper half-landing slab at top of ascending flight (y = +1.52) leading up to rooftop!
+		{"pos": Vector3(0.50, 1.48, 5.56), "size": Vector3(1.00, 0.12, 0.42), "color": Color("#d4cdc0")},
 	], landing_mat, false)
 
-	# Register paintable wall segments for 3D click-to-paint (Single Wall OR Whole Room!)
+	# Register paintable & wallpaperable wall segments for 3D click-to-paint (Single Wall OR Whole Room!)
 	surface_cat.register_wall_segment(&"apt1_north_bed", &"apt1_bedroom",   floor_y, Vector2(-9.0, -6.0), Vector2(-4.6, -6.0), "شقة ١ - حائط النوم الشمالي")
 	surface_cat.register_wall_segment(&"apt1_west_bed",  &"apt1_bedroom",   floor_y, Vector2(-9.0, -6.0), Vector2(-9.0,  0.15),"شقة ١ - حائط النوم الغربي")
 	surface_cat.register_wall_segment(&"apt1_bed_div",   &"apt1_bedroom",   floor_y, Vector2(-4.6, -6.0), Vector2(-4.6,  0.15),"شقة ١ - فاصل النوم")
@@ -238,17 +309,23 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	var col_apt2_bed := surface_cat.resolve_wall_color(&"apt2_north_bed", &"apt2_bedroom")
 	var col_apt2_rec := surface_cat.resolve_wall_color(&"apt2_mid_rec", &"apt2_reception")
 
-	# 2a. Permanent Static Walls (tagged with wall_id & room_id for live 0-draw-call repainting!)
+	# 2a. Permanent Static Walls + Common Landing Trim
 	var static_walls: Array = []
 	var static_trim: Array = [
+		{"pos": Vector3(0.82, 0.032, 1.85), "size": Vector3(0.54, 0.016, 0.82), "color": Color("#8c5e35")},
+		{"pos": Vector3(0.0, 0.02, 3.55), "size": Vector3(2.04, 0.04, 0.14), "color": Color("#cfc3ae")},
+		# Central wrought-iron handrail dividing left descending & right ascending stair flights!
+		{"pos": Vector3(0.0, 0.45, 4.58), "size": Vector3(0.04, 0.90, 2.04), "color": Color("#2a3236")},
+	]
+	# Apt 2 rugs live inside apt2_interior so they hide when Apt 2 is unowned/shrouded!
+	var apt2_rugs: Array = [
 		{"pos": Vector3(5.25, 0.024, 3.10), "size": Vector3(3.2, 0.012, 2.3), "color": Color("#7c352b")},
 		{"pos": Vector3(5.25, 0.028, 3.10), "size": Vector3(2.75, 0.010, 1.85), "color": Color("#a8653b")},
 		{"pos": Vector3(5.25, 0.032, 3.10), "size": Vector3(2.35, 0.010, 1.45), "color": Color("#85392f")},
 		{"pos": Vector3(6.65, 0.024, -2.55), "size": Vector3(2.1, 0.012, 1.5), "color": Color("#2e5d54")},
 		{"pos": Vector3(6.65, 0.028, -2.55), "size": Vector3(1.7, 0.010, 1.1), "color": Color("#c89b52")},
-		{"pos": Vector3(0.82, 0.032, 1.85), "size": Vector3(0.54, 0.016, 0.82), "color": Color("#8c5e35")},
-		{"pos": Vector3(0.0, 0.02, 3.55), "size": Vector3(2.04, 0.04, 0.14), "color": Color("#cfc3ae")},
 	]
+	_add_batched_boxes(apt2_interior, apt2_rugs, trim_mat, false)
 
 	# North exterior wall (always full height)
 	_wall_x(static_walls, -9.11, -4.60, -6.00, 0.0, h_full, t_ext, col_apt1_bed, &"apt1_north_bed", &"apt1_bedroom")
@@ -259,6 +336,15 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	# West exterior wall (always full height)
 	_wall_z(static_walls, -6.11,  0.15, -9.00, 0.0, h_full, t_ext, col_apt1_bed, &"apt1_west_bed",  &"apt1_bedroom")
 	_wall_z(static_walls,  0.15,  6.11, -9.00, 0.0, h_full, t_ext, col_apt1_rec, &"apt1_west_rec",  &"apt1_reception")
+
+	# Flush WallpaperOverlay quads on static visible interior faces (hidden until wallpaper applied -> 0 extra draw calls by default!)
+	_add_wallpaper_quad(apt1_interior, surface_cat, &"apt1_north_bed", &"apt1_bedroom",   Vector3(-6.80, h_full * 0.5, -5.875), Vector2(4.22, h_full), 0.0)
+	_add_wallpaper_quad(apt1_interior, surface_cat, &"apt1_west_bed",  &"apt1_bedroom",   Vector3(-8.875, h_full * 0.5, -2.92), Vector2(5.92, h_full), PI * 0.5)
+	_add_wallpaper_quad(apt1_interior, surface_cat, &"apt1_west_rec",  &"apt1_reception", Vector3(-8.875, h_full * 0.5,  3.08), Vector2(5.72, h_full), PI * 0.5)
+	_add_wallpaper_quad(apt1_interior, surface_cat, &"apt1_wet_north", &"apt1_wet",       Vector3(-2.92, h_full * 0.5, -5.875), Vector2(3.16, h_full), 0.0)
+	_add_wallpaper_quad(apt2_interior, surface_cat, &"apt2_north_bed", &"apt2_bedroom",   Vector3( 6.80, h_full * 0.5, -5.875), Vector2(4.22, h_full), 0.0)
+	_add_wallpaper_quad(apt2_interior, surface_cat, &"apt2_wet_north", &"apt2_wet",       Vector3( 2.92, h_full * 0.5, -5.875), Vector2(3.16, h_full), 0.0)
+
 	# Central manwar & stairwell fixed walls
 	_wall_x(static_walls, -1.25,  1.25,  0.15, 0.0, h_full, t_int, col_stair)
 	_wall_z(static_walls, -6.00,  0.15, -1.25, 0.0, h_full, 0.22, col_stair)
@@ -294,7 +380,7 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	_wall_x(static_walls, 1.25, 1.45, -3.00, 0.0, h_low, 0.16, col_wet2, &"apt2_wet_mid", &"apt2_wet")
 	_wall_x(static_walls, 2.35, 4.60, -3.00, 0.0, h_low, 0.16, col_wet2, &"apt2_wet_mid", &"apt2_wet")
 
-	# 2b. 7 Dynamic Interior Occluder Upper Wall Groups (bound to BOTH WallOcclusionCutaway3D & SurfaceCatalog!)
+	# 2b. 7 Dynamic Interior Occluder Upper Wall Groups (+ WallpaperOverlays that hide with cutaway!)
 	var g1_w: Array = []
 	_wall_z(g1_w, 0.15, 1.35, -1.25, h_low, h_full, 0.22, col_stair)
 	_wall_z(g1_w, 1.35, 2.35, -1.25, h_door, h_full, 0.22, col_stair)
@@ -310,11 +396,15 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	_wall_x(g2_w, -2.40, -1.25, 0.15, h_low, h_full, t_int, col_apt1_rec, &"apt1_mid_rec", &"apt1_reception")
 	_add_doorframe_x(static_trim, g2_t, -6.20, 0.15, 1.00, h_low, h_door, 0.22)
 	_add_doorframe_x(static_trim, g2_t, -2.90, 0.15, 1.00, h_low, h_door, 0.22)
-	_build_occluder_group(parent, occlusion, &"apt1_mid_z", g2_w, g2_t, wall_mat, trim_mat, AABB(Vector3(-9.00, 0.0, 0.05), Vector3(7.75, h_full, 0.20)), surface_cat)
+	var g2_holder := _build_occluder_group(parent, occlusion, &"apt1_mid_z", g2_w, g2_t, wall_mat, trim_mat, AABB(Vector3(-9.00, 0.0, 0.05), Vector3(7.75, h_full, 0.20)), surface_cat)
+	_add_wallpaper_quad(g2_holder, surface_cat, &"apt1_mid_rec", &"apt1_reception", Vector3(-7.82, h_full * 0.5, 0.255), Vector2(2.14, h_full), 0.0)
+	_add_wallpaper_quad(g2_holder, surface_cat, &"apt1_mid_rec", &"apt1_reception", Vector3(-4.55, h_full * 0.5, 0.255), Vector2(2.18, h_full), 0.0)
+	_add_wallpaper_quad(g2_holder, surface_cat, &"apt1_mid_rec", &"apt1_reception", Vector3(-1.84, h_full * 0.5, 0.255), Vector2(1.02, h_full), 0.0)
 
 	var g3_w: Array = []
 	_wall_z(g3_w, -6.00, 0.15, -4.60, h_low, h_full, t_int, col_apt1_bed, &"apt1_bed_div", &"apt1_bedroom")
-	_build_occluder_group(parent, occlusion, &"apt1_bed_x", g3_w, [], wall_mat, trim_mat, AABB(Vector3(-4.70, 0.0, -6.00), Vector3(0.20, h_full, 6.15)), surface_cat)
+	var g3_holder := _build_occluder_group(parent, occlusion, &"apt1_bed_x", g3_w, [], wall_mat, trim_mat, AABB(Vector3(-4.70, 0.0, -6.00), Vector3(0.20, h_full, 6.15)), surface_cat)
+	_add_wallpaper_quad(g3_holder, surface_cat, &"apt1_bed_div", &"apt1_bedroom", Vector3(-4.495, h_full * 0.5, -2.92), Vector2(5.90, h_full), PI * 0.5)
 
 	var g4_w: Array = []
 	var g4_t: Array = []
@@ -322,7 +412,8 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	_wall_x(g4_w, -2.35, -1.45, -3.00, h_door, h_full, 0.16, col_wet1, &"apt1_wet_mid", &"apt1_wet")
 	_wall_x(g4_w, -1.45, -1.25, -3.00, h_low, h_full, 0.16, col_wet1, &"apt1_wet_mid", &"apt1_wet")
 	_add_doorframe_x(static_trim, g4_t, -1.90, -3.00, 0.90, h_low, h_door, 0.20)
-	_build_occluder_group(parent, occlusion, &"apt1_bath_z", g4_w, g4_t, wall_mat, trim_mat, AABB(Vector3(-4.60, 0.0, -3.10), Vector3(3.35, h_full, 0.20)), surface_cat)
+	var g4_holder := _build_occluder_group(parent, occlusion, &"apt1_bath_z", g4_w, g4_t, wall_mat, trim_mat, AABB(Vector3(-4.60, 0.0, -3.10), Vector3(3.35, h_full, 0.20)), surface_cat)
+	_add_wallpaper_quad(g4_holder, surface_cat, &"apt1_wet_mid", &"apt1_wet", Vector3(-3.48, h_full * 0.5, -2.905), Vector2(2.14, h_full), 0.0)
 
 	var g5_w: Array = []
 	var g5_t: Array = []
@@ -333,11 +424,15 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	_wall_x(g5_w, 6.70, 9.00, 0.15, h_low, h_full, t_int, col_apt2_rec, &"apt2_mid_rec", &"apt2_reception")
 	_add_doorframe_x(static_trim, g5_t, 2.90, 0.15, 1.00, h_low, h_door, 0.22)
 	_add_doorframe_x(static_trim, g5_t, 6.20, 0.15, 1.00, h_low, h_door, 0.22)
-	_build_occluder_group(parent, occlusion, &"apt2_mid_z", g5_w, g5_t, wall_mat, trim_mat, AABB(Vector3(1.25, 0.0, 0.05), Vector3(7.75, h_full, 0.20)), surface_cat)
+	var g5_holder := _build_occluder_group(apt2_interior, occlusion, &"apt2_mid_z", g5_w, g5_t, wall_mat, trim_mat, AABB(Vector3(1.25, 0.0, 0.05), Vector3(7.75, h_full, 0.20)), surface_cat)
+	_add_wallpaper_quad(g5_holder, surface_cat, &"apt2_mid_rec", &"apt2_reception", Vector3(1.84, h_full * 0.5, 0.255), Vector2(1.02, h_full), 0.0)
+	_add_wallpaper_quad(g5_holder, surface_cat, &"apt2_mid_rec", &"apt2_reception", Vector3(4.55, h_full * 0.5, 0.255), Vector2(2.18, h_full), 0.0)
+	_add_wallpaper_quad(g5_holder, surface_cat, &"apt2_mid_rec", &"apt2_reception", Vector3(7.82, h_full * 0.5, 0.255), Vector2(2.14, h_full), 0.0)
 
 	var g6_w: Array = []
 	_wall_z(g6_w, -6.00, 0.15, 4.60, h_low, h_full, t_int, col_apt2_bed, &"apt2_bed_div", &"apt2_bedroom")
-	_build_occluder_group(parent, occlusion, &"apt2_bed_x", g6_w, [], wall_mat, trim_mat, AABB(Vector3(4.50, 0.0, -6.00), Vector3(0.20, h_full, 6.15)), surface_cat)
+	var g6_holder := _build_occluder_group(apt2_interior, occlusion, &"apt2_bed_x", g6_w, [], wall_mat, trim_mat, AABB(Vector3(4.50, 0.0, -6.00), Vector3(0.20, h_full, 6.15)), surface_cat)
+	_add_wallpaper_quad(g6_holder, surface_cat, &"apt2_bed_div", &"apt2_bedroom", Vector3(4.705, h_full * 0.5, -2.92), Vector2(5.90, h_full), PI * 0.5)
 
 	var g7_w: Array = []
 	var g7_t: Array = []
@@ -345,7 +440,8 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	_wall_x(g7_w, 1.45, 2.35, -3.00, h_door, h_full, 0.16, col_wet2, &"apt2_wet_mid", &"apt2_wet")
 	_wall_x(g7_w, 2.35, 4.60, -3.00, h_low, h_full, 0.16, col_wet2, &"apt2_wet_mid", &"apt2_wet")
 	_add_doorframe_x(static_trim, g7_t, 1.90, -3.00, 0.90, h_low, h_door, 0.20)
-	_build_occluder_group(parent, occlusion, &"apt2_bath_z", g7_w, g7_t, wall_mat, trim_mat, AABB(Vector3(1.25, 0.0, -3.10), Vector3(3.35, h_full, 0.20)), surface_cat)
+	var g7_holder := _build_occluder_group(apt2_interior, occlusion, &"apt2_bath_z", g7_w, g7_t, wall_mat, trim_mat, AABB(Vector3(1.25, 0.0, -3.10), Vector3(3.35, h_full, 0.20)), surface_cat)
+	_add_wallpaper_quad(g7_holder, surface_cat, &"apt2_wet_mid", &"apt2_wet", Vector3(3.48, h_full * 0.5, -2.905), Vector2(2.14, h_full), 0.0)
 
 	_add_batched_boxes(parent, static_walls, wall_mat, true, surface_cat)
 	_add_batched_boxes(parent, static_trim, trim_mat, true)
@@ -385,51 +481,53 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	_add_batched_boxes(cutaway_upper, shadow_boxes, wall_mat, true)
 	InteriorGIProbes.set_cutaway_shadow_only(cutaway_upper, true)
 
-	# 4. Real Aligned Descending Stair Flight
-	_instance_glb(parent, MOD_STAIR_FLIGHT_GLB, Vector3(0.0, 0.0, 3.56), 0.0)
+	# 4. Real Two-Flight U-Shaped Staircase (سلم قلبتين) inside the open shaft x in [-1, 1], z in [3.55, 5.75]:
+	#    - Left half (x = -0.50): Descending flight going DOWN into the open lower building shaft (y = 0 -> -1.52)
+	#    - Right half (x = +0.50): Ascending flight climbing UP from apartment landing (y = 0 -> +1.52) toward rooftop opening!
+	_instance_glb(parent, MOD_STAIR_FLIGHT_GLB, Vector3(-0.50, 0.0, 3.56), 0.0, Vector3(0.48, 0.80, 1.0))
+	_instance_glb(parent, MOD_STAIR_FLIGHT_GLB, Vector3( 0.50, 1.52, 5.61), PI, Vector3(0.48, 0.80, 1.0))
 
 	# 5. Facing Heavy Mahogany Apartment Entry Doors
 	_instance_glb(parent, MOD_APT_DOOR_GLB, Vector3(-1.25, 0.0, 1.85), PI * 0.5)
-	_instance_glb(parent, MOD_APT_DOOR_GLB, Vector3(1.25, 0.0, 1.85), -PI * 0.5)
+	_instance_glb(parent, MOD_APT_DOOR_GLB, Vector3( 1.25, 0.0, 1.85), -PI * 0.5)
 
-	# 6. Built-in Plumbing Fixtures in BOTH Apartments
-	_instance_glb(parent, PROP_TOILET_GLB, Vector3(-3.85, 0.02, -5.38), 0.0)
-	_instance_glb(parent, PROP_SINK_GLB, Vector3(-2.65, 0.02, -5.58), 0.0)
-	_instance_glb(parent, MOD_KITCHEN_COUNTER_GLB, Vector3(-3.35, 0.02, -2.56), 0.0)
+	# 6. Apartment 1 (West) Built-in Plumbing Fixtures & Plant (inside Apt1Interior)
+	_instance_glb(apt1_interior, PROP_TOILET_GLB, Vector3(-3.85, 0.02, -5.38), 0.0)
+	_instance_glb(apt1_interior, PROP_SINK_GLB, Vector3(-2.65, 0.02, -5.58), 0.0)
+	_instance_glb(apt1_interior, MOD_KITCHEN_COUNTER_GLB, Vector3(-3.35, 0.02, -2.56), 0.0)
+	_instance_glb(apt1_interior, POT_GLB, Vector3(-8.15, 0.02, 4.95), 0.0)
 
-	_instance_glb(parent, PROP_TOILET_GLB, Vector3(3.85, 0.02, -5.38), 0.0)
-	_instance_glb(parent, PROP_SINK_GLB, Vector3(2.65, 0.02, -5.58), 0.0)
-	_instance_glb(parent, MOD_KITCHEN_COUNTER_GLB, Vector3(3.35, 0.02, -2.56), 0.0)
-	_instance_glb(parent, FRIDGE_GLB, Vector3(1.88, 0.02, -2.48), 0.0)
-
-	# 7. Apartment 2 (East) Reusable Modular Furniture
-	_instance_glb(parent, BED_GLB, Vector3(6.65, 0.02, -4.75), 0.0)
-	_instance_glb(parent, MOD_WARDROBE_GLB, Vector3(5.32, 0.02, -5.45), 0.0)
-	_instance_glb(parent, DESK_GLB, Vector3(7.90, 0.02, -1.15), -PI * 0.5)
-	_instance_glb(parent, CHAIR_GLB, Vector3(7.15, 0.02, -1.15), PI * 0.5)
-	_instance_glb(parent, MOD_SALON_SOFA_GLB, Vector3(5.25, 0.02, 1.10), 0.0)
-	_instance_glb(parent, MOD_ARMCHAIR_GLB, Vector3(3.15, 0.02, 2.35), PI * 0.5)
-	_instance_glb(parent, MOD_DINING_TABLE_GLB, Vector3(5.25, 0.02, 3.10), 0.0)
-	_instance_glb(parent, CHAIR_GLB, Vector3(4.25, 0.02, 3.10), PI * 0.5)
-	_instance_glb(parent, CHAIR_GLB, Vector3(6.25, 0.02, 3.10), -PI * 0.5)
-	_instance_glb(parent, MOD_TV_STAND_CRT_GLB, Vector3(7.65, 0.02, 1.15), -0.35)
-	_instance_glb_batched(parent, POT_GLB, [
+	# 7. Apartment 2 (East) Plumbing + Modular Furniture (inside Apt2Interior -> hidden when unowned!)
+	_instance_glb(apt2_interior, PROP_TOILET_GLB, Vector3(3.85, 0.02, -5.38), 0.0)
+	_instance_glb(apt2_interior, PROP_SINK_GLB, Vector3(2.65, 0.02, -5.58), 0.0)
+	_instance_glb(apt2_interior, MOD_KITCHEN_COUNTER_GLB, Vector3(3.35, 0.02, -2.56), 0.0)
+	_instance_glb(apt2_interior, FRIDGE_GLB, Vector3(1.88, 0.02, -2.48), 0.0)
+	_instance_glb(apt2_interior, BED_GLB, Vector3(6.65, 0.02, -4.75), 0.0)
+	_instance_glb(apt2_interior, MOD_WARDROBE_GLB, Vector3(5.32, 0.02, -5.45), 0.0)
+	_instance_glb(apt2_interior, DESK_GLB, Vector3(7.90, 0.02, -1.15), -PI * 0.5)
+	_instance_glb(apt2_interior, CHAIR_GLB, Vector3(7.15, 0.02, -1.15), PI * 0.5)
+	_instance_glb(apt2_interior, MOD_SALON_SOFA_GLB, Vector3(5.25, 0.02, 1.10), 0.0)
+	_instance_glb(apt2_interior, MOD_ARMCHAIR_GLB, Vector3(3.15, 0.02, 2.35), PI * 0.5)
+	_instance_glb(apt2_interior, MOD_DINING_TABLE_GLB, Vector3(5.25, 0.02, 3.10), 0.0)
+	_instance_glb(apt2_interior, CHAIR_GLB, Vector3(4.25, 0.02, 3.10), PI * 0.5)
+	_instance_glb(apt2_interior, CHAIR_GLB, Vector3(6.25, 0.02, 3.10), -PI * 0.5)
+	_instance_glb(apt2_interior, MOD_TV_STAND_CRT_GLB, Vector3(7.65, 0.02, 1.15), -0.35)
+	_instance_glb_batched(apt2_interior, POT_GLB, [
 		Transform3D(Basis.IDENTITY, Vector3(2.05, 0.02, 4.95)),
 		Transform3D(Basis.IDENTITY, Vector3(8.15, 0.02, 4.95)),
-		Transform3D(Basis.IDENTITY, Vector3(-8.15, 0.02, 4.95)),
 	], true)
 
-	# 8. Real Interior Ceiling Bulbs + Warm Plaster Bounce GI Lights
+	# 8. Real Interior Ceiling Bulbs + Warm Plaster Bounce GI Lights (parented per apartment so unowned lights cull!)
 	var ceiling_lights: Array = []
 	var bounce_lights: Array = []
 	for lspec in [
-		{"name": "StairLandingBulb", "pos": Vector3(0.0, 2.38, 1.85), "col": Color("#ffcf84"), "e": 0.95, "r": 5.8, "bounce": false},
-		{"name": "Apt1ReceptionBulb", "pos": Vector3(-5.1, 2.38, 2.9), "col": Color("#fff0d4"), "e": 0.90, "r": 7.5, "bounce": false},
-		{"name": "Apt1BedroomBulb", "pos": Vector3(-6.6, 2.38, -2.9), "col": Color("#ffebd0"), "e": 0.72, "r": 6.4, "bounce": false},
-		{"name": "Apt2ReceptionBulb", "pos": Vector3(5.1, 2.38, 2.9), "col": Color("#ffd290"), "e": 1.10, "r": 7.6, "bounce": false},
-		{"name": "Apt2BedroomBulb", "pos": Vector3(6.6, 2.38, -2.9), "col": Color("#ffcf88"), "e": 0.88, "r": 6.6, "bounce": false},
-		{"name": "Apt1BounceGI", "pos": Vector3(-5.1, 0.78, 2.6), "col": Color("#ffca90"), "e": 0.42, "r": 6.5, "bounce": true},
-		{"name": "Apt2BounceGI", "pos": Vector3(5.1, 0.78, 2.6), "col": Color("#ffbe82"), "e": 0.48, "r": 6.8, "bounce": true},
+		{"name": "StairLandingBulb", "host": parent,        "pos": Vector3(0.0, 2.38, 1.85),  "col": Color("#ffcf84"), "e": 0.95, "r": 5.8, "bounce": false},
+		{"name": "Apt1ReceptionBulb","host": apt1_interior, "pos": Vector3(-5.1, 2.38, 2.9),  "col": Color("#fff0d4"), "e": 0.95, "r": 7.5, "bounce": false},
+		{"name": "Apt1BedroomBulb",  "host": apt1_interior, "pos": Vector3(-6.6, 2.38, -2.9), "col": Color("#ffebd0"), "e": 0.78, "r": 6.4, "bounce": false},
+		{"name": "Apt2ReceptionBulb","host": apt2_interior, "pos": Vector3(5.1, 2.38, 2.9),   "col": Color("#ffd290"), "e": 1.10, "r": 7.6, "bounce": false},
+		{"name": "Apt2BedroomBulb",  "host": apt2_interior, "pos": Vector3(6.6, 2.38, -2.9),  "col": Color("#ffcf88"), "e": 0.88, "r": 6.6, "bounce": false},
+		{"name": "Apt1BounceGI",     "host": apt1_interior, "pos": Vector3(-5.1, 0.78, 2.6),  "col": Color("#ffca90"), "e": 0.45, "r": 6.5, "bounce": true},
+		{"name": "Apt2BounceGI",     "host": apt2_interior, "pos": Vector3(5.1, 0.78, 2.6),   "col": Color("#ffbe82"), "e": 0.48, "r": 6.8, "bounce": true},
 	]:
 		var l := OmniLight3D.new()
 		l.name = lspec.name
@@ -439,13 +537,23 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 		l.omni_range = lspec.r
 		l.omni_attenuation = 1.45
 		l.shadow_enabled = false
-		parent.add_child(l)
+		(lspec.host as Node3D).add_child(l)
 		if bool(lspec.bounce):
 			bounce_lights.append(l)
 		else:
 			ceiling_lights.append(l)
 
-	# 9. Real LightmapGI + LightmapProbe network
+	# 9. Sims 3/4 Unowned Apartment Shroud Caps (default: Apt 1 owned, Apt 2 unowned & shrouded!)
+	var apt1_shroud := _build_shroud_cap(parent, "Apt1Shroud", -5.18, 7.86, h_full)
+	var apt2_shroud := _build_shroud_cap(parent, "Apt2Shroud",  5.18, 7.86, h_full)
+	var ownership_nodes := {
+		&"apt1": {"interior": apt1_interior, "shroud": apt1_shroud},
+		&"apt2": {"interior": apt2_interior, "shroud": apt2_shroud},
+	}
+	apply_apartment_ownership(ownership_nodes, surface_cat, &"apt1", surface_cat.is_apartment_owned(&"apt1"))
+	apply_apartment_ownership(ownership_nodes, surface_cat, &"apt2", surface_cat.is_apartment_owned(&"apt2"))
+
+	# 10. Real LightmapGI + LightmapProbe network
 	var gi_rig := InteriorGIProbes.build_rig(parent, "ApartmentFloorGI", [
 		{"tag": "stair_landing", "pos": Vector3(0.0, 1.1, 1.85), "radius": 3.2, "indoor": 0.92},
 		{"tag": "apt1_rec", "pos": Vector3(-5.1, 1.1, 2.9), "radius": 4.2, "indoor": 0.90},
@@ -460,5 +568,6 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 		"cutaway_upper": cutaway_upper,
 		"occlusion": occlusion,
 		"surface_catalog": surface_cat,
+		"ownership_nodes": ownership_nodes,
 		"gi_rig": gi_rig,
 	}

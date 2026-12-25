@@ -230,10 +230,17 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	var upper_lit_boxes: Array = []
 	var stairwell_iron_boxes: Array = []
 	var upper_iron_boxes: Array = []
-	# Lower floor-slab cornices stay visible on BOTH floors; rooftop cornice (-0.25) peels away with RooftopUpperLevel!
-	for floor_y in [-3.0, -6.0, -9.0]:
-		stairwell_iron_boxes.append({"pos": Vector3(0.0, floor_y, 0.0), "size": Vector3(18.62, 0.24, 12.62), "color": Color("#d8ccb6")})
-	upper_iron_boxes.append({"pos": Vector3(0.0, -0.25, 0.0), "size": Vector3(18.62, 0.24, 12.62), "color": Color("#d8ccb6")})
+	# Lower floor-slab cornices stay visible on BOTH floors; hollow out stairwell shaft x in [-1, 1], z in [3.55, 5.75] at y = -0.25, -3.0, -6.0!
+	for floor_y in [-3.0, -6.0]:
+		stairwell_iron_boxes.append({"pos": Vector3(0.0, floor_y, -1.38), "size": Vector3(18.62, 0.24, 9.86), "color": Color("#d8ccb6")})
+		stairwell_iron_boxes.append({"pos": Vector3(0.0, floor_y,  6.03), "size": Vector3(18.62, 0.24, 0.56), "color": Color("#d8ccb6")})
+		stairwell_iron_boxes.append({"pos": Vector3(-5.155, floor_y, 4.65), "size": Vector3(8.31, 0.24, 2.20), "color": Color("#d8ccb6")})
+		stairwell_iron_boxes.append({"pos": Vector3( 5.155, floor_y, 4.65), "size": Vector3(8.31, 0.24, 2.20), "color": Color("#d8ccb6")})
+	stairwell_iron_boxes.append({"pos": Vector3(0.0, -9.0, 0.0), "size": Vector3(18.62, 0.24, 12.62), "color": Color("#d8ccb6")})
+	upper_iron_boxes.append({"pos": Vector3(0.0, -0.25, -1.38), "size": Vector3(18.62, 0.24, 9.86), "color": Color("#d8ccb6")})
+	upper_iron_boxes.append({"pos": Vector3(0.0, -0.25,  6.03), "size": Vector3(18.62, 0.24, 0.56), "color": Color("#d8ccb6")})
+	upper_iron_boxes.append({"pos": Vector3(-5.155, -0.25, 4.65), "size": Vector3(8.31, 0.24, 2.20), "color": Color("#d8ccb6")})
+	upper_iron_boxes.append({"pos": Vector3( 5.155, -0.25, 4.65), "size": Vector3(8.31, 0.24, 2.20), "color": Color("#d8ccb6")})
 	# Stairwell pilasters split at y = -3.0
 	stairwell_iron_boxes.append({"pos": Vector3(-1.18, -7.6, 6.15), "size": Vector3(0.24, 9.0, 0.18), "color": Color("#dfd3be")})
 	stairwell_iron_boxes.append({"pos": Vector3(1.18, -7.6, 6.15), "size": Vector3(0.24, 9.0, 0.18), "color": Color("#dfd3be")})
@@ -429,20 +436,18 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 		{"pos": Vector3(1.00, -1.52, 4.65),  "size": Vector3(0.08, 3.05, 2.22), "color": Color("#c8bba4")},
 		{"pos": Vector3(0.0, -1.52, 5.72),   "size": Vector3(2.04, 3.05, 0.08), "color": Color("#bfb19a")},
 		{"pos": Vector3(0.0, -2.28, 3.56),   "size": Vector3(2.04, 1.54, 0.08), "color": Color("#b5a790")},
-		# Lower apartment-floor landing (بسطة الدور بين الشقتين) at y = -3.00
-		{"pos": Vector3(0.0, -3.02, 4.65),   "size": Vector3(2.04, 0.12, 2.20), "color": Color("#d4cdc0")},
-		# TWO FACING APARTMENT FRONT DOORS on the lower landing (Left Apt at x=-0.94, Right Apt at x=+0.94)!
-		{"pos": Vector3(-0.94, -1.98, 4.85), "size": Vector3(0.07, 1.96, 0.92), "color": Color("#634026")},
-		{"pos": Vector3(0.94, -1.98, 4.85),  "size": Vector3(0.07, 1.96, 0.92), "color": Color("#634026")},
-		{"pos": Vector3(-0.90, -2.02, 4.55), "size": Vector3(0.04, 0.10, 0.04), "color": Color("#c99b42")},
-		{"pos": Vector3(0.90, -2.02, 4.55),  "size": Vector3(0.04, 0.10, 0.04), "color": Color("#c99b42")},
+		# Mid-landing slab (بسطة نص الدور) at y = -1.52 matching the apartment-floor U-shaped staircase!
+		{"pos": Vector3(0.0, -1.56, 5.56),   "size": Vector3(2.02, 0.12, 0.42), "color": Color("#d4cdc0")},
+		# Central wrought-iron divider rail between upper & lower stair flights
+		{"pos": Vector3(0.0, -0.75, 4.58),   "size": Vector3(0.04, 1.50, 2.04), "color": Color("#2a3236")},
 	]
 	var stair_mat := StandardMaterial3D.new()
 	stair_mat.vertex_color_use_as_albedo = true
 	stair_mat.roughness = 0.92
 	_add_batched_boxes(rooftop_upper, stair_boxes, stair_mat, true)
-	# Reusable modular Blender Cairo terrazzo stair flight with dark nosings & wrought-iron handrail!
-	_instance_glb(rooftop_upper, MOD_STAIR_FLIGHT_GLB, Vector3(0.0, 0.0, 3.56), 0.0)
+	# Matching U-shaped two-flight Cairo terrazzo staircase (سلم قلبتين) descending into the open stairwell shaft!
+	_instance_glb(rooftop_upper, MOD_STAIR_FLIGHT_GLB, Vector3( 0.50,  0.00, 3.56), 0.0, Vector3(0.48, 0.80, 1.0))
+	_instance_glb(rooftop_upper, MOD_STAIR_FLIGHT_GLB, Vector3(-0.50, -1.52, 5.61), PI,  Vector3(0.48, 0.72, 1.0))
 
 	# 4b. Surface imperfection decals (terrace baladi + interior walls + neighboring Cairo facades)
 	var all_decals: Array = [
@@ -569,6 +574,7 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 		"apt_cutaway_upper": apt_handles.get("cutaway_upper"),
 		"apt_occlusion": apt_handles.get("occlusion"),
 		"surface_catalog": surface_cat,
+		"apt_ownership_nodes": apt_handles.get("ownership_nodes", {}),
 	}
 
 static func build_dynamic_rooftop(parent: Node3D, session: GameSession, geometry: LocationGeometry3D) -> void:

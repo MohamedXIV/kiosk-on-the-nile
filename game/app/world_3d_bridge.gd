@@ -10,6 +10,7 @@ const RooftopActors = preload("res://game/world/three_d/rooftop_actors_3d.gd")
 const InteriorGIProbes = preload("res://game/world/three_d/interior_gi_probes_3d.gd")
 const SimsDecorDock = preload("res://game/world/three_d/sims_decor_dock_3d.gd")
 const SurfaceCatalog = preload("res://game/world/three_d/cairo_surface_catalog_3d.gd")
+const ApartmentFloorVisual = preload("res://game/world/three_d/apartment_floor_visual_3d.gd")
 const PsxPostFx = preload("res://game/world/three_d/psx_post_fx_3d.gd")
 const KioskAtmosphere = preload("res://game/world/three_d/kiosk_atmosphere_3d.gd")
 const BuildPreview = preload("res://game/world/three_d/build_preview_3d.gd")
@@ -58,6 +59,7 @@ var _decor_toggle_btn: Button
 var _decor_dock: SimsDecorDock3D
 var _decor_placed_root: Node3D
 var _surface_catalog: CairoSurfaceCatalog3D
+var _apt_ownership_nodes: Dictionary = {}
 var _market_scenery: Node3D
 var _market_handles: Dictionary = {}
 var _market_mode: bool = false
@@ -175,6 +177,7 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _apartment_cutaway_upper = roof_handles.get("apt_cutaway_upper")
  _apartment_occlusion = roof_handles.get("apt_occlusion")
  _surface_catalog = roof_handles.get("surface_catalog")
+ _apt_ownership_nodes = roof_handles.get("apt_ownership_nodes", {})
  if is_instance_valid(_rooftop_clothesline) and _rooftop_clothesline.has_method("sync_day"):
   _rooftop_clothesline.sync_day(session.clock.day)
  _rooftop_gi_probes = InteriorGIProbes.build_rig(_rooftop_scenery, "RooftopGIProbes", [
@@ -262,6 +265,7 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _rooftop_scenery.add_child(_decor_placed_root)
  _decor_dock = SimsDecorDock.new()
  _decor_dock.configure(_surface_catalog, _decor_placed_root)
+ _decor_dock.apartment_ownership_toggled.connect(set_apartment_owned)
  overlay_host.add_child(_decor_dock)
 
  _quality_tier = QualityProfile.detect_default_tier()
@@ -427,6 +431,11 @@ func set_apartment_occlusion_target(world_pos: Vector3, active: bool = true) -> 
  _apt_occlusion_target = world_pos
  _apt_occlusion_has_target = active
 
+func set_apartment_owned(apt_id: StringName, owned: bool) -> void:
+ ApartmentFloorVisual.apply_apartment_ownership(_apt_ownership_nodes, _surface_catalog, apt_id, owned)
+ if is_instance_valid(_decor_dock):
+  _decor_dock.sync_ownership_ui()
+
 func toggle_decor_dock() -> void:
  if not is_instance_valid(_decor_dock) or _location_id != &"rooftop": return
  if _decor_dock.visible:
@@ -483,6 +492,7 @@ func set_rooftop_floor(lower: bool) -> void:
   if is_instance_valid(_decor_dock): _decor_dock.set_floor_y(-2.88)
  else:
   _frame_camera(Vector3(0.0, 0.15, 0.55), 11.2)
+  if is_instance_valid(_decor_dock): _decor_dock.set_floor_y(0.0)
 
 func toggle_visuals_panel() -> void:
  if (not _active and not _market_mode) or not is_instance_valid(_visual_panel): return
