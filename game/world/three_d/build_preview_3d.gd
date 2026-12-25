@@ -13,6 +13,14 @@ const BED_SCENE: PackedScene = preload("res://assets/three_d/kiosk/rooftop_bed.g
 const DESK_SCENE: PackedScene = preload("res://assets/three_d/kiosk/rooftop_desk.glb")
 const FAN_SCENE: PackedScene = preload("res://assets/three_d/kiosk/rooftop_fan.glb")
 const HOME_CHAIR_SCENE: PackedScene = preload("res://assets/three_d/kiosk/home_chair.glb")
+const CAIRO_BED_SCENE: PackedScene = preload("res://assets/three_d/modular/prop_bed_cairo.glb")
+const KANABA_SCENE: PackedScene = preload("res://assets/three_d/modular/prop_kanaba.glb")
+const WARDROBE_SCENE: PackedScene = preload("res://assets/three_d/modular/mod_wardrobe_cairo.glb")
+const SALON_SOFA_SCENE: PackedScene = preload("res://assets/three_d/modular/mod_salon_sofa_cairo.glb")
+const ARMCHAIR_SCENE: PackedScene = preload("res://assets/three_d/modular/mod_armchair_cairo.glb")
+const DINING_TABLE_SCENE: PackedScene = preload("res://assets/three_d/modular/mod_dining_table_cairo.glb")
+const TV_STAND_SCENE: PackedScene = preload("res://assets/three_d/modular/mod_tv_stand_crt_cairo.glb")
+const KITCHEN_COUNTER_SCENE: PackedScene = preload("res://assets/three_d/modular/mod_kitchen_counter_cairo.glb")
 
 const VALID_COLOR := Color("#42b883")
 const INVALID_COLOR := Color("#e0564b")
@@ -103,7 +111,21 @@ static func _scene_for_item(instance_id: String, def_id: String, kind: String, l
 	if def_id == "kebda" or def_id == "burner" or def_id == "grill" or instance_id == "kebda" or kind == "burner":
 		return KEBDA_SCENE
 	if def_id == "bed" or instance_id == "bed":
-		return BED_SCENE
+		return CAIRO_BED_SCENE
+	if def_id == "kanaba" or instance_id.contains("kanaba"):
+		return KANABA_SCENE
+	if def_id == "wardrobe" or instance_id.contains("wardrobe"):
+		return WARDROBE_SCENE
+	if def_id == "salon_sofa" or instance_id.contains("sofa"):
+		return SALON_SOFA_SCENE
+	if def_id == "armchair" or instance_id.contains("armchair"):
+		return ARMCHAIR_SCENE
+	if def_id == "dining_table" or instance_id.contains("dining"):
+		return DINING_TABLE_SCENE
+	if def_id == "tv_stand" or instance_id.contains("tv"):
+		return TV_STAND_SCENE
+	if def_id == "kitchen_counter" or instance_id.contains("kitchen"):
+		return KITCHEN_COUNTER_SCENE
 	if def_id == "desk" or instance_id == "desk":
 		return DESK_SCENE
 	if def_id == "fan" or kind == "fan" or instance_id.begins_with("fan"):

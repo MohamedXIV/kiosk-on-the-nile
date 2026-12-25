@@ -16,6 +16,9 @@ const MOD_PARAPET_PLASTER_GLB = preload("res://assets/three_d/modular/mod_parape
 const MOD_BALCONY_CAIRO_GLB = preload("res://assets/three_d/modular/mod_balcony_cairo.glb")
 const MOD_FACADE_WINDOW_SHISH_GLB = preload("res://assets/three_d/modular/mod_facade_window_shish.glb")
 const MOD_DOOR_CAIRO_GLB = preload("res://assets/three_d/modular/mod_door_cairo.glb")
+const MOD_STAIR_FLIGHT_GLB = preload("res://assets/three_d/modular/mod_stair_flight_cairo.glb")
+const PROP_TOILET_GLB = preload("res://assets/three_d/modular/prop_toilet_cairo.glb")
+const PROP_SINK_GLB = preload("res://assets/three_d/modular/prop_sink_cairo.glb")
 
 const DESK_GLB = preload("res://assets/three_d/kiosk/rooftop_desk.glb")
 const FAN_GLB = preload("res://assets/three_d/kiosk/rooftop_fan.glb")
@@ -33,6 +36,8 @@ const ASPHALT_TEX = preload("res://assets/three_d/textures/asphalt_road.png")
 const IMPERFECTION_DECAL_TEX = preload("res://assets/three_d/textures/cairo_imperfections_decal.png")
 const ROOFTOP_CEMENT_TEX = preload("res://assets/three_d/textures/rooftop_concrete_cement.png")
 const CairoClothesline = preload("res://game/world/three_d/cairo_clothesline_3d.gd")
+const ApartmentFloorVisual = preload("res://game/world/three_d/apartment_floor_visual_3d.gd")
+const SurfaceCatalog = preload("res://game/world/three_d/cairo_surface_catalog_3d.gd")
 
 const SHUTTER_PALETTE := [
 	Color("#2e5d54"), # Heritage Cairo green
@@ -173,20 +178,22 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	# 1. Grounded Cairo Street & Surrounding Plastered Neighborhood Blocks
 	_box(parent, Vector3(0.0, -12.4, 0.0), Vector3(72.0, 0.5, 72.0), Color("#3b3e42"), 0.98, ASPHALT_TEX, Vector3(0.18, 0.18, 0.18))
 
-	# Our own 4-story beautified plastered Cairo apartment building beneath the rooftop terrace
-	# Lower 3 stories solid (y = -12.2 to -3.05) + top apartment story split cleanly around the hollow stairwell shaft!
-	var bldg_plaster_boxes: Array = [
-		{"pos": Vector3(0.0, -7.625, 0.0), "size": Vector3(18.2, 9.15, 12.2), "color": Color("#f0e6d6")},
-		{"pos": Vector3(0.0, -1.615, -1.275), "size": Vector3(18.2, 2.87, 9.65), "color": Color("#f0e6d6")},
-		{"pos": Vector3(0.0, -1.615, 5.925), "size": Vector3(18.2, 2.87, 0.35), "color": Color("#f0e6d6")},
-		{"pos": Vector3(-5.05, -1.615, 4.65), "size": Vector3(8.10, 2.87, 2.20), "color": Color("#f0e6d6")},
-		{"pos": Vector3(5.05, -1.615, 4.65), "size": Vector3(8.10, 2.87, 2.20), "color": Color("#f0e6d6")},
-		# Central stairwell shaft plaster bay on front facade (+Z = 6.11)
-		{"pos": Vector3(0.0, -6.1, 6.11), "size": Vector3(2.14, 11.8, 0.08), "color": Color("#d8c8ae")},
-		# Low cutaway front & right rooftop plastered rims
-		{"pos": Vector3(0.0, 0.17, 6.1), "size": Vector3(18.4, 0.34, 0.22), "color": Color("#d2c2a8")},
-		{"pos": Vector3(9.1, 0.17, 0.0), "size": Vector3(0.22, 0.34, 12.4), "color": Color("#d2c2a8")},
-	]
+	# Vertical multi-story container nodes inside the SAME physical 3D building:
+	# - parent: Street, neighboring Cairo buildings, lower 3 stories, and shared exterior balconies.
+	# - rooftop_upper: Rooftop level + top apartment story's solid exterior skin (peels away when viewing apartments!).
+	# - apt_interior: Real physical apartments embedded at y = -2.88m right beneath the rooftop slab!
+	var rooftop_upper := Node3D.new()
+	rooftop_upper.name = "RooftopUpperLevel"
+	parent.add_child(rooftop_upper)
+
+	var apt_interior := Node3D.new()
+	apt_interior.name = "ApartmentInteriorLevel"
+	apt_interior.position = Vector3(0.0, -2.88, 0.0)
+	apt_interior.visible = false
+	parent.add_child(apt_interior)
+	var surface_cat := SurfaceCatalog.new()
+	var apt_handles := ApartmentFloorVisual.build_embedded_story(apt_interior, surface_cat)
+
 	var bldg_ext_mat := StandardMaterial3D.new()
 	bldg_ext_mat.vertex_color_use_as_albedo = true
 	bldg_ext_mat.albedo_texture = PLASTER_EXT_TEX
@@ -194,50 +201,87 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	bldg_ext_mat.uv1_triplanar = true
 	bldg_ext_mat.uv1_scale = Vector3(0.125, 0.125, 0.125)
 	bldg_ext_mat.roughness = 0.95
-	_add_batched_boxes(parent, bldg_plaster_boxes, bldg_ext_mat, false)
+
+	# Shared lower 3 stories (y = -12.2 to -3.05), hollowed at y = -5.4..-3.05 around the descending stairwell shaft!
+	var lower_bldg_boxes: Array = [
+		{"pos": Vector3(0.0, -8.80, 0.0), "size": Vector3(18.2, 6.80, 12.2), "color": Color("#f0e6d6")},
+		{"pos": Vector3(0.0, -4.225, -1.275), "size": Vector3(18.2, 2.35, 9.65), "color": Color("#f0e6d6")},
+		{"pos": Vector3(0.0, -4.225, 5.925),  "size": Vector3(18.2, 2.35, 0.35), "color": Color("#f0e6d6")},
+		{"pos": Vector3(-5.05, -4.225, 4.65), "size": Vector3(8.10, 2.35, 2.20), "color": Color("#f0e6d6")},
+		{"pos": Vector3(5.05, -4.225, 4.65),  "size": Vector3(8.10, 2.35, 2.20), "color": Color("#f0e6d6")},
+		{"pos": Vector3(0.0, -7.60, 6.11), "size": Vector3(2.14, 9.0, 0.08), "color": Color("#d8c8ae")},
+	]
+	_add_batched_boxes(parent, lower_bldg_boxes, bldg_ext_mat, false)
+
+	# Upper story solid exterior skin + rooftop rims (peels away cleanly when slicing into the apartments at y = -2.88m!)
+	var upper_bldg_boxes: Array = [
+		{"pos": Vector3(0.0, -1.615, -1.275), "size": Vector3(18.2, 2.87, 9.65), "color": Color("#f0e6d6")},
+		{"pos": Vector3(0.0, -1.615, 5.925), "size": Vector3(18.2, 2.87, 0.35), "color": Color("#f0e6d6")},
+		{"pos": Vector3(-5.05, -1.615, 4.65), "size": Vector3(8.10, 2.87, 2.20), "color": Color("#f0e6d6")},
+		{"pos": Vector3(5.05, -1.615, 4.65), "size": Vector3(8.10, 2.87, 2.20), "color": Color("#f0e6d6")},
+		{"pos": Vector3(0.0, -1.60, 6.11), "size": Vector3(2.14, 2.95, 0.08), "color": Color("#d8c8ae")},
+		# Low cutaway front & right rooftop plastered rims
+		{"pos": Vector3(0.0, 0.17, 6.1), "size": Vector3(18.4, 0.34, 0.22), "color": Color("#d2c2a8")},
+		{"pos": Vector3(9.1, 0.17, 0.0), "size": Vector3(0.22, 0.34, 12.4), "color": Color("#d2c2a8")},
+	]
+	_add_batched_boxes(rooftop_upper, upper_bldg_boxes, bldg_ext_mat, false)
 
 	var lit_boxes: Array = []
+	var upper_lit_boxes: Array = []
 	var stairwell_iron_boxes: Array = []
-	# Elegant limestone horizontal floor-slab cornice ledges every 3.0m along the building exterior
-	for floor_y in [-0.25, -3.0, -6.0, -9.0]:
-		stairwell_iron_boxes.append({"pos": Vector3(0.0, floor_y, 0.0), "size": Vector3(18.62, 0.24, 12.62), "color": Color("#d8ccb6")})
-	# Framed vertical stairwell shaft pilasters aligned beneath rooftop stairwell at (0.0, 4.25)
-	stairwell_iron_boxes.append({"pos": Vector3(-1.18, -6.1, 6.15), "size": Vector3(0.24, 11.8, 0.18), "color": Color("#dfd3be")})
-	stairwell_iron_boxes.append({"pos": Vector3(1.18, -6.1, 6.15), "size": Vector3(0.24, 11.8, 0.18), "color": Color("#dfd3be")})
-	# Crimson Egyptian kilim rug (batched, no shadow)
-	stairwell_iron_boxes.append({"pos": Vector3(0.0, 0.024, 0.25), "size": Vector3(2.4, 0.012, 1.9), "color": Color("#7c352b")})
-	stairwell_iron_boxes.append({"pos": Vector3(0.0, 0.028, 0.25), "size": Vector3(2.05, 0.010, 1.55), "color": Color("#a8653b")})
-	stairwell_iron_boxes.append({"pos": Vector3(0.0, 0.032, 0.25), "size": Vector3(1.75, 0.010, 1.25), "color": Color("#85392f")})
-	# Half-landing vertical stairwell windows with wrought-iron security grilles (staggered between apartment floors)
+	var upper_iron_boxes: Array = []
+	# Lower floor-slab cornices stay visible on BOTH floors; hollow out stairwell shaft x in [-1, 1], z in [3.55, 5.75] at y = -0.25, -3.0, -6.0!
+	for floor_y in [-3.0, -6.0]:
+		stairwell_iron_boxes.append({"pos": Vector3(0.0, floor_y, -1.38), "size": Vector3(18.62, 0.24, 9.86), "color": Color("#d8ccb6")})
+		stairwell_iron_boxes.append({"pos": Vector3(0.0, floor_y,  6.03), "size": Vector3(18.62, 0.24, 0.56), "color": Color("#d8ccb6")})
+		stairwell_iron_boxes.append({"pos": Vector3(-5.155, floor_y, 4.65), "size": Vector3(8.31, 0.24, 2.20), "color": Color("#d8ccb6")})
+		stairwell_iron_boxes.append({"pos": Vector3( 5.155, floor_y, 4.65), "size": Vector3(8.31, 0.24, 2.20), "color": Color("#d8ccb6")})
+	stairwell_iron_boxes.append({"pos": Vector3(0.0, -9.0, 0.0), "size": Vector3(18.62, 0.24, 12.62), "color": Color("#d8ccb6")})
+	upper_iron_boxes.append({"pos": Vector3(0.0, -0.25, -1.38), "size": Vector3(18.62, 0.24, 9.86), "color": Color("#d8ccb6")})
+	upper_iron_boxes.append({"pos": Vector3(0.0, -0.25,  6.03), "size": Vector3(18.62, 0.24, 0.56), "color": Color("#d8ccb6")})
+	upper_iron_boxes.append({"pos": Vector3(-5.155, -0.25, 4.65), "size": Vector3(8.31, 0.24, 2.20), "color": Color("#d8ccb6")})
+	upper_iron_boxes.append({"pos": Vector3( 5.155, -0.25, 4.65), "size": Vector3(8.31, 0.24, 2.20), "color": Color("#d8ccb6")})
+	# Stairwell pilasters split at y = -3.0
+	stairwell_iron_boxes.append({"pos": Vector3(-1.18, -7.6, 6.15), "size": Vector3(0.24, 9.0, 0.18), "color": Color("#dfd3be")})
+	stairwell_iron_boxes.append({"pos": Vector3(1.18, -7.6, 6.15), "size": Vector3(0.24, 9.0, 0.18), "color": Color("#dfd3be")})
+	upper_iron_boxes.append({"pos": Vector3(-1.18, -1.6, 6.15), "size": Vector3(0.24, 2.95, 0.18), "color": Color("#dfd3be")})
+	upper_iron_boxes.append({"pos": Vector3(1.18, -1.6, 6.15), "size": Vector3(0.24, 2.95, 0.18), "color": Color("#dfd3be")})
+	# Rooftop room Crimson Egyptian kilim rug (inside rooftop_upper!)
+	upper_iron_boxes.append({"pos": Vector3(0.0, 0.024, 0.25), "size": Vector3(2.4, 0.012, 1.9), "color": Color("#7c352b")})
+	upper_iron_boxes.append({"pos": Vector3(0.0, 0.028, 0.25), "size": Vector3(2.05, 0.010, 1.55), "color": Color("#a8653b")})
+	upper_iron_boxes.append({"pos": Vector3(0.0, 0.032, 0.25), "size": Vector3(1.75, 0.010, 1.25), "color": Color("#85392f")})
+	# Half-landing vertical stairwell windows (sl_i==0 belongs to upper story skin; sl_i==1,2 stay on lower stories)
 	for sl_i in range(3):
 		var sy := -1.45 - sl_i * 3.0
-		# Limestone sill & top lintel for stairwell window
-		stairwell_iron_boxes.append({"pos": Vector3(0.0, sy - 0.88, 6.20), "size": Vector3(1.14, 0.08, 0.16), "color": Color("#d8ccb6")})
-		stairwell_iron_boxes.append({"pos": Vector3(0.0, sy + 0.88, 6.18), "size": Vector3(1.10, 0.07, 0.12), "color": Color("#dfd3be")})
-		# Dark stairwell window frame + frosted warm-glowing glass pane
-		stairwell_iron_boxes.append({"pos": Vector3(0.0, sy, 6.16), "size": Vector3(1.02, 1.72, 0.08), "color": Color("#4a3626")})
-		lit_boxes.append({"pos": Vector3(0.0, sy, 6.19), "size": Vector3(0.84, 1.54, 0.04), "color": Color("#ffda8e")})
-		# Classic horizontal + vertical iron stairwell bars
+		var tgt_iron := upper_iron_boxes if sl_i == 0 else stairwell_iron_boxes
+		var tgt_lit := upper_lit_boxes if sl_i == 0 else lit_boxes
+		tgt_iron.append({"pos": Vector3(0.0, sy - 0.88, 6.20), "size": Vector3(1.14, 0.08, 0.16), "color": Color("#d8ccb6")})
+		tgt_iron.append({"pos": Vector3(0.0, sy + 0.88, 6.18), "size": Vector3(1.10, 0.07, 0.12), "color": Color("#dfd3be")})
+		tgt_iron.append({"pos": Vector3(0.0, sy, 6.16), "size": Vector3(1.02, 1.72, 0.08), "color": Color("#4a3626")})
+		tgt_lit.append({"pos": Vector3(0.0, sy, 6.19), "size": Vector3(0.84, 1.54, 0.04), "color": Color("#ffda8e")})
 		for bx_i in [-0.24, 0.0, 0.24]:
-			stairwell_iron_boxes.append({"pos": Vector3(bx_i, sy, 6.22), "size": Vector3(0.025, 1.56, 0.025), "color": Color("#283136")})
+			tgt_iron.append({"pos": Vector3(bx_i, sy, 6.22), "size": Vector3(0.025, 1.56, 0.025), "color": Color("#283136")})
 		for by_i in [-0.45, 0.0, 0.45]:
-			stairwell_iron_boxes.append({"pos": Vector3(0.0, sy + by_i, 6.22), "size": Vector3(0.86, 0.025, 0.025), "color": Color("#283136")})
+			tgt_iron.append({"pos": Vector3(0.0, sy + by_i, 6.22), "size": Vector3(0.86, 0.025, 0.025), "color": Color("#283136")})
 
 	# TWO FACING APARTMENTS (Left x = -5.4 & Right x = +5.4) with Cairo balconies + flanking sculpted shish windows!
 	var balcony_xforms: Array = []
 	var facade_win_xforms: Array = []
 	var facade_win_colors: Array = []
+	var upper_win_xforms: Array = []
+	var upper_win_colors: Array = []
 	for fy_idx in range(3):
 		var floor_base_y := -2.85 - fy_idx * 3.0
 		var wy := -1.60 - fy_idx * 3.0
-		# Front facade: Left Apartment balcony (-5.4) & Right Apartment balcony (+5.4) — NO balcony over central stairwell!
+		# Front facade: Left Apartment balcony (-5.4) & Right Apartment balcony (+5.4) — shared on BOTH floors!
 		for bx in [-5.4, 5.4]:
 			balcony_xforms.append(Transform3D(Basis.IDENTITY, Vector3(bx, floor_base_y, 6.10)))
-		# Flanking sculpted shish bedroom/living windows for Left (-2.85) & Right (+2.85) apartments
-		facade_win_xforms.append(Transform3D(Basis.IDENTITY, Vector3(-2.85, wy, 6.12)))
-		facade_win_colors.append(SHUTTER_PALETTE[(fy_idx) % SHUTTER_PALETTE.size()])
-		facade_win_xforms.append(Transform3D(Basis.IDENTITY, Vector3(2.85, wy, 6.12)))
-		facade_win_colors.append(SHUTTER_PALETTE[(fy_idx + 1) % SHUTTER_PALETTE.size()])
+		var tgt_wx := upper_win_xforms if fy_idx == 0 else facade_win_xforms
+		var tgt_wc := upper_win_colors if fy_idx == 0 else facade_win_colors
+		tgt_wx.append(Transform3D(Basis.IDENTITY, Vector3(-2.85, wy, 6.12)))
+		tgt_wc.append(SHUTTER_PALETTE[(fy_idx) % SHUTTER_PALETTE.size()])
+		tgt_wx.append(Transform3D(Basis.IDENTITY, Vector3(2.85, wy, 6.12)))
+		tgt_wc.append(SHUTTER_PALETTE[(fy_idx + 1) % SHUTTER_PALETTE.size()])
 		# Right facade (+X = 9.10) — 2 Cairo balconies per floor
 		for bz in [-2.8, 2.8]:
 			balcony_xforms.append(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(9.10, floor_base_y, bz)))
@@ -303,13 +347,14 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	city_mat.roughness = 0.96
 	_add_batched_boxes(parent, city_wall_boxes, city_mat, false)
 
-	# Batched sculpted 3D facade shish windows across our apartments & all neighboring buildings (2 draw calls total!)
 	_instance_glb_batched(parent, MOD_FACADE_WINDOW_SHISH_GLB, facade_win_xforms, false, facade_win_colors)
+	_instance_glb_batched(rooftop_upper, MOD_FACADE_WINDOW_SHISH_GLB, upper_win_xforms, false, upper_win_colors)
 
 	var iron_mat := StandardMaterial3D.new()
 	iron_mat.vertex_color_use_as_albedo = true
 	iron_mat.roughness = 0.88
 	_add_batched_boxes(parent, stairwell_iron_boxes, iron_mat, false)
+	_add_batched_boxes(rooftop_upper, upper_iron_boxes, iron_mat, false)
 
 	var city_lit_mat := StandardMaterial3D.new()
 	city_lit_mat.vertex_color_use_as_albedo = false
@@ -319,6 +364,7 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	city_lit_mat.emission = Color("#ffbe5c")
 	city_lit_mat.emission_energy_multiplier = 0.0
 	_add_batched_boxes(parent, lit_boxes, city_lit_mat, false)
+	_add_batched_boxes(rooftop_upper, upper_lit_boxes, city_lit_mat, false)
 
 	# 2. Outer Cairo rooftop terrace: raw weathered reinforced concrete / cement screed (batched around real stairwell shaft!)
 	var cement_mat := StandardMaterial3D.new()
@@ -328,7 +374,7 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	cement_mat.uv1_triplanar = true
 	cement_mat.uv1_scale = Vector3(0.08, 0.08, 0.08)
 	cement_mat.roughness = 0.96
-	_add_batched_boxes(parent, [
+	_add_batched_boxes(rooftop_upper, [
 		{"pos": Vector3(0.0, -0.18, -1.325), "size": Vector3(18.4, 0.36, 9.75), "color": Color("#dcd6ca")},
 		{"pos": Vector3(0.0, -0.18, 5.975),  "size": Vector3(18.4, 0.36, 0.45), "color": Color("#dcd6ca")},
 		{"pos": Vector3(-5.10, -0.18, 4.65), "size": Vector3(8.20, 0.36, 2.20), "color": Color("#dcd6ca")},
@@ -341,7 +387,7 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 		parapet_xforms.append(Transform3D(Basis.IDENTITY, Vector3(-8.0 + px_i * 2.0, 0.0, -6.1)))
 	for pz_i in range(6):
 		parapet_xforms.append(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-9.1, 0.0, -5.0 + pz_i * 2.0)))
-	_instance_glb_batched(parent, MOD_PARAPET_PLASTER_GLB, parapet_xforms, true)
+	_instance_glb_batched(rooftop_upper, MOD_PARAPET_PLASTER_GLB, parapet_xforms, true)
 
 	# 3. Rooftop room floor ONLY: exact 12 x 9 integer aged off-white baladi tiles (6.0m x 4.5m -> zero cut tiles!)
 	var room_floor_node := MeshInstance3D.new()
@@ -357,10 +403,24 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	room_floor_node.mesh = room_floor_mesh
 	room_floor_node.position = Vector3(0.0, 0.018, 0.0)
 	room_floor_node.rotation.x = -PI * 0.5
-	parent.add_child(room_floor_node)
+	rooftop_upper.add_child(room_floor_node)
+	surface_cat.register_floor_mesh(&"home_room", room_floor_node, 0.0, Rect2(-3.0, -2.25, 6.0, 4.5), "أوضة السطح")
+
+	# 3b. Small separate shared rooftop bathroom floor (Northwest corner: 2.0m x 2.0m = exact 4x4 baladi tiles!)
+	var bath_floor_node := MeshInstance3D.new()
+	var bath_floor_mesh := QuadMesh.new()
+	bath_floor_mesh.size = Vector2(2.0, 2.0)
+	var bath_floor_mat: StandardMaterial3D = room_floor_mat.duplicate()
+	bath_floor_mat.uv1_scale = Vector3(0.25, 0.25, 1.0)
+	bath_floor_mesh.material = bath_floor_mat
+	bath_floor_node.mesh = bath_floor_mesh
+	bath_floor_node.position = Vector3(-7.25, 0.018, -4.25)
+	bath_floor_node.rotation.x = -PI * 0.5
+	rooftop_upper.add_child(bath_floor_node)
+	surface_cat.register_floor_mesh(&"rooftop_bath", bath_floor_node, 0.0, Rect2(-8.25, -5.25, 2.0, 2.0), "حمام السطح")
 	# 4. REAL RECESSED DESCENDING STAIRWELL (بير السلم) + lower landing between the TWO FACING APARTMENTS!
 	# Plastered stairwell parapet walls around 3 sides (-X, +X, +Z), leaving -Z (z=3.55) open to descend (batched!)
-	_add_batched_boxes(parent, [
+	_add_batched_boxes(rooftop_upper, [
 		{"pos": Vector3(-1.07, 0.42, 4.65), "size": Vector3(0.16, 0.84, 2.34), "color": Color("#d6c7ae")},
 		{"pos": Vector3(1.07, 0.42, 4.65),  "size": Vector3(0.16, 0.84, 2.34), "color": Color("#d6c7ae")},
 		{"pos": Vector3(0.0, 0.42, 5.75),   "size": Vector3(2.30, 0.84, 0.16), "color": Color("#d6c7ae")},
@@ -376,31 +436,18 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 		{"pos": Vector3(1.00, -1.52, 4.65),  "size": Vector3(0.08, 3.05, 2.22), "color": Color("#c8bba4")},
 		{"pos": Vector3(0.0, -1.52, 5.72),   "size": Vector3(2.04, 3.05, 0.08), "color": Color("#bfb19a")},
 		{"pos": Vector3(0.0, -2.28, 3.56),   "size": Vector3(2.04, 1.54, 0.08), "color": Color("#b5a790")},
-		# Lower apartment-floor landing (بسطة الدور بين الشقتين) at y = -3.00
-		{"pos": Vector3(0.0, -3.02, 4.65),   "size": Vector3(2.04, 0.12, 2.20), "color": Color("#d4cdc0")},
-		# TWO FACING APARTMENT FRONT DOORS on the lower landing (Left Apt at x=-0.94, Right Apt at x=+0.94)!
-		{"pos": Vector3(-0.94, -1.98, 4.85), "size": Vector3(0.07, 1.96, 0.92), "color": Color("#634026")},
-		{"pos": Vector3(0.94, -1.98, 4.85),  "size": Vector3(0.07, 1.96, 0.92), "color": Color("#634026")},
-		{"pos": Vector3(-0.90, -2.02, 4.55), "size": Vector3(0.04, 0.10, 0.04), "color": Color("#c99b42")},
-		{"pos": Vector3(0.90, -2.02, 4.55),  "size": Vector3(0.04, 0.10, 0.04), "color": Color("#c99b42")},
+		# Mid-landing slab (بسطة نص الدور) at y = -1.52 matching the apartment-floor U-shaped staircase!
+		{"pos": Vector3(0.0, -1.56, 5.56),   "size": Vector3(2.02, 0.12, 0.42), "color": Color("#d4cdc0")},
+		# Central wrought-iron divider rail between upper & lower stair flights
+		{"pos": Vector3(0.0, -0.75, 4.58),   "size": Vector3(0.04, 1.50, 2.04), "color": Color("#2a3236")},
 	]
-	# 10 real 3D descending Cairo concrete/terrazzo steps from rooftop (y=0) down into the stairwell shaft
-	for step_i in range(10):
-		var sy := -0.09 - step_i * 0.19
-		var sz := 3.68 + step_i * 0.205
-		var step_col := Color("#b8b0a2") if step_i % 2 == 0 else Color("#afa798")
-		stair_boxes.append({"pos": Vector3(0.0, sy, sz), "size": Vector3(1.94, 0.19, 0.22), "color": step_col})
-		# Dark terrazzo step nosing edge for crisp visual readability
-		stair_boxes.append({"pos": Vector3(0.0, sy + 0.095, sz - 0.10), "size": Vector3(1.94, 0.025, 0.03), "color": Color("#7c7569")})
-	# Wrought-iron stair handrail posts descending along the right stairwell wall
-	for rail_i in range(4):
-		var ry := 0.22 - rail_i * 0.45
-		var rz := 3.85 + rail_i * 0.52
-		stair_boxes.append({"pos": Vector3(0.84, ry, rz), "size": Vector3(0.035, 0.72, 0.035), "color": Color("#2a3338")})
 	var stair_mat := StandardMaterial3D.new()
 	stair_mat.vertex_color_use_as_albedo = true
 	stair_mat.roughness = 0.92
-	_add_batched_boxes(parent, stair_boxes, stair_mat, true)
+	_add_batched_boxes(rooftop_upper, stair_boxes, stair_mat, true)
+	# Matching U-shaped two-flight Cairo terrazzo staircase (سلم قلبتين) descending into the open stairwell shaft!
+	_instance_glb(rooftop_upper, MOD_STAIR_FLIGHT_GLB, Vector3( 0.50,  0.00, 3.56), 0.0, Vector3(0.48, 0.80, 1.0))
+	_instance_glb(rooftop_upper, MOD_STAIR_FLIGHT_GLB, Vector3(-0.50, -1.52, 5.61), PI,  Vector3(0.48, 0.72, 1.0))
 
 	# 4b. Surface imperfection decals (terrace baladi + interior walls + neighboring Cairo facades)
 	var all_decals: Array = [
@@ -421,32 +468,46 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 		{"pos": Vector3(-2.89, 1.35, -1.45), "size": Vector2(1.15, 1.05), "rot": Vector3(0.0, PI * 0.5, 0.0), "quad": 2},
 		{"pos": Vector3(-2.89, 0.44, 1.35),  "size": Vector2(1.45, 0.72), "rot": Vector3(0.0, PI * 0.5, 0.0), "quad": 3},
 	]
-	all_decals.append_array(neighbor_decals)
-	_add_decal_quads(parent, all_decals)
+	_add_decal_quads(rooftop_upper, all_decals)
+	_add_decal_quads(parent, neighbor_decals)
 
-	# 5. Reusable modular Cairo rooftop props (batched where repeated, zero collision impact)
-	_instance_glb(parent, TANK_GLB, Vector3(-7.3, 0.0, -4.4), 0.3)
-	_instance_glb(parent, KANABA_GLB, Vector3(5.2, 0.0, -4.6), 0.0)
-	_instance_glb_batched(parent, BUCKET_GALV_GLB, [
-		Transform3D(Basis(Vector3.UP, 0.4), Vector3(-6.35, 0.0, -4.05)),
-		Transform3D(Basis(Vector3.UP, -0.5), Vector3(-1.55, 0.0, 4.15)),
+	# 5. Reusable modular Cairo rooftop props (balanced layout: bathroom NW, water tank opposite NE, kanaba sunny East!)
+	_instance_glb(rooftop_upper, TANK_GLB, Vector3(7.15, 0.0, -4.35), -0.35)
+	_instance_glb(rooftop_upper, KANABA_GLB, Vector3(6.15, 0.0, 0.85), 0.0)
+	# Compact rooftop bathroom fixtures (toilet + wall-mounted sink/mirror) inside NW bathroom (-8.25..-6.25, -5.25..-3.25)
+	_instance_glb(rooftop_upper, PROP_TOILET_GLB, Vector3(-7.68, 0.02, -4.76), 0.0)
+	_instance_glb(rooftop_upper, PROP_SINK_GLB, Vector3(-6.82, 0.02, -4.96), 0.0)
+	_instance_glb_batched(rooftop_upper, BUCKET_GALV_GLB, [
+		Transform3D(Basis(Vector3.UP, 0.4), Vector3(6.15, 0.0, -4.10)),
+		Transform3D(Basis(Vector3.UP, -0.5), Vector3(-7.76, 0.02, -3.72)),
+		Transform3D(Basis(Vector3.UP, 0.8), Vector3(-1.55, 0.0, 4.15)),
 	], true)
-	_instance_glb_batched(parent, BUCKET_PLASTIC_GLB, [
-		Transform3D(Basis(Vector3.UP, -0.6), Vector3(-5.95, 0.0, -4.45)),
+	_instance_glb_batched(rooftop_upper, BUCKET_PLASTIC_GLB, [
+		Transform3D(Basis(Vector3.UP, -0.6), Vector3(6.48, 0.0, -4.70)),
 		Transform3D(Basis(Vector3.UP, 0.9), Vector3(3.65, 0.0, -1.95)),
 	], true)
-	_instance_glb_batched(parent, POT_GLB, [
-		Transform3D(Basis(Vector3.UP, 0.2), Vector3(4.1, 0.0, -1.6)),
-		Transform3D(Basis(Vector3.UP, 1.4), Vector3(4.1, 0.0, 2.1)),
-		Transform3D(Basis(Vector3.UP, 2.5), Vector3(-4.1, 0.0, 2.7)),
+	_instance_glb_batched(rooftop_upper, POT_GLB, [
+		Transform3D(Basis(Vector3.UP, 0.2), Vector3(4.2, 0.0, -1.6)),
+		Transform3D(Basis(Vector3.UP, 1.4), Vector3(4.2, 0.0, 2.3)),
+		Transform3D(Basis(Vector3.UP, 2.5), Vector3(-4.2, 0.0, 2.1)),
 		Transform3D(Basis(Vector3.UP, 0.8), Vector3(1.85, 0.0, 4.1)),
 	], true)
 
-	# 6. Automatic cutaway plastered concrete roof slab for home_room (becomes solid when outside or toggled!)
+	# 6. Automatic cutaway plastered concrete roof slabs for home_room AND small NW rooftop bathroom!
 	var roof_node := Node3D.new()
 	roof_node.name = "RooftopRoomRoof"
-	parent.add_child(roof_node)
-	_box(roof_node, Vector3(0.0, 2.68, 0.0), Vector3(6.38, 0.18, 4.88), Color("#d6c7ae"), 0.94, PLASTER_EXT_TEX, Vector3(0.125, 0.125, 0.125))
+	rooftop_upper.add_child(roof_node)
+	var roof_slab_mat := StandardMaterial3D.new()
+	roof_slab_mat.vertex_color_use_as_albedo = true
+	roof_slab_mat.albedo_texture = PLASTER_EXT_TEX
+	roof_slab_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	roof_slab_mat.uv1_triplanar = true
+	roof_slab_mat.uv1_scale = Vector3(0.125, 0.125, 0.125)
+	roof_slab_mat.roughness = 0.94
+	_add_batched_boxes(roof_node, [
+		{"pos": Vector3(0.0, 2.68, 0.0), "size": Vector3(6.38, 0.18, 4.88), "color": Color("#d6c7ae")},
+		{"pos": Vector3(-7.25, 2.52, -4.25), "size": Vector3(2.34, 0.16, 2.34), "color": Color("#d4c5ac")},
+	], roof_slab_mat, true)
 	var roof_rim_mat := StandardMaterial3D.new()
 	roof_rim_mat.vertex_color_use_as_albedo = true
 	roof_rim_mat.roughness = 0.92
@@ -455,6 +516,11 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 		{"pos": Vector3(0.0, 2.84, 2.35),  "size": Vector3(6.42, 0.16, 0.18), "color": Color("#dfd3be")},
 		{"pos": Vector3(-3.12, 2.84, 0.0), "size": Vector3(0.18, 0.16, 4.88), "color": Color("#dfd3be")},
 		{"pos": Vector3(3.12, 2.84, 0.0),  "size": Vector3(0.18, 0.16, 4.88), "color": Color("#dfd3be")},
+		# Small bathroom roof parapet rim
+		{"pos": Vector3(-7.25, 2.66, -5.33), "size": Vector3(2.38, 0.14, 0.16), "color": Color("#dfd3be")},
+		{"pos": Vector3(-7.25, 2.66, -3.17), "size": Vector3(2.38, 0.14, 0.16), "color": Color("#dfd3be")},
+		{"pos": Vector3(-8.34, 2.66, -4.25), "size": Vector3(0.16, 0.14, 2.34), "color": Color("#dfd3be")},
+		{"pos": Vector3(-6.16, 2.66, -4.25), "size": Vector3(0.16, 0.14, 2.34), "color": Color("#dfd3be")},
 	], roof_rim_mat, true)
 
 	# 7. Warm indoor ceiling bulb + warm bounce fill + outdoor stairwell sconce
@@ -466,7 +532,7 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	room_light.omni_range = 6.2
 	room_light.omni_attenuation = 1.35
 	room_light.shadow_enabled = false
-	parent.add_child(room_light)
+	rooftop_upper.add_child(room_light)
 
 	var room_bounce := OmniLight3D.new()
 	room_bounce.name = "RooftopRoomBounceGI"
@@ -476,7 +542,7 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	room_bounce.omni_range = 4.6
 	room_bounce.omni_attenuation = 1.65
 	room_bounce.shadow_enabled = false
-	parent.add_child(room_bounce)
+	rooftop_upper.add_child(room_bounce)
 
 	var stair_light := OmniLight3D.new()
 	stair_light.name = "RooftopStairSconce"
@@ -486,13 +552,13 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	stair_light.omni_range = 7.0
 	stair_light.omni_attenuation = 1.5
 	stair_light.shadow_enabled = false
-	parent.add_child(stair_light)
+	rooftop_upper.add_child(stair_light)
 
 	# 8. Dynamic day-reactive organic Cairo rooftop clothesline with real-time wind motion
 	var clothesline := CairoClothesline.new()
 	clothesline.build_structure()
 	clothesline.sync_day(1)
-	parent.add_child(clothesline)
+	rooftop_upper.add_child(clothesline)
 
 	return {
 		"roof": roof_node,
@@ -501,6 +567,14 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 		"outdoor_lights": [stair_light],
 		"city_lit_mat": city_lit_mat,
 		"clothesline": clothesline,
+		"rooftop_upper": rooftop_upper,
+		"apt_interior": apt_interior,
+		"apt_lights": apt_handles.get("lights", []),
+		"apt_bounce_lights": apt_handles.get("bounce_lights", []),
+		"apt_cutaway_upper": apt_handles.get("cutaway_upper"),
+		"apt_occlusion": apt_handles.get("occlusion"),
+		"surface_catalog": surface_cat,
+		"apt_ownership_nodes": apt_handles.get("ownership_nodes", {}),
 	}
 
 static func build_dynamic_rooftop(parent: Node3D, session: GameSession, geometry: LocationGeometry3D) -> void:
@@ -519,9 +593,11 @@ static func build_dynamic_rooftop(parent: Node3D, session: GameSession, geometry
 	# Always render real Cairo wooden doors from authoritative space door definitions (visible both open AND closed!)
 	var rt_def: Dictionary = session.spaces.definitions().locations.rooftop
 	var cell_sz := float(rt_def.get("cell_size", 0.25))
+	var bath_static_plaster: Array = []
+	var bath_vent_boxes: Array = []
 	for d_rec in rt_def.get("doors", []):
 		var did := str(d_rec.get("id", ""))
-		if did != "home_door":
+		if did != "home_door" and did != "bath_door":
 			continue
 		var c: Array = d_rec.get("cell", [12, 2])
 		var dlen := float(d_rec.get("length", 4)) * cell_sz
@@ -529,22 +605,26 @@ static func build_dynamic_rooftop(parent: Node3D, session: GameSession, geometry
 		var dz0 := float(c[1]) * cell_sz
 		var dz1 := dz0 + dlen
 		var dcenter := Vector2(dx, (dz0 + dz1) * 0.5)
-		var open_state := bool(door_states.get("home_door", true))
-		# Snug walnut wooden doorway frame fitted tightly to the exact 1.00m doorway opening (zero gap!)
-		door_frame_boxes.append({"pos": GroundSpace3D.world(Vector2(dx, dz0 + 0.025), 1.11), "size": Vector3(0.22, 2.22, 0.05), "color": Color("#563822")})
-		door_frame_boxes.append({"pos": GroundSpace3D.world(Vector2(dx, dz1 - 0.025), 1.11), "size": Vector3(0.22, 2.22, 0.05), "color": Color("#563822")})
-		door_frame_boxes.append({"pos": GroundSpace3D.world(dcenter, 2.20), "size": Vector3(0.22, 0.06, dlen + 0.02), "color": Color("#563822")})
-		upper_plaster_boxes.append({"pos": GroundSpace3D.world(dcenter, 2.415), "size": Vector3(0.18, 0.37, dlen + 0.02), "color": Color("#e5dccb")})
+		var open_state := bool(door_states.get(did, true))
+		var wall_top := 2.44 if did == "bath_door" else 2.60
+		var door_h := 2.04 if did == "bath_door" else 2.18
+		var door_scale_y := door_h / 2.18
+		# Snug walnut wooden doorway frame fitted tightly to the exact doorway opening (zero gap!)
+		door_frame_boxes.append({"pos": GroundSpace3D.world(Vector2(dx, dz0 + 0.025), door_h * 0.5 + 0.01), "size": Vector3(0.22, door_h + 0.02, 0.05), "color": Color("#563822")})
+		door_frame_boxes.append({"pos": GroundSpace3D.world(Vector2(dx, dz1 - 0.025), door_h * 0.5 + 0.01), "size": Vector3(0.22, door_h + 0.02, 0.05), "color": Color("#563822")})
+		door_frame_boxes.append({"pos": GroundSpace3D.world(dcenter, door_h + 0.02), "size": Vector3(0.22, 0.06, dlen + 0.02), "color": Color("#563822")})
+		var transom_h := wall_top - (door_h + 0.04)
+		upper_plaster_boxes.append({"pos": GroundSpace3D.world(dcenter, door_h + 0.04 + transom_h * 0.5), "size": Vector3(0.18, transom_h, dlen + 0.02), "color": Color("#e5dccb")})
 		var pivot := Node3D.new()
-		pivot.name = "HomeDoorPivot"
+		pivot.name = "HomeDoorPivot" if did == "home_door" else "BathDoorPivot"
 		pivot.position = GroundSpace3D.world(Vector2(dx, dz0 + 0.045), 0.0)
 		pivot.rotation.y = deg_to_rad(86.0) if open_state else 0.0
 		parent.add_child(pivot)
-		_instance_glb(pivot, MOD_DOOR_CAIRO_GLB, Vector3.ZERO, -PI * 0.5, Vector3(dlen - 0.09, 1.0, 1.0))
+		_instance_glb(pivot, MOD_DOOR_CAIRO_GLB, Vector3.ZERO, -PI * 0.5, Vector3(dlen - 0.09, door_scale_y, 1.0))
 
 	for solid in solids:
 		var id := str(solid.get("id", ""))
-		if id == "home_door":
+		if id == "home_door" or id == "bath_door":
 			continue
 		var b: Array = solid.rect
 		var center := Vector2((float(b[0]) + float(b[2])) * 0.5, (float(b[1]) + float(b[3])) * 0.5)
@@ -574,25 +654,42 @@ static func build_dynamic_rooftop(parent: Node3D, session: GameSession, geometry
 			upper_plaster_boxes.append({"pos": Vector3(-0.35, 2.36, z_pos), "size": Vector3(1.48, 0.48, 0.18), "color": Color("#e5dccb")})
 			# Sculpted heritage-green shish window sitting cleanly in the south-wall opening (y = 0.90..2.12)
 			_instance_glb_batched(upper_cutaway, MOD_FACADE_WINDOW_SHISH_GLB, [Transform3D(Basis.IDENTITY, Vector3(-0.35, 1.51, z_pos + 0.06))], true, [Color("#2e5d54")])
+		elif id == "bath_back":
+			# Northwest rooftop bathroom north wall (full height 2.44m with high shara'a vent window!)
+			var z_pos := center.y
+			bath_static_plaster.append({"pos": Vector3(center.x, 1.22, z_pos), "size": Vector3(2.18, 2.44, 0.18), "color": Color("#e3dac9")})
+			# Small high frosted bathroom vent window frame (شراعة) — stays visible in cutaway & full-walls!
+			bath_vent_boxes.append({"pos": Vector3(center.x, 1.96, z_pos + 0.07), "size": Vector3(0.68, 0.36, 0.08), "color": Color("#2e5d54")})
+			bath_vent_boxes.append({"pos": Vector3(center.x, 1.96, z_pos + 0.09), "size": Vector3(0.56, 0.24, 0.04), "color": Color("#c9d9dc")})
+		elif id == "bath_left":
+			# Northwest rooftop bathroom west wall (full height 2.44m)
+			bath_static_plaster.append({"pos": Vector3(center.x, 1.22, center.y), "size": Vector3(0.18, 2.44, 2.18), "color": Color("#e3dac9")})
+		elif id == "bath_front":
+			var h := 0.42
+			low_cutaway_boxes.append({"pos": Vector3(center.x, h * 0.5, center.y), "size": Vector3(2.18, h, 0.18), "color": Color("#e5dccb")})
+			upper_plaster_boxes.append({"pos": Vector3(center.x, h + (2.44 - h) * 0.5, center.y), "size": Vector3(2.18, 2.44 - h, 0.18), "color": Color("#e5dccb")})
 		else:
-			# Right walls (home_right_back & home_right_front): end EXACTLY at doorway jambs (z=0.50 & z=1.50)!
+			# Right walls (home_right_back/front & bath_right_back/front): end EXACTLY at doorway jambs!
 			var h := 0.42
 			var z0 := float(b[1])
 			var z1 := float(b[3])
-			if id == "home_right_back":
-				z0 -= 0.09 # Seal cleanly into home_back corner
-			elif id == "home_right_front":
-				z1 += 0.09 # Seal cleanly into home_front corner
+			var wall_top := 2.44 if id.begins_with("bath_") else 2.60
+			if id == "home_right_back" or id == "bath_right_back":
+				z0 -= 0.09 # Seal cleanly into back corner
+			elif id == "home_right_front" or id == "bath_right_front":
+				z1 += 0.09 # Seal cleanly into front corner
 			var wz := z1 - z0
 			var z_mid := (z0 + z1) * 0.5
 			low_cutaway_boxes.append({"pos": Vector3(center.x, h * 0.5, z_mid), "size": Vector3(0.18, h, wz), "color": Color("#e5dccb")})
-			var upper_h := 2.60 - h
+			var upper_h := wall_top - h
 			upper_plaster_boxes.append({"pos": Vector3(center.x, h + upper_h * 0.5, z_mid), "size": Vector3(0.18, upper_h, wz), "color": Color("#e5dccb")})
 
 	var door_frame_mat := StandardMaterial3D.new()
 	door_frame_mat.vertex_color_use_as_albedo = true
 	door_frame_mat.roughness = 0.86
 	_add_batched_boxes(upper_cutaway, door_frame_boxes, door_frame_mat, true)
+	if not bath_vent_boxes.is_empty():
+		_add_batched_boxes(parent, bath_vent_boxes, door_frame_mat, true)
 
 	var low_plaster_mat := StandardMaterial3D.new()
 	low_plaster_mat.vertex_color_use_as_albedo = true
@@ -601,6 +698,7 @@ static func build_dynamic_rooftop(parent: Node3D, session: GameSession, geometry
 	low_plaster_mat.uv1_triplanar = true
 	low_plaster_mat.uv1_scale = Vector3(0.125, 0.125, 0.125)
 	low_plaster_mat.roughness = 0.93
+	low_cutaway_boxes.append_array(bath_static_plaster)
 	_add_batched_boxes(parent, low_cutaway_boxes, low_plaster_mat, true)
 
 	var upper_plaster_mat := StandardMaterial3D.new()
