@@ -1,12 +1,14 @@
 class_name CairoSurfaceCatalog3D
 extends RefCounted
-## Mini Sims 4 Surface Customization Catalog & State Store for Kiosk on the Nile.
+## Mini Sims 4 Surface Customization Catalog, Purchase-Gated Unlocks & Build-Mode Inventory.
 ## Provides:
-## - 8 authentic early-2000s Cairo wall paints & ceramic wall finishes.
-## - 5 classic early-2000s Egyptian wallpapers & decorative wall patterns (Damask, Vintage Stripes,
-##   Floral Rose, Nile Arabesque, Decorative Brick) rendered via flush WallpaperOverlay quads.
-## - 8 crisp procedural/textured floor patterns (Baladi, Checkerboard Ceramic, Diamond Ceramic,
-##   Mosaic Terrazzo, Wood Parquet, Raw Concrete, Andalusi Star-Cross, Herringbone Parquet).
+## - 8 authentic early-2000s Cairo wall paints + 5 classic wallpapers (Damask, Vintage Stripes,
+##   Floral Rose, Nile Arabesque, Decorative Brick) via flush WallpaperOverlay quads.
+## - 8 crisp procedural/textured floor patterns (Baladi, Checkerboard, Diamond, Andalusi,
+##   Terrazzo, Parquet, Herringbone, Concrete).
+## - Purchase-gated Build-Mode Household Inventory (separate from personal bag):
+##   * Furniture pieces have exact owned counts (buy 3 -> place only 3; pack back -> +1 in build inventory).
+##   * Wallpapers/paints & floor styles start locked behind EGP purchase (except starter plaster & baladi tile).
 ## - Per-wall (حائط حائط) AND per-room (غرفة كاملة) customization + apartment ownership lock.
 
 const BALADI_TILE_TEX = preload("res://assets/three_d/textures/baladi_tile_white.png")
@@ -14,30 +16,30 @@ const CONCRETE_TEX = preload("res://assets/three_d/textures/rooftop_concrete_cem
 const PLASTER_INT_TEX = preload("res://assets/three_d/textures/cairo_plaster_interior.png")
 
 const WALL_STYLES := {
-	&"cream_limestone":    {"label_ar": "كريمي جيري",   "color": Color("#ead6c2"), "roughness": 0.93, "pattern": false},
-	&"pistachio_mint":     {"label_ar": "فسدقي هادي",   "color": Color("#d4dfd0"), "roughness": 0.93, "pattern": false},
-	&"warm_apricot":       {"label_ar": "مشمشي دافي",   "color": Color("#e5c4a6"), "roughness": 0.93, "pattern": false},
-	&"nile_blue":          {"label_ar": "لبني نيلي",    "color": Color("#c8dbe4"), "roughness": 0.92, "pattern": false},
-	&"aged_ochre":         {"label_ar": "بيج رملي",     "color": Color("#dfd0b4"), "roughness": 0.94, "pattern": false},
-	&"soft_lavender":      {"label_ar": "لافندر هادي",  "color": Color("#dcd4e2"), "roughness": 0.92, "pattern": false},
-	&"terracotta_wall":    {"label_ar": "طوبي دافي",    "color": Color("#c9886b"), "roughness": 0.91, "pattern": false},
-	&"ceramic_white":      {"label_ar": "سيراميك حائط", "color": Color("#dce7e8"), "roughness": 0.45, "pattern": true},
-	&"wp_damask_gold":     {"label_ar": "ورق داماسك",   "color": Color("#eadab8"), "roughness": 0.85, "pattern": true},
-	&"wp_vintage_stripes": {"label_ar": "ورق مقلّم",    "color": Color("#e3d8c3"), "roughness": 0.88, "pattern": true},
-	&"wp_floral_rose":     {"label_ar": "ورق ورد",      "color": Color("#ebd8d2"), "roughness": 0.88, "pattern": true},
-	&"wp_arabesque_blue":  {"label_ar": "أرابيسك نيلي", "color": Color("#cfe0e5"), "roughness": 0.84, "pattern": true},
-	&"wp_brick_warm":      {"label_ar": "طوب ديكور",    "color": Color("#c87f62"), "roughness": 0.94, "pattern": true},
+	&"cream_limestone":    {"label_ar": "كريمي جيري",   "color": Color("#ead6c2"), "roughness": 0.93, "pattern": false, "price_minor": 0},
+	&"pistachio_mint":     {"label_ar": "فسدقي هادي",   "color": Color("#d4dfd0"), "roughness": 0.93, "pattern": false, "price_minor": 2500},
+	&"warm_apricot":       {"label_ar": "مشمشي دافي",   "color": Color("#e5c4a6"), "roughness": 0.93, "pattern": false, "price_minor": 2500},
+	&"nile_blue":          {"label_ar": "لبني نيلي",    "color": Color("#c8dbe4"), "roughness": 0.92, "pattern": false, "price_minor": 2500},
+	&"aged_ochre":         {"label_ar": "بيج رملي",     "color": Color("#dfd0b4"), "roughness": 0.94, "pattern": false, "price_minor": 2500},
+	&"soft_lavender":      {"label_ar": "لافندر هادي",  "color": Color("#dcd4e2"), "roughness": 0.92, "pattern": false, "price_minor": 3000},
+	&"terracotta_wall":    {"label_ar": "طوبي دافي",    "color": Color("#c9886b"), "roughness": 0.91, "pattern": false, "price_minor": 3000},
+	&"ceramic_white":      {"label_ar": "سيراميك حائط", "color": Color("#dce7e8"), "roughness": 0.45, "pattern": true,  "price_minor": 4500},
+	&"wp_damask_gold":     {"label_ar": "ورق داماسك",   "color": Color("#eadab8"), "roughness": 0.85, "pattern": true,  "price_minor": 5500},
+	&"wp_vintage_stripes": {"label_ar": "ورق مقلّم",    "color": Color("#e3d8c3"), "roughness": 0.88, "pattern": true,  "price_minor": 4500},
+	&"wp_floral_rose":     {"label_ar": "ورق ورد",      "color": Color("#ebd8d2"), "roughness": 0.88, "pattern": true,  "price_minor": 5000},
+	&"wp_arabesque_blue":  {"label_ar": "أرابيسك نيلي", "color": Color("#cfe0e5"), "roughness": 0.84, "pattern": true,  "price_minor": 6000},
+	&"wp_brick_warm":      {"label_ar": "طوب ديكور",    "color": Color("#c87f62"), "roughness": 0.94, "pattern": true,  "price_minor": 5500},
 }
 
 const FLOOR_STYLES := {
-	&"baladi_white":      {"label_ar": "بلاط بلدي",       "color": Color("#ede8de"), "roughness": 0.88, "uv_scale": 1.0},
-	&"ceramic_checker":   {"label_ar": "سيراميك شطرنج",   "color": Color("#f4f0e8"), "roughness": 0.52, "uv_scale": 1.0},
-	&"ceramic_diamond":   {"label_ar": "سيراميك معيّن",   "color": Color("#f2ebe0"), "roughness": 0.56, "uv_scale": 1.0},
-	&"floor_andalusi":    {"label_ar": "سيراميك أندلسي",  "color": Color("#f0ece2"), "roughness": 0.54, "uv_scale": 0.9},
-	&"mosaic_terrazzo":   {"label_ar": "بلاط موزايكو",    "color": Color("#e8e2d6"), "roughness": 0.72, "uv_scale": 1.0},
-	&"wood_parquet":      {"label_ar": "باركيه خشب",      "color": Color("#d8b892"), "roughness": 0.66, "uv_scale": 1.0},
-	&"floor_herringbone": {"label_ar": "باركيه سمكة",     "color": Color("#d6b286"), "roughness": 0.64, "uv_scale": 1.0},
-	&"concrete_screed":   {"label_ar": "أسمنت خام",       "color": Color("#d4cec2"), "roughness": 0.96, "uv_scale": 0.25},
+	&"baladi_white":      {"label_ar": "بلاط بلدي",       "color": Color("#ede8de"), "roughness": 0.88, "uv_scale": 1.0,  "price_minor": 0},
+	&"ceramic_checker":   {"label_ar": "سيراميك شطرنج",   "color": Color("#f4f0e8"), "roughness": 0.52, "uv_scale": 1.0,  "price_minor": 4500},
+	&"ceramic_diamond":   {"label_ar": "سيراميك معيّن",   "color": Color("#f2ebe0"), "roughness": 0.56, "uv_scale": 1.0,  "price_minor": 5000},
+	&"floor_andalusi":    {"label_ar": "سيراميك أندلسي",  "color": Color("#f0ece2"), "roughness": 0.54, "uv_scale": 0.9,  "price_minor": 6500},
+	&"mosaic_terrazzo":   {"label_ar": "بلاط موزايكو",    "color": Color("#e8e2d6"), "roughness": 0.72, "uv_scale": 1.0,  "price_minor": 3500},
+	&"wood_parquet":      {"label_ar": "باركيه خشب",      "color": Color("#d8b892"), "roughness": 0.66, "uv_scale": 1.0,  "price_minor": 7000},
+	&"floor_herringbone": {"label_ar": "باركيه سمكة",     "color": Color("#d6b286"), "roughness": 0.64, "uv_scale": 1.0,  "price_minor": 8000},
+	&"concrete_screed":   {"label_ar": "أسمنت خام",       "color": Color("#d4cec2"), "roughness": 0.96, "uv_scale": 0.25, "price_minor": 1500},
 }
 
 static var _tex_cache: Dictionary = {}
@@ -48,6 +50,13 @@ var room_walls: Dictionary = {}       # room_id -> wall_style_id
 var wall_overrides: Dictionary = {}   # wall_id -> wall_style_id (takes precedence over room_walls)
 var room_floors: Dictionary = {}      # room_id -> floor_style_id
 var owned_apartments: Dictionary = {&"apt1": true, &"apt2": false}
+
+# Sims 4 Build-Mode Household Inventory (separate from player pocket/bag!)
+# Furniture counts: catalog_id -> int (starts empty at 0; must be bought from market/shop first!)
+var build_inventory: Dictionary = {}
+# Unlocked wall & floor finishes (only starter cream_limestone & baladi_white unlocked by default!)
+var unlocked_walls: Dictionary = {&"cream_limestone": true}
+var unlocked_floors: Dictionary = {&"baladi_white": true}
 
 func _init() -> void:
 	room_walls = {
@@ -70,6 +79,44 @@ func _init() -> void:
 		&"apt2_bedroom": &"wood_parquet",
 		&"apt2_wet": &"mosaic_terrazzo",
 	}
+
+# --- Build-Mode Household Inventory & Purchase Unlock API ---
+func get_furniture_count(catalog_id: StringName) -> int:
+	return maxi(0, int(build_inventory.get(catalog_id, 0)))
+
+func add_furniture_to_inventory(catalog_id: StringName, count: int = 1) -> int:
+	var next_v := get_furniture_count(catalog_id) + maxi(0, count)
+	build_inventory[catalog_id] = next_v
+	return next_v
+
+func consume_furniture_from_inventory(catalog_id: StringName) -> bool:
+	var cur := get_furniture_count(catalog_id)
+	if cur <= 0:
+		return false
+	build_inventory[catalog_id] = cur - 1
+	return true
+
+func is_wall_unlocked(style_id: StringName) -> bool:
+	if not WALL_STYLES.has(style_id):
+		return false
+	if int(WALL_STYLES[style_id].get("price_minor", 0)) <= 0:
+		return true
+	return bool(unlocked_walls.get(style_id, false))
+
+func unlock_wall_style(style_id: StringName) -> void:
+	if WALL_STYLES.has(style_id):
+		unlocked_walls[style_id] = true
+
+func is_floor_unlocked(floor_id: StringName) -> bool:
+	if not FLOOR_STYLES.has(floor_id):
+		return false
+	if int(FLOOR_STYLES[floor_id].get("price_minor", 0)) <= 0:
+		return true
+	return bool(unlocked_floors.get(floor_id, false))
+
+func unlock_floor_style(floor_id: StringName) -> void:
+	if FLOOR_STYLES.has(floor_id):
+		unlocked_floors[floor_id] = true
 
 func set_apartment_owned(apt_id: StringName, owned: bool) -> void:
 	owned_apartments[apt_id] = owned
@@ -133,7 +180,19 @@ func to_dict() -> Dictionary:
 	for k in room_floors.keys(): rf[str(k)] = str(room_floors[k])
 	var oa := {}
 	for k in owned_apartments.keys(): oa[str(k)] = bool(owned_apartments[k])
-	return {"room_walls": rw, "wall_overrides": wo, "room_floors": rf, "owned_apartments": oa}
+	var bi := {}
+	for k in build_inventory.keys(): bi[str(k)] = int(build_inventory[k])
+	var uw: Array = []
+	for k in unlocked_walls.keys():
+		if bool(unlocked_walls[k]): uw.append(str(k))
+	var uf: Array = []
+	for k in unlocked_floors.keys():
+		if bool(unlocked_floors[k]): uf.append(str(k))
+	return {
+		"room_walls": rw, "wall_overrides": wo, "room_floors": rf,
+		"owned_apartments": oa, "build_inventory": bi,
+		"unlocked_walls": uw, "unlocked_floors": uf,
+	}
 
 func from_dict(data: Dictionary) -> void:
 	for k in data.get("room_walls", {}).keys():
@@ -148,6 +207,17 @@ func from_dict(data: Dictionary) -> void:
 		if FLOOR_STYLES.has(fid): room_floors[StringName(str(k))] = fid
 	for k in data.get("owned_apartments", {}).keys():
 		owned_apartments[StringName(str(k))] = bool(data.owned_apartments[k])
+	build_inventory.clear()
+	for k in data.get("build_inventory", {}).keys():
+		build_inventory[StringName(str(k))] = maxi(0, int(data.build_inventory[k]))
+	unlocked_walls = {&"cream_limestone": true}
+	for s in data.get("unlocked_walls", []):
+		var sid := StringName(str(s))
+		if WALL_STYLES.has(sid): unlocked_walls[sid] = true
+	unlocked_floors = {&"baladi_white": true}
+	for s in data.get("unlocked_floors", []):
+		var fid := StringName(str(s))
+		if FLOOR_STYLES.has(fid): unlocked_floors[fid] = true
 
 static func make_wall_pattern_material(style_id: StringName) -> StandardMaterial3D:
 	if _wall_mat_cache.has(style_id):
@@ -177,7 +247,6 @@ static func _generate_wall_texture(style_id: StringName) -> Texture2D:
 	var base: Color = spec.color
 
 	if not bool(spec.get("pattern", false)):
-		# Subtle matte Cairo plaster swatch for UI thumbnails
 		for y in range(sz):
 			for x in range(sz):
 				var n := (((x * 19 + y * 37) % 15) - 7) * 0.005
@@ -186,7 +255,6 @@ static func _generate_wall_texture(style_id: StringName) -> Texture2D:
 		return ImageTexture.create_from_image(img)
 
 	if style_id == &"ceramic_white":
-		# Classic Egyptian glazed wall ceramic tiles with thin mint-gray grout
 		var grout := Color("#9fb0b2")
 		for y in range(sz):
 			for x in range(sz):
@@ -199,7 +267,6 @@ static func _generate_wall_texture(style_id: StringName) -> Texture2D:
 					img.set_pixel(x, y, Color(clampf(base.r + sheen, 0.0, 1.0), clampf(base.g + sheen, 0.0, 1.0), clampf(base.b + sheen, 0.0, 1.0), 1.0))
 
 	elif style_id == &"wp_damask_gold":
-		# Authentic early-2000s Cairo salon golden damask wallpaper
 		var bg := Color("#efe3c8")
 		var gold := Color("#c69d52")
 		var gold_hi := Color("#d8b670")
@@ -221,7 +288,6 @@ static func _generate_wall_texture(style_id: StringName) -> Texture2D:
 				img.set_pixel(x, y, col)
 
 	elif style_id == &"wp_vintage_stripes":
-		# Iconic Egyptian 90s/2000s vertical heritage stripes (cream, sage, thin gold pinstripe)
 		for y in range(sz):
 			for x in range(sz):
 				var m := x % 24
@@ -236,7 +302,6 @@ static func _generate_wall_texture(style_id: StringName) -> Texture2D:
 				img.set_pixel(x, y, Color(clampf(col.r + weave, 0.0, 1.0), clampf(col.g + weave, 0.0, 1.0), clampf(col.b + weave, 0.0, 1.0), 1.0))
 
 	elif style_id == &"wp_floral_rose":
-		# Cozy vintage floral rose bedroom wallpaper (warm blush base + dusty rose blossoms + olive leaves)
 		var bg := Color("#f2e4dc")
 		var rose := Color("#c86b6e")
 		var rose_lt := Color("#e09996")
@@ -260,7 +325,6 @@ static func _generate_wall_texture(style_id: StringName) -> Texture2D:
 				img.set_pixel(x, y, col)
 
 	elif style_id == &"wp_arabesque_blue":
-		# Geometric Nile-teal & cream Cairo arabesque star lattice
 		var bg := Color("#e7efe9")
 		var teal := Color("#3f7a85")
 		var gold := Color("#c59a50")
@@ -279,7 +343,6 @@ static func _generate_wall_texture(style_id: StringName) -> Texture2D:
 				img.set_pixel(x, y, col)
 
 	elif style_id == &"wp_brick_warm":
-		# Warm decorative interior exposed brick pattern
 		var mortar := Color("#cbbda8")
 		var b1 := Color("#b8694b")
 		var b2 := Color("#a85c42")
@@ -365,7 +428,6 @@ static func _generate_floor_texture(floor_id: StringName) -> Texture2D:
 						img.set_pixel(x, y, Color(c_body.r + speck, c_body.g + speck, c_body.b + speck, 1.0))
 
 	elif floor_id == &"floor_andalusi":
-		# Ornate Andalusi / Egyptian star-cross ceramic tile (cream, cobalt-teal & ochre)
 		var c_bg := Color("#f2eadb")
 		var c_blue := Color("#36667a")
 		var c_ochre := Color("#c68b44")
@@ -426,7 +488,6 @@ static func _generate_floor_texture(floor_id: StringName) -> Texture2D:
 					img.set_pixel(x, y, Color(clampf(base.r + grain, 0.0, 1.0), clampf(base.g + grain, 0.0, 1.0), clampf(base.b + grain, 0.0, 1.0), 1.0))
 
 	elif floor_id == &"floor_herringbone":
-		# Classic Egyptian chevron / herringbone oak parquet (باركيه سمكة)
 		var c1 := Color("#be8650")
 		var c2 := Color("#9d6a3c")
 		var seam := Color("#633e22")
@@ -446,11 +507,11 @@ static func _generate_floor_texture(floor_id: StringName) -> Texture2D:
 
 
 # --- Live 3D Scene Bindings ---
-var _wall_bindings: Array[Dictionary] = []     # {wall_id, room_id, mm: MultiMesh, idx: int}
-var _wall_overlays: Array[Dictionary] = []     # {wall_id, room_id, mesh: MeshInstance3D}
-var _floor_bindings: Dictionary = {}           # room_id -> Array[MeshInstance3D]
-var _room_rects: Dictionary = {}               # room_id -> {floor_y: float, rect: Rect2, label_ar: String}
-var _wall_segments: Dictionary = {}            # wall_id -> {room_id: StringName, floor_y: float, a: Vector2, b: Vector2, label_ar: String}
+var _wall_bindings: Array[Dictionary] = []
+var _wall_overlays: Array[Dictionary] = []
+var _floor_bindings: Dictionary = {}
+var _room_rects: Dictionary = {}
+var _wall_segments: Dictionary = {}
 
 func register_wall_binding(wall_id: StringName, room_id: StringName, mm: MultiMesh, idx: int) -> void:
 	_wall_bindings.append({"wall_id": wall_id, "room_id": room_id, "mm": mm, "idx": idx})
@@ -510,14 +571,18 @@ func wall_at_point(xz: Vector2, floor_y: float, max_dist: float = 0.85) -> Strin
 			best_id = wid
 	return best_id
 
-func apply_wall_paint(wall_id: StringName, style_id: StringName) -> bool:
+func apply_wall_paint(wall_id: StringName, style_id: StringName, enforce_unlock: bool = true) -> bool:
+	if enforce_unlock and not is_wall_unlocked(style_id):
+		return false
 	if _wall_segments.has(wall_id) and not is_room_editable(_wall_segments[wall_id].room_id):
 		return false
 	paint_wall(wall_id, style_id)
 	apply_all_walls()
 	return true
 
-func apply_room_paint(room_id: StringName, style_id: StringName) -> bool:
+func apply_room_paint(room_id: StringName, style_id: StringName, enforce_unlock: bool = true) -> bool:
+	if enforce_unlock and not is_wall_unlocked(style_id):
+		return false
 	if not is_room_editable(room_id):
 		return false
 	var wids: Array = []
@@ -528,7 +593,9 @@ func apply_room_paint(room_id: StringName, style_id: StringName) -> bool:
 	apply_all_walls()
 	return true
 
-func apply_room_floor(room_id: StringName, floor_id: StringName) -> bool:
+func apply_room_floor(room_id: StringName, floor_id: StringName, enforce_unlock: bool = true) -> bool:
+	if enforce_unlock and not is_floor_unlocked(floor_id):
+		return false
 	if not is_room_editable(room_id):
 		return false
 	set_room_floor(room_id, floor_id)
@@ -560,4 +627,4 @@ func apply_all_walls() -> void:
 
 func apply_all_floors() -> void:
 	for rid in _floor_bindings.keys():
-		apply_room_floor(rid, resolve_floor_id(rid))
+		apply_room_floor(rid, resolve_floor_id(rid), false)

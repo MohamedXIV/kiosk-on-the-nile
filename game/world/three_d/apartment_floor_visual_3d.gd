@@ -344,6 +344,8 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	_add_wallpaper_quad(apt1_interior, surface_cat, &"apt1_wet_north", &"apt1_wet",       Vector3(-2.92, h_full * 0.5, -5.875), Vector2(3.16, h_full), 0.0)
 	_add_wallpaper_quad(apt2_interior, surface_cat, &"apt2_north_bed", &"apt2_bedroom",   Vector3( 6.80, h_full * 0.5, -5.875), Vector2(4.22, h_full), 0.0)
 	_add_wallpaper_quad(apt2_interior, surface_cat, &"apt2_wet_north", &"apt2_wet",       Vector3( 2.92, h_full * 0.5, -5.875), Vector2(3.16, h_full), 0.0)
+	_add_wallpaper_quad(apt2_interior, surface_cat, &"apt2_mid_rec",   &"apt2_reception", Vector3( 1.368, h_full * 0.5, 0.75), Vector2(1.18, h_full), PI * 0.5)
+	_add_wallpaper_quad(apt2_interior, surface_cat, &"apt2_mid_rec",   &"apt2_reception", Vector3( 1.368, 2.44,         1.85), Vector2(1.04, 0.52),   PI * 0.5)
 
 	# Central manwar & stairwell fixed walls
 	_wall_x(static_walls, -1.25,  1.25,  0.15, 0.0, h_full, t_int, col_stair)
@@ -400,6 +402,8 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	_add_wallpaper_quad(g2_holder, surface_cat, &"apt1_mid_rec", &"apt1_reception", Vector3(-7.82, h_full * 0.5, 0.255), Vector2(2.14, h_full), 0.0)
 	_add_wallpaper_quad(g2_holder, surface_cat, &"apt1_mid_rec", &"apt1_reception", Vector3(-4.55, h_full * 0.5, 0.255), Vector2(2.18, h_full), 0.0)
 	_add_wallpaper_quad(g2_holder, surface_cat, &"apt1_mid_rec", &"apt1_reception", Vector3(-1.84, h_full * 0.5, 0.255), Vector2(1.02, h_full), 0.0)
+	_add_wallpaper_quad(g2_holder, surface_cat, &"apt1_mid_rec", &"apt1_reception", Vector3(-6.20, 2.44, 0.255), Vector2(1.04, 0.52), 0.0)
+	_add_wallpaper_quad(g2_holder, surface_cat, &"apt1_mid_rec", &"apt1_reception", Vector3(-2.90, 2.44, 0.255), Vector2(1.04, 0.52), 0.0)
 
 	var g3_w: Array = []
 	_wall_z(g3_w, -6.00, 0.15, -4.60, h_low, h_full, t_int, col_apt1_bed, &"apt1_bed_div", &"apt1_bedroom")
@@ -414,6 +418,7 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	_add_doorframe_x(static_trim, g4_t, -1.90, -3.00, 0.90, h_low, h_door, 0.20)
 	var g4_holder := _build_occluder_group(parent, occlusion, &"apt1_bath_z", g4_w, g4_t, wall_mat, trim_mat, AABB(Vector3(-4.60, 0.0, -3.10), Vector3(3.35, h_full, 0.20)), surface_cat)
 	_add_wallpaper_quad(g4_holder, surface_cat, &"apt1_wet_mid", &"apt1_wet", Vector3(-3.48, h_full * 0.5, -2.905), Vector2(2.14, h_full), 0.0)
+	_add_wallpaper_quad(g4_holder, surface_cat, &"apt1_wet_mid", &"apt1_wet", Vector3(-1.90, 2.44, -2.905), Vector2(0.94, 0.52), 0.0)
 
 	var g5_w: Array = []
 	var g5_t: Array = []
@@ -428,6 +433,8 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	_add_wallpaper_quad(g5_holder, surface_cat, &"apt2_mid_rec", &"apt2_reception", Vector3(1.84, h_full * 0.5, 0.255), Vector2(1.02, h_full), 0.0)
 	_add_wallpaper_quad(g5_holder, surface_cat, &"apt2_mid_rec", &"apt2_reception", Vector3(4.55, h_full * 0.5, 0.255), Vector2(2.18, h_full), 0.0)
 	_add_wallpaper_quad(g5_holder, surface_cat, &"apt2_mid_rec", &"apt2_reception", Vector3(7.82, h_full * 0.5, 0.255), Vector2(2.14, h_full), 0.0)
+	_add_wallpaper_quad(g5_holder, surface_cat, &"apt2_mid_rec", &"apt2_reception", Vector3(2.90, 2.44, 0.255), Vector2(1.04, 0.52), 0.0)
+	_add_wallpaper_quad(g5_holder, surface_cat, &"apt2_mid_rec", &"apt2_reception", Vector3(6.20, 2.44, 0.255), Vector2(1.04, 0.52), 0.0)
 
 	var g6_w: Array = []
 	_wall_z(g6_w, -6.00, 0.15, 4.60, h_low, h_full, t_int, col_apt2_bed, &"apt2_bed_div", &"apt2_bedroom")
@@ -442,6 +449,7 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	_add_doorframe_x(static_trim, g7_t, 1.90, -3.00, 0.90, h_low, h_door, 0.20)
 	var g7_holder := _build_occluder_group(apt2_interior, occlusion, &"apt2_bath_z", g7_w, g7_t, wall_mat, trim_mat, AABB(Vector3(1.25, 0.0, -3.10), Vector3(3.35, h_full, 0.20)), surface_cat)
 	_add_wallpaper_quad(g7_holder, surface_cat, &"apt2_wet_mid", &"apt2_wet", Vector3(3.48, h_full * 0.5, -2.905), Vector2(2.14, h_full), 0.0)
+	_add_wallpaper_quad(g7_holder, surface_cat, &"apt2_wet_mid", &"apt2_wet", Vector3(1.90, 2.44, -2.905), Vector2(0.94, 0.52), 0.0)
 
 	_add_batched_boxes(parent, static_walls, wall_mat, true, surface_cat)
 	_add_batched_boxes(parent, static_trim, trim_mat, true)
@@ -458,27 +466,27 @@ static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalo
 	shadow_boxes.append({"pos": Vector3(-5.10, 2.82, 4.65), "size": Vector3(8.20, 0.24, 2.20), "color": col_shadow})
 	shadow_boxes.append({"pos": Vector3( 5.10, 2.82, 4.65), "size": Vector3(8.20, 0.24, 2.20), "color": col_shadow})
 	_wall_z(shadow_boxes, 2.35, 6.00, 1.25, h_low, h_full, 0.22, col_stair)
-	_wall_x(shadow_boxes, -9.11, -6.00, 6.00, h_low, h_full, t_ext, col_apt1_rec)
-	_wall_x(shadow_boxes, -6.00, -4.80, 6.00, 2.15,  h_full, t_ext, col_apt1_rec)
-	_wall_x(shadow_boxes, -4.80, -3.35, 6.00, h_low, h_full, t_ext, col_apt1_rec)
-	_wall_x(shadow_boxes, -3.35, -2.35, 6.00, h_low, 0.95,   t_ext, col_apt1_rec)
-	_wall_x(shadow_boxes, -3.35, -2.35, 6.00, 2.10,  h_full, t_ext, col_apt1_rec)
+	_wall_x(shadow_boxes, -9.11, -6.00, 6.00, h_low, h_full, t_ext, col_apt1_rec, &"apt1_south_rec", &"apt1_reception")
+	_wall_x(shadow_boxes, -6.00, -4.80, 6.00, 2.15,  h_full, t_ext, col_apt1_rec, &"apt1_south_rec", &"apt1_reception")
+	_wall_x(shadow_boxes, -4.80, -3.35, 6.00, h_low, h_full, t_ext, col_apt1_rec, &"apt1_south_rec", &"apt1_reception")
+	_wall_x(shadow_boxes, -3.35, -2.35, 6.00, h_low, 0.95,   t_ext, col_apt1_rec, &"apt1_south_rec", &"apt1_reception")
+	_wall_x(shadow_boxes, -3.35, -2.35, 6.00, 2.10,  h_full, t_ext, col_apt1_rec, &"apt1_south_rec", &"apt1_reception")
 	_wall_x(shadow_boxes, -2.35, -0.50, 6.00, h_low, h_full, t_ext, col_stair)
 	_wall_x(shadow_boxes, -0.50,  0.50, 6.00, h_low, 0.65,   t_ext, col_stair)
 	_wall_x(shadow_boxes, -0.50,  0.50, 6.00, 2.15,  h_full, t_ext, col_stair)
-	_wall_x(shadow_boxes,  0.50,  2.35, 6.00, h_low, h_full, t_ext, col_apt2_rec)
-	_wall_x(shadow_boxes,  2.35,  3.35, 6.00, h_low, 0.95,   t_ext, col_apt2_rec)
-	_wall_x(shadow_boxes,  2.35,  3.35, 6.00, 2.10,  h_full, t_ext, col_apt2_rec)
-	_wall_x(shadow_boxes,  3.35,  4.80, 6.00, h_low, h_full, t_ext, col_apt2_rec)
-	_wall_x(shadow_boxes,  4.80,  6.00, 6.00, 2.15,  h_full, t_ext, col_apt2_rec)
-	_wall_x(shadow_boxes,  6.00,  9.11, 6.00, h_low, h_full, t_ext, col_apt2_rec)
-	_wall_z(shadow_boxes, -6.11, -3.40, 9.00, h_low, h_full, t_ext, col_apt2_bed)
-	_wall_z(shadow_boxes, -3.40, -2.20, 9.00, 2.15,  h_full, t_ext, col_apt2_bed)
-	_wall_z(shadow_boxes, -2.20,  2.20, 9.00, h_low, h_full, t_ext, col_apt2_rec)
-	_wall_z(shadow_boxes,  2.20,  3.40, 9.00, 2.15,  h_full, t_ext, col_apt2_rec)
-	_wall_z(shadow_boxes,  3.40,  6.11, 9.00, h_low, h_full, t_ext, col_apt2_rec)
+	_wall_x(shadow_boxes,  0.50,  2.35, 6.00, h_low, h_full, t_ext, col_apt2_rec, &"apt2_south_rec", &"apt2_reception")
+	_wall_x(shadow_boxes,  2.35,  3.35, 6.00, h_low, 0.95,   t_ext, col_apt2_rec, &"apt2_south_rec", &"apt2_reception")
+	_wall_x(shadow_boxes,  2.35,  3.35, 6.00, 2.10,  h_full, t_ext, col_apt2_rec, &"apt2_south_rec", &"apt2_reception")
+	_wall_x(shadow_boxes,  3.35,  4.80, 6.00, h_low, h_full, t_ext, col_apt2_rec, &"apt2_south_rec", &"apt2_reception")
+	_wall_x(shadow_boxes,  4.80,  6.00, 6.00, 2.15,  h_full, t_ext, col_apt2_rec, &"apt2_south_rec", &"apt2_reception")
+	_wall_x(shadow_boxes,  6.00,  9.11, 6.00, h_low, h_full, t_ext, col_apt2_rec, &"apt2_south_rec", &"apt2_reception")
+	_wall_z(shadow_boxes, -6.11, -3.40, 9.00, h_low, h_full, t_ext, col_apt2_bed, &"apt2_north_bed", &"apt2_bedroom")
+	_wall_z(shadow_boxes, -3.40, -2.20, 9.00, 2.15,  h_full, t_ext, col_apt2_bed, &"apt2_north_bed", &"apt2_bedroom")
+	_wall_z(shadow_boxes, -2.20,  2.20, 9.00, h_low, h_full, t_ext, col_apt2_rec, &"apt2_east_rec",  &"apt2_reception")
+	_wall_z(shadow_boxes,  2.20,  3.40, 9.00, 2.15,  h_full, t_ext, col_apt2_rec, &"apt2_east_rec",  &"apt2_reception")
+	_wall_z(shadow_boxes,  3.40,  6.11, 9.00, h_low, h_full, t_ext, col_apt2_rec, &"apt2_east_rec",  &"apt2_reception")
 
-	_add_batched_boxes(cutaway_upper, shadow_boxes, wall_mat, true)
+	_add_batched_boxes(cutaway_upper, shadow_boxes, wall_mat, true, surface_cat)
 	InteriorGIProbes.set_cutaway_shadow_only(cutaway_upper, true)
 
 	# 4. Real Two-Flight U-Shaped Staircase (سلم قلبتين) inside the open shaft x in [-1, 1], z in [3.55, 5.75]:

@@ -88,6 +88,7 @@ var _quality_tier: String = "balanced"
 
 func configure(session: GameSession, ui_parent: Node = null) -> void:
  _session = session
+ if is_instance_valid(_decor_dock): _decor_dock.set_session(_session)
  layer = 0
  display = SubViewportContainer.new()
  display.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -264,7 +265,7 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _decor_placed_root.name = "DecorPlacedFurniture"
  _rooftop_scenery.add_child(_decor_placed_root)
  _decor_dock = SimsDecorDock.new()
- _decor_dock.configure(_surface_catalog, _decor_placed_root)
+ _decor_dock.configure(_surface_catalog, _decor_placed_root, _session)
  _decor_dock.apartment_ownership_toggled.connect(set_apartment_owned)
  overlay_host.add_child(_decor_dock)
 
