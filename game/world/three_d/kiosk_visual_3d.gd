@@ -29,6 +29,30 @@ const COL_WOOD_DARK := Color("#563b26")
 const COL_WOOD_CAP := Color("#9c7852")
 const COL_FLOOR_BORDER := Color("#78654e")
 
+const KIOSK_PAINT_PALETTES := {
+	&"classic_green":   {"label": "أخضر نيلي",    "wainscot": Color(1.0, 1.0, 1.0), "plaster": Color(1.0, 1.0, 1.0), "swatch": Color("#2a6f67")},
+	&"nile_blue":       {"label": "أزرق بحري",    "wainscot": Color("#7fb4e8"),       "plaster": Color("#edf4fa"),       "swatch": Color("#386c9e")},
+	&"cairo_ochre":     {"label": "أوكر قاهري",   "wainscot": Color("#e8b874"),       "plaster": Color("#faf0d8"),       "swatch": Color("#c88e42")},
+	&"warm_walnut":     {"label": "خشب جوز",      "wainscot": Color("#c9966e"),       "plaster": Color("#f5eadb"),       "swatch": Color("#7c4e2e")},
+	&"vintage_crimson": {"label": "نبيتي عتيق",   "wainscot": Color("#e0887e"),       "plaster": Color("#faece6"),       "swatch": Color("#993832")},
+}
+
+
+static func apply_kiosk_paint(kiosk_props: Node3D, paint_id: StringName) -> void:
+	if not is_instance_valid(kiosk_props):
+		return
+	var pal: Dictionary = KIOSK_PAINT_PALETTES.get(paint_id, KIOSK_PAINT_PALETTES[&"classic_green"])
+	var teal_node := kiosk_props.get_node_or_null("KioskWallsTeal")
+	if teal_node is MultiMeshInstance3D and teal_node.multimesh != null and teal_node.multimesh.mesh != null:
+		var m: Material = teal_node.multimesh.mesh.surface_get_material(0)
+		if m is StandardMaterial3D:
+			(m as StandardMaterial3D).albedo_color = pal.wainscot
+	var plaster_node := kiosk_props.get_node_or_null("KioskWallsPlaster")
+	if plaster_node is MultiMeshInstance3D and plaster_node.multimesh != null and plaster_node.multimesh.mesh != null:
+		var m2: Material = plaster_node.multimesh.mesh.surface_get_material(0)
+		if m2 is StandardMaterial3D:
+			(m2 as StandardMaterial3D).albedo_color = pal.plaster
+
 
 static func build_static_floor(parent: Node3D) -> void:
 	# Interior Egyptian terrazzo/balat checkerboard floor (Aseprite pixel texture).
