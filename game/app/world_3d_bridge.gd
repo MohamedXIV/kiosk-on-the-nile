@@ -8,6 +8,8 @@ const KioskVisual = preload("res://game/world/three_d/kiosk_visual_3d.gd")
 const RooftopVisual = preload("res://game/world/three_d/rooftop_visual_3d.gd")
 const RooftopActors = preload("res://game/world/three_d/rooftop_actors_3d.gd")
 const InteriorGIProbes = preload("res://game/world/three_d/interior_gi_probes_3d.gd")
+const SimsDecorDock = preload("res://game/world/three_d/sims_decor_dock_3d.gd")
+const SurfaceCatalog = preload("res://game/world/three_d/cairo_surface_catalog_3d.gd")
 const PsxPostFx = preload("res://game/world/three_d/psx_post_fx_3d.gd")
 const KioskAtmosphere = preload("res://game/world/three_d/kiosk_atmosphere_3d.gd")
 const BuildPreview = preload("res://game/world/three_d/build_preview_3d.gd")
@@ -52,6 +54,10 @@ var _apt_occlusion_target := Vector3.ZERO
 var _apt_occlusion_has_target := false
 var _viewing_lower_floor: bool = false
 var _floor_toggle_btn: Button
+var _decor_toggle_btn: Button
+var _decor_dock: SimsDecorDock3D
+var _decor_placed_root: Node3D
+var _surface_catalog: CairoSurfaceCatalog3D
 var _market_scenery: Node3D
 var _market_handles: Dictionary = {}
 var _market_mode: bool = false
@@ -168,6 +174,7 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _apartment_bounce_lights = roof_handles.get("apt_bounce_lights", [])
  _apartment_cutaway_upper = roof_handles.get("apt_cutaway_upper")
  _apartment_occlusion = roof_handles.get("apt_occlusion")
+ _surface_catalog = roof_handles.get("surface_catalog")
  if is_instance_valid(_rooftop_clothesline) and _rooftop_clothesline.has_method("sync_day"):
   _rooftop_clothesline.sync_day(session.clock.day)
  _rooftop_gi_probes = InteriorGIProbes.build_rig(_rooftop_scenery, "RooftopGIProbes", [
@@ -239,12 +246,31 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
  _floor_toggle_btn.pressed.connect(toggle_rooftop_floor)
  overlay_host.add_child(_floor_toggle_btn)
 
+ _decor_toggle_btn = Button.new()
+ _decor_toggle_btn.text = "Decor / فرش"
+ _decor_toggle_btn.focus_mode = Control.FOCUS_NONE
+ _decor_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+ _decor_toggle_btn.offset_left = -124
+ _decor_toggle_btn.offset_right = -12
+ _decor_toggle_btn.offset_top = 236
+ _decor_toggle_btn.offset_bottom = 266
+ _decor_toggle_btn.pressed.connect(toggle_decor_dock)
+ overlay_host.add_child(_decor_toggle_btn)
+
+ _decor_placed_root = Node3D.new()
+ _decor_placed_root.name = "DecorPlacedFurniture"
+ _rooftop_scenery.add_child(_decor_placed_root)
+ _decor_dock = SimsDecorDock.new()
+ _decor_dock.configure(_surface_catalog, _decor_placed_root)
+ overlay_host.add_child(_decor_dock)
+
  _quality_tier = QualityProfile.detect_default_tier()
  QualityProfile.apply(_quality_tier, display, _sun)
  visible = false
  _visual_toggle_btn.visible = false
  _roof_toggle_btn.visible = false
  _floor_toggle_btn.visible = false
+ _decor_toggle_btn.visible = false
 
 func _frame_camera(target: Vector3, ortho_size: float) -> void:
  camera.size = ortho_size
@@ -290,6 +316,7 @@ func activate(session: GameSession) -> ActionResult:
   _market_scenery.visible = false
   if is_instance_valid(atmosphere): atmosphere.visible = false
   _frame_camera(Vector3(0.0, 0.15, 0.55), 11.2)
+  if is_instance_valid(_decor_dock): _decor_dock.set_floor_y(0.0)
  viewport.add_child(runtime)
  var res: ActionResult = runtime.configure(session)
  if not res.ok:
@@ -310,6 +337,7 @@ func activate(session: GameSession) -> ActionResult:
  if is_instance_valid(_floor_toggle_btn):
   _floor_toggle_btn.visible = (loc == &"rooftop" and not _market_mode)
   _floor_toggle_btn.text = "Floor: Roof"
+ if is_instance_valid(_decor_toggle_btn): _decor_toggle_btn.visible = (loc == &"rooftop" and not _market_mode)
  _refresh_visuals()
  call_deferred("_sync_psx_resolution")
  return ActionResult.success()
@@ -334,6 +362,8 @@ func activate_market(session: GameSession) -> void:
  if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = true
  if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = not _market_mode
  if is_instance_valid(_floor_toggle_btn): _floor_toggle_btn.visible = false
+ if is_instance_valid(_decor_toggle_btn): _decor_toggle_btn.visible = false
+ if is_instance_valid(_decor_dock): _decor_dock.close_dock()
  call_deferred("_sync_psx_resolution")
 
 func present_market(session: GameSession, selected_shop: StringName, delta: float) -> void:
@@ -362,6 +392,8 @@ func deactivate() -> void:
  if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = false
  if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = false
  if is_instance_valid(_floor_toggle_btn): _floor_toggle_btn.visible = false
+ if is_instance_valid(_decor_toggle_btn): _decor_toggle_btn.visible = false
+ if is_instance_valid(_decor_dock): _decor_dock.close_dock()
  if is_instance_valid(viewport):
   viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
  if is_instance_valid(_session) and _session.build.changed.is_connected(refresh_preview):
@@ -395,6 +427,42 @@ func set_apartment_occlusion_target(world_pos: Vector3, active: bool = true) -> 
  _apt_occlusion_target = world_pos
  _apt_occlusion_has_target = active
 
+func toggle_decor_dock() -> void:
+ if not is_instance_valid(_decor_dock) or _location_id != &"rooftop": return
+ if _decor_dock.visible:
+  _decor_dock.close_dock()
+ else:
+  _decor_dock.open_for_floor(-2.88 if _viewing_lower_floor else 0.0)
+
+func _unhandled_input(event: InputEvent) -> void:
+ if not _active or _location_id != &"rooftop" or not is_instance_valid(_decor_dock) or not _decor_dock.visible:
+  return
+ if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
+  if _decor_dock.rotate_selected():
+   get_viewport().set_input_as_handled()
+ elif event is InputEventMouseButton and event.pressed:
+  if event.button_index == MOUSE_BUTTON_RIGHT:
+   if _decor_dock.rotate_selected():
+    get_viewport().set_input_as_handled()
+  elif event.button_index == MOUSE_BUTTON_LEFT:
+   if not _decor_dock.get_global_rect().has_point(event.position):
+    var fy := -2.88 if _viewing_lower_floor else 0.0
+    var xz := _screen_to_plane(event.position, fy)
+    if _decor_dock.handle_world_click(xz, fy):
+     get_viewport().set_input_as_handled()
+
+func _screen_to_plane(screen_pos: Vector2, plane_y: float) -> Vector2:
+ var vp_size := Vector2(viewport.size)
+ if display.size.x <= 0.0 or display.size.y <= 0.0: return Vector2.ZERO
+ var local := screen_pos - display.global_position
+ var vp_pos := Vector2(local.x * vp_size.x / display.size.x, local.y * vp_size.y / display.size.y)
+ var origin := camera.project_ray_origin(vp_pos)
+ var normal := camera.project_ray_normal(vp_pos)
+ var hit: Variant = Plane(Vector3.UP, plane_y).intersects_ray(origin, normal)
+ if hit == null: return Vector2.ZERO
+ var p: Vector3 = hit
+ return Vector2(p.x, p.z)
+
 func toggle_rooftop_floor() -> void:
  set_rooftop_floor(not _viewing_lower_floor)
 
@@ -412,6 +480,7 @@ func set_rooftop_floor(lower: bool) -> void:
   _floor_toggle_btn.text = "Floor: Apts" if lower else "Floor: Roof"
  if lower:
   _frame_camera(Vector3(0.0, -2.65, 0.55), 12.8)
+  if is_instance_valid(_decor_dock): _decor_dock.set_floor_y(-2.88)
  else:
   _frame_camera(Vector3(0.0, 0.15, 0.55), 11.2)
 

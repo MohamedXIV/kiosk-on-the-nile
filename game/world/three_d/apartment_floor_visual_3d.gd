@@ -5,17 +5,17 @@ extends RefCounted
 ## Features:
 ## - True vertical stairwell shaft alignment (x in [-1, 1], z in [3.55, 5.75]) matching rooftop opening 1:1.
 ## - Watertight, corner-to-corner connected interior & perimeter walls with full lintels above all doorways.
-## - SHADOWS_ONLY rooftop ceiling slab (with stairwell opening) + SHADOWS_ONLY South/East upper exterior walls
-##   with real balcony/window cutouts so sunlight enters only through real openings, plus warm bounce & GI probes.
-## - Dynamic per-wall Ray-AABB occlusion cutaway (WallOcclusionCutaway3D): any interior wall blocking the player
-##   drops its upper band (y = 0.44..2.70m) to SHADOWS_ONLY while keeping its 0.44m plinth and 100% real shadows!
+## - SHADOWS_ONLY rooftop ceiling slab + South/East upper exterior walls with real balcony/window cutouts.
+## - Dynamic per-wall Ray-AABB occlusion cutaway (WallOcclusionCutaway3D).
+## - Live Mini-Sims-4 Surface Customization: per-wall (حائط حائط) & per-room (غرفة كاملة) wall painting
+##   and per-room floor tile/parquet/ceramic pattern swapping via CairoSurfaceCatalog3D!
 
 const PLASTER_INT_TEX = preload("res://assets/three_d/textures/cairo_plaster_interior.png")
 const BALADI_TILE_TEX = preload("res://assets/three_d/textures/baladi_tile_white.png")
 const CONCRETE_TEX = preload("res://assets/three_d/textures/rooftop_concrete_cement.png")
 const InteriorGIProbes = preload("res://game/world/three_d/interior_gi_probes_3d.gd")
 const WallOcclusionCutaway = preload("res://game/world/three_d/wall_occlusion_cutaway_3d.gd")
-const PaintPalettes = preload("res://game/world/three_d/cairo_paint_palettes_3d.gd")
+const SurfaceCatalog = preload("res://game/world/three_d/cairo_surface_catalog_3d.gd")
 
 const MOD_STAIR_FLIGHT_GLB = preload("res://assets/three_d/modular/mod_stair_flight_cairo.glb")
 const MOD_APT_DOOR_GLB = preload("res://assets/three_d/modular/mod_apt_door_cairo.glb")
@@ -28,7 +28,6 @@ const MOD_TV_STAND_CRT_GLB = preload("res://assets/three_d/modular/mod_tv_stand_
 const PROP_TOILET_GLB = preload("res://assets/three_d/modular/prop_toilet_cairo.glb")
 const PROP_SINK_GLB = preload("res://assets/three_d/modular/prop_sink_cairo.glb")
 const BED_GLB = preload("res://assets/three_d/modular/prop_bed_cairo.glb")
-const TABLE_GLB = preload("res://assets/three_d/kiosk/cafe_table.glb")
 const CHAIR_GLB = preload("res://assets/three_d/kiosk/home_chair.glb")
 const DESK_GLB = preload("res://assets/three_d/kiosk/rooftop_desk.glb")
 const FRIDGE_GLB = preload("res://assets/three_d/kiosk/fridge.glb")
@@ -48,7 +47,7 @@ static func _extract_first_mesh(scene: PackedScene) -> Mesh:
 	inst.free()
 	return found
 
-static func _add_batched_boxes(parent: Node3D, items: Array, mat: Material, cast_shadows: bool = true) -> MultiMeshInstance3D:
+static func _add_batched_boxes(parent: Node3D, items: Array, mat: Material, cast_shadows: bool = true, surface_cat: CairoSurfaceCatalog3D = null) -> MultiMeshInstance3D:
 	if items.is_empty():
 		return null
 	var mm := MultiMesh.new()
@@ -66,12 +65,30 @@ static func _add_batched_boxes(parent: Node3D, items: Array, mat: Material, cast
 			b = Basis(Vector3.UP, float(item.rot_y)) * b
 		mm.set_instance_transform(i, Transform3D(b, item.pos))
 		mm.set_instance_color(i, item.color)
+		if surface_cat != null and item.has("wall_id") and item.has("room_id"):
+			surface_cat.register_wall_binding(item.wall_id, item.room_id, mm, i)
 	var inst := MultiMeshInstance3D.new()
 	inst.multimesh = mm
 	if not cast_shadows:
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(inst)
 	return inst
+
+static func _add_room_floor(parent: Node3D, surface_cat: CairoSurfaceCatalog3D, room_id: StringName, label_ar: String, pos: Vector3, size_xz: Vector2, floor_y: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "Floor_" + str(room_id)
+	var box := BoxMesh.new()
+	box.size = Vector3(size_xz.x, 0.04, size_xz.y)
+	mi.mesh = box
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fid := surface_cat.resolve_floor_id(room_id) if surface_cat != null else &"baladi_white"
+	mi.material_override = SurfaceCatalog.make_floor_material(fid)
+	parent.add_child(mi)
+	if surface_cat != null:
+		var rect := Rect2(pos.x - size_xz.x * 0.5, pos.z - size_xz.y * 0.5, size_xz.x, size_xz.y)
+		surface_cat.register_floor_mesh(room_id, mi, floor_y, rect, label_ar)
+	return mi
 
 static func _instance_glb_batched(parent: Node3D, scene: PackedScene, transforms: Array, cast_shadows: bool = true) -> MultiMeshInstance3D:
 	if transforms.is_empty():
@@ -100,74 +117,72 @@ static func _instance_glb(parent: Node3D, scene: PackedScene, pos: Vector3, rot_
 	parent.add_child(inst)
 	return inst
 
-static func _wall_x(arr: Array, x0: float, x1: float, z: float, y0: float, y1: float, thick: float, col: Color) -> void:
+static func _wall_x(arr: Array, x0: float, x1: float, z: float, y0: float, y1: float, thick: float, col: Color, wall_id: StringName = &"", room_id: StringName = &"") -> void:
 	var sx := absf(x1 - x0)
 	var sy := absf(y1 - y0)
 	if sx < 0.01 or sy < 0.01:
 		return
-	arr.append({
+	var rec := {
 		"pos": Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, z),
 		"size": Vector3(sx, sy, thick),
 		"color": col,
-	})
+	}
+	if not wall_id.is_empty(): rec["wall_id"] = wall_id
+	if not room_id.is_empty(): rec["room_id"] = room_id
+	arr.append(rec)
 
-static func _wall_z(arr: Array, z0: float, z1: float, x: float, y0: float, y1: float, thick: float, col: Color) -> void:
+static func _wall_z(arr: Array, z0: float, z1: float, x: float, y0: float, y1: float, thick: float, col: Color, wall_id: StringName = &"", room_id: StringName = &"") -> void:
 	var sz := absf(z1 - z0)
 	var sy := absf(y1 - y0)
 	if sz < 0.01 or sy < 0.01:
 		return
-	arr.append({
+	var rec := {
 		"pos": Vector3(x, (y0 + y1) * 0.5, (z0 + z1) * 0.5),
 		"size": Vector3(thick, sy, sz),
 		"color": col,
-	})
+	}
+	if not wall_id.is_empty(): rec["wall_id"] = wall_id
+	if not room_id.is_empty(): rec["room_id"] = room_id
+	arr.append(rec)
 
 static func _add_doorframe_x(low_trim: Array, upper_trim: Array, dx: float, z: float, width: float, h_low: float, h_door: float, depth: float) -> void:
 	var half_w := width * 0.5 - 0.02
 	var col := Color("#563822")
-	# Low jamb base (always visible with plinth)
 	low_trim.append({"pos": Vector3(dx - half_w, h_low * 0.5, z), "size": Vector3(0.06, h_low, depth), "color": col})
 	low_trim.append({"pos": Vector3(dx + half_w, h_low * 0.5, z), "size": Vector3(0.06, h_low, depth), "color": col})
-	# Upper jambs + top header (cut away cleanly with parent wall!)
 	var uh := h_door - h_low
 	upper_trim.append({"pos": Vector3(dx - half_w, h_low + uh * 0.5, z), "size": Vector3(0.06, uh, depth), "color": col})
 	upper_trim.append({"pos": Vector3(dx + half_w, h_low + uh * 0.5, z), "size": Vector3(0.06, uh, depth), "color": col})
 	upper_trim.append({"pos": Vector3(dx, h_door - 0.02, z), "size": Vector3(width + 0.02, 0.06, depth), "color": col})
 
-static func _build_occluder_group(parent: Node3D, occlusion: WallOcclusionCutaway3D, id: StringName, wall_boxes: Array, trim_boxes: Array, wall_mat: Material, trim_mat: Material, aabb: AABB) -> Node3D:
+static func _build_occluder_group(parent: Node3D, occlusion: WallOcclusionCutaway3D, id: StringName, wall_boxes: Array, trim_boxes: Array, wall_mat: Material, trim_mat: Material, aabb: AABB, surface_cat: CairoSurfaceCatalog3D) -> Node3D:
 	var holder := Node3D.new()
 	holder.name = "Occluder_" + str(id)
 	parent.add_child(holder)
-	_add_batched_boxes(holder, wall_boxes, wall_mat, true)
+	_add_batched_boxes(holder, wall_boxes, wall_mat, true, surface_cat)
 	_add_batched_boxes(holder, trim_boxes, trim_mat, true)
 	occlusion.register_wall(id, holder, aabb, parent)
 	return holder
 
-static func build_embedded_story(parent: Node3D) -> Dictionary:
+static func build_embedded_story(parent: Node3D, surface_cat: CairoSurfaceCatalog3D = null) -> Dictionary:
 	# Mounted physically at y = -2.88m (floor slab top = 0.0 local; rooftop slab underside = 2.70 local).
+	var floor_y := -2.88
 	var h_full := 2.70
 	var h_low := 0.44
 	var h_door := 2.18
 	var t_ext := 0.22
 	var t_int := 0.18
 	var occlusion := WallOcclusionCutaway.new()
+	if surface_cat == null:
+		surface_cat = SurfaceCatalog.new()
 
-	# 1. Apartment Floor Surfaces (0.5m baladi ceramic tiles matching rooftop home_room)
-	var baladi_mat := StandardMaterial3D.new()
-	baladi_mat.vertex_color_use_as_albedo = true
-	baladi_mat.albedo_texture = BALADI_TILE_TEX
-	baladi_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	baladi_mat.uv1_triplanar = true
-	baladi_mat.uv1_scale = Vector3(1.0, 1.0, 1.0)
-	baladi_mat.roughness = 0.88
-
-	var floor_boxes: Array = [
-		{"pos": Vector3(-5.10, 0.0, 0.0), "size": Vector3(7.70, 0.04, 11.90), "color": Color("#ede8de")},
-		{"pos": Vector3(5.10, 0.0, 0.0), "size": Vector3(7.70, 0.04, 11.90), "color": Color("#f0e7d8")},
-		{"pos": Vector3(-2.925, 0.012, -2.90), "size": Vector3(3.35, 0.024, 6.10), "color": Color("#d6e0df")},
-		{"pos": Vector3(2.925, 0.012, -2.90), "size": Vector3(3.35, 0.024, 6.10), "color": Color("#d6e0df")},
-	]
-	_add_batched_boxes(parent, floor_boxes, baladi_mat, false)
+	# 1. Per-Room Customizable Floor Surfaces (6 crisp room slabs: Baladi / Checker / Diamond / Terrazzo / Parquet / Concrete!)
+	_add_room_floor(parent, surface_cat, &"apt1_reception", "شقة ١ - الصالة", Vector3(-5.10, 0.0, 3.05), Vector2(7.70, 5.80), floor_y)
+	_add_room_floor(parent, surface_cat, &"apt1_bedroom",   "شقة ١ - أوضة النوم", Vector3(-6.775, 0.0, -2.90), Vector2(4.35, 6.10), floor_y)
+	_add_room_floor(parent, surface_cat, &"apt1_wet",       "شقة ١ - المطبخ والحمام", Vector3(-2.925, 0.006, -2.90), Vector2(3.35, 6.10), floor_y)
+	_add_room_floor(parent, surface_cat, &"apt2_reception", "شقة ٢ - الصالة", Vector3(5.10, 0.0, 3.05), Vector2(7.70, 5.80), floor_y)
+	_add_room_floor(parent, surface_cat, &"apt2_bedroom",   "شقة ٢ - أوضة النوم", Vector3(6.775, 0.0, -2.90), Vector2(4.35, 6.10), floor_y)
+	_add_room_floor(parent, surface_cat, &"apt2_wet",       "شقة ٢ - المطبخ والحمام", Vector3(2.925, 0.006, -2.90), Vector2(3.35, 6.10), floor_y)
 
 	# Central Stairwell Terrazzo Landing (z = 0.15..3.55) + exact stairwell opening at x in [-1, 1], z in [3.55, 5.75]
 	var landing_mat := StandardMaterial3D.new()
@@ -185,6 +200,23 @@ static func build_embedded_story(parent: Node3D) -> Dictionary:
 		{"pos": Vector3(0.0, -0.04, -2.90), "size": Vector3(2.50, 0.06, 6.10), "color": Color("#7c776f")},
 	], landing_mat, false)
 
+	# Register paintable wall segments for 3D click-to-paint (Single Wall OR Whole Room!)
+	surface_cat.register_wall_segment(&"apt1_north_bed", &"apt1_bedroom",   floor_y, Vector2(-9.0, -6.0), Vector2(-4.6, -6.0), "شقة ١ - حائط النوم الشمالي")
+	surface_cat.register_wall_segment(&"apt1_west_bed",  &"apt1_bedroom",   floor_y, Vector2(-9.0, -6.0), Vector2(-9.0,  0.15),"شقة ١ - حائط النوم الغربي")
+	surface_cat.register_wall_segment(&"apt1_bed_div",   &"apt1_bedroom",   floor_y, Vector2(-4.6, -6.0), Vector2(-4.6,  0.15),"شقة ١ - فاصل النوم")
+	surface_cat.register_wall_segment(&"apt1_west_rec",  &"apt1_reception", floor_y, Vector2(-9.0,  0.15),Vector2(-9.0,  6.0), "شقة ١ - حائط الصالة الغربي")
+	surface_cat.register_wall_segment(&"apt1_mid_rec",   &"apt1_reception", floor_y, Vector2(-9.0,  0.15),Vector2(-1.25, 0.15),"شقة ١ - حائط الصالة الأوسط")
+	surface_cat.register_wall_segment(&"apt1_south_rec", &"apt1_reception", floor_y, Vector2(-9.0,  6.0), Vector2(-1.25, 6.0), "شقة ١ - حائط الصالة الجنوبي")
+	surface_cat.register_wall_segment(&"apt1_wet_north", &"apt1_wet",       floor_y, Vector2(-4.6, -6.0), Vector2(-1.25,-6.0), "شقة ١ - حائط الحمام الشمالي")
+	surface_cat.register_wall_segment(&"apt1_wet_mid",   &"apt1_wet",       floor_y, Vector2(-4.6, -3.0), Vector2(-1.25,-3.0), "شقة ١ - فاصل المطبخ والحمام")
+	surface_cat.register_wall_segment(&"apt2_north_bed", &"apt2_bedroom",   floor_y, Vector2( 4.6, -6.0), Vector2( 9.0, -6.0), "شقة ٢ - حائط النوم الشمالي")
+	surface_cat.register_wall_segment(&"apt2_bed_div",   &"apt2_bedroom",   floor_y, Vector2( 4.6, -6.0), Vector2( 4.6,  0.15),"شقة ٢ - فاصل النوم")
+	surface_cat.register_wall_segment(&"apt2_mid_rec",   &"apt2_reception", floor_y, Vector2( 1.25, 0.15),Vector2( 9.0,  0.15),"شقة ٢ - حائط الصالة الأوسط")
+	surface_cat.register_wall_segment(&"apt2_south_rec", &"apt2_reception", floor_y, Vector2( 1.25, 6.0), Vector2( 9.0,  6.0), "شقة ٢ - حائط الصالة الجنوبي")
+	surface_cat.register_wall_segment(&"apt2_east_rec",  &"apt2_reception", floor_y, Vector2( 9.0,  0.15),Vector2( 9.0,  6.0), "شقة ٢ - حائط الصالة الشرقي")
+	surface_cat.register_wall_segment(&"apt2_wet_north", &"apt2_wet",       floor_y, Vector2( 1.25,-6.0), Vector2( 4.6, -6.0), "شقة ٢ - حائط الحمام الشمالي")
+	surface_cat.register_wall_segment(&"apt2_wet_mid",   &"apt2_wet",       floor_y, Vector2( 1.25,-3.0), Vector2( 4.6, -3.0), "شقة ٢ - فاصل المطبخ والحمام")
+
 	# 2. Shared Materials for Walls & Trim
 	var wall_mat := StandardMaterial3D.new()
 	wall_mat.vertex_color_use_as_albedo = true
@@ -198,17 +230,15 @@ static func build_embedded_story(parent: Node3D) -> Dictionary:
 	trim_mat.vertex_color_use_as_albedo = true
 	trim_mat.roughness = 0.86
 
-	var pal1 := PaintPalettes.get_palette(&"pistachio_mint")
-	var pal2 := PaintPalettes.get_palette(&"cream_limestone")
-	var pal2_bed := PaintPalettes.get_palette(&"nile_blue")
-	var col_apt1_bed: Color = pal1.bedroom
-	var col_apt1_rec: Color = pal1.reception
-	var col_wet: Color = pal2.wet_room
+	var col_apt1_bed := surface_cat.resolve_wall_color(&"apt1_north_bed", &"apt1_bedroom")
+	var col_apt1_rec := surface_cat.resolve_wall_color(&"apt1_mid_rec", &"apt1_reception")
+	var col_wet1 := surface_cat.resolve_wall_color(&"apt1_wet_north", &"apt1_wet")
+	var col_wet2 := surface_cat.resolve_wall_color(&"apt2_wet_north", &"apt2_wet")
 	var col_stair := Color("#dfd5c3")
-	var col_apt2_bed: Color = pal2_bed.reception
-	var col_apt2_rec: Color = pal2.reception
+	var col_apt2_bed := surface_cat.resolve_wall_color(&"apt2_north_bed", &"apt2_bedroom")
+	var col_apt2_rec := surface_cat.resolve_wall_color(&"apt2_mid_rec", &"apt2_reception")
 
-	# 2a. Permanent Static Walls (Back North & West exterior walls + Low 0.44m Plinths for ALL cutaway/occluder walls)
+	# 2a. Permanent Static Walls (tagged with wall_id & room_id for live 0-draw-call repainting!)
 	var static_walls: Array = []
 	var static_trim: Array = [
 		{"pos": Vector3(5.25, 0.024, 3.10), "size": Vector3(3.2, 0.012, 2.3), "color": Color("#7c352b")},
@@ -221,119 +251,103 @@ static func build_embedded_story(parent: Node3D) -> Dictionary:
 	]
 
 	# North exterior wall (always full height)
-	_wall_x(static_walls, -9.11, -4.60, -6.00, 0.0, h_full, t_ext, col_apt1_bed)
-	_wall_x(static_walls, -4.60, -1.25, -6.00, 0.0, h_full, t_ext, col_wet)
+	_wall_x(static_walls, -9.11, -4.60, -6.00, 0.0, h_full, t_ext, col_apt1_bed, &"apt1_north_bed", &"apt1_bedroom")
+	_wall_x(static_walls, -4.60, -1.25, -6.00, 0.0, h_full, t_ext, col_wet1,     &"apt1_wet_north", &"apt1_wet")
 	_wall_x(static_walls, -1.25,  1.25, -6.00, 0.0, h_full, t_ext, col_stair)
-	_wall_x(static_walls,  1.25,  4.60, -6.00, 0.0, h_full, t_ext, col_wet)
-	_wall_x(static_walls,  4.60,  9.11, -6.00, 0.0, h_full, t_ext, col_apt2_bed)
+	_wall_x(static_walls,  1.25,  4.60, -6.00, 0.0, h_full, t_ext, col_wet2,     &"apt2_wet_north", &"apt2_wet")
+	_wall_x(static_walls,  4.60,  9.11, -6.00, 0.0, h_full, t_ext, col_apt2_bed, &"apt2_north_bed", &"apt2_bedroom")
 	# West exterior wall (always full height)
-	_wall_z(static_walls, -6.11,  0.15, -9.00, 0.0, h_full, t_ext, col_apt1_bed)
-	_wall_z(static_walls,  0.15,  6.11, -9.00, 0.0, h_full, t_ext, col_apt1_rec)
-	# Central manwar North closing wall (z = 0.15, x = -1.25..+1.25 — never blocks any room!)
+	_wall_z(static_walls, -6.11,  0.15, -9.00, 0.0, h_full, t_ext, col_apt1_bed, &"apt1_west_bed",  &"apt1_bedroom")
+	_wall_z(static_walls,  0.15,  6.11, -9.00, 0.0, h_full, t_ext, col_apt1_rec, &"apt1_west_rec",  &"apt1_reception")
+	# Central manwar & stairwell fixed walls
 	_wall_x(static_walls, -1.25,  1.25,  0.15, 0.0, h_full, t_int, col_stair)
-	# Central manwar side walls (z = -6.00..+0.15, x = ±1.25 — back of wet rooms)
 	_wall_z(static_walls, -6.00,  0.15, -1.25, 0.0, h_full, 0.22, col_stair)
 	_wall_z(static_walls, -6.00,  0.15,  1.25, 0.0, h_full, 0.22, col_stair)
-	# East stairwell doorway wall (z = 0.15..2.35, full height around Apt 2 front door)
 	_wall_z(static_walls,  0.15,  1.35,  1.25, 0.0, h_full, 0.22, col_stair)
 	_wall_z(static_walls,  1.35,  2.35,  1.25, h_door, h_full, 0.22, col_stair)
 	_wall_z(static_walls,  2.35,  6.00,  1.25, 0.0, h_low,  0.22, col_stair)
 
-	# South & East exterior low cutaway plinth (y = 0..0.44, clean openings at balconies)
-	_wall_x(static_walls, -9.11, -6.00, 6.00, 0.0, h_low, t_ext, col_apt1_rec)
-	_wall_x(static_walls, -4.80, -1.25, 6.00, 0.0, h_low, t_ext, col_apt1_rec)
+	# South & East exterior low cutaway plinth
+	_wall_x(static_walls, -9.11, -6.00, 6.00, 0.0, h_low, t_ext, col_apt1_rec, &"apt1_south_rec", &"apt1_reception")
+	_wall_x(static_walls, -4.80, -1.25, 6.00, 0.0, h_low, t_ext, col_apt1_rec, &"apt1_south_rec", &"apt1_reception")
 	_wall_x(static_walls, -1.25,  1.25, 6.00, 0.0, h_low, t_ext, col_stair)
-	_wall_x(static_walls,  1.25,  4.80, 6.00, 0.0, h_low, t_ext, col_apt2_rec)
-	_wall_x(static_walls,  6.00,  9.11, 6.00, 0.0, h_low, t_ext, col_apt2_rec)
-	_wall_z(static_walls, -6.11, -3.40, 9.00, 0.0, h_low, t_ext, col_apt2_bed)
-	_wall_z(static_walls, -2.20,  0.15, 9.00, 0.0, h_low, t_ext, col_apt2_bed)
-	_wall_z(static_walls,  0.15,  2.20, 9.00, 0.0, h_low, t_ext, col_apt2_rec)
-	_wall_z(static_walls,  3.40,  6.11, 9.00, 0.0, h_low, t_ext, col_apt2_rec)
+	_wall_x(static_walls,  1.25,  4.80, 6.00, 0.0, h_low, t_ext, col_apt2_rec, &"apt2_south_rec", &"apt2_reception")
+	_wall_x(static_walls,  6.00,  9.11, 6.00, 0.0, h_low, t_ext, col_apt2_rec, &"apt2_south_rec", &"apt2_reception")
+	_wall_z(static_walls, -6.11, -3.40, 9.00, 0.0, h_low, t_ext, col_apt2_bed, &"apt2_north_bed", &"apt2_bedroom")
+	_wall_z(static_walls, -2.20,  0.15, 9.00, 0.0, h_low, t_ext, col_apt2_bed, &"apt2_north_bed", &"apt2_bedroom")
+	_wall_z(static_walls,  0.15,  2.20, 9.00, 0.0, h_low, t_ext, col_apt2_rec, &"apt2_east_rec",  &"apt2_reception")
+	_wall_z(static_walls,  3.40,  6.11, 9.00, 0.0, h_low, t_ext, col_apt2_rec, &"apt2_east_rec",  &"apt2_reception")
 
-	# Low 0.44m plinths for all 7 dynamic interior occluder walls (so floorplan stays crisp even when wall hides!)
-	# 1. stair_west_x (z = 0.15..6.00, doorway at 1.35..2.35)
+	# Low 0.44m plinths for all 7 dynamic interior occluder walls
 	_wall_z(static_walls, 0.15, 1.35, -1.25, 0.0, h_low, 0.22, col_stair)
 	_wall_z(static_walls, 2.35, 6.00, -1.25, 0.0, h_low, 0.22, col_stair)
-	# 2. apt1_mid_z (z = 0.15, x = -9.00..-1.25)
-	_wall_x(static_walls, -9.00, -6.70, 0.15, 0.0, h_low, t_int, col_apt1_rec)
-	_wall_x(static_walls, -5.70, -3.40, 0.15, 0.0, h_low, t_int, col_apt1_rec)
-	_wall_x(static_walls, -2.40, -1.25, 0.15, 0.0, h_low, t_int, col_apt1_rec)
-	# 3. apt1_bed_x (x = -4.60, z = -6.00..0.15)
-	_wall_z(static_walls, -6.00, 0.15, -4.60, 0.0, h_low, t_int, col_apt1_bed)
-	# 4. apt1_bath_z (z = -3.00, x = -4.60..-1.25)
-	_wall_x(static_walls, -4.60, -2.35, -3.00, 0.0, h_low, 0.16, col_wet)
-	_wall_x(static_walls, -1.45, -1.25, -3.00, 0.0, h_low, 0.16, col_wet)
-	# 5. apt2_mid_z (z = 0.15, x = 1.25..9.00)
-	_wall_x(static_walls, 1.25, 2.40, 0.15, 0.0, h_low, t_int, col_apt2_rec)
-	_wall_x(static_walls, 3.40, 5.70, 0.15, 0.0, h_low, t_int, col_apt2_rec)
-	_wall_x(static_walls, 6.70, 9.00, 0.15, 0.0, h_low, t_int, col_apt2_rec)
-	# 6. apt2_bed_x (x = 4.60, z = -6.00..0.15)
-	_wall_z(static_walls, -6.00, 0.15, 4.60, 0.0, h_low, t_int, col_apt2_bed)
-	# 7. apt2_bath_z (z = -3.00, x = 1.25..4.60)
-	_wall_x(static_walls, 1.25, 1.45, -3.00, 0.0, h_low, 0.16, col_wet)
-	_wall_x(static_walls, 2.35, 4.60, -3.00, 0.0, h_low, 0.16, col_wet)
+	_wall_x(static_walls, -9.00, -6.70, 0.15, 0.0, h_low, t_int, col_apt1_rec, &"apt1_mid_rec", &"apt1_reception")
+	_wall_x(static_walls, -5.70, -3.40, 0.15, 0.0, h_low, t_int, col_apt1_rec, &"apt1_mid_rec", &"apt1_reception")
+	_wall_x(static_walls, -2.40, -1.25, 0.15, 0.0, h_low, t_int, col_apt1_rec, &"apt1_mid_rec", &"apt1_reception")
+	_wall_z(static_walls, -6.00, 0.15, -4.60, 0.0, h_low, t_int, col_apt1_bed, &"apt1_bed_div", &"apt1_bedroom")
+	_wall_x(static_walls, -4.60, -2.35, -3.00, 0.0, h_low, 0.16, col_wet1, &"apt1_wet_mid", &"apt1_wet")
+	_wall_x(static_walls, -1.45, -1.25, -3.00, 0.0, h_low, 0.16, col_wet1, &"apt1_wet_mid", &"apt1_wet")
+	_wall_x(static_walls, 1.25, 2.40, 0.15, 0.0, h_low, t_int, col_apt2_rec, &"apt2_mid_rec", &"apt2_reception")
+	_wall_x(static_walls, 3.40, 5.70, 0.15, 0.0, h_low, t_int, col_apt2_rec, &"apt2_mid_rec", &"apt2_reception")
+	_wall_x(static_walls, 6.70, 9.00, 0.15, 0.0, h_low, t_int, col_apt2_rec, &"apt2_mid_rec", &"apt2_reception")
+	_wall_z(static_walls, -6.00, 0.15, 4.60, 0.0, h_low, t_int, col_apt2_bed, &"apt2_bed_div", &"apt2_bedroom")
+	_wall_x(static_walls, 1.25, 1.45, -3.00, 0.0, h_low, 0.16, col_wet2, &"apt2_wet_mid", &"apt2_wet")
+	_wall_x(static_walls, 2.35, 4.60, -3.00, 0.0, h_low, 0.16, col_wet2, &"apt2_wet_mid", &"apt2_wet")
 
-	# 2b. 7 Dynamic Interior Occluder Upper Wall Groups (y = 0.44..2.70m -> SHADOWS_ONLY when blocking player!)
-	# Group 1: Stairwell West Wall (x = -1.25, z = 0.15..6.00)
+	# 2b. 7 Dynamic Interior Occluder Upper Wall Groups (bound to BOTH WallOcclusionCutaway3D & SurfaceCatalog!)
 	var g1_w: Array = []
 	_wall_z(g1_w, 0.15, 1.35, -1.25, h_low, h_full, 0.22, col_stair)
 	_wall_z(g1_w, 1.35, 2.35, -1.25, h_door, h_full, 0.22, col_stair)
 	_wall_z(g1_w, 2.35, 6.00, -1.25, h_low, h_full, 0.22, col_stair)
-	_build_occluder_group(parent, occlusion, &"stair_west_x", g1_w, [], wall_mat, trim_mat, AABB(Vector3(-1.36, 0.0, 0.15), Vector3(0.22, h_full, 5.85)))
+	_build_occluder_group(parent, occlusion, &"stair_west_x", g1_w, [], wall_mat, trim_mat, AABB(Vector3(-1.36, 0.0, 0.15), Vector3(0.22, h_full, 5.85)), surface_cat)
 
-	# Group 2: Apt 1 Mid Divider (z = 0.15, x = -9.00..-1.25)
 	var g2_w: Array = []
 	var g2_t: Array = []
-	_wall_x(g2_w, -9.00, -6.70, 0.15, h_low, h_full, t_int, col_apt1_rec)
-	_wall_x(g2_w, -6.70, -5.70, 0.15, h_door, h_full, t_int, col_apt1_rec)
-	_wall_x(g2_w, -5.70, -3.40, 0.15, h_low, h_full, t_int, col_apt1_rec)
-	_wall_x(g2_w, -3.40, -2.40, 0.15, h_door, h_full, t_int, col_apt1_rec)
-	_wall_x(g2_w, -2.40, -1.25, 0.15, h_low, h_full, t_int, col_apt1_rec)
+	_wall_x(g2_w, -9.00, -6.70, 0.15, h_low, h_full, t_int, col_apt1_rec, &"apt1_mid_rec", &"apt1_reception")
+	_wall_x(g2_w, -6.70, -5.70, 0.15, h_door, h_full, t_int, col_apt1_rec, &"apt1_mid_rec", &"apt1_reception")
+	_wall_x(g2_w, -5.70, -3.40, 0.15, h_low, h_full, t_int, col_apt1_rec, &"apt1_mid_rec", &"apt1_reception")
+	_wall_x(g2_w, -3.40, -2.40, 0.15, h_door, h_full, t_int, col_apt1_rec, &"apt1_mid_rec", &"apt1_reception")
+	_wall_x(g2_w, -2.40, -1.25, 0.15, h_low, h_full, t_int, col_apt1_rec, &"apt1_mid_rec", &"apt1_reception")
 	_add_doorframe_x(static_trim, g2_t, -6.20, 0.15, 1.00, h_low, h_door, 0.22)
 	_add_doorframe_x(static_trim, g2_t, -2.90, 0.15, 1.00, h_low, h_door, 0.22)
-	_build_occluder_group(parent, occlusion, &"apt1_mid_z", g2_w, g2_t, wall_mat, trim_mat, AABB(Vector3(-9.00, 0.0, 0.05), Vector3(7.75, h_full, 0.20)))
+	_build_occluder_group(parent, occlusion, &"apt1_mid_z", g2_w, g2_t, wall_mat, trim_mat, AABB(Vector3(-9.00, 0.0, 0.05), Vector3(7.75, h_full, 0.20)), surface_cat)
 
-	# Group 3: Apt 1 Bedroom/Wet Divider (x = -4.60, z = -6.00..0.15)
 	var g3_w: Array = []
-	_wall_z(g3_w, -6.00, 0.15, -4.60, h_low, h_full, t_int, col_apt1_bed)
-	_build_occluder_group(parent, occlusion, &"apt1_bed_x", g3_w, [], wall_mat, trim_mat, AABB(Vector3(-4.70, 0.0, -6.00), Vector3(0.20, h_full, 6.15)))
+	_wall_z(g3_w, -6.00, 0.15, -4.60, h_low, h_full, t_int, col_apt1_bed, &"apt1_bed_div", &"apt1_bedroom")
+	_build_occluder_group(parent, occlusion, &"apt1_bed_x", g3_w, [], wall_mat, trim_mat, AABB(Vector3(-4.70, 0.0, -6.00), Vector3(0.20, h_full, 6.15)), surface_cat)
 
-	# Group 4: Apt 1 Kitchen/Bath Divider (z = -3.00, x = -4.60..-1.25)
 	var g4_w: Array = []
 	var g4_t: Array = []
-	_wall_x(g4_w, -4.60, -2.35, -3.00, h_low, h_full, 0.16, col_wet)
-	_wall_x(g4_w, -2.35, -1.45, -3.00, h_door, h_full, 0.16, col_wet)
-	_wall_x(g4_w, -1.45, -1.25, -3.00, h_low, h_full, 0.16, col_wet)
+	_wall_x(g4_w, -4.60, -2.35, -3.00, h_low, h_full, 0.16, col_wet1, &"apt1_wet_mid", &"apt1_wet")
+	_wall_x(g4_w, -2.35, -1.45, -3.00, h_door, h_full, 0.16, col_wet1, &"apt1_wet_mid", &"apt1_wet")
+	_wall_x(g4_w, -1.45, -1.25, -3.00, h_low, h_full, 0.16, col_wet1, &"apt1_wet_mid", &"apt1_wet")
 	_add_doorframe_x(static_trim, g4_t, -1.90, -3.00, 0.90, h_low, h_door, 0.20)
-	_build_occluder_group(parent, occlusion, &"apt1_bath_z", g4_w, g4_t, wall_mat, trim_mat, AABB(Vector3(-4.60, 0.0, -3.10), Vector3(3.35, h_full, 0.20)))
+	_build_occluder_group(parent, occlusion, &"apt1_bath_z", g4_w, g4_t, wall_mat, trim_mat, AABB(Vector3(-4.60, 0.0, -3.10), Vector3(3.35, h_full, 0.20)), surface_cat)
 
-	# Group 5: Apt 2 Mid Divider (z = 0.15, x = 1.25..9.00)
 	var g5_w: Array = []
 	var g5_t: Array = []
-	_wall_x(g5_w, 1.25, 2.40, 0.15, h_low, h_full, t_int, col_apt2_rec)
-	_wall_x(g5_w, 2.40, 3.40, 0.15, h_door, h_full, t_int, col_apt2_rec)
-	_wall_x(g5_w, 3.40, 5.70, 0.15, h_low, h_full, t_int, col_apt2_rec)
-	_wall_x(g5_w, 5.70, 6.70, 0.15, h_door, h_full, t_int, col_apt2_rec)
-	_wall_x(g5_w, 6.70, 9.00, 0.15, h_low, h_full, t_int, col_apt2_rec)
+	_wall_x(g5_w, 1.25, 2.40, 0.15, h_low, h_full, t_int, col_apt2_rec, &"apt2_mid_rec", &"apt2_reception")
+	_wall_x(g5_w, 2.40, 3.40, 0.15, h_door, h_full, t_int, col_apt2_rec, &"apt2_mid_rec", &"apt2_reception")
+	_wall_x(g5_w, 3.40, 5.70, 0.15, h_low, h_full, t_int, col_apt2_rec, &"apt2_mid_rec", &"apt2_reception")
+	_wall_x(g5_w, 5.70, 6.70, 0.15, h_door, h_full, t_int, col_apt2_rec, &"apt2_mid_rec", &"apt2_reception")
+	_wall_x(g5_w, 6.70, 9.00, 0.15, h_low, h_full, t_int, col_apt2_rec, &"apt2_mid_rec", &"apt2_reception")
 	_add_doorframe_x(static_trim, g5_t, 2.90, 0.15, 1.00, h_low, h_door, 0.22)
 	_add_doorframe_x(static_trim, g5_t, 6.20, 0.15, 1.00, h_low, h_door, 0.22)
-	_build_occluder_group(parent, occlusion, &"apt2_mid_z", g5_w, g5_t, wall_mat, trim_mat, AABB(Vector3(1.25, 0.0, 0.05), Vector3(7.75, h_full, 0.20)))
+	_build_occluder_group(parent, occlusion, &"apt2_mid_z", g5_w, g5_t, wall_mat, trim_mat, AABB(Vector3(1.25, 0.0, 0.05), Vector3(7.75, h_full, 0.20)), surface_cat)
 
-	# Group 6: Apt 2 Bedroom/Wet Divider (x = 4.60, z = -6.00..0.15)
 	var g6_w: Array = []
-	_wall_z(g6_w, -6.00, 0.15, 4.60, h_low, h_full, t_int, col_apt2_bed)
-	_build_occluder_group(parent, occlusion, &"apt2_bed_x", g6_w, [], wall_mat, trim_mat, AABB(Vector3(4.50, 0.0, -6.00), Vector3(0.20, h_full, 6.15)))
+	_wall_z(g6_w, -6.00, 0.15, 4.60, h_low, h_full, t_int, col_apt2_bed, &"apt2_bed_div", &"apt2_bedroom")
+	_build_occluder_group(parent, occlusion, &"apt2_bed_x", g6_w, [], wall_mat, trim_mat, AABB(Vector3(4.50, 0.0, -6.00), Vector3(0.20, h_full, 6.15)), surface_cat)
 
-	# Group 7: Apt 2 Kitchen/Bath Divider (z = -3.00, x = 1.25..4.60)
 	var g7_w: Array = []
 	var g7_t: Array = []
-	_wall_x(g7_w, 1.25, 1.45, -3.00, h_low, h_full, 0.16, col_wet)
-	_wall_x(g7_w, 1.45, 2.35, -3.00, h_door, h_full, 0.16, col_wet)
-	_wall_x(g7_w, 2.35, 4.60, -3.00, h_low, h_full, 0.16, col_wet)
+	_wall_x(g7_w, 1.25, 1.45, -3.00, h_low, h_full, 0.16, col_wet2, &"apt2_wet_mid", &"apt2_wet")
+	_wall_x(g7_w, 1.45, 2.35, -3.00, h_door, h_full, 0.16, col_wet2, &"apt2_wet_mid", &"apt2_wet")
+	_wall_x(g7_w, 2.35, 4.60, -3.00, h_low, h_full, 0.16, col_wet2, &"apt2_wet_mid", &"apt2_wet")
 	_add_doorframe_x(static_trim, g7_t, 1.90, -3.00, 0.90, h_low, h_door, 0.20)
-	_build_occluder_group(parent, occlusion, &"apt2_bath_z", g7_w, g7_t, wall_mat, trim_mat, AABB(Vector3(1.25, 0.0, -3.10), Vector3(3.35, h_full, 0.20)))
+	_build_occluder_group(parent, occlusion, &"apt2_bath_z", g7_w, g7_t, wall_mat, trim_mat, AABB(Vector3(1.25, 0.0, -3.10), Vector3(3.35, h_full, 0.20)), surface_cat)
 
-	_add_batched_boxes(parent, static_walls, wall_mat, true)
+	_add_batched_boxes(parent, static_walls, wall_mat, true, surface_cat)
 	_add_batched_boxes(parent, static_trim, trim_mat, true)
 
 	# 3. SHADOWS_ONLY Cutaway Shell (Ceiling Slab with exact Stairwell Opening + South/East Upper Exterior Walls)
@@ -371,10 +385,10 @@ static func build_embedded_story(parent: Node3D) -> Dictionary:
 	_add_batched_boxes(cutaway_upper, shadow_boxes, wall_mat, true)
 	InteriorGIProbes.set_cutaway_shadow_only(cutaway_upper, true)
 
-	# 4. Real Aligned Descending Stair Flight (EXACT vertical alignment with rooftop shaft!)
+	# 4. Real Aligned Descending Stair Flight
 	_instance_glb(parent, MOD_STAIR_FLIGHT_GLB, Vector3(0.0, 0.0, 3.56), 0.0)
 
-	# 5. Facing Heavy Mahogany Apartment Entry Doors (شقة ١ & شقة ٢ centered at z = 1.85)
+	# 5. Facing Heavy Mahogany Apartment Entry Doors
 	_instance_glb(parent, MOD_APT_DOOR_GLB, Vector3(-1.25, 0.0, 1.85), PI * 0.5)
 	_instance_glb(parent, MOD_APT_DOOR_GLB, Vector3(1.25, 0.0, 1.85), -PI * 0.5)
 
@@ -445,5 +459,6 @@ static func build_embedded_story(parent: Node3D) -> Dictionary:
 		"bounce_lights": bounce_lights,
 		"cutaway_upper": cutaway_upper,
 		"occlusion": occlusion,
+		"surface_catalog": surface_cat,
 		"gi_rig": gi_rig,
 	}

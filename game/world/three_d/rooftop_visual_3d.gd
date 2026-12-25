@@ -37,6 +37,7 @@ const IMPERFECTION_DECAL_TEX = preload("res://assets/three_d/textures/cairo_impe
 const ROOFTOP_CEMENT_TEX = preload("res://assets/three_d/textures/rooftop_concrete_cement.png")
 const CairoClothesline = preload("res://game/world/three_d/cairo_clothesline_3d.gd")
 const ApartmentFloorVisual = preload("res://game/world/three_d/apartment_floor_visual_3d.gd")
+const SurfaceCatalog = preload("res://game/world/three_d/cairo_surface_catalog_3d.gd")
 
 const SHUTTER_PALETTE := [
 	Color("#2e5d54"), # Heritage Cairo green
@@ -190,7 +191,8 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	apt_interior.position = Vector3(0.0, -2.88, 0.0)
 	apt_interior.visible = false
 	parent.add_child(apt_interior)
-	var apt_handles := ApartmentFloorVisual.build_embedded_story(apt_interior)
+	var surface_cat := SurfaceCatalog.new()
+	var apt_handles := ApartmentFloorVisual.build_embedded_story(apt_interior, surface_cat)
 
 	var bldg_ext_mat := StandardMaterial3D.new()
 	bldg_ext_mat.vertex_color_use_as_albedo = true
@@ -395,6 +397,7 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	room_floor_node.position = Vector3(0.0, 0.018, 0.0)
 	room_floor_node.rotation.x = -PI * 0.5
 	rooftop_upper.add_child(room_floor_node)
+	surface_cat.register_floor_mesh(&"home_room", room_floor_node, 0.0, Rect2(-3.0, -2.25, 6.0, 4.5), "أوضة السطح")
 
 	# 3b. Small separate shared rooftop bathroom floor (Northwest corner: 2.0m x 2.0m = exact 4x4 baladi tiles!)
 	var bath_floor_node := MeshInstance3D.new()
@@ -407,6 +410,7 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 	bath_floor_node.position = Vector3(-7.25, 0.018, -4.25)
 	bath_floor_node.rotation.x = -PI * 0.5
 	rooftop_upper.add_child(bath_floor_node)
+	surface_cat.register_floor_mesh(&"rooftop_bath", bath_floor_node, 0.0, Rect2(-8.25, -5.25, 2.0, 2.0), "حمام السطح")
 	# 4. REAL RECESSED DESCENDING STAIRWELL (بير السلم) + lower landing between the TWO FACING APARTMENTS!
 	# Plastered stairwell parapet walls around 3 sides (-X, +X, +Z), leaving -Z (z=3.55) open to descend (batched!)
 	_add_batched_boxes(rooftop_upper, [
@@ -564,6 +568,7 @@ static func build_static_terrace(parent: Node3D, _loc_data: Dictionary) -> Dicti
 		"apt_bounce_lights": apt_handles.get("bounce_lights", []),
 		"apt_cutaway_upper": apt_handles.get("cutaway_upper"),
 		"apt_occlusion": apt_handles.get("occlusion"),
+		"surface_catalog": surface_cat,
 	}
 
 static func build_dynamic_rooftop(parent: Node3D, session: GameSession, geometry: LocationGeometry3D) -> void:
