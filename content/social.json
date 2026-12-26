@@ -20,11 +20,22 @@
     "YOUSSEF_EXAM_PROGRESS",
     "FARID_RADIO_PLAN",
     "FARID_RADIO_PROGRESS",
-    "FARID_SHAWARMA_STORY"
+    "FARID_SHAWARMA_STORY",
+    "DINA_CORNICHE_ARTICLE",
+    "NOUR_NILE_SKETCHES",
+    "DINA_NOUR_COLLAB",
+    "CORNICHE_OLD_STORIES",
+    "SALMA_QUIET_EVENING",
+    "MONA_NILE_BREEZE",
+    "ROMANCE_SPARK_SALMA",
+    "ROMANCE_SPARK_MONA",
+    "ROMANCE_SPARK_DINA",
+    "ROMANCE_SPARK_NOUR"
   ],
   "relationship_defaults": {
     "familiarity": 0,
-    "trust": 0
+    "trust": 0,
+    "affection": 0
   },
   "relationship_bounds": [
     0,

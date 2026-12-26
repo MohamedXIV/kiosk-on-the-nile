@@ -487,6 +487,102 @@
       },
       "spend_limit_minor": 2800
     },
+    "dina": {
+      "buying_enabled": true,
+      "food_weights": {
+        "kebda": 4,
+        "tea": 3,
+        "shawarma": 1
+      },
+      "category_weights": {
+        "drink": 1.1,
+        "meal": 1.2,
+        "snack": 0.7
+      },
+      "temperature_weights": {
+        "hot": 1.0,
+        "cold": 0.8,
+        "ambient": 0.7
+      },
+      "spice_preference": [
+        0.2,
+        0.75
+      ],
+      "spice_limit": 1,
+      "preferred_window": [
+        1080,
+        1440
+      ],
+      "thermal_affinity": "neutral",
+      "price_sensitivity": 1.0,
+      "initial": {
+        "hunger": [
+          0.3,
+          0.65
+        ],
+        "thirst": [
+          0.3,
+          0.7
+        ],
+        "tiredness": [
+          0.2,
+          0.55
+        ],
+        "social": [
+          0.4,
+          0.8
+        ]
+      },
+      "spend_limit_minor": 3600
+    },
+    "nour": {
+      "buying_enabled": true,
+      "food_weights": {
+        "tea": 4,
+        "potato_baked": 3,
+        "kebda": 1
+      },
+      "category_weights": {
+        "drink": 1.3,
+        "meal": 0.7,
+        "snack": 1.1
+      },
+      "temperature_weights": {
+        "hot": 1.0,
+        "cold": 0.7,
+        "ambient": 0.8
+      },
+      "spice_preference": [
+        0.0,
+        0.3
+      ],
+      "spice_limit": 0.7,
+      "preferred_window": [
+        900,
+        1260
+      ],
+      "thermal_affinity": "warm",
+      "price_sensitivity": 1.1,
+      "initial": {
+        "hunger": [
+          0.2,
+          0.55
+        ],
+        "thirst": [
+          0.3,
+          0.7
+        ],
+        "tiredness": [
+          0.15,
+          0.5
+        ],
+        "social": [
+          0.3,
+          0.75
+        ]
+      },
+      "spend_limit_minor": 3400
+    },
     "abdul_karim": {
       "buying_enabled": false,
       "food_weights": {},

@@ -77,6 +77,8 @@
     "narrative_knowledge": "narrative_knowledge.json",
     "character_life": "character_life.json",
     "menu": "menu.json",
-    "story_experience_comments": "stories/experience_comments.ink.json"
+    "story_experience_comments": "stories/experience_comments.ink.json",
+    "story_romance_arcs": "stories/romance_arcs.ink.json",
+    "story_corniche_web": "stories/corniche_web.ink.json"
   }
 }

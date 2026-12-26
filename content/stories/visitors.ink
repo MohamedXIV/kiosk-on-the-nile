@@ -36,6 +36,26 @@ INCLUDE context.inkinc
  - 1: مساء الخير. شاي وأنا أستنى صاحبي، لو افتكر ييجي! # speaker:youssef # duration:5 # loc:story.visitors.line_012
  - else: خلصنا المحاضرات بالعافية.. شاي على رواقة بقى. # speaker:youssef # duration:5 # loc:story.visitors.line_013
  }
+- "dina":
+ {visit_count > 1:
+  {line_variant:
+  - 0: مساء الخير يا معلم، واحد كبدة قبل ما أكمّل مسودة المقال. # speaker:dina # duration:5 # loc:story.visitors.dina_arr_0
+  - 1: لسه نازلة من مكتب الجريدة.. كوباية شاي ولا سندوتش كبدة يفوّقوني. # speaker:dina # duration:6 # loc:story.visitors.dina_arr_1
+  - else: الليل هنا أهدى من أي مكتب.. واحد كبدة على ذوقك. # speaker:dina # duration:5 # loc:story.visitors.dina_arr_2
+  }
+ - else:
+  أنا دينا، بدرس إعلام وبكتب حاجات صغيرة عن القاهرة. واحد كبدة لو سمحت. # speaker:dina # duration:6 # loc:story.visitors.dina_arr_intro
+ }
+- "nour":
+ {visit_count > 1:
+  {line_variant:
+  - 0: مساء النور، كوباية شاي دافية قبل ما الشمس تغيب ع الميه. # speaker:nour # duration:5 # loc:story.visitors.nour_arr_0
+  - 1: لقيت الكرسي فاضي والهوا حلو.. شاي لو سمحت وأقعد أرسم شوية. # speaker:nour # duration:6 # loc:story.visitors.nour_arr_1
+  - else: خلّصت استوديو الكلية وجيت أشم هوا.. بطاطس في الفرن أو شاي. # speaker:nour # duration:6 # loc:story.visitors.nour_arr_2
+  }
+ - else:
+  أهلًا، أنا نور.. بدرس عمارة وبحب أرسم النيل من هنا. كوباية شاي لو سمحت. # speaker:nour # duration:6 # loc:story.visitors.nour_arr_intro
+ }
 - else: -> END
 }
 -> END
@@ -87,6 +107,18 @@ INCLUDE context.inkinc
  - 0: بقالي عشر دقايق في نفس الصفحة.. واضح إن المذاكرة خلصت النهاردة. # speaker:youssef # duration:6 # loc:story.visitors.line_048
  - 1: صاحبي ده لو قال خمس دقايق تبقى نص ساعة. # speaker:youssef # duration:5 # loc:story.visitors.line_049
  - else: يمكن أتمشى شوية بدل ما أفضل باصص في الورق. # speaker:youssef # duration:5 # loc:story.visitors.line_050
+ }
+- "dina":
+ {line_variant:
+ - 0: أنوار الكوبري على الميه بالليل تفتح نفس الواحد للكتابة. # speaker:dina # duration:5 # loc:story.visitors.dina_amb_0
+ - 1: بكتب كلمتين في النوتة قبل ما أنساهم في الزحمة. # speaker:dina # duration:5 # loc:story.visitors.dina_amb_1
+ - else: أحلى حكايات البلد بتطلع لما الدوشة تهدى شوية. # speaker:dina # duration:5 # loc:story.visitors.dina_amb_2
+ }
+- "nour":
+ {line_variant:
+ - 0: ظل الفلوكة على الميه دلوقتي خط واحد ناعم.. لازم ألحق أرسمه. # speaker:nour # duration:6 # loc:story.visitors.nour_amb_0
+ - 1: إيدي كلها فحم رسم، بس لون الغروب النهاردة يستاهل. # speaker:nour # duration:5 # loc:story.visitors.nour_amb_1
+ - else: كل مرة أقف عند السور أشوف تفصيلة جديدة في الكوبري. # speaker:nour # duration:5 # loc:story.visitors.nour_amb_2
  }
 - else:
  {line_variant:
@@ -145,6 +177,18 @@ INCLUDE context.inkinc
  - 0: محمود لو فريقه خسر يلوم أي حاجة إلا الفريق. # speaker:samir # duration:5 # loc:story.visitors.line_075
  - 1: أنا جاي للقعدة والأكل.. خناقة الكورة بتيجي لوحدها. # speaker:samir # duration:5 # loc:story.visitors.line_076
  - else: النهاردة هاروّح بدري، عندي مشوار الصبح. # speaker:samir # duration:5 # loc:story.visitors.line_077
+ }
+- "dina":
+ {line_variant:
+ - 0: أنا دينا، بكتب تحقيقات قصيرة عن أماكن القاهرة القديمة وناسها. # speaker:dina # duration:6 # loc:story.visitors.dina_talk_0
+ - 1: في الكلية بيقولوا الصحفي يجري ورا الخبر الكبير.. بس أنا بحب حكايات الكورنيش الهادية. # speaker:dina # duration:6 # loc:story.visitors.dina_talk_1
+ - else: كشكك ده فيه روح قديمة، الواحد يرتاح هنا أكتر من أي كافيه. # speaker:dina # duration:6 # loc:story.visitors.dina_talk_2
+ }
+- "nour":
+ {line_variant:
+ - 0: أنا نور، بدرس عمارة وبنزل بالكراسة أرسم البلكونات القديمة والفلوكة. # speaker:nour # duration:6 # loc:story.visitors.nour_talk_0
+ - 1: ساعات اللوحة في الكلية بتبقى ناشفة، بس هنا الخطوط بتطلع لوحدها. # speaker:nour # duration:6 # loc:story.visitors.nour_talk_1
+ - else: بحب نور الكشك وقت المغرب، بيدي الدنيا دفء غريب على الميه. # speaker:nour # duration:6 # loc:story.visitors.nour_talk_2
  }
 - else:
  {hour < 18:

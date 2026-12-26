@@ -9538,6 +9538,2176 @@
           ]
         }
       }
+    },
+    "corniche_story_open": {
+      "bindings": {
+        "guest": "actor",
+        "subject": "string"
+      },
+      "roles": {
+        "guest": {
+          "binding": "guest"
+        }
+      },
+      "stages": {
+        "start": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "personal"
+                  }
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "continuation": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "available",
+              "actors": [
+                {
+                  "role": "guest"
+                },
+                {
+                  "actor": "player"
+                }
+              ]
+            },
+            {
+              "op": "near",
+              "actors": [
+                {
+                  "role": "guest"
+                },
+                {
+                  "actor": "player"
+                }
+              ],
+              "channel": "personal"
+            }
+          ]
+        }
+      },
+      "choices": {
+        "listen": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "personal"
+                  }
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "refuse": {
+          "op": "time_window",
+          "start": 0,
+          "end": 1440
+        },
+        "postpone": {
+          "op": "time_window",
+          "start": 0,
+          "end": 1440
+        }
+      },
+      "actions": {
+        "record": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "personal"
+                  }
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "romance_spark": {
+      "bindings": {
+        "guest": "actor"
+      },
+      "roles": {
+        "guest": {
+          "binding": "guest"
+        }
+      },
+      "stages": {
+        "start": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "personal"
+                  }
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "continuation": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "available",
+              "actors": [
+                {
+                  "role": "guest"
+                },
+                {
+                  "actor": "player"
+                }
+              ]
+            },
+            {
+              "op": "near",
+              "actors": [
+                {
+                  "role": "guest"
+                },
+                {
+                  "actor": "player"
+                }
+              ],
+              "channel": "personal"
+            }
+          ]
+        }
+      },
+      "choices": {
+        "listen": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "personal"
+                  }
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "accept": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "personal"
+                  }
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "friend": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "personal"
+                  }
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "refuse": {
+          "op": "time_window",
+          "start": 0,
+          "end": 1440
+        },
+        "postpone": {
+          "op": "time_window",
+          "start": 0,
+          "end": 1440
+        }
+      },
+      "actions": {
+        "spark": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "personal"
+                  }
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "friend": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "personal"
+                  }
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "romance_quiet": {
+      "bindings": {
+        "guest": "actor"
+      },
+      "roles": {
+        "guest": {
+          "binding": "guest"
+        }
+      },
+      "stages": {
+        "start": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "relay"
+                  }
+                },
+                {
+                  "op": "relationship",
+                  "from": {
+                    "role": "guest"
+                  },
+                  "to": {
+                    "actor": "player"
+                  },
+                  "axis": "affection",
+                  "compare": ">=",
+                  "value": 8
+                },
+                {
+                  "op": "knowledge",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "spark"
+                    }
+                  },
+                  "provenance_kinds": [
+                    "heard",
+                    "relayed"
+                  ]
+                },
+                {
+                  "op": "knowledge_age",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "spark"
+                    }
+                  },
+                  "calendar_days": 1
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "continuation": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "available",
+              "actors": [
+                {
+                  "role": "guest"
+                },
+                {
+                  "actor": "player"
+                }
+              ]
+            },
+            {
+              "op": "near",
+              "actors": [
+                {
+                  "role": "guest"
+                },
+                {
+                  "actor": "player"
+                }
+              ],
+              "channel": "personal"
+            }
+          ]
+        }
+      },
+      "choices": {
+        "listen": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "relay"
+                  }
+                },
+                {
+                  "op": "relationship",
+                  "from": {
+                    "role": "guest"
+                  },
+                  "to": {
+                    "actor": "player"
+                  },
+                  "axis": "affection",
+                  "compare": ">=",
+                  "value": 8
+                },
+                {
+                  "op": "knowledge",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "spark"
+                    }
+                  },
+                  "provenance_kinds": [
+                    "heard",
+                    "relayed"
+                  ]
+                },
+                {
+                  "op": "knowledge_age",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "spark"
+                    }
+                  },
+                  "calendar_days": 1
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "accept": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "relay"
+                  }
+                },
+                {
+                  "op": "relationship",
+                  "from": {
+                    "role": "guest"
+                  },
+                  "to": {
+                    "actor": "player"
+                  },
+                  "axis": "affection",
+                  "compare": ">=",
+                  "value": 8
+                },
+                {
+                  "op": "knowledge",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "spark"
+                    }
+                  },
+                  "provenance_kinds": [
+                    "heard",
+                    "relayed"
+                  ]
+                },
+                {
+                  "op": "knowledge_age",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "spark"
+                    }
+                  },
+                  "calendar_days": 1
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "friend": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "relay"
+                  }
+                },
+                {
+                  "op": "relationship",
+                  "from": {
+                    "role": "guest"
+                  },
+                  "to": {
+                    "actor": "player"
+                  },
+                  "axis": "affection",
+                  "compare": ">=",
+                  "value": 8
+                },
+                {
+                  "op": "knowledge",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "spark"
+                    }
+                  },
+                  "provenance_kinds": [
+                    "heard",
+                    "relayed"
+                  ]
+                },
+                {
+                  "op": "knowledge_age",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "spark"
+                    }
+                  },
+                  "calendar_days": 1
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "refuse": {
+          "op": "time_window",
+          "start": 0,
+          "end": 1440
+        },
+        "postpone": {
+          "op": "time_window",
+          "start": 0,
+          "end": 1440
+        }
+      },
+      "actions": {
+        "deepen": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "relay"
+                  }
+                },
+                {
+                  "op": "relationship",
+                  "from": {
+                    "role": "guest"
+                  },
+                  "to": {
+                    "actor": "player"
+                  },
+                  "axis": "affection",
+                  "compare": ">=",
+                  "value": 8
+                },
+                {
+                  "op": "knowledge",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "spark"
+                    }
+                  },
+                  "provenance_kinds": [
+                    "heard",
+                    "relayed"
+                  ]
+                },
+                {
+                  "op": "knowledge_age",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "spark"
+                    }
+                  },
+                  "calendar_days": 1
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "friend": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "relay"
+                  }
+                },
+                {
+                  "op": "relationship",
+                  "from": {
+                    "role": "guest"
+                  },
+                  "to": {
+                    "actor": "player"
+                  },
+                  "axis": "affection",
+                  "compare": ">=",
+                  "value": 8
+                },
+                {
+                  "op": "knowledge",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "spark"
+                    }
+                  },
+                  "provenance_kinds": [
+                    "heard",
+                    "relayed"
+                  ]
+                },
+                {
+                  "op": "knowledge_age",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "spark"
+                    }
+                  },
+                  "calendar_days": 1
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "romance_commit": {
+      "bindings": {
+        "guest": "actor"
+      },
+      "roles": {
+        "guest": {
+          "binding": "guest"
+        }
+      },
+      "stages": {
+        "start": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "home"
+                  }
+                },
+                {
+                  "op": "relationship",
+                  "from": {
+                    "role": "guest"
+                  },
+                  "to": {
+                    "actor": "player"
+                  },
+                  "axis": "affection",
+                  "compare": ">=",
+                  "value": 18
+                },
+                {
+                  "op": "knowledge",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "quiet"
+                    }
+                  },
+                  "provenance_kinds": [
+                    "heard",
+                    "relayed"
+                  ]
+                },
+                {
+                  "op": "knowledge_age",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "quiet"
+                    }
+                  },
+                  "calendar_days": 1
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "continuation": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "available",
+              "actors": [
+                {
+                  "role": "guest"
+                },
+                {
+                  "actor": "player"
+                }
+              ]
+            },
+            {
+              "op": "near",
+              "actors": [
+                {
+                  "role": "guest"
+                },
+                {
+                  "actor": "player"
+                }
+              ],
+              "channel": "personal"
+            }
+          ]
+        }
+      },
+      "choices": {
+        "listen": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "home"
+                  }
+                },
+                {
+                  "op": "relationship",
+                  "from": {
+                    "role": "guest"
+                  },
+                  "to": {
+                    "actor": "player"
+                  },
+                  "axis": "affection",
+                  "compare": ">=",
+                  "value": 18
+                },
+                {
+                  "op": "knowledge",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "quiet"
+                    }
+                  },
+                  "provenance_kinds": [
+                    "heard",
+                    "relayed"
+                  ]
+                },
+                {
+                  "op": "knowledge_age",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "quiet"
+                    }
+                  },
+                  "calendar_days": 1
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "commit": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "home"
+                  }
+                },
+                {
+                  "op": "relationship",
+                  "from": {
+                    "role": "guest"
+                  },
+                  "to": {
+                    "actor": "player"
+                  },
+                  "axis": "affection",
+                  "compare": ">=",
+                  "value": 18
+                },
+                {
+                  "op": "knowledge",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "quiet"
+                    }
+                  },
+                  "provenance_kinds": [
+                    "heard",
+                    "relayed"
+                  ]
+                },
+                {
+                  "op": "knowledge_age",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "quiet"
+                    }
+                  },
+                  "calendar_days": 1
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "friend": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "home"
+                  }
+                },
+                {
+                  "op": "relationship",
+                  "from": {
+                    "role": "guest"
+                  },
+                  "to": {
+                    "actor": "player"
+                  },
+                  "axis": "affection",
+                  "compare": ">=",
+                  "value": 18
+                },
+                {
+                  "op": "knowledge",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "quiet"
+                    }
+                  },
+                  "provenance_kinds": [
+                    "heard",
+                    "relayed"
+                  ]
+                },
+                {
+                  "op": "knowledge_age",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "quiet"
+                    }
+                  },
+                  "calendar_days": 1
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "refuse": {
+          "op": "time_window",
+          "start": 0,
+          "end": 1440
+        },
+        "postpone": {
+          "op": "time_window",
+          "start": 0,
+          "end": 1440
+        }
+      },
+      "actions": {
+        "commit": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "home"
+                  }
+                },
+                {
+                  "op": "relationship",
+                  "from": {
+                    "role": "guest"
+                  },
+                  "to": {
+                    "actor": "player"
+                  },
+                  "axis": "affection",
+                  "compare": ">=",
+                  "value": 18
+                },
+                {
+                  "op": "knowledge",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "quiet"
+                    }
+                  },
+                  "provenance_kinds": [
+                    "heard",
+                    "relayed"
+                  ]
+                },
+                {
+                  "op": "knowledge_age",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "quiet"
+                    }
+                  },
+                  "calendar_days": 1
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "friend": {
+          "op": "all",
+          "rules": [
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "available",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                },
+                {
+                  "op": "near",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ],
+                  "channel": "personal"
+                }
+              ]
+            },
+            {
+              "op": "all",
+              "rules": [
+                {
+                  "op": "policy",
+                  "id": "mature_company",
+                  "roles": {
+                    "host": {
+                      "actor": "player"
+                    },
+                    "guest": {
+                      "role": "guest"
+                    }
+                  },
+                  "parameters": {
+                    "gate": "home"
+                  }
+                },
+                {
+                  "op": "relationship",
+                  "from": {
+                    "role": "guest"
+                  },
+                  "to": {
+                    "actor": "player"
+                  },
+                  "axis": "affection",
+                  "compare": ">=",
+                  "value": 18
+                },
+                {
+                  "op": "knowledge",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "quiet"
+                    }
+                  },
+                  "provenance_kinds": [
+                    "heard",
+                    "relayed"
+                  ]
+                },
+                {
+                  "op": "knowledge_age",
+                  "knower": {
+                    "actor": "player"
+                  },
+                  "fact": {
+                    "type": "story",
+                    "args": {
+                      "owner": {
+                        "role": "guest"
+                      },
+                      "subject": "romance",
+                      "stage": "quiet"
+                    }
+                  },
+                  "calendar_days": 1
+                },
+                {
+                  "op": "unused",
+                  "scope": "once",
+                  "actors": [
+                    {
+                      "role": "guest"
+                    },
+                    {
+                      "actor": "player"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
     }
   }
 }

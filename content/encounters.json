@@ -184,7 +184,9 @@
           "nadia",
           "farid",
           "salma",
-          "youssef"
+          "youssef",
+          "dina",
+          "nour"
         ],
         "label": "نكمل كلامنا"
       },
@@ -210,7 +212,9 @@
           "hassan",
           "mona",
           "passer",
-          "youssef"
+          "youssef",
+          "dina",
+          "nour"
         ],
         "label": "نكمل كلامنا"
       },
@@ -1284,5 +1288,918 @@
     "personal_choice": "listen",
     "semantic_label": "المكان اتظبط شوية؟",
     "comment_source_binding": "source"
+  },
+  "corniche_dina_nour_peer": {
+    "story": "corniche_web",
+    "requires": {
+      "participants_available": true
+    },
+    "offer_requires": {},
+    "choice_conditions": {},
+    "optional": true,
+    "choice_expiry": 10,
+    "manual": false,
+    "advancement": "automatic",
+    "topics": [
+      {
+        "id": "peer_dina_nour",
+        "scope": "day",
+        "modes": [
+          0
+        ],
+        "variants": 2,
+        "requires": {},
+        "label": "دردشة رسم ومقال"
+      }
+    ],
+    "peer": true,
+    "autonomous": "dina_nour_ambient_end"
+  },
+  "corniche_salma_mona_peer": {
+    "story": "corniche_web",
+    "requires": {
+      "participants_available": true
+    },
+    "offer_requires": {},
+    "choice_conditions": {},
+    "optional": true,
+    "choice_expiry": 10,
+    "manual": false,
+    "advancement": "automatic",
+    "topics": [
+      {
+        "id": "peer_salma_mona",
+        "scope": "day",
+        "modes": [
+          0
+        ],
+        "variants": 2,
+        "requires": {},
+        "label": "قعدة آخر النهار"
+      }
+    ],
+    "peer": true,
+    "autonomous": "salma_mona_ambient_end"
+  },
+  "corniche_hassan_dina_peer": {
+    "story": "corniche_web",
+    "requires": {
+      "participants_available": true
+    },
+    "offer_requires": {},
+    "choice_conditions": {},
+    "optional": true,
+    "choice_expiry": 10,
+    "manual": false,
+    "advancement": "automatic",
+    "topics": [
+      {
+        "id": "peer_hassan_dina",
+        "scope": "day",
+        "modes": [
+          0
+        ],
+        "variants": 2,
+        "requires": {},
+        "label": "حكايات كورنيش زمان"
+      }
+    ],
+    "peer": true,
+    "autonomous": "hassan_dina_ambient_end"
+  },
+  "corniche_nadia_salma_peer": {
+    "story": "corniche_web",
+    "requires": {
+      "participants_available": true
+    },
+    "offer_requires": {},
+    "choice_conditions": {},
+    "optional": true,
+    "choice_expiry": 10,
+    "manual": false,
+    "advancement": "automatic",
+    "topics": [
+      {
+        "id": "peer_nadia_salma",
+        "scope": "day",
+        "modes": [
+          0
+        ],
+        "variants": 2,
+        "requires": {},
+        "label": "سؤال الجيران"
+      }
+    ],
+    "peer": true,
+    "autonomous": "nadia_salma_ambient_end"
+  },
+  "social_meet_dina": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "introduction",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "meet_dina"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "dina"
+  },
+  "social_meet_nour": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "introduction",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "meet_nour"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "nour"
+  },
+  "social_meet_salma": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "introduction",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "meet_salma"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "salma"
+  },
+  "social_meet_mona": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "introduction",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "meet_mona"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "mona"
+  },
+  "social_meet_amgad": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "introduction",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "meet_amgad"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "amgad"
+  },
+  "social_meet_hassan": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "introduction",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "meet_hassan"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "hassan"
+  },
+  "social_meet_nadia": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "introduction",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "meet_nadia"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "nadia"
+  },
+  "social_dina_article_open": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "corniche_story_open",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "subject": "corniche_article"
+    },
+    "story_context": {
+      "topic_id": "dina_article_open"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "dina"
+  },
+  "social_nour_sketches_open": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "corniche_story_open",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "subject": "nile_sketches"
+    },
+    "story_context": {
+      "topic_id": "nour_sketches_open"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "nour"
+  },
+  "social_salma_evening_open": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "corniche_story_open",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "subject": "quiet_evening"
+    },
+    "story_context": {
+      "topic_id": "salma_evening_open"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "salma"
+  },
+  "social_hassan_old_cairo_open": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "corniche_story_open",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "subject": "old_kiosk_stories"
+    },
+    "story_context": {
+      "topic_id": "hassan_old_cairo_open"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "hassan"
+  },
+  "social_amgad_old_cairo_open": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "corniche_story_open",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "subject": "amgad_corniche_memory"
+    },
+    "story_context": {
+      "topic_id": "amgad_old_cairo_open"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "amgad"
+  },
+  "social_dina_nour_ask": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "relay_request",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "sender": "dina",
+      "recipient": "nour",
+      "subject": "nile_sketches",
+      "thread": "dina_nour_article"
+    },
+    "story_context": {
+      "topic_id": "dina_nour_ask"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "dina"
+  },
+  "social_dina_nour_answer": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "relay_reply",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "sender": "dina",
+      "recipient": "nour",
+      "subject": "nile_sketches",
+      "thread": "dina_nour_article"
+    },
+    "story_context": {
+      "topic_id": "dina_nour_answer"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "nour"
+  },
+  "social_dina_nour_return": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "relay_delivered",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "sender": "dina",
+      "recipient": "nour",
+      "subject": "nile_sketches",
+      "thread": "dina_nour_article"
+    },
+    "story_context": {
+      "topic_id": "dina_nour_return"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "dina"
+  },
+  "social_mona_salma_ask": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "relay_request",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "sender": "mona",
+      "recipient": "salma",
+      "subject": "quiet_evening",
+      "thread": "mona_salma_checkin"
+    },
+    "story_context": {
+      "topic_id": "mona_salma_ask"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "mona"
+  },
+  "social_mona_salma_answer": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "relay_reply",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "sender": "mona",
+      "recipient": "salma",
+      "subject": "quiet_evening",
+      "thread": "mona_salma_checkin"
+    },
+    "story_context": {
+      "topic_id": "mona_salma_answer"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "salma"
+  },
+  "social_mona_salma_return": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "relay_delivered",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "sender": "mona",
+      "recipient": "salma",
+      "subject": "quiet_evening",
+      "thread": "mona_salma_checkin"
+    },
+    "story_context": {
+      "topic_id": "mona_salma_return"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "mona"
+  },
+  "social_dina_hassan_ask": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "relay_request",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "sender": "dina",
+      "recipient": "hassan",
+      "subject": "old_kiosk_stories",
+      "thread": "dina_hassan_stories"
+    },
+    "story_context": {
+      "topic_id": "dina_hassan_ask"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "dina"
+  },
+  "social_dina_hassan_answer": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "relay_reply",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "sender": "dina",
+      "recipient": "hassan",
+      "subject": "old_kiosk_stories",
+      "thread": "dina_hassan_stories"
+    },
+    "story_context": {
+      "topic_id": "dina_hassan_answer"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "hassan"
+  },
+  "social_dina_hassan_return": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "relay_delivered",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "sender": "dina",
+      "recipient": "hassan",
+      "subject": "old_kiosk_stories",
+      "thread": "dina_hassan_stories"
+    },
+    "story_context": {
+      "topic_id": "dina_hassan_return"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "dina"
+  },
+  "social_nadia_salma_ask": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "relay_request",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "sender": "nadia",
+      "recipient": "salma",
+      "subject": "quiet_evening",
+      "thread": "nadia_salma_care"
+    },
+    "story_context": {
+      "topic_id": "nadia_salma_ask"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "nadia"
+  },
+  "social_nadia_salma_answer": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "relay_reply",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "sender": "nadia",
+      "recipient": "salma",
+      "subject": "quiet_evening",
+      "thread": "nadia_salma_care"
+    },
+    "story_context": {
+      "topic_id": "nadia_salma_answer"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "salma"
+  },
+  "social_nadia_salma_return": {
+    "story": "corniche_web",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "relay_delivered",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      },
+      "sender": "nadia",
+      "recipient": "salma",
+      "subject": "quiet_evening",
+      "thread": "nadia_salma_care"
+    },
+    "story_context": {
+      "topic_id": "nadia_salma_return"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "nadia"
+  },
+  "romance_spark_salma": {
+    "story": "romance_arcs",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "romance_spark",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "romance_spark_salma"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "salma"
+  },
+  "romance_quiet_salma": {
+    "story": "romance_arcs",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "romance_quiet",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "romance_quiet_salma"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "salma"
+  },
+  "romance_commit_salma": {
+    "story": "romance_arcs",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "romance_commit",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "romance_commit_salma"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "salma"
+  },
+  "romance_spark_mona": {
+    "story": "romance_arcs",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "romance_spark",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "romance_spark_mona"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "mona"
+  },
+  "romance_quiet_mona": {
+    "story": "romance_arcs",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "romance_quiet",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "romance_quiet_mona"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "mona"
+  },
+  "romance_commit_mona": {
+    "story": "romance_arcs",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "romance_commit",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "romance_commit_mona"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "mona"
+  },
+  "romance_spark_dina": {
+    "story": "romance_arcs",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "romance_spark",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "romance_spark_dina"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "dina"
+  },
+  "romance_quiet_dina": {
+    "story": "romance_arcs",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "romance_quiet",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "romance_quiet_dina"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "dina"
+  },
+  "romance_commit_dina": {
+    "story": "romance_arcs",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "romance_commit",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "romance_commit_dina"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "dina"
+  },
+  "romance_spark_nour": {
+    "story": "romance_arcs",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "romance_spark",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "romance_spark_nour"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "nour"
+  },
+  "romance_quiet_nour": {
+    "story": "romance_arcs",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "romance_quiet",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "romance_quiet_nour"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "nour"
+  },
+  "romance_commit_nour": {
+    "story": "romance_arcs",
+    "manual": true,
+    "requires": {},
+    "offer_requires": {},
+    "advancement": "manual",
+    "semantic_topic": "romance_commit",
+    "semantic_bindings": {
+      "guest": {
+        "participant": 0
+      }
+    },
+    "story_context": {
+      "topic_id": "romance_commit_nour"
+    },
+    "optional": true,
+    "choice_expiry": 8,
+    "listen_choice": 2,
+    "personal_choice": "listen",
+    "semantic_actor": "nour"
   }
 }

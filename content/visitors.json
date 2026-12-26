@@ -325,6 +325,72 @@
       "arrival_weight": 1.0,
       "purchase_chance": 0.45,
       "seating_chance": 0.55
+    },
+    "dina": {
+      "name": "دينا",
+      "color": "#9c4b5c",
+      "marker": "counter_2",
+      "food_id": "kebda",
+      "stay_seconds": 52.0,
+      "ambient": true,
+      "visit_policy": {
+        "daily_limit": 1,
+        "return_after_minutes": 480,
+        "time_window": [
+          1080,
+          1440
+        ]
+      },
+      "food_preferences": {
+        "kebda": 4,
+        "tea": 3,
+        "shawarma": 1
+      },
+      "manual_encounters": [
+        "venue_comments",
+        "visitors",
+        "experience_notice",
+        "experience_taste",
+        "experience_suggestion",
+        "venue_improved"
+      ],
+      "leisure_marker": "railing_2",
+      "arrival_weight": 1.0,
+      "purchase_chance": 0.55,
+      "seating_chance": 0.55
+    },
+    "nour": {
+      "name": "نور",
+      "color": "#5b7f7c",
+      "marker": "railing_1",
+      "food_id": "tea",
+      "stay_seconds": 60.0,
+      "ambient": true,
+      "visit_policy": {
+        "daily_limit": 1,
+        "return_after_minutes": 480,
+        "time_window": [
+          900,
+          1260
+        ]
+      },
+      "food_preferences": {
+        "tea": 4,
+        "potato_baked": 3,
+        "kebda": 1
+      },
+      "manual_encounters": [
+        "venue_comments",
+        "visitors",
+        "experience_notice",
+        "experience_taste",
+        "experience_suggestion",
+        "venue_improved"
+      ],
+      "leisure_marker": "bench_west",
+      "arrival_weight": 1.0,
+      "purchase_chance": 0.45,
+      "seating_chance": 0.65
     }
   },
   "waiting_reminder_seconds": 28,
@@ -393,7 +459,9 @@
     "enabled": true,
     "actors": [
       "youssef",
-      "farid"
+      "farid",
+      "dina",
+      "nour"
     ],
     "delay_seconds": [
       20,
@@ -446,6 +514,26 @@
         "initiator": "amgad",
         "target": "hassan",
         "encounter": "river_company"
+      },
+      "dina_nour_sketch": {
+        "initiator": "dina",
+        "target": "nour",
+        "encounter": "corniche_dina_nour_peer"
+      },
+      "salma_mona_evening": {
+        "initiator": "salma",
+        "target": "mona",
+        "encounter": "corniche_salma_mona_peer"
+      },
+      "nadia_salma_care": {
+        "initiator": "nadia",
+        "target": "salma",
+        "encounter": "corniche_nadia_salma_peer"
+      },
+      "hassan_dina_stories": {
+        "initiator": "hassan",
+        "target": "dina",
+        "encounter": "corniche_hassan_dina_peer"
       }
     }
   },

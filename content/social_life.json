@@ -2,7 +2,14 @@
   "companionship": {
     "actors": [
       "farid",
-      "youssef"
+      "youssef",
+      "salma",
+      "mona",
+      "dina",
+      "nour",
+      "amgad",
+      "hassan",
+      "nadia"
     ],
     "radius": 1.8,
     "wait_seconds": [
@@ -52,6 +59,49 @@
         "at": 60,
         "label": "قعدة وونس",
         "text_ref": "notebook.stage.easy_company"
+      }
+    ],
+    "romance_actors": [
+      "salma",
+      "mona",
+      "dina",
+      "nour"
+    ],
+    "romance_stages": [
+      {
+        "at": 0,
+        "id": "hidden",
+        "label": "",
+        "label_en": "",
+        "text_ref": ""
+      },
+      {
+        "at": 1,
+        "id": "warmth",
+        "label": "ودّ خفيف",
+        "label_en": "Warmth",
+        "text_ref": "notebook.romance.warmth"
+      },
+      {
+        "at": 15,
+        "id": "growing_fondness",
+        "label": "ألفة بتكبر",
+        "label_en": "Growing fondness",
+        "text_ref": "notebook.romance.growing_fondness"
+      },
+      {
+        "at": 40,
+        "id": "quiet_affection",
+        "label": "ودّ صافي",
+        "label_en": "Quiet affection",
+        "text_ref": "notebook.romance.quiet_affection"
+      },
+      {
+        "at": 70,
+        "id": "mutual_commitment",
+        "label": "ارتباط وودّ",
+        "label_en": "Mutual commitment",
+        "text_ref": "notebook.romance.mutual_commitment"
       }
     ]
   },
@@ -593,6 +643,294 @@
       "automatic": false,
       "phases": [],
       "encounter": "social_shawarma_hint"
+    },
+    "meet_dina": {
+      "actor": "dina",
+      "label": "نتعرف ونقعد شوية",
+      "action": "",
+      "encounter": "social_meet_dina",
+      "automatic": true,
+      "phases": []
+    },
+    "meet_nour": {
+      "actor": "nour",
+      "label": "نتعرف ونقعد شوية",
+      "action": "",
+      "encounter": "social_meet_nour",
+      "automatic": true,
+      "phases": []
+    },
+    "meet_salma": {
+      "actor": "salma",
+      "label": "نتعرف ونقعد شوية",
+      "action": "",
+      "encounter": "social_meet_salma",
+      "automatic": true,
+      "phases": []
+    },
+    "meet_mona": {
+      "actor": "mona",
+      "label": "نتعرف ونقعد شوية",
+      "action": "",
+      "encounter": "social_meet_mona",
+      "automatic": true,
+      "phases": []
+    },
+    "meet_amgad": {
+      "actor": "amgad",
+      "label": "نتعرف ونقعد شوية",
+      "action": "",
+      "encounter": "social_meet_amgad",
+      "automatic": true,
+      "phases": []
+    },
+    "meet_hassan": {
+      "actor": "hassan",
+      "label": "نتعرف ونقعد شوية",
+      "action": "",
+      "encounter": "social_meet_hassan",
+      "automatic": true,
+      "phases": []
+    },
+    "meet_nadia": {
+      "actor": "nadia",
+      "label": "نتعرف ونقعد شوية",
+      "action": "",
+      "encounter": "social_meet_nadia",
+      "automatic": true,
+      "phases": []
+    },
+    "dina_article_open": {
+      "actor": "dina",
+      "label": "بتكتبي عن إيه اليومين دول؟",
+      "action": "",
+      "encounter": "social_dina_article_open",
+      "automatic": true,
+      "phases": []
+    },
+    "nour_sketches_open": {
+      "actor": "nour",
+      "label": "بترسمي إيه في الكراسة؟",
+      "action": "",
+      "encounter": "social_nour_sketches_open",
+      "automatic": true,
+      "phases": []
+    },
+    "salma_evening_open": {
+      "actor": "salma",
+      "label": "المدرسة عاملة معاكي إيه؟",
+      "action": "",
+      "encounter": "social_salma_evening_open",
+      "automatic": true,
+      "phases": []
+    },
+    "hassan_old_cairo_open": {
+      "actor": "hassan",
+      "label": "الكورنيش زمان كان عامل إزاي؟",
+      "action": "",
+      "encounter": "social_hassan_old_cairo_open",
+      "automatic": true,
+      "phases": []
+    },
+    "amgad_old_cairo_open": {
+      "actor": "amgad",
+      "label": "احكيلي عن الشارع زمان",
+      "action": "",
+      "encounter": "social_amgad_old_cairo_open",
+      "automatic": true,
+      "phases": []
+    },
+    "dina_nour_ask": {
+      "actor": "dina",
+      "label": "أوصلك بنور اللي بترسم النيل؟",
+      "action": "",
+      "encounter": "social_dina_nour_ask",
+      "automatic": false,
+      "phases": []
+    },
+    "dina_nour_answer": {
+      "actor": "nour",
+      "label": "دينا بتسأل لو تشاركي برسمة في مقالها",
+      "action": "",
+      "encounter": "social_dina_nour_answer",
+      "automatic": false,
+      "phases": []
+    },
+    "dina_nour_return": {
+      "actor": "dina",
+      "label": "نور وافقت تشارك برسوماتها",
+      "action": "",
+      "encounter": "social_dina_nour_return",
+      "automatic": false,
+      "phases": []
+    },
+    "mona_salma_ask": {
+      "actor": "mona",
+      "label": "منى بتسأل عن سلمى",
+      "action": "",
+      "encounter": "social_mona_salma_ask",
+      "automatic": false,
+      "phases": []
+    },
+    "mona_salma_answer": {
+      "actor": "salma",
+      "label": "منى كانت بتسأل عليكي",
+      "action": "",
+      "encounter": "social_mona_salma_answer",
+      "automatic": false,
+      "phases": []
+    },
+    "mona_salma_return": {
+      "actor": "mona",
+      "label": "سلمى بخير وبتسلم عليكي",
+      "action": "",
+      "encounter": "social_mona_salma_return",
+      "automatic": false,
+      "phases": []
+    },
+    "dina_hassan_ask": {
+      "actor": "dina",
+      "label": "أستأذن أستاذ حسن على حكاية زمان؟",
+      "action": "",
+      "encounter": "social_dina_hassan_ask",
+      "automatic": false,
+      "phases": []
+    },
+    "dina_hassan_answer": {
+      "actor": "hassan",
+      "label": "دينا بتستأذنك تكتب حكاية الكشك",
+      "action": "",
+      "encounter": "social_dina_hassan_answer",
+      "automatic": false,
+      "phases": []
+    },
+    "dina_hassan_return": {
+      "actor": "dina",
+      "label": "أستاذ حسن وافق تكتبي الحكاية",
+      "action": "",
+      "encounter": "social_dina_hassan_return",
+      "automatic": false,
+      "phases": []
+    },
+    "nadia_salma_ask": {
+      "actor": "nadia",
+      "label": "مدام نادية بتطمن على سلمى",
+      "action": "",
+      "encounter": "social_nadia_salma_ask",
+      "automatic": false,
+      "phases": []
+    },
+    "nadia_salma_answer": {
+      "actor": "salma",
+      "label": "مدام نادية بتسأل أكلتي ولا لأ",
+      "action": "",
+      "encounter": "social_nadia_salma_answer",
+      "automatic": false,
+      "phases": []
+    },
+    "nadia_salma_return": {
+      "actor": "nadia",
+      "label": "سلمى أكلت وبتشكرك على سؤالك",
+      "action": "",
+      "encounter": "social_nadia_salma_return",
+      "automatic": false,
+      "phases": []
+    },
+    "romance_spark_salma": {
+      "actor": "salma",
+      "label": "بقيت أستنى القعدة معاكي",
+      "action": "",
+      "encounter": "romance_spark_salma",
+      "automatic": false,
+      "phases": []
+    },
+    "romance_quiet_salma": {
+      "actor": "salma",
+      "label": "نقعد شوية على مهلنا",
+      "action": "",
+      "encounter": "romance_quiet_salma",
+      "automatic": false,
+      "phases": []
+    },
+    "romance_commit_salma": {
+      "actor": "salma",
+      "label": "نتكلم بصراحة عننا",
+      "action": "",
+      "encounter": "romance_commit_salma",
+      "automatic": false,
+      "phases": []
+    },
+    "romance_spark_mona": {
+      "actor": "mona",
+      "label": "الوقفة عند السور بتحلو بوجودك",
+      "action": "",
+      "encounter": "romance_spark_mona",
+      "automatic": false,
+      "phases": []
+    },
+    "romance_quiet_mona": {
+      "actor": "mona",
+      "label": "نتمشى بالكلام على مهلنا",
+      "action": "",
+      "encounter": "romance_quiet_mona",
+      "automatic": false,
+      "phases": []
+    },
+    "romance_commit_mona": {
+      "actor": "mona",
+      "label": "نتكلم بوضوح عن اللي بيننا",
+      "action": "",
+      "encounter": "romance_commit_mona",
+      "automatic": false,
+      "phases": []
+    },
+    "romance_spark_dina": {
+      "actor": "dina",
+      "label": "سيبي النوتة ونقعد نتكلم",
+      "action": "",
+      "encounter": "romance_spark_dina",
+      "automatic": false,
+      "phases": []
+    },
+    "romance_quiet_dina": {
+      "actor": "dina",
+      "label": "الليل هنا أحلى بوجودك",
+      "action": "",
+      "encounter": "romance_quiet_dina",
+      "automatic": false,
+      "phases": []
+    },
+    "romance_commit_dina": {
+      "actor": "dina",
+      "label": "نتكلم من غير لف ودوران",
+      "action": "",
+      "encounter": "romance_commit_dina",
+      "automatic": false,
+      "phases": []
+    },
+    "romance_spark_nour": {
+      "actor": "nour",
+      "label": "الكشك منوّر بيكي وبرسوماتك",
+      "action": "",
+      "encounter": "romance_spark_nour",
+      "automatic": false,
+      "phases": []
+    },
+    "romance_quiet_nour": {
+      "actor": "nour",
+      "label": "قعدة المغرب معاكي مختلفة",
+      "action": "",
+      "encounter": "romance_quiet_nour",
+      "automatic": false,
+      "phases": []
+    },
+    "romance_commit_nour": {
+      "actor": "nour",
+      "label": "نتكلم بهدوء عن اللي بيننا",
+      "action": "",
+      "encounter": "romance_commit_nour",
+      "automatic": false,
+      "phases": []
     }
   },
   "pacing": {
@@ -623,6 +961,79 @@
     "meet_youssef": {
       "observer": "player",
       "other": "youssef"
+    },
+    "meet_salma": {
+      "observer": "player",
+      "other": "salma"
+    },
+    "meet_mona": {
+      "observer": "player",
+      "other": "mona"
+    },
+    "meet_dina": {
+      "observer": "player",
+      "other": "dina"
+    },
+    "meet_nour": {
+      "observer": "player",
+      "other": "nour"
+    },
+    "meet_amgad": {
+      "observer": "player",
+      "other": "amgad"
+    },
+    "meet_hassan": {
+      "observer": "player",
+      "other": "hassan"
+    },
+    "meet_nadia": {
+      "observer": "player",
+      "other": "nadia"
     }
+  },
+  "romance": {
+    "actors": [
+      "salma",
+      "mona",
+      "dina",
+      "nour"
+    ],
+    "romance_stages": [
+      {
+        "at": 0,
+        "id": "hidden",
+        "label": "",
+        "label_en": "",
+        "text_ref": ""
+      },
+      {
+        "at": 1,
+        "id": "warmth",
+        "label": "ودّ خفيف",
+        "label_en": "Warmth",
+        "text_ref": "notebook.romance.warmth"
+      },
+      {
+        "at": 15,
+        "id": "growing_fondness",
+        "label": "ألفة بتكبر",
+        "label_en": "Growing fondness",
+        "text_ref": "notebook.romance.growing_fondness"
+      },
+      {
+        "at": 40,
+        "id": "quiet_affection",
+        "label": "ودّ صافي",
+        "label_en": "Quiet affection",
+        "text_ref": "notebook.romance.quiet_affection"
+      },
+      {
+        "at": 70,
+        "id": "mutual_commitment",
+        "label": "ارتباط وودّ",
+        "label_en": "Mutual commitment",
+        "text_ref": "notebook.romance.mutual_commitment"
+      }
+    ]
   }
 }
