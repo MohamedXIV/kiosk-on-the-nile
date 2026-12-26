@@ -1,0 +1,1198 @@
+{
+  "schema_version": 1,
+  "intents": [
+    {
+      "id": "amgad_checkin_office",
+      "actors": ["amgad"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "الحمد لله يا ابني، طالع من زحمة الورق في المكتب على الهوا ده، تحس إن الدنيا لسه بخير.",
+        "en": "Doing well, son. Stepping out of the office paperwork into this breeze makes the world feel right again."
+      }
+    },
+    {
+      "id": "amgad_checkin_radio",
+      "actors": ["amgad"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "after": ["amgad_checkin_office"],
+      "cooldown_turns": 4,
+      "weight": 1.1,
+      "lines": {
+        "ar_EG": "المزاج رايق النهاردة، سمعت أغنية قديمة في الراديو وأنا جاي خلتني أمشي على مهلي.",
+        "en": "In a good mood today—an old song came on the radio on my way here and made me slow my step."
+      }
+    },
+    {
+      "id": "amgad_nile_dusk",
+      "actors": ["amgad"],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "time_bands": ["afternoon", "evening", "late_night"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "مفيش حاجة تغسل تعب اليوم زي وقفة خمس دقايق قدام الميه قبل ما الواحد يطلع بيته.",
+        "en": "Nothing washes off a long day like five quiet minutes by the water before heading home."
+      }
+    },
+    {
+      "id": "amgad_food_tea_memory",
+      "actors": ["amgad"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "goal_need": "thirst",
+      "memory_keys": ["food_tea"],
+      "slots": ["food"],
+      "cooldown_turns": 4,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "دايمًا أفتكر {food} بتاعك وأنا لسه قافل درج المكتب، إيدك فيه مظبوطة يا ابني.",
+        "en": "I always think of {food} you make as soon as I lock my office desk—you have the touch for it, son."
+      }
+    },
+    {
+      "id": "amgad_about_resident",
+      "actors": ["amgad"],
+      "channels": ["free_chat"],
+      "topic": "resident_news",
+      "prompt_kinds": ["ask_about_resident"],
+      "slots": ["resident"],
+      "requires_memory": ["target_resident"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "{resident} راجل محترم والله، لسه مسلّم عليه أول الأسبوع وسألني على الكشك.",
+        "en": "{resident} is good company—I bumped into them earlier this week and they asked after the kiosk."
+      }
+    },
+    {
+      "id": "amgad_peer_overhear",
+      "actors": ["amgad"],
+      "channels": ["peer_overhear"],
+      "topic": "nile",
+      "cooldown_turns": 5,
+      "weight": 1.0,
+      "lines": {
+        "ar_EG": "المراكب النهاردة هادية يا أستاذ حسن، باين الليلة لطيفة.",
+        "en": "The boats are drifting slow today, Mr. Hassan—looks like a gentle evening."
+      }
+    },
+
+    {
+      "id": "mahmoud_checkin_match",
+      "actors": ["mahmoud"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "زي الفل يا معلم، بس لسه قلبي واجعني من الماتش بتاع إمبارح، التحكيم كان حكاية!",
+        "en": "Doing great, boss—just still recovering from last night's match. That refereeing was something else!"
+      }
+    },
+    {
+      "id": "mahmoud_nile_breeze",
+      "actors": ["mahmoud"],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "cooldown_turns": 4,
+      "weight": 1.0,
+      "lines": {
+        "ar_EG": "الهوا هنا بيهدّي الأعصاب، بالذات بعد أي نقاش مع سمير.",
+        "en": "The breeze here cools everyone down—especially after any debate with Samir."
+      }
+    },
+    {
+      "id": "mahmoud_food_tea",
+      "actors": ["mahmoud"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "goal_need": "thirst",
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "كوباية شاي مظبوط من إيدك تخلّي القعدة دي أحلى من أي قهوة في وسط البلد.",
+        "en": "A proper glass of tea from your counter beats any cafe downtown."
+      }
+    },
+    {
+      "id": "mahmoud_about_resident",
+      "actors": ["mahmoud"],
+      "channels": ["free_chat"],
+      "topic": "resident_news",
+      "prompt_kinds": ["ask_about_resident"],
+      "slots": ["resident"],
+      "requires_memory": ["target_resident"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "لو شوفت {resident} قوله القعدة ناقصاه، وبلاش يجيب سيرة الماتش اللي فات!",
+        "en": "If you see {resident}, tell them the table misses them—and no bringing up last week's match!"
+      }
+    },
+    {
+      "id": "mahmoud_peer_overhear",
+      "actors": ["mahmoud"],
+      "channels": ["peer_overhear"],
+      "topic": "football",
+      "cooldown_turns": 5,
+      "weight": 1.0,
+      "lines": {
+        "ar_EG": "يا سمير دي كانت ضربة جزاء واضحة، حتى الكشك كله شافها!",
+        "en": "Come on Samir, that was a clear penalty—even the whole kiosk saw it!"
+      }
+    },
+
+    {
+      "id": "samir_checkin_practical",
+      "actors": ["samir"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "ماشي الحال يا سيدي، يوم شغل طويل وقلت ألحق قعدة هادية قبل ما أروّح أنام بدري.",
+        "en": "Hanging in there. Long workday, so I figured I'd grab a quiet seat before turning in early."
+      }
+    },
+    {
+      "id": "samir_food_kebda_memory",
+      "actors": ["samir"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "goal_need": "hunger",
+      "memory_keys": ["food_kebda"],
+      "slots": ["food"],
+      "cooldown_turns": 4,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "الصراحة {food} هنا بيقفل اليوم صح، ريحته بتشدّني من أول الكورنيش.",
+        "en": "Honestly, {food} here closes the day out right—the aroma pulls me in from the top of the Corniche."
+      }
+    },
+    {
+      "id": "samir_nile_calm",
+      "actors": ["samir"],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "cooldown_turns": 4,
+      "weight": 1.0,
+      "lines": {
+        "ar_EG": "الكورنيش لما يهدى كده يبقى له طعم تاني، بعيد عن زحمة المواصلات.",
+        "en": "When the Corniche settles down like this, it's a whole different world from the traffic."
+      }
+    },
+    {
+      "id": "samir_about_resident",
+      "actors": ["samir"],
+      "channels": ["free_chat"],
+      "topic": "resident_news",
+      "prompt_kinds": ["ask_about_resident"],
+      "slots": ["resident"],
+      "requires_memory": ["target_resident"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "{resident} دايمًا مسهرنا على الفاضي، بس الصراحة القعدة ما تحلاش من غيره.",
+        "en": "{resident} always keeps us up for no reason, though honestly the evening isn't the same without them."
+      }
+    },
+    {
+      "id": "samir_peer_overhear",
+      "actors": ["samir"],
+      "channels": ["peer_overhear"],
+      "topic": "football",
+      "cooldown_turns": 5,
+      "weight": 1.0,
+      "lines": {
+        "ar_EG": "اسمع يا محمود، فرقتك لو لعبت للصبح ما كانتش هتجيب جول.",
+        "en": "Listen Mahmoud, your team could have played until dawn and still missed the net."
+      }
+    },
+
+    {
+      "id": "hassan_checkin_quiet",
+      "actors": ["hassan"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "في نعمة وستر يا ابني. الواحد على المعاش بيتعلم يمشي على مهل ويبص حواليه.",
+        "en": "Peaceful and grateful, son. Retirement teaches you to slow down and actually look around."
+      }
+    },
+    {
+      "id": "hassan_nile_feluccas",
+      "actors": ["hassan"],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "time_bands": ["evening", "late_night"],
+      "cooldown_turns": 4,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "نور المراكب على وش الميه بالليل يخلّي القلب يرتاح من غير كلام كتير.",
+        "en": "Boat lights rippling across the water at night settle the heart without needing many words."
+      }
+    },
+    {
+      "id": "hassan_food_tea",
+      "actors": ["hassan"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "goal_need": "thirst",
+      "cooldown_turns": 4,
+      "weight": 1.1,
+      "lines": {
+        "ar_EG": "شاي خفيف على رواقة يكفي ويزيد، كتر خيرك يا ابني.",
+        "en": "A light cup of tea taken slowly is more than enough—bless you, son."
+      }
+    },
+    {
+      "id": "hassan_about_resident",
+      "actors": ["hassan"],
+      "channels": ["free_chat"],
+      "topic": "resident_news",
+      "prompt_kinds": ["ask_about_resident"],
+      "slots": ["resident"],
+      "requires_memory": ["target_resident"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "{resident} وش بشوش ووجوده بيطمن الشارع، ربنا يبارك في الناس الطيبة.",
+        "en": "{resident} has a kind face and brings calm to the street—may good neighbors always stay close."
+      }
+    },
+
+    {
+      "id": "farid_checkin_workshop",
+      "actors": ["farid"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "goal_need": "tiredness",
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "الله المستعان يا ريس، قفلت الورشة وإيدي لسه فيها ريحة شحم، بس القعدة هنا تفك الضهر.",
+        "en": "Holding steady, chief. Closed the workshop with grease still on my hands, and sitting here loosens my back."
+      }
+    },
+    {
+      "id": "farid_food_shawarma_memory",
+      "actors": ["farid"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "goal_need": "hunger",
+      "memory_keys": ["food_shawarma"],
+      "slots": ["food"],
+      "cooldown_turns": 4,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "طعم {food} عندك يفكرني بأيام زمان لما كنا بنسهر بعد الورشة على لقمة سخنة.",
+        "en": "The taste of {food} here takes me back to old nights grabbing a hot bite after closing the shop."
+      }
+    },
+    {
+      "id": "farid_food_kebda",
+      "actors": ["farid"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "goal_need": "hunger",
+      "cooldown_turns": 4,
+      "weight": 1.1,
+      "lines": {
+        "ar_EG": "سندوتش سخن بعد دوشة المواتير يسوى الدنيا، تسلم إيدك مقدمًا.",
+        "en": "A hot sandwich after a day of roaring engines is worth its weight in gold—thanks in advance."
+      }
+    },
+    {
+      "id": "farid_nile_radio",
+      "actors": ["farid"],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "cooldown_turns": 4,
+      "weight": 1.1,
+      "lines": {
+        "ar_EG": "لو جبت الراديو القديم بتاعي هنا جنب صوت الميه، مفيش حد هيمشي من الكشك.",
+        "en": "If I brought my old radio out here beside the sound of the river, nobody would ever leave the kiosk."
+      }
+    },
+    {
+      "id": "farid_about_resident",
+      "actors": ["farid"],
+      "channels": ["free_chat"],
+      "topic": "resident_news",
+      "prompt_kinds": ["ask_about_resident"],
+      "slots": ["resident"],
+      "requires_memory": ["target_resident"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "{resident} فيه خير واجتهاد، الواحد يفرح لما يشوف حد بيسعى على مهل وبضمير.",
+        "en": "{resident} has a good heart and works honestly—it makes me glad to see someone trying with real care."
+      }
+    },
+
+    {
+      "id": "youssef_checkin_exams",
+      "actors": ["youssef"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "تمام الحمد لله، بس المحاضرات والورق ماليين الشنطة، قلت أراجع سطرين هنا في الهوا.",
+        "en": "Doing okay, thank goodness—my bag is stuffed with lecture notes, so I came to review a couple pages in the breeze."
+      }
+    },
+    {
+      "id": "youssef_nile_study",
+      "actors": ["youssef"],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "cooldown_turns": 4,
+      "weight": 1.1,
+      "lines": {
+        "ar_EG": "المذاكرة جنب النيل أهون بكتير من أوضة مقفولة، حتى لو بسرح كل خمس دقايق في الميه.",
+        "en": "Studying by the Nile is way kinder than a closed room, even if I daydream at the water every five minutes."
+      }
+    },
+    {
+      "id": "youssef_food_tea",
+      "actors": ["youssef"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "goal_need": "thirst",
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "كوباية شاي بسكر مظبوط هي اللي بتفوّقني قبل ما أفتح الكشكول تاني.",
+        "en": "A properly sweetened cup of tea is the only thing that wakes me up before opening my notebook again."
+      }
+    },
+    {
+      "id": "youssef_about_resident",
+      "actors": ["youssef"],
+      "channels": ["free_chat"],
+      "topic": "resident_news",
+      "prompt_kinds": ["ask_about_resident"],
+      "slots": ["resident"],
+      "requires_memory": ["target_resident"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "{resident} بيساعدني كتير بنصايحه، كل ما أقابله أطلع بحاجة جديدة أتعلمها.",
+        "en": "{resident} always gives me solid advice—every time we cross paths I walk away having learned something."
+      }
+    },
+
+    {
+      "id": "passer_checkin_stroll",
+      "actors": ["passer"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "كله تمام والله، نزلت أتمشى شوية ع الكورنيش أفصل من دوشة الشوارع.",
+        "en": "All good—just came down for a walk on the Corniche to step away from street noise."
+      }
+    },
+    {
+      "id": "passer_nile_air",
+      "actors": ["passer"],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "هوا النيل بالليل بيغيّر المود في ثانية، أحلى حتة هادية على الصف ده.",
+        "en": "The Nile air at night lifts your mood in seconds—this is the quietest stretch on the whole strip."
+      }
+    },
+    {
+      "id": "passer_food_kiosk",
+      "actors": ["passer"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "cooldown_turns": 4,
+      "weight": 1.0,
+      "lines": {
+        "ar_EG": "ريحة الكشك حلوة أوي وأنا معدّي، المرة الجاية هقف أطلب شاي من عندك.",
+        "en": "The kiosk smells great as I pass by—next time I'll stop for a cup of tea."
+      }
+    },
+
+    {
+      "id": "nadia_checkin_sister",
+      "actors": ["nadia"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "بخير يا ابني ربنا يسعدك، لسه خارجة من عند أختي وقلت آخد نفسي دقيقتين هنا.",
+        "en": "Doing well, bless you—just left my sister's place and thought I'd catch my breath here for two minutes."
+      }
+    },
+    {
+      "id": "nadia_food_kebda",
+      "actors": ["nadia"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "goal_need": "hunger",
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "المكان عندك نضيف وريحته تفتح النفس، ده اللي يخلّيني آخد العشا من هنا وأنا مطمنة.",
+        "en": "Your counter is spotless and smells inviting—that's why I feel good picking up dinner here."
+      }
+    },
+    {
+      "id": "nadia_nile_evening",
+      "actors": ["nadia"],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "cooldown_turns": 4,
+      "weight": 1.0,
+      "lines": {
+        "ar_EG": "أحلى حاجة في شارعنا إن النيل على بعد خطوتين، نسمة منه تهوّن أي تعب.",
+        "en": "The best thing about our street is having the Nile two steps away—one breeze takes the weight off."
+      }
+    },
+    {
+      "id": "nadia_about_resident",
+      "actors": ["nadia"],
+      "channels": ["free_chat"],
+      "topic": "resident_news",
+      "prompt_kinds": ["ask_about_resident"],
+      "slots": ["resident"],
+      "requires_memory": ["target_resident"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "{resident} بنت أصول وهادية، بشوفها تعدّي من هنا كل كام يوم وسلامها دايمًا حلو.",
+        "en": "{resident} is lovely and kind-hearted—I see them pass by every few days and they always greet everyone warmly."
+      }
+    },
+
+    {
+      "id": "salma_checkin_school",
+      "actors": ["salma"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "الحمد لله، النهاردة العيال في المدرسة رسموا النيل بألوان غريبة ومبهجة، طلعت مبتسمة رغم التعب.",
+        "en": "Doing well—my students painted the Nile in the wildest joyful colors today, so I walked out smiling despite the long day."
+      }
+    },
+    {
+      "id": "salma_checkin_notebooks",
+      "actors": ["salma"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "after": ["salma_checkin_school"],
+      "cooldown_turns": 4,
+      "weight": 1.1,
+      "lines": {
+        "ar_EG": "قررت أسيب الكراسات في الشنطة شوية، القعدة هنا تستاهل إني ما أفكرش في التصحيح.",
+        "en": "I decided to leave the notebooks zipped in my bag—sitting here deserves a break from grading."
+      }
+    },
+    {
+      "id": "salma_nile_calm",
+      "actors": ["salma"],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "لما النور يقع على الميه آخر النهار كده، بحس إني لقيت حتة هادية برة دوشة القاهرة كلها.",
+        "en": "When late afternoon light hits the water like this, it feels like a quiet pocket outside all of Cairo's rush."
+      }
+    },
+    {
+      "id": "salma_food_tea_memory",
+      "actors": ["salma"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "goal_need": "thirst",
+      "memory_keys": ["food_tea"],
+      "slots": ["food"],
+      "cooldown_turns": 4,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "لسه فاكرة {food} اللي عملته المرة اللي فاتت، بقيت أستنى الكوباية دي بعد المدرسة.",
+        "en": "I still remember {food} you made last time—I've started looking forward to that cup after school."
+      }
+    },
+    {
+      "id": "salma_about_resident",
+      "actors": ["salma"],
+      "channels": ["free_chat"],
+      "topic": "resident_news",
+      "prompt_kinds": ["ask_about_resident"],
+      "slots": ["resident"],
+      "requires_memory": ["target_resident"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "لسه متكلمة مع {resident} قريب، الناس حوالين الكشك ده بقت تحسسك إنك في عيلة صغيرة.",
+        "en": "I chatted with {resident} recently—the regulars around this kiosk make the street feel like a small family."
+      }
+    },
+    {
+      "id": "salma_romance_warmth",
+      "actors": ["salma"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 15,
+      "private": true,
+      "romance": true,
+      "cooldown_turns": 5,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "بصراحة.. بقيت أعدّي من هنا حتى في الأيام اللي مش عطشانة فيها، بس عشان أقعد وأتكلم معاك شوية.",
+        "en": "Honestly... I've been walking past here even on days I'm not thirsty, just to sit and talk with you for a bit."
+      }
+    },
+    {
+      "id": "salma_romance_fondness",
+      "actors": ["salma"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 25,
+      "min_affection": 15,
+      "private": true,
+      "romance": true,
+      "cooldown_turns": 5,
+      "weight": 1.4,
+      "lines": {
+        "ar_EG": "بتاخد بالك من التفاصيل الصغيرة زي السكر بتاع الشاي وهدوء القعدة.. الحاجات دي بتفرق معايا أكتر مما تتصور.",
+        "en": "You notice small things—how I take my tea, when I need quiet—and that means more to me than you think."
+      }
+    },
+    {
+      "id": "salma_romance_affection",
+      "actors": ["salma"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 40,
+      "min_trust": 15,
+      "min_affection": 40,
+      "private": true,
+      "romance": true,
+      "exclusive_commitment": true,
+      "cooldown_turns": 6,
+      "weight": 1.5,
+      "lines": {
+        "ar_EG": "لما الدنيا بتهدى كده ومافيش حد حوالينا، بحس إن المكان ده بقى أكتر مكان مريح لقلبي في المدينة كلها.",
+        "en": "When the street quiets down and it's just the two of us, this little spot feels like the safest place for my heart in the whole city."
+      }
+    },
+
+    {
+      "id": "mona_checkin_errands",
+      "actors": ["mona"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "الحمد لله، خلصت مشاوير البيت بدري ولفّيت اللفة الطويلة عشان أعدّي على السور هنا.",
+        "en": "Doing well—I finished my errands early and took the long way back just to pause by the railing here."
+      }
+    },
+    {
+      "id": "mona_nile_felucca",
+      "actors": ["mona"],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "time_bands": ["afternoon", "evening", "late_night"],
+      "cooldown_turns": 4,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "باحب أراقب الفلوكة وهي بتعدّي تحت الكوبري، تحس إن الميه واخدة معاها كل القلق.",
+        "en": "I love watching the little felucca drift under the bridge—it feels like the water carries every worry downstream."
+      }
+    },
+    {
+      "id": "mona_food_kiosk",
+      "actors": ["mona"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "cooldown_turns": 4,
+      "weight": 1.1,
+      "lines": {
+        "ar_EG": "كفاية عليّا ريحة الشاي والونس هنا، بس يمكن المرة الجاية أطلب كوباية وأقعد أطوّل شوية.",
+        "en": "Just the scent of tea and the calm here is enough, though next time I might order a cup and stay a little longer."
+      }
+    },
+    {
+      "id": "mona_about_resident",
+      "actors": ["mona"],
+      "channels": ["free_chat"],
+      "topic": "resident_news",
+      "prompt_kinds": ["ask_about_resident"],
+      "slots": ["resident"],
+      "requires_memory": ["target_resident"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "{resident} بتسلم عليّا دايمًا لما نتقابل على أول الشارع، الجيرة الحلوة نعمة.",
+        "en": "{resident} always says hello when we cross at the corner—kind neighbors are a quiet blessing."
+      }
+    },
+    {
+      "id": "mona_romance_warmth",
+      "actors": ["mona"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 15,
+      "private": true,
+      "romance": true,
+      "cooldown_turns": 5,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "ما بحبش الكلام الكتير عادةً، بس السكوت معاك جنب النيل ليه راحة غريبة ومختلفة.",
+        "en": "I'm not usually one for long talks, yet even sitting quietly beside you by the Nile feels unexpectedly easy."
+      }
+    },
+    {
+      "id": "mona_romance_fondness",
+      "actors": ["mona"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 25,
+      "min_affection": 15,
+      "private": true,
+      "romance": true,
+      "cooldown_turns": 5,
+      "weight": 1.4,
+      "lines": {
+        "ar_EG": "بقيت أستنى المغرب مش عشان الهوا بس.. عشان ألاقي النور بتاع كشكك مفتوح وأسلم عليك.",
+        "en": "I've started waiting for dusk not just for the breeze... but to see your kiosk lantern lit and say hello."
+      }
+    },
+    {
+      "id": "mona_romance_affection",
+      "actors": ["mona"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 40,
+      "min_trust": 15,
+      "min_affection": 40,
+      "private": true,
+      "romance": true,
+      "exclusive_commitment": true,
+      "cooldown_turns": 6,
+      "weight": 1.5,
+      "lines": {
+        "ar_EG": "لو سألتني فين أهدى حتة في القاهرة دلوقتي، هقولك وأنا مش مكسوفة: هنا، وأنا واقفة جنبك.",
+        "en": "If you asked me where the calmest place in Cairo is right now, I'd say it without hiding: right here, standing beside you."
+      }
+    },
+
+    {
+      "id": "dina_checkin_bookshop",
+      "actors": ["dina"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "أخيرًا قفلنا المكتبة بعد يوم جرد طويل! قلت أعدّي أشم هوا النيل وأفك دماغي من الأرفف.",
+        "en": "Finally locked up the bookshop after a long inventory day! Came down for Nile air to clear the shelves out of my head."
+      }
+    },
+    {
+      "id": "dina_checkin_cassette",
+      "actors": ["dina"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "after": ["dina_checkin_bookshop"],
+      "cooldown_turns": 4,
+      "weight": 1.1,
+      "lines": {
+        "ar_EG": "لقيت شريط كاسيت قديم في الدرج النهاردة، أول ما اشتغل افتكرت قعدة الكورنيش دي على طول.",
+        "en": "Found an old cassette tape in the shop drawer today—the moment it played, I thought straight of this Corniche bench."
+      }
+    },
+    {
+      "id": "dina_nile_stories",
+      "actors": ["dina"],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "كل رواية حلوة قريتها عن القاهرة كان لازم يكون فيها مشهد ع النيل بالليل زي ده بالظبط.",
+        "en": "Every good novel I've read about Cairo has a night scene by the Nile that looks just like this."
+      }
+    },
+    {
+      "id": "dina_food_tea_memory",
+      "actors": ["dina"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "goal_need": "thirst",
+      "memory_keys": ["food_tea"],
+      "slots": ["food"],
+      "cooldown_turns": 4,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "لو في كتاب تقييم للكورنيش، {food} بتاعك ياخد نجمة خاصة على الريحة والروقان.",
+        "en": "If there were a guidebook to the Corniche, {food} you pour would get a gold star for warmth alone."
+      }
+    },
+    {
+      "id": "dina_about_resident",
+      "actors": ["dina"],
+      "channels": ["free_chat"],
+      "topic": "resident_news",
+      "prompt_kinds": ["ask_about_resident"],
+      "slots": ["resident"],
+      "requires_memory": ["target_resident"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "{resident} عدّت على المكتبة من كام يوم ووقفت تقلب في الروايات، ذوقها حلو أوي.",
+        "en": "{resident} stopped by the bookshop a few days ago browsing novels—they have really good taste."
+      }
+    },
+    {
+      "id": "dina_romance_warmth",
+      "actors": ["dina"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 15,
+      "private": true,
+      "romance": true,
+      "cooldown_turns": 5,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "غريبة.. أنا بحكي للناس عن الكتب طول اليوم، بس معاك بلاقي نفسي عايزة أحكي عن يومي أنا.",
+        "en": "Funny... I talk to customers about books all day, yet with you I actually want to talk about my own day."
+      }
+    },
+    {
+      "id": "dina_romance_fondness",
+      "actors": ["dina"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 25,
+      "min_affection": 15,
+      "private": true,
+      "romance": true,
+      "cooldown_turns": 5,
+      "weight": 1.4,
+      "lines": {
+        "ar_EG": "شلتلك شريط كاسيت حلو أوي على جنب.. هجيبهولك نسمعه لما الكورنيش يفضى شوية، بيني وبينك.",
+        "en": "I set a really good cassette aside for you... I'll bring it when the Corniche gets quiet, just between us."
+      }
+    },
+    {
+      "id": "dina_romance_affection",
+      "actors": ["dina"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 40,
+      "min_trust": 15,
+      "min_affection": 40,
+      "private": true,
+      "romance": true,
+      "exclusive_commitment": true,
+      "cooldown_turns": 6,
+      "weight": 1.5,
+      "lines": {
+        "ar_EG": "مفيش رواية عرفت توصف إحساس إنك تلاقي حد ترتاحله من غير تمثيل.. بس بصراحة أنا لقيته هنا.",
+        "en": "No novel ever quite captures finding someone you can be completely yourself with—though honestly, I found that here."
+      }
+    },
+
+    {
+      "id": "nour_checkin_sketch",
+      "actors": ["nour"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "مبسوطة أوي النهاردة! لسه راسمة بلكونة قديمة في وسط البلد وإيدي لسه عليها فحم الرسم.",
+        "en": "Really happy today! I just sketched an old downtown balcony and still have charcoal dust on my fingers."
+      }
+    },
+    {
+      "id": "nour_checkin_bridge",
+      "actors": ["nour"],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "after": ["nour_checkin_sketch"],
+      "cooldown_turns": 4,
+      "weight": 1.1,
+      "lines": {
+        "ar_EG": "لو النور فضل دافي كده عشر دقايق كمان، هرسم الكشك بتاعك في أول صفحة في الكراسة.",
+        "en": "If the lantern light stays this warm for ten more minutes, I'm sketching your kiosk on the front page."
+      }
+    },
+    {
+      "id": "nour_nile_light",
+      "actors": ["nour"],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "انعكاس لمبة الكشك على مية النيل عامل كادر لوحدة، ما شفتش زاوية أحلى من دي.",
+        "en": "The kiosk lamp reflecting on the Nile makes a whole composition by itself—I haven't seen a prettier angle."
+      }
+    },
+    {
+      "id": "nour_food_shawarma_memory",
+      "actors": ["nour"],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "goal_need": "hunger",
+      "memory_keys": ["food_shawarma"],
+      "slots": ["food"],
+      "cooldown_turns": 4,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "بعد المشي ده كله، {food} من عندك هو اللي بيرجعلي طاقتي عشان أكمّل رسم.",
+        "en": "After walking all afternoon, {food} from your counter is what brings my energy back for sketching."
+      }
+    },
+    {
+      "id": "nour_about_resident",
+      "actors": ["nour"],
+      "channels": ["free_chat"],
+      "topic": "resident_news",
+      "prompt_kinds": ["ask_about_resident"],
+      "slots": ["resident"],
+      "requires_memory": ["target_resident"],
+      "cooldown_turns": 4,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "{resident} شجعني جدًا لما شاف كراسة الرسم، الواحد بيحب الناس اللي بتفرح بشغل غيرها.",
+        "en": "{resident} cheered me on when they saw my sketchbook—it's lovely when people genuinely root for what you make."
+      }
+    },
+    {
+      "id": "nour_romance_warmth",
+      "actors": ["nour"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 15,
+      "private": true,
+      "romance": true,
+      "cooldown_turns": 5,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "اعترفلك بحاجة؟ أنا رسمت الكشك ده مرتين في الكراسة، بس المرة التانية كنت برسمك إنت وإنت واقف ورا الكونتر.",
+        "en": "Can I admit something? I've sketched this kiosk twice—and the second time I was really sketching you behind the counter."
+      }
+    },
+    {
+      "id": "nour_romance_fondness",
+      "actors": ["nour"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 25,
+      "min_affection": 15,
+      "private": true,
+      "romance": true,
+      "cooldown_turns": 5,
+      "weight": 1.4,
+      "lines": {
+        "ar_EG": "كل ما الشمس تغيب ألاقي رجلي واخداني على هنا من غير ما أفكر.. القعدة جنبك بتخلّي اليوم يخلص بابتسامة.",
+        "en": "Every dusk my feet carry me right back here without thinking—sitting beside you ends the day with a smile."
+      }
+    },
+    {
+      "id": "nour_romance_affection",
+      "actors": ["nour"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 40,
+      "min_trust": 15,
+      "min_affection": 40,
+      "private": true,
+      "romance": true,
+      "exclusive_commitment": true,
+      "cooldown_turns": 6,
+      "weight": 1.5,
+      "lines": {
+        "ar_EG": "بيني وبينك، الكراسة فيها أماكن كتير في القاهرة، بس ما فيش مكان قلبي بيحب يرجعله قد ما بحب أرجعلك هنا.",
+        "en": "Just between us, my sketchbook is full of Cairo corners, yet nowhere pulls my heart back the way coming back to you does."
+      }
+    },
+
+    {
+      "id": "shared_morning_nile",
+      "actors": [],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "time_bands": ["morning"],
+      "cooldown_turns": 4,
+      "weight": 0.9,
+      "lines": {
+        "ar_EG": "صباح النيل قبل الزحمة حاجة تانية، الميه هادية والشارع لسه بيصحى.",
+        "en": "Morning by the Nile before the rush is something else—calm water and a street just waking up."
+      }
+    },
+    {
+      "id": "shared_afternoon_breeze",
+      "actors": [],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "time_bands": ["afternoon"],
+      "cooldown_turns": 4,
+      "weight": 0.9,
+      "lines": {
+        "ar_EG": "العصرية بدأت تكسر حر الشمس، والوقفة هنا أحلى من أي حتة في الشارع.",
+        "en": "Late afternoon is finally breaking the heat, and standing right here beats anywhere else on the street."
+      }
+    },
+    {
+      "id": "shared_late_night_quiet",
+      "actors": [],
+      "channels": ["free_chat", "ambient"],
+      "topic": "nile",
+      "prompt_kinds": ["nile_evening"],
+      "time_bands": ["late_night"],
+      "cooldown_turns": 4,
+      "weight": 0.9,
+      "lines": {
+        "ar_EG": "السهر ع الكورنيش والشارع فاضي ليه سحر هادي كده ما يتعوضش.",
+        "en": "Late night on a quiet Corniche has a gentle calm you can't find anywhere else."
+      }
+    },
+    {
+      "id": "shared_food_callback_general",
+      "actors": [],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "memory_keys": ["served_food"],
+      "slots": ["food"],
+      "cooldown_turns": 4,
+      "weight": 0.95,
+      "lines": {
+        "ar_EG": "تسلم إيدك على {food}، الواحد بيحب الحاجة اللي معمولة بنفس ومزاج.",
+        "en": "Bless your hands for {food}—you can always tell when something is made with real care."
+      }
+    },
+    {
+      "id": "shared_food_general",
+      "actors": [],
+      "channels": ["free_chat", "counter_reaction"],
+      "topic": "food",
+      "prompt_kinds": ["food_kiosk"],
+      "cooldown_turns": 3,
+      "weight": 0.8,
+      "lines": {
+        "ar_EG": "تسلم يا صاحبي، كفاية الضيافة الحلوة دي، لما أجوع هطلب على طول.",
+        "en": "Thanks, my friend—your hospitality alone is plenty; I'll order as soon as I'm hungry."
+      }
+    },
+    {
+      "id": "shared_warm_platonic",
+      "actors": ["amgad", "mahmoud", "samir", "hassan", "farid", "youssef", "passer", "nadia"],
+      "channels": ["free_chat"],
+      "topic": "warm_personal",
+      "prompt_kinds": ["warm_personal"],
+      "min_familiarity": 15,
+      "cooldown_turns": 4,
+      "weight": 1.1,
+      "lines": {
+        "ar_EG": "الله يكرمك، الكشك ده بقى له مكانة غالية عندنا، القعدة هنا بترد الروح.",
+        "en": "Bless you—this kiosk has earned a warm place with all of us; sitting here always lifts the spirits."
+      }
+    },
+    {
+      "id": "shared_resident_general",
+      "actors": [],
+      "channels": ["free_chat"],
+      "topic": "resident_news",
+      "prompt_kinds": ["ask_about_resident"],
+      "slots": ["resident"],
+      "requires_memory": ["target_resident"],
+      "cooldown_turns": 3,
+      "weight": 0.85,
+      "lines": {
+        "ar_EG": "{resident} من أطيب الناس اللي بيعدّوا على الكورنيش، سلملي عليهم لو شوفتهم قبلي.",
+        "en": "{resident} is one of the kindest regulars on the Corniche—give them my regards if you see them first."
+      }
+    },
+    {
+      "id": "shared_checkin_general",
+      "actors": [],
+      "channels": ["free_chat"],
+      "topic": "check_in",
+      "prompt_kinds": ["how_are_you"],
+      "cooldown_turns": 3,
+      "weight": 0.8,
+      "lines": {
+        "ar_EG": "الحمد لله تمام، شوية تعب عادي بس الهوا هنا بيظبط اليوم.",
+        "en": "Doing fine, thank goodness—just ordinary tiredness, and the breeze here sets the day straight."
+      }
+    },
+    {
+      "id": "shared_ambient_calm",
+      "actors": [],
+      "channels": ["ambient"],
+      "topic": "nile",
+      "cooldown_turns": 3,
+      "weight": 0.8,
+      "lines": {
+        "ar_EG": "نسمة النيل دي تخلي الواحد ينسى أي زحمة ورا ضهره.",
+        "en": "This Nile breeze makes you forget all the traffic behind you."
+      }
+    },
+    {
+      "id": "shared_counter_thanks",
+      "actors": [],
+      "channels": ["counter_reaction"],
+      "topic": "food",
+      "cooldown_turns": 3,
+      "weight": 0.85,
+      "lines": {
+        "ar_EG": "تسلم إيدك يا معلم، ربنا يرزقك ويباركلك في الكشك.",
+        "en": "Bless your hands, boss—wishing you good business and peace in the kiosk."
+      }
+    },
+
+    {
+      "id": "boundary_privacy_polite",
+      "actors": [],
+      "channels": ["free_chat"],
+      "topic": "boundary",
+      "is_boundary": true,
+      "memory_keys": ["boundary_reason"],
+      "memory_values": {"boundary_reason": "privacy"},
+      "cooldown_turns": 2,
+      "weight": 1.2,
+      "lines": {
+        "ar_EG": "خلّي الكلام ده بينا لما المكان يهدى شوية، الناس حوالينا دلوقتي.",
+        "en": "Let's save that talk for when the corner is quieter—there are folks right beside us."
+      }
+    },
+    {
+      "id": "boundary_tired_polite",
+      "actors": [],
+      "channels": ["free_chat", "ambient"],
+      "topic": "boundary",
+      "is_boundary": true,
+      "moods": ["tired"],
+      "cooldown_turns": 2,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "اعذرني النهاردة، يومي كان طويل أوي وعايز بس أقعد ساكت شوية أرتاح.",
+        "en": "Excuse me today—it's been a really long day and I just need a quiet minute to rest."
+      }
+    },
+    {
+      "id": "boundary_busy_polite",
+      "actors": [],
+      "channels": ["free_chat", "ambient"],
+      "topic": "boundary",
+      "is_boundary": true,
+      "moods": ["busy"],
+      "cooldown_turns": 2,
+      "weight": 1.3,
+      "lines": {
+        "ar_EG": "سريعًا كده عشان ورايا مشوار مهم، نكمّل كلامنا على رواقة المرة الجاية.",
+        "en": "Just a quick hello—I have an errand waiting, so let's catch up properly next time."
+      }
+    },
+    {
+      "id": "boundary_committed_warm_friend",
+      "actors": ["salma", "mona", "dina", "nour"],
+      "channels": ["free_chat"],
+      "topic": "boundary",
+      "is_boundary": true,
+      "memory_keys": ["boundary_reason"],
+      "memory_values": {"boundary_reason": "committed_elsewhere"},
+      "cooldown_turns": 2,
+      "weight": 1.25,
+      "lines": {
+        "ar_EG": "تسلم على ذوقك، إحنا صحاب وأخوات ومبسوطة دايمًا بقعدتنا هنا على الكورنيش.",
+        "en": "That's sweet of you—we're warm friends, and I'm always glad to share an easy cup of tea here on the Corniche."
+      }
+    },
+    {
+      "id": "boundary_general_gentle",
+      "actors": [],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "topic": "boundary_fallback",
+      "is_boundary": true,
+      "cooldown_turns": 1,
+      "weight": 0.9,
+      "lines": {
+        "ar_EG": "ربنا يكرمك، خلّينا ناخد نفسنا شوية ونكمل كلامنا بعدين على مهلك.",
+        "en": "Bless you—let's catch our breath for a moment and pick up our chat later at an easy pace."
+      }
+    }
+  ]
+}

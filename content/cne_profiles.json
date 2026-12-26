@@ -1,0 +1,292 @@
+{
+  "schema_version": 1,
+  "profiles": {
+    "amgad": {
+      "name_ar": "عم أمجد",
+      "name_en": "Uncle Amgad",
+      "gender": "m",
+      "role_ar": "موظف مكتب من أول الشارع",
+      "role_en": "Office clerk from up the street",
+      "voice_tags": ["elder", "warm", "office_regular", "tea_lover", "storyteller"],
+      "backstory_hooks": [
+        "works_at_neighborhood_office",
+        "recommended_saeed_fan_shop",
+        "unwinds_by_nile_before_home"
+      ],
+      "favorite_topics": ["nile", "tea", "radio_songs", "neighborhood_wisdom"],
+      "favorite_foods": ["tea", "shawarma", "potato_baked"],
+      "social_links": ["hassan", "farid"],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "romance_eligible": false,
+      "default_mood": "calm",
+      "willingness": {
+        "min_familiarity": 0,
+        "min_trust": 0,
+        "tired_block_threshold": 0.88
+      }
+    },
+    "mahmoud": {
+      "name_ar": "محمود",
+      "name_en": "Mahmoud",
+      "gender": "m",
+      "role_ar": "صاحب سمير ومشجع كورة",
+      "role_en": "Samir's school friend and football fan",
+      "voice_tags": ["lively", "banter", "football_fan", "tea_lover"],
+      "backstory_hooks": [
+        "childhood_friend_of_samir",
+        "argues_matches_at_corniche_tables",
+        "drinks_sweet_tea_after_work"
+      ],
+      "favorite_topics": ["football", "samir", "tea", "evening_crowd"],
+      "favorite_foods": ["tea", "shawarma"],
+      "social_links": ["samir", "youssef"],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "romance_eligible": false,
+      "default_mood": "curious",
+      "willingness": {
+        "min_familiarity": 0,
+        "min_trust": 0,
+        "tired_block_threshold": 0.85
+      }
+    },
+    "samir": {
+      "name_ar": "سمير",
+      "name_en": "Samir",
+      "gender": "m",
+      "role_ar": "صاحب محمود وعاشق الكبدة",
+      "role_en": "Mahmoud's buddy and kebda loyalist",
+      "voice_tags": ["dry_humor", "practical", "kebda_lover", "football_banter"],
+      "backstory_hooks": [
+        "teases_mahmoud_after_losses",
+        "early_morning_commuter",
+        "rates_every_kebda_spot_on_corniche"
+      ],
+      "favorite_topics": ["kebda", "mahmoud", "football", "food"],
+      "favorite_foods": ["kebda", "shawarma"],
+      "social_links": ["mahmoud", "farid"],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "romance_eligible": false,
+      "default_mood": "calm",
+      "willingness": {
+        "min_familiarity": 0,
+        "min_trust": 0,
+        "tired_block_threshold": 0.85
+      }
+    },
+    "hassan": {
+      "name_ar": "أستاذ حسن",
+      "name_en": "Mr. Hassan",
+      "gender": "m",
+      "role_ar": "موظف على المعاش",
+      "role_en": "Retired civil servant",
+      "voice_tags": ["elder", "quiet", "reflective", "tea_lover", "river_watcher"],
+      "backstory_hooks": [
+        "retired_years_ago_still_called_ustaz",
+        "watches_evening_feluccas_from_railing",
+        "values_comfortable_silence"
+      ],
+      "favorite_topics": ["nile", "feluccas", "old_cairo", "tea"],
+      "favorite_foods": ["tea", "potato_fried"],
+      "social_links": ["amgad", "nadia"],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "romance_eligible": false,
+      "default_mood": "calm",
+      "willingness": {
+        "min_familiarity": 0,
+        "min_trust": 0,
+        "tired_block_threshold": 0.82
+      }
+    },
+    "farid": {
+      "name_ar": "عم فريد",
+      "name_en": "Uncle Farid",
+      "gender": "m",
+      "role_ar": "صاحب ورشة السيارات",
+      "role_en": "Neighborhood auto-workshop owner",
+      "voice_tags": ["craftsman", "warm", "tired_hands", "kebda_lover", "mentor"],
+      "backstory_hooks": [
+        "runs_noisy_auto_workshop_nearby",
+        "fixes_old_transistor_radio_at_home",
+        "teaches_shawarma_and_workshop_craft"
+      ],
+      "favorite_topics": ["workshop", "radio", "kebda", "shawarma", "youssef"],
+      "favorite_foods": ["kebda", "shawarma", "potato_fried"],
+      "social_links": ["youssef", "amgad"],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "romance_eligible": false,
+      "default_mood": "calm",
+      "willingness": {
+        "min_familiarity": 0,
+        "min_trust": 0,
+        "tired_block_threshold": 0.88
+      }
+    },
+    "youssef": {
+      "name_ar": "يوسف",
+      "name_en": "Youssef",
+      "gender": "m",
+      "role_ar": "طالب جامعي",
+      "role_en": "University student",
+      "voice_tags": ["youth", "earnest", "student", "tea_lover", "polite"],
+      "backstory_hooks": [
+        "reviews_lecture_notes_by_the_river",
+        "balances_university_exams_and_workshop_trial",
+        "waits_for_chronically_late_friends"
+      ],
+      "favorite_topics": ["exams", "farid", "tea", "future_plans"],
+      "favorite_foods": ["tea", "shawarma", "potato_baked"],
+      "social_links": ["farid", "nour"],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "romance_eligible": false,
+      "default_mood": "curious",
+      "willingness": {
+        "min_familiarity": 0,
+        "min_trust": 0,
+        "tired_block_threshold": 0.85
+      }
+    },
+    "passer": {
+      "name_ar": "شاب ع الكورنيش",
+      "name_en": "Corniche Walker",
+      "gender": "m",
+      "role_ar": "عابر سبيل ع الكورنيش",
+      "role_en": "Evening stroller along the Corniche",
+      "voice_tags": ["casual", "observant", "street_breeze", "brief"],
+      "backstory_hooks": [
+        "escapes_evening_traffic_by_the_water",
+        "walks_the_corniche_before_heading_home"
+      ],
+      "favorite_topics": ["nile", "traffic", "evening_breeze"],
+      "favorite_foods": ["tea"],
+      "social_links": ["hassan", "mona"],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "romance_eligible": false,
+      "default_mood": "calm",
+      "willingness": {
+        "min_familiarity": 0,
+        "min_trust": 0,
+        "tired_block_threshold": 0.8
+      }
+    },
+    "nadia": {
+      "name_ar": "مدام نادية",
+      "name_en": "Mrs. Nadia",
+      "gender": "f",
+      "role_ar": "جارة من الشارع اللي ورا",
+      "role_en": "Neighbor from the back street",
+      "voice_tags": ["neighborly", "brisk", "practical", "kebda_lover", "warm"],
+      "backstory_hooks": [
+        "stops_by_after_visiting_her_sister",
+        "appreciates_clean_kiosk_and_fresh_kebda",
+        "knows_half_the_street_by_name"
+      ],
+      "favorite_topics": ["neighborhood", "kebda", "family", "cleanliness"],
+      "favorite_foods": ["kebda", "shawarma", "potato_fried"],
+      "social_links": ["mona", "salma"],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "romance_eligible": false,
+      "default_mood": "warm",
+      "willingness": {
+        "min_familiarity": 0,
+        "min_trust": 0,
+        "tired_block_threshold": 0.85
+      }
+    },
+    "salma": {
+      "name_ar": "سلمى",
+      "name_en": "Salma",
+      "gender": "f",
+      "role_ar": "مدرسة في المدرسة القريبة",
+      "role_en": "Primary-school teacher nearby",
+      "voice_tags": ["gentle", "observant", "teacher", "tea_lover", "slow_burn"],
+      "backstory_hooks": [
+        "teaches_drawing_and_primary_classes_behind_the_street",
+        "escapes_notebook_grading_for_quiet_tea",
+        "remembers_small_kindnesses"
+      ],
+      "favorite_topics": ["school_kids", "tea", "nile", "warm_personal"],
+      "favorite_foods": ["tea", "shawarma", "potato_baked"],
+      "social_links": ["nadia", "dina"],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "romance_eligible": true,
+      "default_mood": "calm",
+      "willingness": {
+        "min_familiarity": 0,
+        "min_trust": 0,
+        "tired_block_threshold": 0.84
+      }
+    },
+    "mona": {
+      "name_ar": "منى",
+      "name_en": "Mona",
+      "gender": "f",
+      "role_ar": "جارة من آخر الشارع",
+      "role_en": "Neighbor from down the street",
+      "voice_tags": ["quiet", "poetic", "neighborly", "river_watcher", "slow_burn"],
+      "backstory_hooks": [
+        "takes_the_long_way_home_past_the_corniche",
+        "watches_feluccas_pass_under_the_bridge",
+        "loves_unhurried_evening_air"
+      ],
+      "favorite_topics": ["nile", "feluccas", "quiet_evenings", "warm_personal"],
+      "favorite_foods": ["tea"],
+      "social_links": ["nadia", "nour"],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "romance_eligible": true,
+      "default_mood": "calm",
+      "willingness": {
+        "min_familiarity": 0,
+        "min_trust": 0,
+        "tired_block_threshold": 0.82
+      }
+    },
+    "dina": {
+      "name_ar": "دينا",
+      "name_en": "Dina",
+      "gender": "f",
+      "role_ar": "بتشتغل في مكتبة الميدان",
+      "role_en": "Assistant at the square bookshop",
+      "voice_tags": ["witty", "bookish", "cassette_lover", "tea_lover", "slow_burn"],
+      "backstory_hooks": [
+        "closes_the_little_bookshop_near_the_square",
+        "trades_old_cassette_tapes_and_paperbacks",
+        "likes_mint_tea_and_sharp_banter"
+      ],
+      "favorite_topics": ["books", "cassettes", "tea", "warm_personal"],
+      "favorite_foods": ["tea", "potato_baked"],
+      "social_links": ["salma", "nour"],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "romance_eligible": true,
+      "default_mood": "curious",
+      "willingness": {
+        "min_familiarity": 0,
+        "min_trust": 0,
+        "tired_block_threshold": 0.84
+      }
+    },
+    "nour": {
+      "name_ar": "نور",
+      "name_en": "Nour",
+      "gender": "f",
+      "role_ar": "طالبة عمارة وبترسم ع النيل",
+      "role_en": "Architecture student sketching Cairo by the Nile",
+      "voice_tags": ["bright", "artistic", "curious", "shawarma_lover", "slow_burn"],
+      "backstory_hooks": [
+        "sketches_old_cairo_balconies_and_nile_bridges",
+        "carries_charcoal_sketchbook_after_studio",
+        "loves_warm_kiosk_lanterns_at_dusk"
+      ],
+      "favorite_topics": ["sketching", "old_cairo", "shawarma", "warm_personal"],
+      "favorite_foods": ["shawarma", "tea", "potato_baked"],
+      "social_links": ["dina", "youssef"],
+      "channels": ["free_chat", "ambient", "counter_reaction", "peer_overhear"],
+      "romance_eligible": true,
+      "default_mood": "curious",
+      "willingness": {
+        "min_familiarity": 0,
+        "min_trust": 0,
+        "tired_block_threshold": 0.84
+      }
+    }
+  }
+}
