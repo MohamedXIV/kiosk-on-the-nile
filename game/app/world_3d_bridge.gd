@@ -18,6 +18,7 @@ const BuildPreview = preload("res://game/world/three_d/build_preview_3d.gd")
 const MarketVisual = preload("res://game/world/three_d/market_visual_3d.gd")
 const CairoDetails = preload("res://game/world/three_d/cairo_details_3d.gd")
 const QualityProfile = preload("res://game/world/three_d/quality_profile_3d.gd")
+const CharacterVisual = preload("res://game/world/three_d/character_visual_3d.gd")
 const FELUCCA_GLB = preload("res://assets/three_d/kiosk/nile_felucca.glb")
 
 const MARKET_SHOP_X := {
@@ -391,12 +392,11 @@ func load_decor_state() -> bool:
 func _build_apartment_player_avatar() -> void:
 	if not is_instance_valid(_apartment_interior_level):
 		return
-	_apt_player_node = Node3D.new()
-	_apt_player_node.name = "ApartmentPlayerAvatar"
-	for x in [-0.1, 0.1]: _box(_apt_player_node, Vector3(x, 0.35, 0), Vector3(0.15, 0.7, 0.19), Color("#39424b"))
-	_box(_apt_player_node, Vector3(0, 1.0, 0), Vector3(0.38, 0.6, 0.26), Color("#d9d3b7"))
-	_box(_apt_player_node, Vector3(0, 1.48, 0), Vector3(0.25, 0.35, 0.24), Color("#b88b6d"))
-	_apt_player_node.position = Vector3(_apt_player_pos.x, -2.88, _apt_player_pos.y)
+	var av: CharacterVisual3D = CharacterVisual.new()
+	av.name = "ApartmentPlayerAvatar"
+	av.setup(&"player")
+	av.position = Vector3(_apt_player_pos.x, -2.88, _apt_player_pos.y)
+	_apt_player_node = av
 	_apartment_interior_level.add_child(_apt_player_node)
 
 
@@ -918,19 +918,19 @@ func present(session: GameSession, delta: float) -> void:
 			for child in props.get_children():
 				var blades := child.get_node_or_null("FanBlades")
 				if blades != null: blades.rotation.z += delta * 14.0
-	_actor("player", runtime.player, session.seat_use.player_slot())
+	_actor("player", runtime.player, session.seat_use.player_slot(), delta)
 	var building_open_for_build := session.build.active
 	if _location_id == &"kiosk":
 		var service := session.visitors
 		for id in runtime.motors:
-			_actor(str(id), runtime.motors[id], service.seating.slot_for(StringName(id)) if service.seating.seated(StringName(id)) else {})
+			_actor(str(id), runtime.motors[id], service.seating.slot_for(StringName(id)) if service.seating.seated(StringName(id)) else {}, delta)
 		if is_instance_valid(roof):
 			var is_cutaway := _resolve_cutaway(building_open_for_build, session.spaces.building_at(&"kiosk", session.player_ground) != &"")
 			InteriorGIProbes.set_cutaway_shadow_only(roof, is_cutaway)
 	else:
 		for id in runtime.motors:
 			var gid := StringName(id)
-			_actor(str(id), runtime.motors[id], session.seat_use.guest_slot() if session.seat_use.guest_seated(gid) else {})
+			_actor(str(id), runtime.motors[id], session.seat_use.guest_slot() if session.seat_use.guest_seated(gid) else {}, delta)
 		var rt_cutaway := _resolve_cutaway(building_open_for_build, session.spaces.building_at(&"rooftop", session.player_ground) != &"")
 		if is_instance_valid(rooftop_roof):
 			InteriorGIProbes.set_cutaway_shadow_only(rooftop_roof, rt_cutaway)
@@ -949,6 +949,8 @@ func present(session: GameSession, delta: float) -> void:
 			var upper_walls := props.get_node_or_null("CutawayUpperWalls")
 			if upper_walls != null:
 				InteriorGIProbes.set_cutaway_shadow_only(upper_walls, rt_cutaway)
+	if _location_id == &"rooftop" and _viewing_lower_floor and _apt_player_node is CharacterVisual3D:
+		(_apt_player_node as CharacterVisual3D).update_from_world_motion(delta, _apt_player_node.global_position, _apt_player_seated)
 	_update_proximity_prompts(delta)
 
 
@@ -1007,31 +1009,26 @@ func _refresh_visuals() -> void:
 		RooftopVisual.build_dynamic_rooftop(props, _session, runtime.geometry)
 
 
-func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary) -> void:
+func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float = 0.016) -> void:
 	if not actors.has(id) or not is_instance_valid(actors[id]):
-		var visual := Node3D.new()
-		motor.add_child(visual)
-		actors[id] = visual
-		var c := Color("#d9d3b7") if id == "player" else Color("#4e7792")
-		for x in [-0.1, 0.1]: _box(visual, Vector3(x, 0.35, 0), Vector3(0.15, 0.7, 0.19), Color("#39424b"))
-		_box(visual, Vector3(0, 1.0, 0), Vector3(0.38, 0.6, 0.26), c)
-		_box(visual, Vector3(0, 1.48, 0), Vector3(0.25, 0.35, 0.24), Color("#b88b6d"))
-	var visual: Node3D = actors[id]
+		var cv: CharacterVisual3D = CharacterVisual.new()
+		cv.name = "CharVisual_" + id
+		cv.setup(&"player" if id == "player" else StringName(id))
+		motor.add_child(cv)
+		actors[id] = cv
+	var visual: CharacterVisual3D = actors[id] as CharacterVisual3D
 	var facing := motor.pose.facing
 	visual.rotation.y = atan2(facing.x, facing.y)
 	visual.position = Vector3.ZERO
-	if not sitting.is_empty():
-		visual.position = GroundSpace3D.world(sitting.anchor - motor.pose.ground, float(sitting.height) - 0.7)
+	var is_seated := not sitting.is_empty()
+	if is_seated:
+		visual.position = GroundSpace3D.world(sitting.anchor - motor.pose.ground, float(sitting.height) - 0.45)
+	visual.update_from_world_motion(delta, motor.global_position, is_seated, is_seated and id != "player", false)
 	var rig := _kiosk_gi_probes if _location_id == &"kiosk" else _rooftop_gi_probes
 	if is_instance_valid(rig) and is_instance_valid(atmosphere):
 		var tw: Dictionary = atmosphere.get_time_weights()
 		var probe_tint := rig.sample_actor_tint(motor.global_position + Vector3(0.0, 1.0, 0.0), tw.day, tw.dusk, tw.night)
-		for part in visual.get_children():
-			if part is MeshInstance3D and part.mesh != null and part.mesh.material is StandardMaterial3D:
-				var base_c: Color = part.get_meta(&"base_albedo", part.mesh.material.albedo_color)
-				if not part.has_meta(&"base_albedo"):
-					part.set_meta(&"base_albedo", base_c)
-				(part.mesh.material as StandardMaterial3D).albedo_color = base_c * probe_tint
+		visual.apply_probe_tint(probe_tint)
 
 
 func _box(parent: Node3D, p: Vector3, s: Vector3, color: Color) -> MeshInstance3D:
