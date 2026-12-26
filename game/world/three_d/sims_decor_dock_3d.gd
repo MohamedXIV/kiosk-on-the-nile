@@ -1,44 +1,53 @@
 class_name SimsDecorDock3D
 extends PanelContainer
-## Mini Sims 4 Build & Decorate Dock with Purchase-Gated Build-Mode Household Inventory.
-## Four tabs with crisp 48x48 visual thumbnail cards:
-##   1. Build Inventory (مخزون الفرش): Place ONLY purchased furniture (exact xN count!), move on 0.5m grid,
-##      rotate 90 deg (R / right-click), or pack placed pieces back into Build-Mode Inventory (+1).
-##   2. Walls & Wallpapers (دهان وورق حائط): Apply unlocked paints & early-2000s wallpapers (Single Wall / Whole Room).
-##   3. Floors (الأرضيات والبلاط): Apply unlocked floor tiles/ceramics/parquet to any owned room.
-##   4. Market / Shop (السوق والشراء): Buy furniture pieces (+1 each into Build Inventory) and unlock
-##      wallpapers, paints & floor patterns using real GameSession EGP wallet balance!
+## Mini Sims 4 Build & Decorate Dock with Purchase-Gated Build-Mode Household Inventory,
+## Official EGP Apartment Leasing, Expanded Early-2000s Cairo Modular Kit, and Kiosk/Corniche Mode.
 
 const SurfaceCatalog = preload("res://game/world/three_d/cairo_surface_catalog_3d.gd")
+const KioskVisual = preload("res://game/world/three_d/kiosk_visual_3d.gd")
+
+const APT2_LEASE_MINOR := 24000 # 240.00 EGP official apartment lease
 
 const CATALOG_ITEMS := [
-	{"id": &"chair",        "label": "كرسي",        "path": "res://assets/three_d/kiosk/home_chair.glb",               "radius": 0.42, "price_minor": 3500},
-	{"id": &"plant",        "label": "زرعة",        "path": "res://assets/three_d/kiosk/rooftop_plant_pot.glb",        "radius": 0.35, "price_minor": 1500},
-	{"id": &"desk",         "label": "مكتب",        "path": "res://assets/three_d/kiosk/rooftop_desk.glb",             "radius": 0.65, "price_minor": 8500},
-	{"id": &"armchair",     "label": "فوتيه",       "path": "res://assets/three_d/modular/mod_armchair_cairo.glb",     "radius": 0.55, "price_minor": 11000},
-	{"id": &"kanaba",       "label": "كنبة بلدي",   "path": "res://assets/three_d/modular/prop_kanaba.glb",            "radius": 0.85, "price_minor": 12000},
-	{"id": &"dining_table", "label": "سفرة خشب",    "path": "res://assets/three_d/modular/mod_dining_table_cairo.glb", "radius": 0.72, "price_minor": 14000},
-	{"id": &"wardrobe",     "label": "دولاب",       "path": "res://assets/three_d/modular/mod_wardrobe_cairo.glb",     "radius": 0.72, "price_minor": 18000},
-	{"id": &"bed",          "label": "سرير",        "path": "res://assets/three_d/modular/prop_bed_cairo.glb",         "radius": 0.95, "price_minor": 20000},
-	{"id": &"tv_crt",       "label": "تلفزيون CRT", "path": "res://assets/three_d/modular/mod_tv_stand_crt_cairo.glb", "radius": 0.55, "price_minor": 22000},
-	{"id": &"salon_sofa",   "label": "كنبة صالون",  "path": "res://assets/three_d/modular/mod_salon_sofa_cairo.glb",   "radius": 0.95, "price_minor": 26000},
-	{"id": &"fridge",       "label": "تلاجة",       "path": "res://assets/three_d/kiosk/fridge.glb",                   "radius": 0.55, "price_minor": 32000},
+	{"id": &"chair",         "label": "كرسي",          "path": "res://assets/three_d/kiosk/home_chair.glb",                "radius": 0.42, "price_minor": 3500},
+	{"id": &"plant",         "label": "زرعة",          "path": "res://assets/three_d/kiosk/rooftop_plant_pot.glb",         "radius": 0.35, "price_minor": 1500},
+	{"id": &"wall_frame",    "label": "برواز نيل",     "path": "res://assets/three_d/modular/mod_wall_frame_cairo.glb",    "radius": 0.40, "price_minor": 4500},
+	{"id": &"kilim_rug",     "label": "سجادة كليم",    "path": "res://assets/three_d/modular/mod_kilim_rug_cairo.glb",     "radius": 0.85, "price_minor": 6500},
+	{"id": &"floor_lamp",    "label": "أباجورة صالون", "path": "res://assets/three_d/modular/mod_floor_lamp_cairo.glb",    "radius": 0.38, "price_minor": 7500},
+	{"id": &"desk",          "label": "مكتب",          "path": "res://assets/three_d/kiosk/rooftop_desk.glb",              "radius": 0.65, "price_minor": 8500},
+	{"id": &"balcony_table", "label": "ترابيزة كافيه", "path": "res://assets/three_d/modular/mod_balcony_set_cairo.glb",   "radius": 0.62, "price_minor": 9500},
+	{"id": &"armchair",      "label": "فوتيه",         "path": "res://assets/three_d/modular/mod_armchair_cairo.glb",      "radius": 0.55, "price_minor": 11000},
+	{"id": &"kanaba",        "label": "كنبة بلدي",     "path": "res://assets/three_d/modular/prop_kanaba.glb",             "radius": 0.85, "price_minor": 12000},
+	{"id": &"dining_table",  "label": "سفرة خشب",      "path": "res://assets/three_d/modular/mod_dining_table_cairo.glb",  "radius": 0.72, "price_minor": 14000},
+	{"id": &"wardrobe",      "label": "دولاب",         "path": "res://assets/three_d/modular/mod_wardrobe_cairo.glb",      "radius": 0.72, "price_minor": 18000},
+	{"id": &"bed",           "label": "سرير",          "path": "res://assets/three_d/modular/prop_bed_cairo.glb",          "radius": 0.95, "price_minor": 20000},
+	{"id": &"tv_crt",        "label": "تلفزيون CRT",   "path": "res://assets/three_d/modular/mod_tv_stand_crt_cairo.glb",  "radius": 0.55, "price_minor": 22000},
+	{"id": &"gas_stove",     "label": "بوتاجاز ٤ شعلة","path": "res://assets/three_d/modular/mod_gas_stove_cairo.glb",     "radius": 0.55, "price_minor": 24000},
+	{"id": &"salon_sofa",    "label": "كنبة صالون",    "path": "res://assets/three_d/modular/mod_salon_sofa_cairo.glb",    "radius": 0.95, "price_minor": 26000},
+	{"id": &"fridge",        "label": "تلاجة",         "path": "res://assets/three_d/kiosk/fridge.glb",                    "radius": 0.55, "price_minor": 32000},
 ]
 
 signal closed
 signal apartment_ownership_toggled(apt_id: StringName, owned: bool)
+signal kiosk_paint_selected(paint_id: StringName)
+signal state_changed
 
 static var _furn_thumb_cache: Dictionary = {}
+static var _kiosk_swatch_cache: Dictionary = {}
 
-var active_tab: StringName = &"furniture" # &"furniture", &"walls", &"floors", &"shop"
-var shop_filter: StringName = &"furniture" # &"furniture", &"walls", &"floors"
-var wall_scope: StringName = &"room"      # &"wall" (حائط واحد) or &"room" (غرفة كاملة)
+var active_tab: StringName = &"furniture"   # &"furniture", &"walls", &"floors", &"shop", &"kiosk_paint"
+var shop_filter: StringName = &"furniture"  # &"furniture", &"walls", &"floors"
+var wall_scope: StringName = &"room"        # &"wall" or &"room"
+var location_mode: StringName = &"rooftop"  # &"rooftop", &"kiosk", &"market"
 var selected_wall_style: StringName = &"cream_limestone"
 var selected_floor_style: StringName = &"baladi_white"
+var selected_kiosk_paint: StringName = &"classic_green"
 var selected_catalog_id: StringName = &""
 
 var _surface_cat: CairoSurfaceCatalog3D
 var _placed_root: Node3D
+var _rooftop_placed_root: Node3D
+var _kiosk_placed_root: Node3D
 var _session: GameSession
 var _placed_items: Array[Dictionary] = []
 var _selected_placed_idx: int = -1
@@ -47,22 +56,25 @@ var _scene_cache: Dictionary = {}
 
 var _tab_btns: Dictionary = {}
 var _tab_pages: Dictionary = {}
-var _furn_cards: Dictionary = {}     # cid -> {btn, badge}
-var _wall_cards: Dictionary = {}     # sid -> {btn, badge}
-var _floor_cards: Dictionary = {}    # fid -> {btn, badge}
+var _furn_cards: Dictionary = {}
+var _wall_cards: Dictionary = {}
+var _floor_cards: Dictionary = {}
+var _kiosk_paint_cards: Dictionary = {}
 var _shop_row: HBoxContainer
 var _shop_balance_lbl: Label
 var _wall_scope_btn: Button
 var _target_opt: OptionButton
-var _apt2_toggle_btn: Button
+var _apt2_lease_btn: Button
 var _status_lbl: Label
 var _rotate_btn: Button
 var _remove_btn: Button
 var _current_floor_y: float = 0.0
 
-func configure(surface_cat: CairoSurfaceCatalog3D, placed_root: Node3D, session: GameSession = null) -> void:
+func configure(surface_cat: CairoSurfaceCatalog3D, rooftop_placed_root: Node3D, session: GameSession = null, kiosk_placed_root: Node3D = null) -> void:
 	_surface_cat = surface_cat
-	_placed_root = placed_root
+	_rooftop_placed_root = rooftop_placed_root
+	_kiosk_placed_root = kiosk_placed_root
+	_placed_root = rooftop_placed_root
 	_session = session
 	_build_selection_ring()
 	_build_ui()
@@ -73,11 +85,38 @@ func set_session(session: GameSession) -> void:
 	_refresh_all_badges()
 
 func open_for_floor(floor_y: float) -> void:
+	location_mode = &"rooftop"
+	_placed_root = _rooftop_placed_root
+	_reparent_selection_ring()
 	_current_floor_y = floor_y
+	_sync_mode_tabs()
 	_refresh_targets()
 	_update_furniture_buttons()
 	_sync_apt2_button()
 	_refresh_all_badges()
+	if active_tab == &"kiosk_paint":
+		_switch_tab(&"furniture")
+	show()
+
+func open_for_kiosk(current_paint_id: StringName = &"classic_green") -> void:
+	location_mode = &"kiosk"
+	selected_kiosk_paint = current_paint_id
+	_placed_root = _kiosk_placed_root if is_instance_valid(_kiosk_placed_root) else _rooftop_placed_root
+	_reparent_selection_ring()
+	_current_floor_y = 0.0
+	_sync_mode_tabs()
+	_update_furniture_buttons()
+	_sync_apt2_button()
+	_refresh_all_badges()
+	_switch_tab(&"kiosk_paint")
+	show()
+
+func open_shop_only() -> void:
+	location_mode = &"market"
+	_sync_mode_tabs()
+	_sync_apt2_button()
+	_refresh_all_badges()
+	_switch_tab(&"shop")
 	show()
 
 func close_dock() -> void:
@@ -89,7 +128,7 @@ func close_dock() -> void:
 
 func set_floor_y(floor_y: float) -> void:
 	_current_floor_y = floor_y
-	if visible:
+	if visible and location_mode == &"rooftop":
 		_refresh_targets()
 		_update_selection_ring()
 		_sync_apt2_button()
@@ -97,6 +136,83 @@ func set_floor_y(floor_y: float) -> void:
 func sync_ownership_ui() -> void:
 	_sync_apt2_button()
 	_refresh_targets()
+
+func get_placed_items() -> Array[Dictionary]:
+	return _placed_items
+
+func export_placed_items(loc_filter: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for rec in _placed_items:
+		if StringName(rec.get("loc", &"rooftop")) != loc_filter:
+			continue
+		var p: Vector2 = rec.pos
+		out.append({
+			"catalog_id": str(rec.catalog_id),
+			"x": p.x,
+			"z": p.y,
+			"floor_y": float(rec.floor_y),
+			"rot_steps": int(rec.rot_steps),
+		})
+	return out
+
+func restore_placed_items(items: Array, loc_tag: StringName, target_root: Node3D) -> void:
+	if not is_instance_valid(target_root):
+		return
+	# Clear existing items for this location tag before restoring.
+	for i in range(_placed_items.size() - 1, -1, -1):
+		if StringName(_placed_items[i].get("loc", &"rooftop")) == loc_tag:
+			if is_instance_valid(_placed_items[i].node):
+				(_placed_items[i].node as Node3D).queue_free()
+			_placed_items.remove_at(i)
+	_selected_placed_idx = -1
+	for entry in items:
+		if not (entry is Dictionary):
+			continue
+		var cid := StringName(str(entry.get("catalog_id", "")))
+		var spec := _find_catalog(cid)
+		if spec.is_empty():
+			continue
+		var scene: PackedScene = _load_scene(str(spec.path))
+		if scene == null:
+			continue
+		var snapped := Vector2(float(entry.get("x", 0.0)), float(entry.get("z", 0.0)))
+		var fy := float(entry.get("floor_y", 0.0))
+		var rot := int(entry.get("rot_steps", 0)) % 4
+		var inst: Node3D = scene.instantiate()
+		inst.position = Vector3(snapped.x, fy + 0.02, snapped.y)
+		inst.rotation.y = float(rot) * PI * 0.5
+		if cid in [&"kilim_rug", &"wall_frame"]: _disable_shadows_recursive(inst)
+		target_root.add_child(inst)
+		_placed_items.append({
+			"catalog_id": cid,
+			"label": str(spec.label),
+			"node": inst,
+			"floor_y": fy,
+			"pos": snapped,
+			"rot_steps": rot,
+			"radius": float(spec.radius),
+			"loc": loc_tag,
+		})
+	_update_selection_ring()
+	_update_furniture_buttons()
+
+# --- Official EGP Apartment Lease ---
+func lease_apartment(apt_id: StringName) -> bool:
+	if _surface_cat == null:
+		return false
+	if _surface_cat.is_apartment_owned(apt_id):
+		if is_instance_valid(_status_lbl):
+			_status_lbl.text = "شقة ٢ مؤجرة بالفعل ومفتوحة للفرش!"
+		return true
+	if not _try_spend_egp(APT2_LEASE_MINOR, "استئجار شقة ٢"):
+		return false
+	apartment_ownership_toggled.emit(apt_id, true)
+	_refresh_all_badges()
+	_sync_apt2_button()
+	if is_instance_valid(_status_lbl):
+		_status_lbl.text = "مبروك! تم استئجار شقة ٢ بـ %d ج.م — انفتحت بالكامل للفرش والسكن!" % [APT2_LEASE_MINOR / 100]
+	state_changed.emit()
+	return true
 
 # --- Real EGP Purchase API (deducts from GameSession.wallet -> Build-Mode Household Inventory!) ---
 func buy_furniture(catalog_id: StringName) -> bool:
@@ -110,6 +226,7 @@ func buy_furniture(catalog_id: StringName) -> bool:
 	_refresh_all_badges()
 	if is_instance_valid(_status_lbl):
 		_status_lbl.text = "تم شراء %s بـ %d ج.م — متاح في مخزون الفرش: ×%d" % [str(spec.label), price / 100, next_count]
+	state_changed.emit()
 	return true
 
 func buy_wall_style(style_id: StringName) -> bool:
@@ -128,6 +245,7 @@ func buy_wall_style(style_id: StringName) -> bool:
 	_refresh_all_badges()
 	if is_instance_valid(_status_lbl):
 		_status_lbl.text = "تم فتح (%s) بـ %d ج.م — جاهز للاستخدام في دهان الحوائط!" % [str(spec.label_ar), price / 100]
+	state_changed.emit()
 	return true
 
 func buy_floor_style(floor_id: StringName) -> bool:
@@ -146,6 +264,7 @@ func buy_floor_style(floor_id: StringName) -> bool:
 	_refresh_all_badges()
 	if is_instance_valid(_status_lbl):
 		_status_lbl.text = "تم فتح (%s) بـ %d ج.م — جاهزة للاستخدام في الأرضيات!" % [str(spec.label_ar), price / 100]
+	state_changed.emit()
 	return true
 
 func _try_spend_egp(price_minor: int, item_label: String) -> bool:
@@ -156,7 +275,7 @@ func _try_spend_egp(price_minor: int, item_label: String) -> bool:
 	var res: ActionResult = _session.wallet.try_spend(price_minor)
 	if not res.ok:
 		if is_instance_valid(_status_lbl):
-			_status_lbl.text = "رصيدك لا يكفي لشراء %s (تحتاج %d ج.م)!" % [item_label, price_minor / 100]
+			_status_lbl.text = "رصيدك لا يكفي لـ %s (تحتاج %d ج.م)!" % [item_label, price_minor / 100]
 		return false
 	return true
 
@@ -167,6 +286,7 @@ func rotate_selected() -> bool:
 	rec.rot_steps = (int(rec.rot_steps) + 1) % 4
 	(rec.node as Node3D).rotation.y = float(rec.rot_steps) * PI * 0.5
 	_status_lbl.text = "تم لف القطعة %d°" % [int(rec.rot_steps) * 90]
+	state_changed.emit()
 	return true
 
 func remove_selected() -> bool:
@@ -179,7 +299,6 @@ func remove_selected() -> bool:
 		(rec.node as Node3D).queue_free()
 	_placed_items.remove_at(_selected_placed_idx)
 	_selected_placed_idx = -1
-	# Sims 4 Household Inventory: return packed furniture directly back into Build-Mode Inventory (+1)!
 	var next_count := 0
 	if _surface_cat != null:
 		next_count = _surface_cat.add_furniture_to_inventory(cid, 1)
@@ -187,17 +306,18 @@ func remove_selected() -> bool:
 	_update_furniture_buttons()
 	_refresh_all_badges()
 	_status_lbl.text = "تم تخزين (%s) في مخزون البناء (المتاح الآن: ×%d)" % [lbl, next_count]
+	state_changed.emit()
 	return true
 
 func place_catalog_item(catalog_id: StringName, xz: Vector2, floor_y: float, rot_steps: int = 0) -> int:
-	if _surface_cat != null and not _surface_cat.is_point_editable(xz, floor_y):
+	if location_mode == &"rooftop" and _surface_cat != null and not _surface_cat.is_point_editable(xz, floor_y):
 		if is_instance_valid(_status_lbl):
-			_status_lbl.text = "الشقة دي مش ملكك حالياً — افتحها أو استأجرها الأول!"
+			_status_lbl.text = "الشقة دي مش ملكك حالياً — استأجرها الأول!"
 		return -1
 	var spec := _find_catalog(catalog_id)
-	if spec.is_empty() or not is_instance_valid(_placed_root):
+	var target_root := _kiosk_placed_root if (location_mode == &"kiosk" and is_instance_valid(_kiosk_placed_root)) else _rooftop_placed_root
+	if spec.is_empty() or not is_instance_valid(target_root):
 		return -1
-	# Strict Build-Mode Inventory count gate: can ONLY place if count > 0!
 	if _surface_cat != null and not _surface_cat.consume_furniture_from_inventory(catalog_id):
 		if is_instance_valid(_status_lbl):
 			_status_lbl.text = "لا يوجد (%s) في مخزون الفرش! اشتريه من (السوق والشراء) الأول." % [str(spec.label)]
@@ -211,7 +331,8 @@ func place_catalog_item(catalog_id: StringName, xz: Vector2, floor_y: float, rot
 	var inst: Node3D = scene.instantiate()
 	inst.position = Vector3(snapped.x, floor_y + 0.02, snapped.y)
 	inst.rotation.y = float(rot_steps % 4) * PI * 0.5
-	_placed_root.add_child(inst)
+	if catalog_id in [&"kilim_rug", &"wall_frame"]: _disable_shadows_recursive(inst)
+	target_root.add_child(inst)
 	_placed_items.append({
 		"catalog_id": catalog_id,
 		"label": str(spec.label),
@@ -220,6 +341,7 @@ func place_catalog_item(catalog_id: StringName, xz: Vector2, floor_y: float, rot
 		"pos": snapped,
 		"rot_steps": rot_steps % 4,
 		"radius": float(spec.radius),
+		"loc": location_mode if location_mode == &"kiosk" else &"rooftop",
 	})
 	_selected_placed_idx = _placed_items.size() - 1
 	_update_selection_ring()
@@ -231,15 +353,16 @@ func place_catalog_item(catalog_id: StringName, xz: Vector2, floor_y: float, rot
 		_highlight_cards(_furn_cards, &"")
 	if is_instance_valid(_status_lbl):
 		_status_lbl.text = "تم وضع %s (المتبقي بالمخزون: ×%d) — R للف أو تخزين للمخزون" % [str(spec.label), rem]
+	state_changed.emit()
 	return _selected_placed_idx
 
 func handle_world_click(world_xz: Vector2, floor_y: float) -> bool:
-	if not visible:
+	if not visible or location_mode == &"market":
 		return false
 	_current_floor_y = floor_y
 
-	if _surface_cat != null and not _surface_cat.is_point_editable(world_xz, floor_y):
-		_status_lbl.text = "الشقة دي مش ملكك حالياً — افتحها أو استأجرها الأول!"
+	if location_mode == &"rooftop" and _surface_cat != null and not _surface_cat.is_point_editable(world_xz, floor_y):
+		_status_lbl.text = "الشقة دي مش ملكك حالياً — استأجرها الأول!"
 		return true
 
 	if active_tab == &"furniture":
@@ -262,10 +385,11 @@ func handle_world_click(world_xz: Vector2, floor_y: float) -> bool:
 			(rec.node as Node3D).position = Vector3(snapped.x, floor_y + 0.02, snapped.y)
 			_update_selection_ring()
 			_status_lbl.text = "تم تحريك %s إلى (%.1f, %.1f)" % [str(rec.label), snapped.x, snapped.y]
+			state_changed.emit()
 			return true
 		return false
 
-	elif active_tab == &"walls":
+	elif active_tab == &"walls" and location_mode == &"rooftop":
 		if _surface_cat == null:
 			return false
 		if not _surface_cat.is_wall_unlocked(selected_wall_style):
@@ -276,16 +400,18 @@ func handle_world_click(world_xz: Vector2, floor_y: float) -> bool:
 			if not wid.is_empty():
 				if _surface_cat.apply_wall_paint(wid, selected_wall_style, true):
 					_status_lbl.text = "تم تطبيق التصميم على الحائط (%s)" % [_surface_cat.wall_label(wid)]
+					state_changed.emit()
 				return true
 		else:
 			var rid := _surface_cat.room_at_point(world_xz, floor_y)
 			if not rid.is_empty():
 				if _surface_cat.apply_room_paint(rid, selected_wall_style, true):
 					_status_lbl.text = "تم تطبيق التصميم على الغرفة (%s)" % [_surface_cat.room_label(rid)]
+					state_changed.emit()
 				return true
 		return false
 
-	elif active_tab == &"floors":
+	elif active_tab == &"floors" and location_mode == &"rooftop":
 		if _surface_cat == null:
 			return false
 		if not _surface_cat.is_floor_unlocked(selected_floor_style):
@@ -295,6 +421,7 @@ func handle_world_click(world_xz: Vector2, floor_y: float) -> bool:
 		if not rid.is_empty():
 			if _surface_cat.apply_room_floor(rid, selected_floor_style, true):
 				_status_lbl.text = "تم تغيير أرضية (%s)" % [_surface_cat.room_label(rid)]
+				state_changed.emit()
 			return true
 		return false
 
@@ -303,8 +430,11 @@ func handle_world_click(world_xz: Vector2, floor_y: float) -> bool:
 func _pick_placed_at(xz: Vector2, floor_y: float) -> int:
 	var best := -1
 	var best_d := 999.0
+	var loc_tag := location_mode if location_mode == &"kiosk" else &"rooftop"
 	for i in range(_placed_items.size()):
 		var rec: Dictionary = _placed_items[i]
+		if StringName(rec.get("loc", &"rooftop")) != loc_tag:
+			continue
 		if absf(float(rec.floor_y) - floor_y) > 1.2:
 			continue
 		var d := xz.distance_to(rec.pos as Vector2)
@@ -318,6 +448,12 @@ func _find_catalog(cid: StringName) -> Dictionary:
 		if item.id == cid:
 			return item
 	return {}
+
+func _disable_shadows_recursive(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in n.get_children():
+		_disable_shadows_recursive(c)
 
 func _load_scene(path: String) -> PackedScene:
 	if _scene_cache.has(path):
@@ -346,6 +482,14 @@ func _build_selection_ring() -> void:
 	if is_instance_valid(_placed_root):
 		_placed_root.add_child(_selection_ring)
 
+func _reparent_selection_ring() -> void:
+	if not is_instance_valid(_selection_ring) or not is_instance_valid(_placed_root):
+		return
+	if _selection_ring.get_parent() != _placed_root:
+		if _selection_ring.get_parent() != null:
+			_selection_ring.get_parent().remove_child(_selection_ring)
+		_placed_root.add_child(_selection_ring)
+
 func _update_selection_ring() -> void:
 	if not is_instance_valid(_selection_ring):
 		return
@@ -369,13 +513,24 @@ func _update_furniture_buttons() -> void:
 	if is_instance_valid(_rotate_btn): _rotate_btn.disabled = not has_sel
 	if is_instance_valid(_remove_btn): _remove_btn.disabled = not has_sel
 
+func _sync_mode_tabs() -> void:
+	var is_roof := (location_mode == &"rooftop")
+	var is_kiosk := (location_mode == &"kiosk")
+	var is_market := (location_mode == &"market")
+	if _tab_btns.has(&"furniture"): (_tab_btns[&"furniture"] as Button).visible = not is_market
+	if _tab_btns.has(&"walls"): (_tab_btns[&"walls"] as Button).visible = is_roof
+	if _tab_btns.has(&"floors"): (_tab_btns[&"floors"] as Button).visible = is_roof
+	if _tab_btns.has(&"kiosk_paint"): (_tab_btns[&"kiosk_paint"] as Button).visible = is_kiosk
+	if _tab_btns.has(&"shop"): (_tab_btns[&"shop"] as Button).visible = true
+
 func _sync_apt2_button() -> void:
-	if not is_instance_valid(_apt2_toggle_btn) or _surface_cat == null:
+	if not is_instance_valid(_apt2_lease_btn) or _surface_cat == null:
 		return
-	var is_lower := _current_floor_y < -1.0
-	_apt2_toggle_btn.visible = is_lower
+	var is_lower := (location_mode == &"rooftop" and _current_floor_y < -1.0)
+	_apt2_lease_btn.visible = is_lower
 	var owned := _surface_cat.is_apartment_owned(&"apt2")
-	_apt2_toggle_btn.text = "شقة ٢: مفتوحة" if owned else "شقة ٢: مقفولة"
+	_apt2_lease_btn.text = "شقة ٢: مؤجرة ✓" if owned else ("استئجار شقة ٢ (%d ج)" % [APT2_LEASE_MINOR / 100])
+	_apt2_lease_btn.disabled = owned
 
 func _make_card_style(selected: bool, locked: bool = false) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -449,7 +604,6 @@ func _highlight_cards(cards: Dictionary, active_id: StringName) -> void:
 func _refresh_all_badges() -> void:
 	if _surface_cat == null:
 		return
-	# Update Furniture Build-Mode Inventory counts (xN vs locked 0)
 	for item in CATALOG_ITEMS:
 		var cid: StringName = item.id
 		if _furn_cards.has(cid):
@@ -462,7 +616,6 @@ func _refresh_all_badges() -> void:
 			(rec.badge as Label).add_theme_color_override("font_color", Color("#7be088") if cnt > 0 else Color("#a68872"))
 	_highlight_cards(_furn_cards, selected_catalog_id)
 
-	# Update Wall styles unlocked vs locked
 	for sid in SurfaceCatalog.WALL_STYLES.keys():
 		if _wall_cards.has(sid):
 			var unlocked := _surface_cat.is_wall_unlocked(sid)
@@ -474,7 +627,6 @@ func _refresh_all_badges() -> void:
 			(rec.badge as Label).add_theme_color_override("font_color", Color("#7be088") if unlocked else Color("#e09b6c"))
 	_highlight_cards(_wall_cards, selected_wall_style)
 
-	# Update Floor styles unlocked vs locked
 	for fid in SurfaceCatalog.FLOOR_STYLES.keys():
 		if _floor_cards.has(fid):
 			var unlocked := _surface_cat.is_floor_unlocked(fid)
@@ -485,8 +637,8 @@ func _refresh_all_badges() -> void:
 			(rec.badge as Label).text = "متاح ✓" if unlocked else ("مقفول %d ج" % price)
 			(rec.badge as Label).add_theme_color_override("font_color", Color("#7be088") if unlocked else Color("#e09b6c"))
 	_highlight_cards(_floor_cards, selected_floor_style)
+	_highlight_cards(_kiosk_paint_cards, selected_kiosk_paint)
 
-	# Update Shop balance & cards
 	if is_instance_valid(_shop_balance_lbl):
 		var bal := float(_session.wallet.balance) / 100.0 if (_session != null and _session.wallet != null) else 0.0
 		_shop_balance_lbl.text = "رصيدك: %.2f ج.م" % [bal]
@@ -552,21 +704,22 @@ func _build_ui() -> void:
 	root_v.add_theme_constant_override("separation", 6)
 	add_child(root_v)
 
-	# Top bar: 4 Tabs + Status + Apt2 Lock Toggle + Close
+	# Top bar: Tabs + Status + Official Apt2 Lease + Close
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 5)
 	root_v.add_child(top)
 
 	for tab_spec in [
-		{"id": &"furniture", "label": "مخزون الفرش"},
-		{"id": &"walls",     "label": "دهان وورق حائط"},
-		{"id": &"floors",    "label": "الأرضيات والبلاط"},
-		{"id": &"shop",      "label": "السوق والشراء"},
+		{"id": &"furniture",   "label": "مخزون الفرش"},
+		{"id": &"walls",       "label": "دهان وورق حائط"},
+		{"id": &"floors",      "label": "الأرضيات والبلاط"},
+		{"id": &"kiosk_paint", "label": "دهان الكشك"},
+		{"id": &"shop",        "label": "السوق والشراء"},
 	]:
 		var btn := Button.new()
 		btn.text = tab_spec.label
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.custom_minimum_size = Vector2(106, 30)
+		btn.custom_minimum_size = Vector2(102, 30)
 		var tid: StringName = tab_spec.id
 		btn.pressed.connect(func(): _switch_tab(tid))
 		top.add_child(btn)
@@ -578,17 +731,12 @@ func _build_ui() -> void:
 	_status_lbl.clip_text = true
 	top.add_child(_status_lbl)
 
-	_apt2_toggle_btn = Button.new()
-	_apt2_toggle_btn.text = "شقة ٢: مقفولة"
-	_apt2_toggle_btn.focus_mode = Control.FOCUS_NONE
-	_apt2_toggle_btn.custom_minimum_size = Vector2(106, 30)
-	_apt2_toggle_btn.pressed.connect(func():
-		if _surface_cat == null:
-			return
-		var next_owned := not _surface_cat.is_apartment_owned(&"apt2")
-		apartment_ownership_toggled.emit(&"apt2", next_owned)
-	)
-	top.add_child(_apt2_toggle_btn)
+	_apt2_lease_btn = Button.new()
+	_apt2_lease_btn.text = "استئجار شقة ٢ (240 ج)"
+	_apt2_lease_btn.focus_mode = Control.FOCUS_NONE
+	_apt2_lease_btn.custom_minimum_size = Vector2(142, 30)
+	_apt2_lease_btn.pressed.connect(func(): lease_apartment(&"apt2"))
+	top.add_child(_apt2_lease_btn)
 
 	var close_btn := Button.new()
 	close_btn.text = "إغلاق ✕"
@@ -597,7 +745,7 @@ func _build_ui() -> void:
 	close_btn.pressed.connect(close_dock)
 	top.add_child(close_btn)
 
-	# Page 1: Furniture Build-Mode Household Inventory (exact xN counts!)
+	# Page 1: Furniture Build-Mode Household Inventory
 	var p_furn := VBoxContainer.new()
 	p_furn.add_theme_constant_override("separation", 6)
 	root_v.add_child(p_furn)
@@ -641,7 +789,7 @@ func _build_ui() -> void:
 	_remove_btn.pressed.connect(remove_selected)
 	furn_actions.add_child(_remove_btn)
 
-	# Page 2: Walls & Wallpapers (Purchase-gated!)
+	# Page 2: Walls & Wallpapers
 	var p_walls := VBoxContainer.new()
 	p_walls.add_theme_constant_override("separation", 6)
 	root_v.add_child(p_walls)
@@ -696,7 +844,7 @@ func _build_ui() -> void:
 		swatch_row.add_child(card.btn)
 		_wall_cards[style_id] = card
 
-	# Page 3: Floors (Purchase-gated!)
+	# Page 3: Floors
 	var p_floors := VBoxContainer.new()
 	p_floors.add_theme_constant_override("separation", 6)
 	root_v.add_child(p_floors)
@@ -727,13 +875,40 @@ func _build_ui() -> void:
 				if not rid.is_empty():
 					if _surface_cat.apply_room_floor(rid, fl_id, true):
 						_status_lbl.text = "تم تغيير أرضية (%s) إلى %s" % [_surface_cat.room_label(rid), str(fspec.label_ar)]
+						state_changed.emit()
 						return
 			_status_lbl.text = "اضغط داخل أي غرفة لتطبيق: %s" % [str(fspec.label_ar)]
 		)
 		floor_row.add_child(card.btn)
 		_floor_cards[fl_id] = card
 
-	# Page 4: Market / Decor Shop (Real EGP Purchase -> Unlocks & Build-Mode Inventory!)
+	# Page 4: Kiosk Paint (Kiosk & Corniche Customization)
+	var p_kiosk := VBoxContainer.new()
+	p_kiosk.add_theme_constant_override("separation", 6)
+	root_v.add_child(p_kiosk)
+	_tab_pages[&"kiosk_paint"] = p_kiosk
+
+	var kiosk_hint := Label.new()
+	kiosk_hint.text = "اختر لون دهان الكشك — أو افتح (مخزون الفرش) لوضع ترابيزات وكراسي على رصيف الكورنيش:"
+	p_kiosk.add_child(kiosk_hint)
+
+	var kiosk_row := HBoxContainer.new()
+	kiosk_row.add_theme_constant_override("separation", 8)
+	p_kiosk.add_child(kiosk_row)
+	for pid in KioskVisual.KIOSK_PAINT_PALETTES.keys():
+		var pal: Dictionary = KioskVisual.KIOSK_PAINT_PALETTES[pid]
+		var paint_id: StringName = pid
+		var card := _build_thumbnail_card(_get_kiosk_swatch(paint_id, pal.swatch), str(pal.label), "دهان فوري", func():
+			selected_kiosk_paint = paint_id
+			_highlight_cards(_kiosk_paint_cards, paint_id)
+			kiosk_paint_selected.emit(paint_id)
+			_status_lbl.text = "تم تغيير لون الكشك إلى: %s" % [str(pal.label)]
+			state_changed.emit()
+		)
+		kiosk_row.add_child(card.btn)
+		_kiosk_paint_cards[paint_id] = card
+
+	# Page 5: Market / Decor Shop
 	var p_shop := VBoxContainer.new()
 	p_shop.add_theme_constant_override("separation", 6)
 	root_v.add_child(p_shop)
@@ -774,6 +949,7 @@ func _build_ui() -> void:
 	_shop_row.add_theme_constant_override("separation", 6)
 	shop_scroll.add_child(_shop_row)
 
+	_sync_mode_tabs()
 	_refresh_all_badges()
 	_switch_tab(&"furniture")
 
@@ -802,7 +978,7 @@ func _apply_selected_wall_dropdown() -> void:
 	if _surface_cat == null or _target_opt.selected < 0:
 		return
 	if not _surface_cat.is_wall_unlocked(selected_wall_style):
-		_status_lbl.text = "الدهان/ورق الحائط مقفول — اشتريه من (السوق والشراء) أولاً!"
+		_status_lbl.text = "الدهان/ورق الحائط مقفول — اشتريه من (السوق والشراء) الأول!"
 		return
 	var tid := StringName(str(_target_opt.get_item_metadata(_target_opt.selected)))
 	if tid.is_empty():
@@ -810,15 +986,31 @@ func _apply_selected_wall_dropdown() -> void:
 	if wall_scope == &"wall":
 		if _surface_cat.apply_wall_paint(tid, selected_wall_style, true):
 			_status_lbl.text = "تم تطبيق التصميم على الحائط: %s" % [_surface_cat.wall_label(tid)]
+			state_changed.emit()
 	else:
 		if _surface_cat.apply_room_paint(tid, selected_wall_style, true):
 			_status_lbl.text = "تم تطبيق التصميم على الغرفة: %s" % [_surface_cat.room_label(tid)]
+			state_changed.emit()
 
-# --- Crisp 48x48 Procedural Pixel-Art Furniture Thumbnails ---
+# --- Crisp 48x48 Procedural Pixel-Art Furniture & Swatch Thumbnails ---
 static func _fill_rect(img: Image, x0: int, y0: int, w: int, h: int, col: Color) -> void:
 	for y in range(maxi(0, y0), mini(img.get_height(), y0 + h)):
 		for x in range(maxi(0, x0), mini(img.get_width(), x0 + w)):
 			img.set_pixel(x, y, col)
+
+static func _get_kiosk_swatch(pid: StringName, swatch: Color) -> Texture2D:
+	if _kiosk_swatch_cache.has(pid):
+		return _kiosk_swatch_cache[pid]
+	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	img.fill(Color("#efe5d0"))
+	_fill_rect(img, 0, 22, 48, 26, swatch)
+	_fill_rect(img, 0, 20, 48, 3, Color("#563b26"))
+	_fill_rect(img, 0, 0, 48, 5, Color("#563b26"))
+	for x in range(6, 44, 10):
+		_fill_rect(img, x, 25, 2, 20, swatch.darkened(0.22))
+	var tex := ImageTexture.create_from_image(img)
+	_kiosk_swatch_cache[pid] = tex
+	return tex
 
 static func _get_furniture_thumbnail(cid: StringName) -> Texture2D:
 	if _furn_thumb_cache.has(cid):
@@ -905,6 +1097,36 @@ static func _get_furniture_thumbnail(cid: StringName) -> Texture2D:
 			_fill_rect(img, 18, 11, 12, 14, Color("#497e48"))
 			_fill_rect(img, 12, 15, 8, 8, Color("#5b9454"))
 			_fill_rect(img, 28, 14, 8, 9, Color("#3c6b3d"))
+		&"kilim_rug":
+			_fill_rect(img, 6, 12, 36, 24, crimson)
+			_fill_rect(img, 9, 15, 30, 18, gold)
+			_fill_rect(img, 12, 18, 24, 12, teal)
+			_fill_rect(img, 18, 21, 12, 6, cream)
+			_fill_rect(img, 4, 14, 2, 20, cream)
+			_fill_rect(img, 42, 14, 2, 20, cream)
+		&"gas_stove":
+			_fill_rect(img, 11, 12, 26, 28, Color("#e4e6e2"))
+			_fill_rect(img, 13, 14, 22, 4, slate)
+			_fill_rect(img, 14, 22, 20, 13, Color("#32383e"))
+			_fill_rect(img, 16, 24, 16, 9, Color("#4b545c"))
+			_fill_rect(img, 14, 19, 4, 2, crimson)
+			_fill_rect(img, 22, 19, 4, 2, gold)
+		&"floor_lamp":
+			_fill_rect(img, 16, 8, 16, 12, Color("#f2d99c"))
+			_fill_rect(img, 18, 10, 12, 8, Color("#fff0be"))
+			_fill_rect(img, 23, 20, 2, 16, gold)
+			_fill_rect(img, 17, 36, 14, 4, wood)
+		&"wall_frame":
+			_fill_rect(img, 10, 10, 28, 24, gold)
+			_fill_rect(img, 13, 13, 22, 18, Color("#5c8fb0"))
+			_fill_rect(img, 13, 23, 22, 8, Color("#2c5e78"))
+			_fill_rect(img, 21, 16, 6, 7, cream)
+		&"balcony_table":
+			_fill_rect(img, 12, 17, 24, 5, cream)
+			_fill_rect(img, 22, 22, 4, 14, Color("#2d5a4c"))
+			_fill_rect(img, 16, 36, 16, 3, Color("#2d5a4c"))
+			_fill_rect(img, 6, 23, 6, 15, Color("#2d5a4c"))
+			_fill_rect(img, 36, 23, 6, 15, Color("#2d5a4c"))
 
 	var tex := ImageTexture.create_from_image(img)
 	_furn_thumb_cache[cid] = tex
