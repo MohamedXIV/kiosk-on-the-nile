@@ -32,6 +32,8 @@ func _run() -> void:
 	var probe_char: CharacterVisual3D = CharacterVisual.new()
 	root.add_child(probe_char)
 	probe_char.setup(&"player")
+	if not _check(probe_char.uses_external_glb, "Expected external GLB for player"):
+		return
 	var mapped := probe_char.get_mapped_bone_names()
 	for req in [&"Hips", &"Spine", &"Head", &"RightHand", &"LeftUpperLeg", &"RightUpperLeg"]:
 		if not _check(req in mapped, "Missing required humanoid bone: " + str(req)):
@@ -43,8 +45,8 @@ func _run() -> void:
 		return
 	probe_char.queue_free()
 
-	# 1b. Verify all 10 named Cairo visitors load external GLBs & dynamic wardrobe tinting works
-	for vid in [&"amgad", &"mahmoud", &"samir", &"hassan", &"farid", &"youssef", &"passer", &"nadia", &"salma", &"mona"]:
+	# 1b. Verify all 12 named Cairo visitors load external GLBs & dynamic wardrobe tinting works
+	for vid in [&"amgad", &"mahmoud", &"samir", &"hassan", &"farid", &"youssef", &"passer", &"nadia", &"salma", &"mona", &"dina", &"nour"]:
 		var vchar: CharacterVisual3D = CharacterVisual.new()
 		root.add_child(vchar)
 		vchar.setup(vid, 2)

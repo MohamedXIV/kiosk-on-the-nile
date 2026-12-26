@@ -86,6 +86,24 @@ const MONA_WARDROBE_TINTS: Array[Color] = [
 	Color("#efd6c5"), # Sunset Peach
 ]
 
+const DINA_WARDROBE_TINTS: Array[Color] = [
+	Color("#f4efe4"), # Crisp Ivory
+	Color("#9aa882"), # Warm Olive
+	Color("#a85860"), # Burgundy
+	Color("#7d98b3"), # Slate Blue
+	Color("#cfa363"), # Ochre
+	Color("#70747d"), # Soft Charcoal
+]
+
+const NOUR_WARDROBE_TINTS: Array[Color] = [
+	Color("#83b5ad"), # Sage Teal
+	Color("#dbb15e"), # Warm Mustard
+	Color("#cf8872"), # Dusty Terracotta
+	Color("#bfb0d6"), # Soft Lavender
+	Color("#f2e8d5"), # Cream
+	Color("#7998bd"), # Denim Blue
+]
+
 const PASSER_CLOTH_TINTS: Array[Color] = [
 	Color("#4f6d63"), # Cairo Teal
 	Color("#3b4f6b"), # Corniche Navy
@@ -508,6 +526,12 @@ func apply_appearance_variation(seed_val: int = 0) -> void:
 	elif profile_id == &"mona":
 		var idx := absi(seed_val) % MONA_WARDROBE_TINTS.size()
 		set_wardrobe_tint(MONA_WARDROBE_TINTS[idx])
+	elif profile_id == &"dina":
+		var idx := absi(seed_val) % DINA_WARDROBE_TINTS.size()
+		set_wardrobe_tint(DINA_WARDROBE_TINTS[idx])
+	elif profile_id == &"nour":
+		var idx := absi(seed_val) % NOUR_WARDROBE_TINTS.size()
+		set_wardrobe_tint(NOUR_WARDROBE_TINTS[idx])
 	elif profile_id == &"passer" or not ResourceLoader.exists(CHARACTER_DIR + str(profile_id) + ".glb"):
 		var cloth_col := PASSER_CLOTH_TINTS[h % PASSER_CLOTH_TINTS.size()]
 		var skin_col := PASSER_SKIN_TINTS[(h / 7) % PASSER_SKIN_TINTS.size()]
