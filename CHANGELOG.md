@@ -5,6 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — 3D VRoid player pilot and character pipeline
+
+- Added the optimized VRoid Studio player character (`assets/three_d/characters/player.glb`, ~2k polygons, 2 matte Nearest-filtered materials, 20 standardized Godot Humanoid bones, 1.72 m height with soles grounded at `y=0`) along with automatic T-pose arm/elbow retargeting in `CharacterVisual3D` for natural idle, walk, sit, drink, and carry poses on GL Compatibility (`<= 160` draw calls across Kiosk, Market, and Rooftop). No save-format or version change.
+
 ### Fixed — movable furniture and visitor destinations
 
 - Reserved chairs and table destinations follow committed placement and rotation; unreachable reservations are released, occupied chairs cannot be moved, and storing a table redirects waiting visitors to its authored service-window fallback without changing their pending order. Mounted equipment keeps its host and follows host rotation. No save-format or version change.

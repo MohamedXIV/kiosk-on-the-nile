@@ -77,6 +77,7 @@ var _skeleton: Skeleton3D
 var _bone_map: Dictionary = {} # canonical StringName -> int bone_idx
 var _rest_rot: Dictionary = {} # bone_idx -> Quaternion
 var _rest_pos: Dictionary = {} # bone_idx -> Vector3
+var _is_tpose_arms: bool = false
 var _hand_attach: BoneAttachment3D
 var _cup_prop: Node3D
 var _tint_materials: Array[Dictionary] = [] # [{mat: StandardMaterial3D, base: Color}]
@@ -267,6 +268,10 @@ func _index_bones() -> void:
 				_rest_rot[idx] = rest.basis.get_rotation_quaternion()
 				_rest_pos[idx] = rest.origin
 				break
+	_is_tpose_arms = false
+	if _bone_map.has(&"LeftLowerArm"):
+		var lla_rest: Vector3 = _rest_pos.get(_bone_map[&"LeftLowerArm"], Vector3.ZERO)
+		_is_tpose_arms = absf(lla_rest.x) > absf(lla_rest.y) * 1.25
 
 
 func _mount_right_hand_cup() -> void:
@@ -393,7 +398,21 @@ func _pose_bone(canonical: StringName, euler_rad: Vector3, pos_offset: Vector3 =
 		return
 	var idx: int = _bone_map[canonical]
 	var base_q: Quaternion = _rest_rot.get(idx, Quaternion.IDENTITY)
-	var delta_q := Quaternion.from_euler(euler_rad)
+	var delta_q: Quaternion
+	if _is_tpose_arms and canonical == &"LeftUpperArm":
+		# Lower T-pose (+X) arm down to natural side hang, then apply forward/back swing around X
+		delta_q = Quaternion(Vector3.RIGHT, euler_rad.x) * Quaternion(Vector3.UP, euler_rad.y) * Quaternion(Vector3.BACK, -1.32 + euler_rad.z)
+	elif _is_tpose_arms and canonical == &"RightUpperArm":
+		# Lower T-pose (-X) arm down to natural side hang, then apply forward/back swing around X
+		delta_q = Quaternion(Vector3.RIGHT, euler_rad.x) * Quaternion(Vector3.UP, euler_rad.y) * Quaternion(Vector3.BACK, 1.32 + euler_rad.z)
+	elif _is_tpose_arms and canonical == &"LeftLowerArm":
+		# Bend elbow forward (+Z) from +X rest axis using Y rotation
+		delta_q = Quaternion(Vector3.UP, euler_rad.x) * Quaternion(Vector3.RIGHT, euler_rad.y)
+	elif _is_tpose_arms and canonical == &"RightLowerArm":
+		# Bend elbow forward (+Z) from -X rest axis using inverted Y rotation
+		delta_q = Quaternion(Vector3.UP, -euler_rad.x) * Quaternion(Vector3.RIGHT, euler_rad.y)
+	else:
+		delta_q = Quaternion.from_euler(euler_rad)
 	_skeleton.set_bone_pose_rotation(idx, base_q * delta_q)
 	if pos_offset != Vector3.ZERO:
 		var base_p: Vector3 = _rest_pos.get(idx, Vector3.ZERO)
