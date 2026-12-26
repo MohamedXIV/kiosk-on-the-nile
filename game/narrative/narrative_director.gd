@@ -110,6 +110,18 @@ func start(encounter_id: StringName, participants: PackedStringArray, extra: Dic
 func tick(delta: float) -> void:
  for conversation: ConversationSession in sessions.values():
   if conversation.finished: continue
+  if conversation.is_cne_session():
+   if not _cne_available(conversation):
+    cancel(conversation.id)
+    continue
+   if conversation.encounter_id==ConversationSession.CNE_FREE_CHAT_ENCOUNTER:
+    conversation.elapsed += delta
+    if _focus.is_empty() and _can_offer(conversation): _focus = conversation.id; changed.emit()
+    continue
+   _hear_cne_ambient(conversation)
+   conversation.elapsed += delta
+   if conversation.elapsed>=maxf(conversation.current.duration,0.05): _finish(conversation)
+   continue
   if conversation.context_extra.get("peer_participating",false) and (not _can_hear(conversation) or not _session.actions.preview(&"personal_focus").ok):leave_peer(conversation.id)
   var definition: Dictionary = _definitions[str(conversation.encounter_id)]
   if not _encounter_available(definition,conversation.participants,conversation):
@@ -141,6 +153,8 @@ func tick(delta: float) -> void:
    if conversation.current.ended: _finish(conversation)
    else: _advance(conversation)
 func _can_offer(conversation: ConversationSession) -> bool:
+ if conversation.is_cne_session():
+  return conversation.encounter_id==ConversationSession.CNE_FREE_CHAT_ENCOUNTER and _can_hear(conversation) and _cne_available(conversation)
  if conversation.context_extra.has("peer_id"):
   if _manual_opening or _session.personal.active() or not _can_hear(conversation) or not _session.actions.preview(&"personal_focus").ok:return false
   if _session.social_life.participation_blocked.is_valid() and _session.social_life.participation_blocked.call():return false
@@ -239,6 +253,7 @@ func _hear_current(conversation: ConversationSession) -> ActionResult:
 func choices(conversation: ConversationSession) -> Array[Dictionary]:
  var offered: Array[Dictionary] = []
  if conversation == null or conversation.finished or not _can_offer(conversation): return offered
+ if conversation.is_cne_session(): return _cne_choices(conversation)
  var rules: Dictionary = _definitions[str(conversation.encounter_id)].get("choice_conditions",{})
  for choice in conversation.current.choices:
   var definition: Dictionary=_definitions[str(conversation.encounter_id)]
@@ -250,6 +265,7 @@ func choices(conversation: ConversationSession) -> Array[Dictionary]:
  return offered
 func choose(session_id: StringName, choice_id: StringName, automatic: bool = false) -> ActionResult:
  var conversation: ConversationSession = sessions.get(str(session_id))
+ if conversation!=null and not conversation.finished and conversation.is_cne_session():return _choose_cne(conversation,choice_id,automatic)
  if conversation!=null and conversation.context_extra.has("peer_id") and automatic:return ActionResult.failure(ActionResult.Code.INVALID_CHOICE,&"invalid_peer_reply")
  if conversation == null or conversation.finished: return ActionResult.failure(ActionResult.Code.INVALID_CHOICE,&"stale_choice")
  var definition: Dictionary = _definitions[str(conversation.encounter_id)]
@@ -314,6 +330,7 @@ func cancel(session_id: StringName) -> void:
 func _finish(conversation: ConversationSession, reason: StringName = &"completed") -> void:
  _pending_choices.erase(str(conversation.id))
  conversation.finished = true
+ if reason==&"completed":_satisfy_social_for(conversation)
  if conversation.encounter_id==&"service_availability" and not conversation.participants.is_empty():_session.visitors.reset_request(StringName(conversation.participants[0]))
  sessions.erase(str(conversation.id))
  if conversation.runtime:
@@ -347,6 +364,16 @@ func restore(data: Dictionary) -> ActionResult:
  for id in data.sessions:
   var record: Variant = data.sessions[id]
   if not record is Dictionary or not record.get("context_extra") is Dictionary or not record.get("topic_selection") is Dictionary:return _reject_candidates(candidates)
+  if record.get("encounter_id") in [str(ConversationSession.CNE_FREE_CHAT_ENCOUNTER),str(ConversationSession.CNE_AMBIENT_ENCOUNTER)] and record.get("runtime") is Dictionary and bool(record.runtime.get("cne",false)):
+   if record.get("id")!=id or not record.get("participants") is Array or not ContentValidation.integer(record.get("beat")) or record.beat<1 or not ContentValidation.number(record.get("elapsed")) or record.elapsed<0 or not ContentValidation.number(record.get("choice_elapsed")) or record.choice_elapsed<0 or not record.runtime.get("frame") is Dictionary: return _reject_candidates(candidates)
+   for participant in record.participants:
+    if not participant is String or not _session.presence.has(participant): return _reject_candidates(candidates)
+   var cne_conv := _build_restored_cne(record)
+   var cne_heard: Variant=record.get("heard_beat",cne_conv.beat)
+   if not ContentValidation.integer(cne_heard) or int(cne_heard)<0 or int(cne_heard)>cne_conv.beat or not _cne_available(cne_conv): return _reject_candidates(candidates)
+   cne_conv.heard_beat=int(cne_heard)
+   candidates[id]=cne_conv
+   continue
   if not record is Dictionary or record.get("id")!=id or not _definitions.has(record.get("encounter_id")) or not record.get("participants") is Array or not ContentValidation.integer(record.get("beat")) or record.beat<1 or not ContentValidation.number(record.get("elapsed")) or record.elapsed<0 or not ContentValidation.number(record.get("choice_elapsed")) or record.choice_elapsed<0 or not record.get("runtime") is Dictionary: return _reject_candidates(candidates)
   for participant in record.participants:
    if not participant is String or not _session.presence.has(participant): return _reject_candidates(candidates)
@@ -474,7 +501,7 @@ func can_talk(visit_id: StringName) -> bool:
  var visit: Variant = _session.presence.record(str(visit_id))
  for conversation: ConversationSession in sessions.values():
   if str(visit_id) in conversation.participants and (conversation.encounter_id==&"football" or int(conversation.context_extra.get("mode",0))==0):return false
- return not talk_encounter(visit_id).is_empty()
+ return not talk_encounter(visit_id).is_empty() or can_cne_free_chat(visit_id)
 func talk_encounter(visit_id: StringName) -> StringName:
  var visit: Variant=_session.presence.record(str(visit_id))
  if visit==null:return &""
@@ -512,7 +539,7 @@ func _saved_story(record: Dictionary) -> StoryDefinition:
 func _can_hear(conversation: ConversationSession) -> bool:
  if not _session.locations.is_physical(_session.location_id):return false
  var radius := float(_session.config.section("spatial").hearing_radius)
- var semantic: bool = _definitions[str(conversation.encounter_id)].has("semantic_topic")
+ var semantic: bool = not conversation.is_cne_session() and _definitions.get(str(conversation.encounter_id),{}).has("semantic_topic")
  for participant in conversation.participants:
   var visit: Variant=_session.presence.record(str(participant))
   if semantic and (visit==null or str(visit.character_id)!=str(conversation.current.speaker_id)):continue
@@ -523,11 +550,17 @@ func has_topics(encounter: StringName, participants: PackedStringArray, extra: D
  return not _select_topic(encounter,participants,extra).is_empty()
 
 func manual(conversation: ConversationSession) -> bool:
+ if conversation.is_cne_session():return conversation.encounter_id==ConversationSession.CNE_FREE_CHAT_ENCOUNTER
  if conversation.encounter_id==&"social_invitation" and conversation.context_extra.get("invitation_listening",false):return true
  if conversation.context_extra.has("manual_read"):return bool(conversation.context_extra.manual_read)
  return _definitions[str(conversation.encounter_id)].get("advancement","automatic")=="manual" and int(conversation.context_extra.get("mode",0))==0
 func advance_manual(id: StringName) -> ActionResult:
  var conversation: ConversationSession=sessions.get(str(id))
+ if conversation!=null and conversation.is_cne_session():
+  if not manual(conversation) or not _can_hear(conversation) or not _cne_available(conversation):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"conversation_unavailable")
+  if not conversation.current.choices.is_empty():return ActionResult.failure(ActionResult.Code.INVALID_CHOICE,&"choose_a_reply")
+  _finish(conversation)
+  return ActionResult.success()
  if conversation==null or (conversation.context_extra.has("peer_id") and not _can_offer(conversation)) or not manual(conversation) or not _can_hear(conversation) or not _encounter_available(_definitions[str(conversation.encounter_id)],conversation.participants,conversation):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"conversation_unavailable")
  if not conversation.current.choices.is_empty():return ActionResult.failure(ActionResult.Code.INVALID_CHOICE,&"choose_a_reply")
  if conversation.current.ended:_finish(conversation)
@@ -540,6 +573,7 @@ func _journal_line(conversation: ConversationSession) -> void:
  event.merge(LocalizedNarrative.metadata(conversation.current.loc_id,conversation.current.loc_args,conversation.current.text))
  _session.journal.append_once(event)
 func available_for(conversation: ConversationSession) -> bool:
+ if conversation.is_cne_session():return _cne_available(conversation)
  return _encounter_available(_definitions[str(conversation.encounter_id)],conversation.participants,conversation)
 func manual_topics_for(visit_id: StringName) -> Array[Dictionary]:
  var result: Array[Dictionary]=[]
@@ -565,8 +599,12 @@ func manual_topics_for(visit_id: StringName) -> Array[Dictionary]:
  if pending!=null:
   result.append({"key":"order_recall","label":str(_session.config.section("ui").recall_order),"encounter":"orders","topic":""})
   if not pending.gift_promised:result.append({"key":"order_review","label":str(_session.config.section("ui").payment_review_pending),"encounter":"","topic":""})
+ if can_cne_free_chat(visit_id):
+  var en := LocaleService.current!=null and LocaleService.current.locale=="en"
+  result.append({"key":"cne_free_chat","label":"Free chat" if en else "دردشة حرة","label_ar":"دردشة حرة","label_en":"Free chat","encounter":str(ConversationSession.CNE_FREE_CHAT_ENCOUNTER),"topic":""})
  return result
 func start_manual_topic(visit_id: StringName, key: String) -> ActionResult:
+ if key=="cne_free_chat":return start_cne_free_chat(visit_id)
  for topic in manual_topics_for(visit_id):
   if topic.key!=key:continue
   if key=="order_recall":
@@ -576,6 +614,10 @@ func start_manual_topic(visit_id: StringName, key: String) -> ActionResult:
 func validate_paused(record: Dictionary) -> ActionResult:
  if not record.get("context_extra") is Dictionary:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_policy_start_proof")
  if not ContentValidation.integer(record.get("heard_beat",record.get("beat",-1))) or int(record.get("heard_beat",record.get("beat",-1)))<0 or int(record.get("heard_beat",record.get("beat",-1)))>int(record.get("beat",-1)):return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_heard_receipt")
+ if record.get("encounter_id")==str(ConversationSession.CNE_FREE_CHAT_ENCOUNTER) and record.get("runtime") is Dictionary and bool(record.runtime.get("cne",false)):
+  if not ContentValidation.integer(record.get("beat")) or record.beat<1 or not ContentValidation.number(record.get("elapsed")) or record.elapsed<0 or not ContentValidation.number(record.get("choice_elapsed")) or record.choice_elapsed<0 or not record.get("topic_selection") is Dictionary or not record.runtime.get("frame") is Dictionary:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_paused_conversation")
+  if not valid_sequence(str(record.id),"conversation_",_next):return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_paused_conversation")
+  return ActionResult.success()
  if not _definitions.has(record.get("encounter_id")) or not ContentValidation.integer(record.get("beat")) or record.beat<1 or not ContentValidation.number(record.get("elapsed")) or record.elapsed<0 or not ContentValidation.number(record.get("choice_elapsed")) or record.choice_elapsed<0 or not record.get("topic_selection") is Dictionary:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_paused_conversation")
  if not valid_sequence(str(record.id),"conversation_",_next):return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_paused_conversation")
  if not record.topic_selection.is_empty():
@@ -597,6 +639,19 @@ func validate_paused(record: Dictionary) -> ActionResult:
 func resume_record(record: Dictionary, visit_id: StringName) -> ActionResult:
  var result := await validate_paused(record)
  if not result.ok:return result
+ if record.get("encounter_id")==str(ConversationSession.CNE_FREE_CHAT_ENCOUNTER) and record.get("runtime") is Dictionary and bool(record.runtime.get("cne",false)):
+  var cne_conv := _build_restored_cne(record)
+  cne_conv.participants=PackedStringArray([str(visit_id)])
+  cne_conv.context_extra["manual_read"]=true
+  if not _cne_available(cne_conv):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"conversation_unavailable")
+  var locale := LocaleService.current.locale if LocaleService.current!=null else "ar_EG"
+  var prompts := _session.cne_free_chat_prompts(visit_id,locale)
+  cne_conv.cne_prompts=prompts
+  cne_conv.current.choices=_build_cne_choices(prompts,locale)
+  sessions[str(cne_conv.id)]=cne_conv
+  _focus=cne_conv.id
+  changed.emit()
+  return ActionResult.success({"session_id":str(cne_conv.id)})
  var conversation := ConversationSession.new()
  conversation.id=StringName(record.id)
  conversation.encounter_id=StringName(record.encounter_id)
@@ -645,3 +700,223 @@ func validate_sequences() -> ActionResult:
   var parts := str(reference).split("/")
   if parts.size()!=3 or not valid_sequence(parts[0],"conversation_",_next) or not parts[1].is_valid_int() or int(parts[1])<1 or not parts[2].is_valid_int() or int(parts[2])<0:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_effect_sequence")
  return ActionResult.success()
+
+func can_cne_free_chat(visit_id: StringName) -> bool:
+ if _session==null or not _session.cne_ready() or not _session.presence.is_available(visit_id):return false
+ var visit: Variant=_session.presence.record(str(visit_id))
+ return visit!=null and _session.cne_runtime.profiles().has(str(visit.character_id))
+
+func start_cne_free_chat(visit_id: StringName, prompt_kind: String = "", extra: Dictionary = {}) -> ActionResult:
+ if not can_cne_free_chat(visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"nothing_new_to_say")
+ var visit: Variant=_session.presence.record(str(visit_id))
+ var max_dist := maxf(_session.cne_hearing_radius(),float(_session.config.section("visitors").interaction_radius))
+ if _session.location_id!=visit.pose.location_id or _session.player_ground.distance_to(visit.pose.ground)>max_dist:
+  return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"visitor_unavailable")
+ var participants := PackedStringArray([str(visit_id)])
+ for existing: ConversationSession in sessions.values():
+  if not existing.finished and existing.encounter_id==ConversationSession.CNE_FREE_CHAT_ENCOUNTER and existing.participants==participants:
+   if prompt_kind.is_empty():return ActionResult.success({"session_id":str(existing.id),"reply":existing.cne_last_reply.duplicate(true)})
+   var reply := _apply_cne_turn(existing,prompt_kind,extra)
+   return ActionResult.success({"session_id":str(existing.id),"reply":reply})
+ if _manual_opening or not _session.personal.can_acquire(participants):
+  return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"conversation_busy")
+ for existing: ConversationSession in sessions.values():
+  if existing.participants==participants and existing.current.choices.is_empty() and existing.encounter_id!=&"football": _finish(existing,&"cancelled")
+ var conversation := ConversationSession.new()
+ conversation.id=StringName("conversation_%d" % _next)
+ _next+=1
+ conversation.encounter_id=ConversationSession.CNE_FREE_CHAT_ENCOUNTER
+ conversation.participants=participants
+ conversation.is_cne=true
+ conversation.cne_channel="free_chat"
+ conversation.context_extra=extra.duplicate(true)
+ conversation.context_extra["character_id"]=str(visit.character_id)
+ conversation.context_extra["manual_read"]=true
+ sessions[str(conversation.id)]=conversation
+ if not _session.personal.adopt(conversation):
+  _finish(conversation,&"cancelled")
+  return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"conversation_busy")
+ if prompt_kind.is_empty():
+  var locale := str(extra.get("locale",LocaleService.current.locale if LocaleService.current!=null else "ar_EG"))
+  var prompts := _session.cne_free_chat_prompts(visit_id,locale)
+  conversation.beat=1
+  conversation.heard_beat=1
+  conversation.cne_prompts=prompts
+  conversation.current=NarrativeTypes.Frame.new()
+  conversation.current.speaker_id=StringName(str(visit.character_id))
+  conversation.current.text="Hey, feel like chatting for a bit?" if locale=="en" else "أهلاً، تحب نتكلم شوية؟"
+  conversation.current.duration=6.0
+  conversation.current.choices=_build_cne_choices(prompts,locale)
+  conversation.cne_last_reply={"ok":true,"text_ar":"أهلاً، تحب نتكلم شوية؟","text_en":"Hey, feel like chatting for a bit?"}
+ else:
+  _apply_cne_turn(conversation,prompt_kind,extra)
+ _focus=conversation.id
+ changed.emit()
+ return ActionResult.success({"session_id":str(conversation.id),"reply":conversation.cne_last_reply.duplicate(true)})
+
+func start_cne_ambient(visit_id: StringName, channel: String = "ambient", extra: Dictionary = {}) -> ActionResult:
+ if not can_cne_free_chat(visit_id) or speech_active(visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"nothing_new_to_say")
+ for existing: ConversationSession in sessions.values():
+  if not existing.finished and str(visit_id) in existing.participants:return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"conversation_in_progress")
+ var visit: Variant=_session.presence.record(str(visit_id))
+ var actor_id := str(visit.character_id)
+ var inputs := _session.cne_inputs_for(visit_id,extra)
+ inputs["channel"]=channel
+ inputs["prompt_kind"]=""
+ var seed_str := "cne:%s:%s:%d:%d" % [channel,actor_id,_next,_session.cne_runtime.turn_counter()]
+ var reply := _session.cne_runtime.respond(actor_id,inputs,seed_str,true)
+ if not bool(reply.get("ok",false)) or str(reply.get("text","")).is_empty():
+  return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"nothing_new_to_say")
+ var conversation := ConversationSession.new()
+ conversation.id=StringName("conversation_%d" % _next)
+ _next+=1
+ conversation.encounter_id=ConversationSession.CNE_AMBIENT_ENCOUNTER
+ conversation.participants=PackedStringArray([str(visit_id)])
+ conversation.is_cne=true
+ conversation.cne_channel=channel
+ conversation.cne_last_intent_id=str(reply.get("intent_id",""))
+ conversation.cne_last_reply=reply.duplicate(true)
+ conversation.context_extra=extra.duplicate(true)
+ conversation.context_extra["character_id"]=actor_id
+ conversation.context_extra["manual_read"]=false
+ conversation.beat=1
+ conversation.heard_beat=0
+ conversation.current=NarrativeTypes.Frame.new()
+ conversation.current.speaker_id=visit.character_id
+ conversation.current.text=str(reply.text)
+ conversation.current.duration=5.5
+ conversation.current.ended=true
+ sessions[str(conversation.id)]=conversation
+ _hear_cne_ambient(conversation)
+ changed.emit()
+ return ActionResult.success({"session_id":str(conversation.id),"reply":reply})
+
+func _choose_cne(conversation: ConversationSession, choice_id: StringName, automatic: bool) -> ActionResult:
+ if automatic or not _cne_available(conversation) or not _can_hear(conversation):
+  return ActionResult.failure(ActionResult.Code.INVALID_CHOICE,&"stale_choice")
+ for choice in _cne_choices(conversation):
+  if str(choice.id)!=str(choice_id):continue
+  var prompt_kind := str(choice.get("prompt_kind",""))
+  if prompt_kind=="end_chat":
+   _finish(conversation,&"completed")
+   return ActionResult.success({"cue":"chime","ended":true})
+  var extra := {}
+  if not str(choice.get("target_resident","")).is_empty():extra["target_resident"]=str(choice.target_resident)
+  if choice.has("romance"):extra["romance"]=bool(choice.romance)
+  var reply := _apply_cne_turn(conversation,prompt_kind,extra,str(choice.get("text","")))
+  changed.emit()
+  return ActionResult.success({"cue":"chime","reply":reply})
+ return ActionResult.failure(ActionResult.Code.INVALID_CHOICE,&"stale_choice")
+
+func _apply_cne_turn(conversation: ConversationSession, prompt_kind: String, extra: Dictionary = {}, choice_label: String = "") -> Dictionary:
+ var visit_id := StringName(conversation.participants[0])
+ var visit: Variant=_session.presence.record(str(visit_id))
+ var actor_id := str(visit.character_id)
+ var inputs := _session.cne_inputs_for(visit_id,extra)
+ inputs["channel"]="free_chat"
+ inputs["prompt_kind"]=prompt_kind
+ inputs["previous_intent_id"]=conversation.cne_last_intent_id
+ var locale := str(inputs.get("locale","ar_EG"))
+ var seed_str := "cne:free_chat:%s:%s:%d:%d:%s" % [actor_id,str(conversation.id),conversation.beat+1,_session.cne_runtime.turn_counter(),prompt_kind]
+ var reply := _session.cne_runtime.respond(actor_id,inputs,seed_str,true)
+ conversation.beat+=1
+ conversation.elapsed=0.0
+ conversation.choice_elapsed=0.0
+ if not choice_label.is_empty() and _can_hear(conversation):
+  _session.journal.append_once({"id":"%s/%d/choice" % [conversation.id,conversation.beat],"chapter":str(conversation.id),"actor":"player","name":LocalizedNarrative.speaker("player",_session.tuning.display_name("player",str(_session.config.section("ui").get("player_name","أنا")))),"text":choice_label,"channel":"choice","at":_session.clock.world_minutes})
+ var prompts: Array=reply.get("follow_up_prompts",_session.cne_free_chat_prompts(visit_id,locale))
+ conversation.cne_prompts=[]
+ for p in prompts:
+  if p is Dictionary:conversation.cne_prompts.append(p.duplicate(true))
+ conversation.cne_last_intent_id=str(reply.get("intent_id",""))
+ conversation.cne_last_reply=reply.duplicate(true)
+ var line := str(reply.get("text",""))
+ if line.is_empty():line="Good talking with you." if locale=="en" else "الحمد لله، نهارك هادي."
+ conversation.current=NarrativeTypes.Frame.new()
+ conversation.current.speaker_id=StringName(actor_id)
+ conversation.current.text=line
+ conversation.current.duration=6.0
+ conversation.current.ended=false
+ conversation.current.choices=_build_cne_choices(conversation.cne_prompts,locale)
+ if _can_hear(conversation):
+  conversation.heard_beat=conversation.beat
+  _journal_line(conversation)
+  _session.social_life.heard(actor_id)
+ if _session.character_life!=null:
+  _session.character_life.satisfy_social(StringName(actor_id))
+ return reply
+
+func _cne_choices(conversation: ConversationSession) -> Array[Dictionary]:
+ var offered: Array[Dictionary]=[]
+ var en := LocaleService.current!=null and LocaleService.current.locale=="en"
+ for choice in conversation.current.choices:
+  var projected: Dictionary=choice.duplicate(true)
+  projected.id=str(conversation.choice_id(choice))
+  if en and not str(choice.get("label_en","")).is_empty():projected.text=str(choice.label_en)
+  elif not en and not str(choice.get("label_ar","")).is_empty():projected.text=str(choice.label_ar)
+  offered.append(projected)
+ return offered
+
+func _build_cne_choices(prompts: Array, locale: String) -> Array[Dictionary]:
+ var built: Array[Dictionary]=[]
+ var idx := 0
+ for p in prompts:
+  if not p is Dictionary:continue
+  var label := str(p.get("label_en",p.get("label",""))) if locale=="en" else str(p.get("label_ar",p.get("label","")))
+  built.append({
+   "id":str(p.get("id","prompt_%d" % idx)),
+   "index":idx,
+   "text":label,
+   "prompt_kind":str(p.get("prompt_kind",p.get("id",""))),
+   "target_resident":str(p.get("target_resident","")),
+   "label_ar":str(p.get("label_ar",label)),
+   "label_en":str(p.get("label_en",label)),
+   "private":bool(p.get("private",false)),
+   "romance":bool(p.get("romance",false)),
+   "privacy_blocked":bool(p.get("privacy_blocked",false)),
+  })
+  idx+=1
+ var end_ar := "نكمل بعدين"
+ var end_en := "Catch up later"
+ built.append({"id":"end_chat","index":idx,"text":end_en if locale=="en" else end_ar,"prompt_kind":"end_chat","label_ar":end_ar,"label_en":end_en})
+ return built
+
+func _cne_available(conversation: ConversationSession) -> bool:
+ if conversation.participants.is_empty():return false
+ return _session.presence.is_available(StringName(conversation.participants[0]))
+
+func _build_restored_cne(record: Dictionary) -> ConversationSession:
+ var conversation := ConversationSession.new()
+ conversation.id=StringName(record.id)
+ conversation.encounter_id=StringName(record.encounter_id)
+ conversation.participants=PackedStringArray(record.participants)
+ conversation.context_extra=record.get("context_extra",{}).duplicate(true)
+ conversation.topic_selection=record.get("topic_selection",{}).duplicate(true)
+ conversation.beat=int(record.beat)
+ conversation.elapsed=float(record.elapsed)
+ conversation.choice_elapsed=float(record.choice_elapsed)
+ conversation.optional=false
+ conversation.is_cne=true
+ conversation.cne_channel=str(record.runtime.get("channel","free_chat"))
+ conversation.cne_last_intent_id=str(record.runtime.get("last_intent_id",""))
+ var raw_prompts: Variant=record.runtime.get("prompts",[])
+ if raw_prompts is Array:
+  for p in raw_prompts:
+   if p is Dictionary:conversation.cne_prompts.append(p.duplicate(true))
+ conversation.current=NarrativeTypes.Frame.from_dict(record.runtime.frame)
+ return conversation
+
+func _hear_cne_ambient(conversation: ConversationSession) -> void:
+ if conversation.heard_beat==conversation.beat or not _can_hear(conversation):return
+ if not conversation.current.text.is_empty():
+  _journal_line(conversation)
+  _session.social_life.heard(str(conversation.current.speaker_id))
+ conversation.heard_beat=conversation.beat
+
+func _satisfy_social_for(conversation: ConversationSession) -> void:
+ if _session==null or _session.character_life==null:return
+ if conversation.encounter_id in [&"orders",&"service_availability",ConversationSession.CNE_AMBIENT_ENCOUNTER]:return
+ if conversation.encounter_id==ConversationSession.CNE_FREE_CHAT_ENCOUNTER:return
+ for participant in conversation.participants:
+  var visit: Variant=_session.presence.record(str(participant))
+  if visit!=null:_session.character_life.satisfy_social(visit.character_id)

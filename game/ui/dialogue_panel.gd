@@ -108,7 +108,7 @@ func present_personal(view: Dictionary, director: NarrativeDirector) -> void:
      var preceding := SheetControls.label(str(event.name)+": "+str(event.text))
      SheetControls.muted(preceding)
      _history.add_child(preceding)
-   _current_line=_line(LocalizedNarrative.line(conversation.current))
+   _current_line=_line(_conversation_line(conversation))
    var choices := director.choices(conversation)
    if choices.is_empty():_button(_text.text("dialogue_continue"),func():advance_requested.emit(),true)
    else:_choices(conversation,choices)
@@ -119,9 +119,20 @@ func present_personal(view: Dictionary, director: NarrativeDirector) -> void:
     _box.add_child(_history_toggle)
   else:
    SheetControls.muted(_line(_text.text("dialogue_topics")))
-   for topic in view.topics:_button(OutingText.manual_topic(topic),func():topic_selected.emit(str(topic.key)))
+   for topic in view.topics:_button(_topic_label(topic),func():topic_selected.emit(str(topic.key)))
   _leave_button(func():leave_requested.emit())
  _fit()
+func _conversation_line(conversation: ConversationSession) -> String:
+ if conversation.is_cne_session() and not conversation.cne_last_reply.is_empty():
+  var lang := LocaleService.current.locale if LocaleService.current!=null else "ar_EG"
+  var localized := str(conversation.cne_last_reply.get("text_en" if lang=="en" else "text_ar",""))
+  if not localized.is_empty():return localized
+ return LocalizedNarrative.line(conversation.current)
+func _topic_label(topic: Dictionary) -> String:
+ if str(topic.get("key",""))=="cne_free_chat":
+  var en := LocaleService.current!=null and LocaleService.current.locale=="en"
+  return str(topic.get("label_en","Free chat")) if en else str(topic.get("label_ar","دردشة حرة"))
+ return OutingText.manual_topic(topic)
 func _begin(signature: String, speaker_name: String="") -> bool:
  if signature==_signature:return false
  _signature=signature

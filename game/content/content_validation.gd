@@ -160,7 +160,22 @@ static func validate(bundle: Dictionary) -> ActionResult:
  if not seating.ok:return seating
  var hospitality := HospitalityContentValidation.validate(bundle)
  if not hospitality.ok:return hospitality
+ var cne := validate_cne_bundle(bundle)
+ if not cne.ok:return cne
  return AvoidanceContentValidation.validate(bundle)
+static func validate_cne(profiles: Variant, intents: Variant) -> ActionResult:
+ var errors := CNEDialogueRuntime.validate_catalog(profiles,intents)
+ if not errors.is_empty():
+  return ActionResult.failure(ActionResult.Code.INVALID_CONTENT,&"invalid_cne_catalog",{"errors":errors})
+ return ActionResult.success()
+static func validate_cne_bundle(bundle: Dictionary) -> ActionResult:
+ if bundle.has("cne_profiles") or bundle.has("cne_intents"):
+  return validate_cne(bundle.get("cne_profiles"),bundle.get("cne_intents"))
+ if bundle.has("visitors") and FileAccess.file_exists("res://content/cne_profiles.json") and FileAccess.file_exists("res://content/cne_intents.json"):
+  var profiles: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://content/cne_profiles.json"))
+  var intents: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://content/cne_intents.json"))
+  return validate_cne(profiles,intents)
+ return ActionResult.success()
 static func vector(value: Variant, count: int) -> bool:
  if not value is Array or value.size()!=count: return false
  for component in value:

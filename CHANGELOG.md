@@ -5,6 +5,13 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — offline CNE free-chat, romance progression & proactive social AI
+
+- Wired the offline Character Narrative Engine (`CNEDialogueRuntime`, `CharacterMind`, `IntentResolver`, `StoryletDirector`) into `GameSession`, `NarrativeDirector`, `VisitorPanel`, and `DialoguePanel` for bilingual Egyptian Arabic and English free-chat ("دردشة حرة / Free chat") with any visiting resident, responding to live mood, needs, time of day, tasted kiosk food memory, and bystander privacy within `hearing_radius`, plus optional CNE ambient and counter reactions when no authored Ink encounter is queued.
+- Added the directional `affection` relationship axis, hidden-until-spark romance stages, exclusive mutual commitment without friend penalties, Notebook affection progress bars, generalized proactive visitor meetings, multi-pair peer encounters, and `CharacterLife.satisfy_social()` refresh on completed personal talks, CNE free-chat turns, and peer encounters.
+- Validated `cne_profiles.json` and `cne_intents.json` (including EN/AR `{slot}` parity) automatically during content validation.
+- **Save compatibility:** Save schema 4 / revision 30 adds the `affection` axis, romance commitment, and CNE rolling dialogue memory (`cne_memory`); earlier unpublished saves, including revision 29, are preserved and require a new game, with no migration.
+
 ### Added — 3D VRoid cast, dynamic wardrobe variations & character pipeline
 
 - Added the optimized VRoid Studio player character (`assets/three_d/characters/player.glb`, ~2k polygons, 2 matte Nearest-filtered materials, 20 standardized Godot Humanoid bones, 1.72 m height with soles grounded at `y=0`) along with automatic T-pose arm/elbow retargeting in `CharacterVisual3D` for natural idle, walk, sit, drink, and carry poses on GL Compatibility.

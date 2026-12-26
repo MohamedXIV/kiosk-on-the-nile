@@ -7,6 +7,7 @@ var _heading := SheetControls.label()
 var _order := SheetControls.label()
 var _recall: Button
 var _talk: Button
+var _free_chat: Button
 var _topics := VBoxContainer.new()
 var _topic_key := ""
 var _elapsed: float=0
@@ -23,8 +24,9 @@ func configure(text: UiText, session: GameSession) -> void:
  var actions := SheetControls.columns(box,640)
  actions.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
  _talk=SheetControls.key_button(text,"personal_talk",_personal_talk);_talk.size_flags_horizontal=Control.SIZE_EXPAND_FILL;SheetControls.primary(_talk);actions.add_child(_talk)
+ _free_chat=SheetControls.button(_free_chat_label(),_start_free_chat);_free_chat.size_flags_horizontal=Control.SIZE_EXPAND_FILL;actions.add_child(_free_chat)
  _recall=SheetControls.key_button(text,"recall_order",_recall_order);_recall.size_flags_horizontal=Control.SIZE_EXPAND_FILL;actions.add_child(_recall)
- LocaleService.current.changed.connect(func():_topic_key="";if visible:_refresh())
+ LocaleService.current.changed.connect(func():_topic_key="";_free_chat.text=_free_chat_label();if visible:_refresh())
  hide()
 func present(visit_id: StringName) -> void:
  _visit_id=visit_id;_topic_key=""
@@ -45,6 +47,8 @@ func _refresh() -> void:
  _order.text=OutingText.t("pending_order",{"food":OutingText.serving(_session,order.quote)}) if order!=null else OutingText.t("no_order")
  _recall.disabled=order==null or busy
  _talk.disabled=not _session.narrative.can_talk(_visit_id)
+ _free_chat.text=_free_chat_label()
+ _free_chat.disabled=busy or not _session.narrative.can_cne_free_chat(_visit_id)
  var topics := _session.social_life.topics_for(_visit_id)
  var key := str(_visit_id)+JSON.stringify(topics)+str(busy)+str(LocaleService.current.revision)
  if key==_topic_key:return
@@ -59,6 +63,11 @@ func _recall_order() -> void:
  hide();await _session.recall_order(_visit_id)
 func _personal_talk() -> void:
  hide();await _session.talk(_visit_id)
+func _start_free_chat() -> void:
+ hide();await _session.start_free_chat(_visit_id)
+func _free_chat_label() -> String:
+ var en := LocaleService.current!=null and LocaleService.current.locale=="en"
+ return UiText.localized("ui.free_chat",{},"Free chat" if en else "دردشة حرة")
 func _valid() -> bool:
  if not _session.visitors.is_available(_visit_id):return false
  var visit: VisitState=_session.visitors.visits[str(_visit_id)]

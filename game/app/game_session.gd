@@ -1,5 +1,17 @@
 class_name GameSession
 extends Node
+class _CNEMemoryStore extends RefCounted:
+ var _runtime: CNEDialogueRuntime
+ func _init(runtime: CNEDialogueRuntime) -> void:
+  _runtime=runtime
+ func snapshot() -> Dictionary:
+  return _runtime.snapshot() if _runtime!=null else {"version":CNEDialogueRuntime.SNAPSHOT_VERSION,"turn":0,"recent":[]}
+ func restore(data: Variant) -> ActionResult:
+  if _runtime==null:
+   return ActionResult.success() if data is Dictionary else ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_cne_memory")
+  if data is Dictionary and data.size()==1 and data.has("recent") and data.recent is Array and data.recent.is_empty():
+   return _runtime.restore({"version":CNEDialogueRuntime.SNAPSHOT_VERSION,"turn":0,"recent":[]})
+  return _runtime.restore(data)
 signal _encounter_ready(kind: StringName, participants: PackedStringArray, extra: Dictionary)
 signal system_failed(result: ActionResult)
 signal changed
@@ -60,6 +72,8 @@ var personal: PersonalConversations
 var journal: InteractionJournal
 var ink_players: InkPlayerCache
 var narrative: NarrativeDirector
+var cne_runtime: CNEDialogueRuntime
+var cne_memory: _CNEMemoryStore
 var motion_step: Callable
 var coordinator := SimulationCoordinator.new()
 var scheduler := WorldScheduler.new()
@@ -304,6 +318,8 @@ func configure(source: SessionConfig) -> ActionResult:
  conditions.semantic=semantic
  var narrative_result := narrative.configure(self,source.section("encounters"),stories)
  if not narrative_result.ok: return narrative_result
+ var cne_result := _configure_cne(source)
+ if not cne_result.ok: return cne_result
  visitors.peer_available=func(id,own):
   var visit: VisitState=visitors.visits.get(str(id))
   if visit==null or social_life.reserved(str(visit.character_id)) or (personal!=null and personal.holds_visit(StringName(id))):return false
@@ -428,7 +444,10 @@ func _start_encounter(kind: StringName, participants: PackedStringArray, extra: 
    var entry: Dictionary=narrative._definitions[str(candidate)]
    if semantic.decide(entry,participants,"offer").allowed:
     id=StringName(str(candidate));context_data["invitation"]=true;context_data["manual_read"]=false;break
- await narrative.start(id,participants,context_data)
+ var started := await narrative.start(id,participants,context_data)
+ if not started.ok and kind in [&"arrival",&"ambient",&"served"] and cne_ready() and not participants.is_empty():
+  var cne_channel := "counter_reaction" if kind==&"served" else "ambient"
+  narrative.start_cne_ambient(StringName(participants[0]),cne_channel,extra)
 func person_interaction(visit_id: StringName) -> ActionResult:
  if not presence.is_available(visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"visitor_unavailable")
  return await personal.open_for(visit_id)
@@ -444,6 +463,121 @@ func recall_order(visit_id: StringName) -> ActionResult:
  return result
 func talk(visit_id: StringName) -> ActionResult:
  return await personal.open_for(visit_id)
+func _configure_cne(source: SessionConfig) -> ActionResult:
+ cne_runtime=CNEDialogueRuntime.new()
+ cne_memory=_CNEMemoryStore.new(cne_runtime)
+ if source.data.has("cne_profiles") and source.data.has("cne_intents"):
+  return cne_runtime.configure(source.data.cne_profiles,source.data.cne_intents)
+ var root := source.source_root if not source.source_root.is_empty() and not source.source_root.begins_with("http") else "res://content"
+ var profiles_path := root.path_join("cne_profiles.json")
+ var intents_path := root.path_join("cne_intents.json")
+ if (not FileAccess.file_exists(profiles_path) or not FileAccess.file_exists(intents_path)) and root!="res://content":
+  profiles_path="res://content/cne_profiles.json"
+  intents_path="res://content/cne_intents.json"
+ if FileAccess.file_exists(profiles_path) and FileAccess.file_exists(intents_path):
+  return cne_runtime.load_from_paths(profiles_path,intents_path)
+ return ActionResult.success()
+func cne_ready() -> bool:
+ return cne_runtime!=null and not cne_runtime.profiles().is_empty()
+func cne_hearing_radius() -> float:
+ var spatial := config.section("spatial") if config!=null else {}
+ if spatial.has("hearing_radius"):return float(spatial.hearing_radius)
+ var social := config.section("social") if config!=null else {}
+ return float(social.get("hearing_radius",3.4))
+func cne_bystanders_for(visit_id: StringName) -> Array[Dictionary]:
+ var result: Array[Dictionary]=[]
+ if presence==null:return result
+ var visit: Variant=presence.record(str(visit_id))
+ if visit==null:return result
+ var radius := cne_hearing_radius()
+ var seen := {}
+ for other in presence.at(visit.pose.location_id):
+  if other==null or other.id==visit.id or other.character_id==visit.character_id:continue
+  if other is VisitState and other.phase==&"leaving":continue
+  var dist: float = visit.pose.ground.distance_to(other.pose.ground)
+  var actor_str := str(other.character_id)
+  if dist<=radius and not seen.has(actor_str):
+   seen[actor_str]=true
+   result.append({"actor_id":actor_str,"distance":dist,"hearing":true})
+ if visit is VisitState and visitors!=null and visitors.awareness!=null:
+  for other_id in visitors.visits:
+   var other_visit: VisitState=visitors.visits[other_id]
+   if other_visit.id==visit.id or other_visit.character_id==visit.character_id or other_visit.phase==&"leaving":continue
+   var actor_str := str(other_visit.character_id)
+   if seen.has(actor_str):continue
+   var recalled := visitors.awareness.recalled(visit.id,actor_str)
+   if recalled.is_empty() or str(recalled.get("location",""))!=str(visit.pose.location_id):continue
+   var ground_arr: Array=recalled.get("ground",[])
+   if ground_arr.size()==2:
+    var dist: float = visit.pose.ground.distance_to(Vector2(float(ground_arr[0]),float(ground_arr[1])))
+    if dist<=radius:
+     seen[actor_str]=true
+     result.append({"actor_id":actor_str,"distance":dist,"hearing":true})
+ result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:return str(a.actor_id)<str(b.actor_id))
+ return result
+func cne_inputs_for(visit_id: StringName, extra: Dictionary = {}) -> Dictionary:
+ var visit: Variant=presence.record(str(visit_id)) if presence!=null else null
+ var actor_id := str(visit.character_id) if visit!=null else str(extra.get("actor_id",""))
+ var locale := str(extra.get("locale",LocaleService.current.locale if LocaleService.current!=null else "ar_EG"))
+ var memories: Dictionary={}
+ var last_food := ""
+ if visitors!=null:
+  var services: Array=visitors.history.snapshot().get("services",{}).get(actor_id,[])
+  for entry in services:
+   if entry is Dictionary and not str(entry.get("food_id","")).is_empty():
+    last_food=str(entry.food_id)
+    memories["food_"+last_food]=true
+  if last_food.is_empty() and visit!=null:
+   var prev := visitors.history.previous_service(actor_id,visit.id)
+   if not str(prev.get("food_id","")).is_empty():
+    last_food=str(prev.food_id)
+    memories["food_"+last_food]=true
+  memories["visit_count"]=visitors.visit_count(StringName(actor_id))
+ memories["kiosk_open"]=kiosk_open
+ if extra.get("memories") is Dictionary:memories.merge(extra.memories,true)
+ var inputs := {
+  "locale":locale,
+  "channel":str(extra.get("channel","free_chat")),
+  "prompt_kind":str(extra.get("prompt_kind","")),
+  "listener_id":"player",
+  "character_life":character_life,
+  "relationships":relationships,
+  "knowledge_assertions":knowledge.assertions if knowledge!=null else null,
+  "committed_partner":social_life.memory.committed_partner if social_life!=null else "",
+  "minutes":clock.minutes if clock!=null else 1080.0,
+  "bystanders":cne_bystanders_for(visit_id),
+  "hearing_radius":cne_hearing_radius(),
+  "memories":memories,
+  "is_busy":visit is VisitState and visit.phase==&"leaving",
+  "available":presence.is_available(visit_id) if presence!=null else false,
+ }
+ if not last_food.is_empty():
+  inputs["last_served_food"]=last_food
+  inputs["food_id"]=last_food
+ for key in extra:
+  if key!="memories":inputs[key]=extra[key]
+ return inputs
+func cne_free_chat_prompts(visit_id: StringName, locale: String = "") -> Array[Dictionary]:
+ if not cne_ready():return []
+ var visit: Variant=presence.record(str(visit_id)) if presence!=null else null
+ if visit==null:return []
+ var extra := {"locale":locale} if not locale.is_empty() else {}
+ var inputs := cne_inputs_for(visit_id,extra)
+ var mind := cne_runtime.project_mind(str(visit.character_id),inputs)
+ return cne_runtime.free_chat_prompts(mind,inputs,str(inputs.locale))
+func start_free_chat(visit_id: StringName, prompt_kind: String = "", extra: Dictionary = {}) -> ActionResult:
+ if not cne_ready():return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"nothing_new_to_say")
+ if not presence.is_available(visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"visitor_unavailable")
+ var eligibility := actions.preview(&"personal_focus")
+ if not eligibility.ok:return eligibility
+ return narrative.start_cne_free_chat(visit_id,prompt_kind,extra)
+func cne_choose_prompt(session_id: StringName, prompt_kind: String) -> ActionResult:
+ var conversation: ConversationSession=narrative.sessions.get(str(session_id))
+ if conversation==null or not conversation.is_cne_session():return ActionResult.failure(ActionResult.Code.INVALID_CHOICE,&"stale_choice")
+ for choice in narrative.choices(conversation):
+  if str(choice.get("prompt_kind",""))==prompt_kind or str(choice.get("id","")).ends_with(":"+prompt_kind):
+   return narrative.choose(session_id,StringName(str(choice.id)))
+ return ActionResult.failure(ActionResult.Code.INVALID_CHOICE,&"stale_choice")
 func _legacy_talk(visit_id: StringName) -> ActionResult:
  if not narrative.can_talk(visit_id):return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"nothing_new_to_say")
  if not visitors.is_available(visit_id): return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"visitor_unavailable")
