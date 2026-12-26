@@ -5,9 +5,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
-### Added — 3D VRoid player pilot and character pipeline
+### Added — 3D VRoid cast, dynamic wardrobe variations & character pipeline
 
-- Added the optimized VRoid Studio player character (`assets/three_d/characters/player.glb`, ~2k polygons, 2 matte Nearest-filtered materials, 20 standardized Godot Humanoid bones, 1.72 m height with soles grounded at `y=0`) along with automatic T-pose arm/elbow retargeting in `CharacterVisual3D` for natural idle, walk, sit, drink, and carry poses on GL Compatibility (`<= 160` draw calls across Kiosk, Market, and Rooftop). No save-format or version change.
+- Added the optimized VRoid Studio player character (`assets/three_d/characters/player.glb`, ~2k polygons, 2 matte Nearest-filtered materials, 20 standardized Godot Humanoid bones, 1.72 m height with soles grounded at `y=0`) along with automatic T-pose arm/elbow retargeting in `CharacterVisual3D` for natural idle, walk, sit, drink, and carry poses on GL Compatibility.
+- Added dedicated optimized VRoid `.glb` models for all 10 named Cairo visitors (`amgad`, `mahmoud`, `samir`, `hassan`, `farid`, `youssef`, `passer`, `nadia`, `salma`, `mona`; ~1.3k–2.9k polygons each, varied natural heights `1.62 m`–`1.77 m`), renamed `salma` display name to `سلمى` / `Salma`, added zero-extra-draw-call dynamic wardrobe/appearance tinting for `salma` (dress & shoes), `mona` (outfit), and `passer` (outfit, skin & hair), and disabled redundant shadow passes on VRoid `Face`/`Hair` sub-meshes so Kiosk stays `<= 185` draw calls even with 5 active VRoid characters at night. No save-format or version change.
 
 ### Fixed — movable furniture and visitor destinations
 

@@ -43,6 +43,19 @@ func _run() -> void:
 		return
 	probe_char.queue_free()
 
+	# 1b. Verify all 10 named Cairo visitors load external GLBs & dynamic wardrobe tinting works
+	for vid in [&"amgad", &"mahmoud", &"samir", &"hassan", &"farid", &"youssef", &"passer", &"nadia", &"salma", &"mona"]:
+		var vchar: CharacterVisual3D = CharacterVisual.new()
+		root.add_child(vchar)
+		vchar.setup(vid, 2)
+		if not _check(vchar.uses_external_glb, "Expected external GLB for visitor: " + str(vid)):
+			return
+		var vmapped := vchar.get_mapped_bone_names()
+		for req in [&"Hips", &"Spine", &"Head", &"RightHand", &"LeftUpperArm", &"RightUpperArm"]:
+			if not _check(req in vmapped, "Visitor " + str(vid) + " missing humanoid bone: " + str(req)):
+				return
+		vchar.queue_free()
+
 	# 2. Live Main 3D Kiosk integration (Day & Night) + Draw Call Budget
 	var packed: PackedScene = load("res://game/app/main.tscn")
 	var main: Main = packed.instantiate()

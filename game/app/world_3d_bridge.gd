@@ -1013,7 +1013,8 @@ func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float =
 	if not actors.has(id) or not is_instance_valid(actors[id]):
 		var cv: CharacterVisual3D = CharacterVisual.new()
 		cv.name = "CharVisual_" + id
-		cv.setup(&"player" if id == "player" else StringName(id))
+		var day_seed := int(_session.clock.day) if (_session != null and _session.clock != null) else 0
+		cv.setup(&"player" if id == "player" else StringName(id), day_seed)
 		motor.add_child(cv)
 		actors[id] = cv
 	var visual: CharacterVisual3D = actors[id] as CharacterVisual3D

@@ -68,10 +68,55 @@ const BONE_ALIASES := {
 	&"RightLowerLeg": ["RightLowerLeg", "J_Bip_R_LowerLeg", "rightLowerLeg", "mixamorig:RightLeg"],
 }
 
+const SALMA_WARDROBE_TINTS: Array[Color] = [
+	Color("#e2b0b8"), # Dusty Rose
+	Color("#a6bda3"), # Sage Olive
+	Color("#f3e6cf"), # Warm Cream
+	Color("#a4c6db"), # Sky Pastel
+	Color("#d89b82"), # Warm Terracotta
+	Color("#bfb1d4"), # Soft Lavender
+]
+
+const MONA_WARDROBE_TINTS: Array[Color] = [
+	Color("#ffffff"), # Original Light Blue
+	Color("#ede2ce"), # Warm Sand
+	Color("#d2e4d8"), # Soft Mint
+	Color("#e6cbd0"), # Muted Rose
+	Color("#cfd8e3"), # Cool Slate
+	Color("#efd6c5"), # Sunset Peach
+]
+
+const PASSER_CLOTH_TINTS: Array[Color] = [
+	Color("#4f6d63"), # Cairo Teal
+	Color("#3b4f6b"), # Corniche Navy
+	Color("#7c443c"), # Brick Burgundy
+	Color("#8b7352"), # Desert Ochre
+	Color("#5c6352"), # Olive Khaki
+	Color("#545863"), # Charcoal Slate
+	Color("#9c7a62"), # Warm Terracotta
+	Color("#c8bda8"), # Linen Sand
+]
+
+const PASSER_SKIN_TINTS: Array[Color] = [
+	Color("#f6e4d6"), # Fair Warm
+	Color("#e6c7ae"), # Light Wheat
+	Color("#d6ae8e"), # Medium Wheat
+	Color("#c49674"), # Warm Olive
+	Color("#b0805e"), # Sun-Tanned
+]
+
+const PASSER_HAIR_TINTS: Array[Color] = [
+	Color("#24201d"), # Rich Black
+	Color("#362b24"), # Dark Espresso
+	Color("#4a382c"), # Deep Brown
+	Color("#2c2927"), # Charcoal Black
+]
+
 var profile_id: StringName = &"player"
 var uses_external_glb: bool = false
 var current_clip: StringName = &"idle"
 var holding_cup: bool = false
+var _last_probe_tint: Color = Color.WHITE
 
 var _skeleton: Skeleton3D
 var _bone_map: Dictionary = {} # canonical StringName -> int bone_idx
@@ -86,16 +131,22 @@ var _last_world_pos: Vector3 = Vector3.ZERO
 var _has_last_pos: bool = false
 
 
-func setup(p_id: StringName = &"player") -> void:
+func setup(p_id: StringName = &"player", variant_seed: int = 0) -> void:
 	profile_id = p_id
 	var spec := _profile_for(p_id)
-	var glb_path := CHARACTER_DIR + str(spec.glb)
+	var direct_glb := CHARACTER_DIR + str(p_id) + ".glb"
+	var profile_glb := CHARACTER_DIR + str(spec.glb)
 	var fallback_pilot := CHARACTER_DIR + "pilot.glb"
+	var fallback_passer := CHARACTER_DIR + "passer.glb"
 	var load_path := ""
-	if ResourceLoader.exists(glb_path):
-		load_path = glb_path
+	if ResourceLoader.exists(direct_glb):
+		load_path = direct_glb
+	elif ResourceLoader.exists(profile_glb):
+		load_path = profile_glb
 	elif p_id == &"player" and ResourceLoader.exists(fallback_pilot):
 		load_path = fallback_pilot
+	elif p_id != &"player" and ResourceLoader.exists(fallback_passer):
+		load_path = fallback_passer
 
 	if not load_path.is_empty():
 		var res := load(load_path)
@@ -113,6 +164,7 @@ func setup(p_id: StringName = &"player") -> void:
 
 	_index_bones()
 	_mount_right_hand_cup()
+	apply_appearance_variation(variant_seed)
 
 
 func _profile_for(p_id: StringName) -> Dictionary:
@@ -133,12 +185,26 @@ func _find_skeleton(root_node: Node) -> Skeleton3D:
 	return null
 
 
+func _classify_material_slot(mat_name: String) -> StringName:
+	var upper := mat_name.to_upper()
+	if upper.contains("_CLOTH") or upper.contains("TOPS") or upper.contains("BOTTOMS") or upper.contains("ONEPIECE") or upper.contains("SHOE"):
+		return &"cloth"
+	if upper.contains("_SKIN"):
+		return &"skin"
+	if upper.contains("_HAIR"):
+		return &"hair"
+	return &"other"
+
+
 func _prepare_external_model(root_node: Node) -> void:
 	var stack: Array = [root_node]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
+			var lname := mi.name.to_lower()
+			if lname.contains("face") or lname.contains("hair"):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if mi.mesh != null:
 				for s in range(mi.mesh.get_surface_count()):
 					var mat := mi.get_active_material(s)
@@ -147,7 +213,8 @@ func _prepare_external_model(root_node: Node) -> void:
 						dup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 						dup.roughness = maxf(dup.roughness, 0.88)
 						mi.set_surface_override_material(s, dup)
-						_tint_materials.append({"mat": dup, "base": dup.albedo_color})
+						var slot := _classify_material_slot(mat.resource_name)
+						_tint_materials.append({"mat": dup, "base": dup.albedo_color, "slot": slot, "tint": Color.WHITE})
 		for c in n.get_children():
 			stack.append(c)
 
@@ -248,7 +315,7 @@ func _make_mat(col: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = col
 	mat.roughness = 0.92
-	_tint_materials.append({"mat": mat, "base": col})
+	_tint_materials.append({"mat": mat, "base": col, "slot": &"other", "tint": Color.WHITE})
 	return mat
 
 
@@ -419,8 +486,39 @@ func _pose_bone(canonical: StringName, euler_rad: Vector3, pos_offset: Vector3 =
 		_skeleton.set_bone_pose_position(idx, base_p + pos_offset)
 
 
+func set_wardrobe_tint(cloth_tint: Color, skin_tint: Color = Color.WHITE, hair_tint: Color = Color.WHITE) -> void:
+	for rec in _tint_materials:
+		var slot: StringName = rec.get("slot", &"other")
+		if slot == &"cloth":
+			rec["tint"] = cloth_tint
+		elif slot == &"skin":
+			rec["tint"] = skin_tint
+		elif slot == &"hair":
+			rec["tint"] = hair_tint
+	apply_probe_tint(_last_probe_tint)
+
+
+func apply_appearance_variation(seed_val: int = 0) -> void:
+	if not uses_external_glb:
+		return
+	var h := absi((str(profile_id) + ":" + str(seed_val)).hash())
+	if profile_id == &"salma":
+		var idx := absi(seed_val) % SALMA_WARDROBE_TINTS.size()
+		set_wardrobe_tint(SALMA_WARDROBE_TINTS[idx])
+	elif profile_id == &"mona":
+		var idx := absi(seed_val) % MONA_WARDROBE_TINTS.size()
+		set_wardrobe_tint(MONA_WARDROBE_TINTS[idx])
+	elif profile_id == &"passer" or not ResourceLoader.exists(CHARACTER_DIR + str(profile_id) + ".glb"):
+		var cloth_col := PASSER_CLOTH_TINTS[h % PASSER_CLOTH_TINTS.size()]
+		var skin_col := PASSER_SKIN_TINTS[(h / 7) % PASSER_SKIN_TINTS.size()]
+		var hair_col := PASSER_HAIR_TINTS[(h / 31) % PASSER_HAIR_TINTS.size()]
+		set_wardrobe_tint(cloth_col, skin_col, hair_col)
+
+
 func apply_probe_tint(probe_tint: Color) -> void:
+	_last_probe_tint = probe_tint
 	for rec in _tint_materials:
 		var mat: StandardMaterial3D = rec.mat
 		if is_instance_valid(mat):
-			mat.albedo_color = (rec.base as Color) * probe_tint
+			var w_tint: Color = rec.get("tint", Color.WHITE)
+			mat.albedo_color = (rec.base as Color) * w_tint * probe_tint
