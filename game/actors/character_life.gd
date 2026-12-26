@@ -123,6 +123,15 @@ func satisfy(actor: StringName, source: String, food: StringName, at: float) -> 
  current.needs.thirst=maxf(0,float(current.needs.thirst)-float(d.hydration))
  _states[str(actor)]=current;_satisfied[source]=receipt
  return ActionResult.success()
+func satisfy_social(actor_id: StringName, amount: float = 28.0) -> void:
+ if not _states.has(str(actor_id)) or not is_finite(amount) or amount<=0.0:return
+ var delta := clampf(amount,0.0,100.0)/100.0 if amount>1.0 else amount
+ var current := _project(str(actor_id))
+ current.needs.social=clampf(float(current.needs.social)-delta,0.0,1.0)
+ _states[str(actor_id)]=current
+func social_need(actor_id: StringName) -> float:
+ var record: Dictionary=_states.get(str(actor_id),{})
+ return float(record.get("needs",{}).get("social",0.0)) if not record.is_empty() else 0.0
 func _project(actor: String) -> Dictionary:
  var current: Dictionary=_states[actor].duplicate(true)
  var elapsed := clampf(_clock.world_minutes-float(current.at),0,float(_data.policy.elapsed_cap_minutes))/60.0

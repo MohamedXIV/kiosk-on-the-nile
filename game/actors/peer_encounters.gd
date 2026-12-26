@@ -69,43 +69,61 @@ func step(delta: float, visits: Dictionary, awareness: SpatialAwareness, eligibl
    return {"id":_active.id,"encounter":_active.encounter,"participants":PackedStringArray([a.id,b.id])}
   return {}
  if _cooldown>0 or not eligible.is_valid() or not reachable.is_valid():return {}
+ var pairs: Dictionary=_data.get("pairs",{})
+ var pair_ids: Array=pairs.keys()
+ pair_ids.sort()
  for id in visits:
   var a: VisitState=visits[id]
-  var pair: Dictionary={}
-  for definition: Dictionary in _data.pairs.values():
-   if definition.initiator==str(a.character_id):pair=definition;break
-  if pair.is_empty():continue
+  if active(a.id):continue
+  var matching_pairs: Array[String]=[]
+  for pair_id in pair_ids:
+   var definition: Dictionary=pairs[pair_id]
+   if definition.initiator==str(a.character_id):matching_pairs.append(str(pair_id))
+  if matching_pairs.is_empty():continue
   if not _records.has(id):
+   if _records.size()>=4:continue
    var interval: Array=_data.delay_seconds
    _records[id]={"attempted":false,"remaining":lerpf(float(interval[0]),float(interval[1]),_sample(a.id,"delay"))}
   var record: Dictionary=_records[id]
   if record.attempted or not eligible.call(a,""):continue
   record.remaining=maxf(0,float(record.remaining)-delta)
   if record.remaining>0:continue
-  var b: VisitState=null
-  for other: VisitState in visits.values():
-   if str(other.character_id)==pair.target:b=other;break
-  if b==null or not eligible.call(b,"") or a.pose.location_id!=b.pose.location_id or not awareness.visible(a.id,str(b.character_id)):continue
-  var memory := awareness.recalled(a.id,str(b.character_id))
-  if memory.is_empty():continue
-  var observed := Vector2(memory.ground[0],memory.ground[1])
-  if observed.distance_to(b.pose.ground)>float(_data.target_tolerance):continue
+  var candidates: Array[Dictionary]=[]
+  for pair_id in matching_pairs:
+   var definition: Dictionary=pairs[pair_id]
+   var b: VisitState=null
+   for other: VisitState in visits.values():
+    if other.id!=a.id and str(other.character_id)==definition.target:b=other;break
+   if b==null or active(b.id) or not eligible.call(b,"") or a.pose.location_id!=b.pose.location_id or not awareness.visible(a.id,str(b.character_id)):continue
+   var memory := awareness.recalled(a.id,str(b.character_id))
+   if memory.is_empty():continue
+   var observed := Vector2(memory.ground[0],memory.ground[1])
+   if observed.distance_to(b.pose.ground)>float(_data.target_tolerance):continue
+   candidates.append({"pair_id":pair_id,"pair":definition,"target":b,"observed":observed,"distance":a.pose.ground.distance_to(observed)})
+  if candidates.is_empty():continue
+  candidates.sort_custom(func(x,y):return str(x.pair_id)<str(y.pair_id) if is_equal_approx(float(x.distance),float(y.distance)) else float(x.distance)<float(y.distance))
   record.attempted=true
   if _sample(a.id,"chance")>=float(_data.chance):continue
-  var direction := observed.direction_to(a.pose.ground)
-  if direction.is_zero_approx():direction=Vector2.DOWN
-  var search_started := RuntimePerformance.begin()
-  var chosen := Vector2(INF,INF)
-  for index in range(8):
-   var candidate := observed+direction.rotated(float(index)*TAU/8)*float(_data.stop_distance)
-   if available.is_valid() and not available.call(candidate,a.id):continue
-   if reachable.call(a.pose.ground,candidate):chosen=candidate;break
-  RuntimePerformance.finish("peer_search",search_started)
-  if not chosen.is_finite():continue
-  _active={"id":"peer_%d" % _next,"initiator":str(a.id),"target":str(b.id),"encounter":pair.encounter,"phase":"approaching","elapsed":0.0,"goal":[chosen.x,chosen.y],"observed":[observed.x,observed.y],"target_point":[b.pose.ground.x,b.pose.ground.y],"conversation":""}
-  _next+=1
-  RuntimePerformance.observe("peer_started",0)
-  break
+  var started := false
+  for candidate in candidates:
+   var b: VisitState=candidate.target
+   var observed: Vector2=candidate.observed
+   var direction := observed.direction_to(a.pose.ground)
+   if direction.is_zero_approx():direction=Vector2.DOWN
+   var search_started := RuntimePerformance.begin()
+   var chosen := Vector2(INF,INF)
+   for index in range(8):
+    var point := observed+direction.rotated(float(index)*TAU/8)*float(_data.stop_distance)
+    if available.is_valid() and not available.call(point,a.id):continue
+    if reachable.call(a.pose.ground,point):chosen=point;break
+   RuntimePerformance.finish("peer_search",search_started)
+   if not chosen.is_finite():continue
+   _active={"id":"peer_%d" % _next,"initiator":str(a.id),"target":str(b.id),"encounter":candidate.pair.encounter,"phase":"approaching","elapsed":0.0,"goal":[chosen.x,chosen.y],"observed":[observed.x,observed.y],"target_point":[b.pose.ground.x,b.pose.ground.y],"conversation":""}
+   _next+=1
+   RuntimePerformance.observe("peer_started",0)
+   started=true
+   break
+  if started:break
  return {}
 func snapshot() -> Dictionary:
  return {"active":_active.duplicate(true),"records":_records.duplicate(true),"next_id":_next,"cooldown":_cooldown}

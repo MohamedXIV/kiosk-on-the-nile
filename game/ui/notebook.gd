@@ -147,5 +147,19 @@ func _render_people() -> void:
   var name_label := _label(str(person.name));name_label.theme_type_variation="NotebookSection";identity.add_child(name_label)
   identity.add_child(_label(str(person.stage)))
   var bar := ProgressBar.new();bar.theme_type_variation="ContactProgress";bar.value=float(person.score);bar.show_percentage=false;bar.custom_minimum_size.y=8;box.add_child(bar)
+  if bool(person.get("show_romance",false)):
+   var romance_label := _label(str(person.get("romance_stage","")))
+   romance_label.set_meta("romance_stage_label",true)
+   SheetControls.muted(romance_label)
+   box.add_child(romance_label)
+   var romance_bar := ProgressBar.new()
+   romance_bar.theme_type_variation="ContactProgress"
+   romance_bar.add_theme_stylebox_override("fill",CozyTheme.box(Color("#b65f68"),Color.TRANSPARENT,4,0))
+   romance_bar.max_value=100.0
+   romance_bar.value=clampf(float(person.get("affection",0.0)),0.0,100.0)
+   romance_bar.show_percentage=false
+   romance_bar.custom_minimum_size.y=6
+   romance_bar.set_meta("romance_progress_bar",true)
+   box.add_child(romance_bar)
   if str(person.connection)!="":
    var connection := _label(str(person.connection));SheetControls.muted(connection);box.add_child(connection)

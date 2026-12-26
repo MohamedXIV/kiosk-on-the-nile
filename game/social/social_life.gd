@@ -2,6 +2,13 @@ class_name SocialLife
 extends RefCounted
 ## Owns consented social actions and one authored offscreen activity.
 ## Transactions validate private knowledge/relationship candidates before publication.
+const DEFAULT_ROMANCE_STAGES := [
+ {"at":0,"id":"hidden","label":"","label_en":"","text_ref":""},
+ {"at":1,"id":"warmth","label":"ودّ خفيف","label_en":"Warmth","text_ref":"notebook.romance.warmth"},
+ {"at":15,"id":"growing_fondness","label":"ألفة بتكبر","label_en":"Growing fondness","text_ref":"notebook.romance.growing_fondness"},
+ {"at":40,"id":"quiet_affection","label":"ودّ صافي","label_en":"Quiet affection","text_ref":"notebook.romance.quiet_affection"},
+ {"at":70,"id":"mutual_commitment","label":"ارتباط وودّ","label_en":"Mutual commitment","text_ref":"notebook.romance.mutual_commitment"},
+]
 var _session: GameSession
 var _data: Dictionary
 var _state: Dictionary
@@ -12,6 +19,49 @@ func configure(session: GameSession) -> void:
  _data=session.config.section("social_life")
  _state=empty_state()
  memory.configure(session)
+ _bind_meetings()
+func _bind_meetings() -> void:
+ if _session==null or _session.visitors==null or _session.visitors.meetings==null:return
+ var m := _session.visitors.meetings
+ m.set_companionship_actors(_data.get("companionship",{}).get("actors",[]))
+ m.social_need_provider=func(actor_id: StringName) -> float:return _session.character_life.social_need(actor_id) if _session.character_life!=null else 0.0
+ m.offer_readiness_provider=func(visit: VisitState) -> float:return meeting_offer_score(visit.id)
+ m.prune_ineligible(_session.visitors.visits)
+func _romance_stages() -> Array:
+ var configured: Variant=_data.get("relationships",{}).get("romance_stages",_data.get("romance_stages",[]))
+ return configured if configured is Array and not configured.is_empty() else DEFAULT_ROMANCE_STAGES
+func romance_stage_for(actor_id: Variant) -> Dictionary:
+ var actor := str(actor_id)
+ var eligible := memory.is_romance_lead(actor)
+ var score := _session.relationships.value(StringName(actor),&"player",&"affection") if _session!=null and _session.relationships!=null else 0.0
+ var committed := memory.is_committed_to(actor)
+ var show := eligible and score>0.0
+ if not show:
+  return {"id":"hidden","at":0.0,"label":"","label_en":"","text_ref":"","score":score,"visible":false,"committed":committed}
+ var stages := _romance_stages()
+ var chosen: Dictionary=stages[0]
+ var capped: Dictionary=stages[0]
+ for entry in stages:
+  if not entry is Dictionary:continue
+  var threshold := float(entry.get("at",0))
+  if score>=threshold:chosen=entry
+  if score>=threshold and threshold<70.0:capped=entry
+ if committed:
+  chosen=stages[stages.size()-1]
+ elif not memory.committed_partner.is_empty() and float(chosen.get("at",0))>=70.0:
+  chosen=capped
+ return {"id":str(chosen.get("id","")),"at":float(chosen.get("at",0)),"label":str(chosen.get("label","")),"label_en":str(chosen.get("label_en","")),"text_ref":str(chosen.get("text_ref","")),"score":score,"visible":true,"committed":committed}
+func meeting_offer_score(visit_id: StringName) -> float:
+ var visit: VisitState=_session.visitors.visits.get(str(visit_id)) if _session!=null and _session.visitors!=null else null
+ if visit==null:return 0.0
+ var best := 0.0
+ for topic in topics_for(visit_id):
+  if not bool(_data.topics[topic.id].automatic):continue
+  var score := 0.5
+  var actor := str(visit.character_id)
+  if memory.is_romance_lead(actor) and _session.relationships.value(visit.character_id,&"player",&"affection")>0.0:score+=0.25
+  best=maxf(best,score)
+ return best
 static func empty_state() -> Dictionary:
  return {"receipts":{},"topic_history":{},"moments":{},"daily":{},"people":{},"invitations":{},"activity":{"phase":"idle","not_before":-1.0,"start_at":-1.0,"end_at":-1.0,"clear_since":-1.0,"outcome":""}}
 func _receipt(id: String, state: Dictionary) -> Dictionary:
@@ -155,6 +205,10 @@ func people() -> Array[Dictionary]:
  var actors: Array=_state.people.keys()
  for actor in memory.people("player"):
   if not actor in actors:actors.append(actor)
+ var characters: Dictionary=_session.config.section("visitors").characters
+ for actor in memory.romance_leads():
+  if not actor in actors and characters.has(actor) and (_session.relationships.value(StringName(actor),&"player",&"affection")>0.0 or memory.is_committed_to(str(actor))):
+   actors.append(actor)
  for actor in actors:
   var score := _session.relationships.value(StringName(actor),&"player",&"familiarity")
   var label := ""
@@ -162,8 +216,19 @@ func people() -> Array[Dictionary]:
   for stage in _data.relationships.stages:
    if score>=float(stage.at):label=stage.label;stage_ref=str(stage.get("text_ref",""))
   var connection := ""
+  var connection_thread: Dictionary={}
   if actor in _data.trial.actors and (_session.knowledge.has(&"WORK_TRIAL_APPOINTMENT") or _session.knowledge.has(&"WORK_TRIAL_RESULT")):connection=("جرّب الشغل مع يوسف" if actor=="farid" else "جرّب الشغل مع فريد") if _session.knowledge.has(&"WORK_TRIAL_RESULT") else ("تواصل مع يوسف لترتيب تجربة" if actor=="farid" else "تواصل مع فريد لترتيب تجربة")
-  result.append({"actor_id":str(actor),"name":_session.presence.profile(StringName(actor)).get("name",str(actor)),"score":score,"stage":label,"stage_ref":stage_ref,"connection":connection,"history":memory.acquaintance("player",str(actor))})
+  else:
+   var threads := memory.message_threads_for(str(actor))
+   if not threads.is_empty():
+    connection_thread=threads[0]
+    var other_name := str(_session.presence.profile(StringName(str(connection_thread.other))).get("name",str(connection_thread.other)))
+    match str(connection_thread.stage):
+     "delivered":connection=("اطمّن على %s" % other_name) if connection_thread.role=="sender" else ("بعت يطمّن %s" % other_name)
+     "reply":connection=("في رد راجع من %s" % other_name) if connection_thread.role=="sender" else ("في رد مستني يوصل لـ %s" % other_name)
+     "request":connection=("بيسأل عن %s" % other_name) if connection_thread.role=="sender" else ("%s بيسأل عنه" % other_name)
+  var romance := romance_stage_for(str(actor))
+  result.append({"actor_id":str(actor),"name":_session.presence.profile(StringName(actor)).get("name",str(actor)),"score":score,"stage":label,"stage_ref":stage_ref,"affection":float(romance.score),"romance_stage":str(romance.label),"romance_stage_ref":str(romance.text_ref),"romance_stage_en":str(romance.label_en),"romance_stage_id":str(romance.id),"show_romance":bool(romance.visible),"committed":bool(romance.committed),"connection":connection,"connection_thread":connection_thread,"history":memory.acquaintance("player",str(actor))})
  return result
 func heard(actor: String) -> void:
  if _session.config.section("visitors").characters.has(actor):_state.people[actor]=true
@@ -180,6 +245,7 @@ func restore(data: Dictionary) -> ActionResult:
  elif data.has("semantic_memory"):return _fail("unsupported_social_memory")
  _state=data.duplicate(true)
  _state.erase("semantic_memory")
+ _bind_meetings()
  return ActionResult.success()
 func _validate(data: Dictionary) -> ActionResult:
  for key in ["topic_history","receipts","moments","daily","people","invitations","activity"]:

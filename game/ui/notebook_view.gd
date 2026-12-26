@@ -36,6 +36,13 @@ static func notes(session: GameSession) -> Array[Dictionary]:
   if canonical.is_empty():continue
   result.append({"text":source(ref,canonical),"chapter":str(record.source).get_slice("/",0) if str(record.source).begins_with("conversation_") else ""})
  return result
+static func _localized_fallback(ref: String, ar_text: String, en_text: String = "") -> String:
+ if LocaleService.current!=null:
+  if not ref.is_empty():
+   var translated := LocaleService.current.text(ref,{},"")
+   if not translated.is_empty():return translated
+  if not LocaleService.current.rtl() and not en_text.is_empty():return en_text
+ return ar_text
 static func people(session: GameSession) -> Array[Dictionary]:
  var result := session.notebook_people()
  for person in result:
@@ -43,9 +50,37 @@ static func people(session: GameSession) -> Array[Dictionary]:
   person.name=name(actor,str(person.name))
   if actor=="abdul_karim":person.stage=t("landlord")
   else:person.stage=source(str(person.get("stage_ref","")),str(person.stage))
-  if not str(person.connection).is_empty() and actor in ["farid","youssef"]:
+  person["affection"]=float(person.get("affection",0.0))
+  person["show_romance"]=bool(person.get("show_romance",false))
+  person["committed"]=bool(person.get("committed",false))
+  if person.show_romance:
+   person["romance_stage"]=_localized_fallback(str(person.get("romance_stage_ref","")),str(person.get("romance_stage","")),str(person.get("romance_stage_en","")))
+  else:
+   person["romance_stage"]=""
+  if not str(person.get("connection","")).is_empty() and actor in ["farid","youssef"] and (session.knowledge.has(&"WORK_TRIAL_APPOINTMENT") or session.knowledge.has(&"WORK_TRIAL_RESULT")):
    var other := "youssef" if actor=="farid" else "farid"
    person.connection=t("connection.result" if session.knowledge.has(&"WORK_TRIAL_RESULT") else "connection.trial",{"name":name(other,str(session.visitors.character(StringName(other)).name))})
+  else:
+   var thread: Dictionary=person.get("connection_thread",{})
+   if not thread.is_empty():
+    var other := str(thread.get("other",""))
+    var other_profile := session.presence.profile(StringName(other))
+    var other_name := name(other,str(other_profile.get("name",other)))
+    var stage := str(thread.get("stage",""))
+    var role := str(thread.get("role",""))
+    var ref := "notebook.connection.thread."+stage+("."+role if not role.is_empty() else "")
+    var ar_text := str(person.get("connection",""))
+    var en_text := ""
+    match stage:
+     "delivered":en_text=("Checked in on %s" % other_name) if role=="sender" else ("Sent word to %s" % other_name)
+     "reply":en_text=("Word coming back from %s" % other_name) if role=="sender" else ("Reply waiting for %s" % other_name)
+     "request":en_text=("Asked after %s" % other_name) if role=="sender" else ("%s asked after them" % other_name)
+    if LocaleService.current!=null and not LocaleService.current.text(ref,{"name":other_name},"").is_empty():
+     person.connection=LocaleService.current.text(ref,{"name":other_name},ar_text)
+    elif LocaleService.current!=null and not LocaleService.current.rtl() and not en_text.is_empty():
+     person.connection=en_text
+    else:
+     person.connection=ar_text
  return result
 static func reputation(session: GameSession) -> String:
  var rep := session.customer_experience.reputation(&"kiosk")
@@ -119,4 +154,16 @@ static func validate_layout(bundle: Dictionary) -> ActionResult:
   if not stage.text_ref is String:return ContentValidation.fail("social_life.relationships.stages.text_ref")
   for catalog in ["locale_ar","locale_en"]:
    if not bundle.get(catalog,{}).get("messages",{}).has(stage.text_ref):return ContentValidation.fail("social_life.relationships.stages.text_ref")
+ var social_life: Dictionary=bundle.get("social_life",{})
+ var romance_stages: Variant=social_life.get("relationships",{}).get("romance_stages",social_life.get("romance_stages"))
+ if romance_stages!=null:
+  if not romance_stages is Array or romance_stages.is_empty():return ContentValidation.fail("social_life.relationships.romance_stages")
+  var previous_at := -1.0
+  for stage in romance_stages:
+   if not stage is Dictionary or not ContentValidation.bounded(stage.get("at"),0,100) or float(stage.at)<=previous_at or not stage.get("label") is String:return ContentValidation.fail("social_life.relationships.romance_stages")
+   previous_at=float(stage.at)
+   if not stage.has("text_ref") or str(stage.text_ref).is_empty():continue
+   if not stage.text_ref is String:return ContentValidation.fail("social_life.relationships.romance_stages.text_ref")
+   for catalog in ["locale_ar","locale_en"]:
+    if not bundle.get(catalog,{}).get("messages",{}).has(stage.text_ref):return ContentValidation.fail("social_life.relationships.romance_stages.text_ref")
  return ActionResult.success()

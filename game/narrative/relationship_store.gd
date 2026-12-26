@@ -12,13 +12,16 @@ func fork() -> RelationshipStore:
  result._values=_values.duplicate(true);result._semantic_gains=_semantic_gains.duplicate(true);result.revision=revision
  return result
 func _init(social: Dictionary, actor_ids: Array) -> void:
- _defaults = social.relationship_defaults.duplicate(true)
  _bounds = social.relationship_bounds.duplicate()
+ _defaults = social.relationship_defaults.duplicate(true)
+ if not _defaults.has("affection"): _defaults["affection"] = clampf(0.0,float(_bounds[0]),float(_bounds[1]))
  _actors = actor_ids.duplicate()
+func _valid_direction(from: StringName, to: StringName, axis: StringName) -> bool:
+ return str(from)!="player" and str(to)=="player" if axis==&"affection" else true
 func value(from: StringName, to: StringName, axis: StringName) -> float:
  return float(_values.get(str(from),{}).get(str(to),{}).get(str(axis),_defaults.get(str(axis),0)))
 func can_adjust(from: StringName, to: StringName, axis: StringName, amount: float) -> bool:
- return str(from) in _actors and str(to) in _actors and _defaults.has(str(axis)) and is_finite(amount)
+ return str(from) in _actors and str(to) in _actors and _defaults.has(str(axis)) and _valid_direction(from,to,axis) and is_finite(amount)
 func adjust(from: StringName, to: StringName, axis: StringName, amount: float) -> ActionResult:
  if not can_adjust(from,to,axis,amount): return ActionResult.failure(ActionResult.Code.INVALID_CONTENT,&"invalid_relationship")
  if not _values.has(str(from)): _values[str(from)] = {}
@@ -37,7 +40,7 @@ func restore(data: Dictionary) -> ActionResult:
   for to in data.values[from]:
    if not to in _actors or not data.values[from][to] is Dictionary: return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"unknown_actor")
    for axis in data.values[from][to]:
-    if not _defaults.has(axis) or not ContentValidation.bounded(data.values[from][to][axis],_bounds[0],_bounds[1]): return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_relationship")
+    if not _defaults.has(axis) or not _valid_direction(StringName(from),StringName(to),StringName(axis)) or not ContentValidation.bounded(data.values[from][to][axis],_bounds[0],_bounds[1]): return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_relationship")
  var gains: Variant=data.get("semantic_gains",{})
  if not gains is Dictionary:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_semantic_relationships")
  for id in gains:

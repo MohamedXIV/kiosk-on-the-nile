@@ -1,8 +1,10 @@
 class_name SemanticSocialMemory
 extends RefCounted
 ## SocialLife-owned heard memory; score gains remain in RelationshipStore.
+const DEFAULT_ROMANCE_LEADS := ["salma","mona","dina","nour"]
 var enabled: bool = false
 var revision: int = 0
+var committed_partner: String = ""
 var _session: GameSession
 var _schemas: Dictionary
 var _cap: float
@@ -11,9 +13,43 @@ var _indexes: Dictionary = {"introductions":{},"days":{},"consents":{},"consumed
 func configure(session: GameSession) -> void:
  _session=session;_schemas=SemanticNarrative.schemas(session.config.data)
  _cap=float(session.config.data.get("narrative_social",{}).get("daily_gain_cap",session.config.data.social_life.relationships.daily_cap))
+ committed_partner=""
+ _events.clear()
+ _indexes={"introductions":{},"days":{},"consents":{},"consumed":{},"latest_consumed":{},"positive":{},"messages":{}}
  enabled=false
  for actions in session.config.data.get("narrative_knowledge",{}).get("actions",{}).values():
   for action in actions.values():enabled=enabled or not action.get("social",[]).is_empty()
+func romance_leads() -> Array:
+ if _session!=null and _session.config!=null:
+  var sl: Dictionary=_session.config.data.get("social_life",{})
+  var configured: Variant=sl.get("relationships",{}).get("romance_actors",sl.get("romance_actors"))
+  if configured is Array and not configured.is_empty():return configured.duplicate()
+ return DEFAULT_ROMANCE_LEADS.duplicate()
+func is_romance_lead(actor_id: String) -> bool:
+ return not actor_id.is_empty() and actor_id in romance_leads()
+func is_committed_to(actor_id: String) -> bool:
+ return not actor_id.is_empty() and committed_partner==actor_id
+func can_commit_romance(actor_id: String) -> bool:
+ return is_romance_lead(actor_id) and (committed_partner.is_empty() or committed_partner==actor_id)
+func set_commitment(actor_id: String) -> ActionResult:
+ if not is_romance_lead(actor_id):return ActionResult.failure(ActionResult.Code.INVALID_CONTENT,&"invalid_romance_partner")
+ if committed_partner==actor_id:return ActionResult.success({"duplicate":true,"committed_partner":committed_partner})
+ if not committed_partner.is_empty():return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"already_committed",{"committed_partner":committed_partner})
+ committed_partner=actor_id;revision+=1
+ return ActionResult.success({"committed_partner":committed_partner})
+func message_threads_for(actor: String) -> Array[Dictionary]:
+ var result: Array[Dictionary]=[]
+ for key in _indexes.messages:
+  var parts: Variant=JSON.parse_string(key)
+  if not parts is Array or parts.size()!=5:continue
+  var sender := str(parts[2]);var recipient := str(parts[3])
+  if actor!=sender and actor!=recipient:continue
+  var stages: Dictionary=_indexes.messages[key]
+  var stage := "delivered" if stages.has("delivered") else "reply" if stages.has("reply") else "request" if stages.has("request") else ""
+  if stage.is_empty():continue
+  result.append({"thread":str(parts[0]),"subject":str(parts[1]),"sender":sender,"recipient":recipient,"courier":str(parts[4]),"other":recipient if actor==sender else sender,"role":"sender" if actor==sender else "recipient","stage":stage,"at":float(stages[stage].get("at",0))})
+ result.sort_custom(func(a,b):return a.thread<b.thread if is_equal_approx(float(a.at),float(b.at)) else float(a.at)>float(b.at))
+ return result
 static func pair(from: String, to: String) -> String:return StableJson.stringify([from,to])
 func acquaintance(observer: String, other: String) -> Dictionary:
  var key:=pair(observer,other);var intro: Dictionary=_indexes.introductions.get(key,{})
@@ -50,7 +86,7 @@ func unused(key: String) -> bool:return not _indexes.consumed.has(key)
 func positive_used(from: String, to: String, at: float) -> float:return float(_indexes.positive.get(StableJson.stringify([from,to,floori(at/1440.0)]),0))
 func positive_totals() -> Dictionary:return _indexes.positive.duplicate()
 func event(id: String) -> Dictionary:return _events.get(id,{}).duplicate(true)
-func snapshot() -> Dictionary:return {"events":_events.duplicate(true)}
+func snapshot() -> Dictionary:return {"events":_events.duplicate(true),"committed_partner":committed_partner}
 func prepare(receipts: Array) -> ActionResult:
  var events := _events.duplicate(true)
  var sources: Dictionary=_session.knowledge.assertions.snapshot().receipts
@@ -76,10 +112,12 @@ func publish(ticket: Dictionary) -> void:
 func restore(data: Variant) -> ActionResult:
  var derived := inspect(data)
  if not derived.ok:return derived
- _events=data.events.duplicate(true);_indexes=derived.details.indexes;revision+=1
+ _events=data.events.duplicate(true);_indexes=derived.details.indexes;committed_partner=str(data.get("committed_partner",""));revision+=1
  return ActionResult.success()
 func inspect(data: Variant) -> ActionResult:
- if not NarrativePolicyValidation.fields(data,["events"]) or not data.events is Dictionary:return _fail()
+ if not NarrativePolicyValidation.fields(data,["events"],["committed_partner"]) or not data.events is Dictionary:return _fail()
+ var partner: Variant=data.get("committed_partner","")
+ if not partner is String or (not partner.is_empty() and not is_romance_lead(partner)):return _fail()
  return _derive(data.events,_session.knowledge.assertions.snapshot().receipts,true)
 func validate_links() -> ActionResult:
  for receipt in _session.knowledge.assertions.receipts():

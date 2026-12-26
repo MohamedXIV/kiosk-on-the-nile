@@ -1,11 +1,13 @@
 class_name SaveCodec
 extends Node
 const SCHEMA_VERSION := 4
-const SCHEMA_REVISION := 29
+const SCHEMA_REVISION := 30
 const COMPONENTS := ["clock","items","spaces","equipment","travel","shops","routine","wallet","needs","accounts","commitments","district","contracts","deliveries","tuning","alertness","actions","fatigue","home","knowledge","relationships","effects","cooking","workflow","learning","menu","service","visitors","character_life","residential","seat_use","contact","hygiene","customer_experience","scheduler","social_life","journal","personal","inner"]
 func encode(session: GameSession) -> Dictionary:
  var state: Dictionary = {}
  for id in COMPONENTS: state[id] = session.get(id).snapshot()
+ var cne: Variant = session.get("cne_memory")
+ if cne != null and cne.has_method("snapshot"): state["cne_memory"] = cne.snapshot()
  state["narrative"] = session.narrative.snapshot()
  state["player_pose"] = session.player_pose.snapshot()
  state["kiosk_open"] = session.kiosk_open
@@ -24,6 +26,7 @@ func validate(data: Dictionary, _config: SessionConfig) -> ActionResult:
  for record in chapters.values()+paused.values():
   if not record is Dictionary or not ContentValidation.integer(record.get("heard_beat")) or not ContentValidation.integer(record.get("beat")) or record.heard_beat<0 or record.heard_beat>record.beat:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_heard_receipt")
  if not data.state.items.get("consumed") is Dictionary:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_consumption_history")
+ if data.state.has("cne_memory") and not data.state.get("cne_memory") is Dictionary:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_cne_memory")
  if not data.state.get("kiosk_open") is bool: return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_kiosk_state")
  return ActionResult.success()
 func create_candidate(data: Dictionary, config: SessionConfig, destination: Node = null) -> ActionResult:
@@ -55,6 +58,13 @@ func create_candidate(data: Dictionary, config: SessionConfig, destination: Node
   if not result.ok:
    candidate.queue_free()
    return ActionResult.failure(ActionResult.Code.INVALID_SAVE,result.message_key,{"component":id})
+ if restored_data.state.has("cne_memory"):
+  var cne: Variant = candidate.get("cne_memory")
+  if cne != null and cne.has_method("restore"):
+   result = cne.restore(restored_data.state.cne_memory)
+   if not result.ok:
+    candidate.queue_free()
+    return ActionResult.failure(ActionResult.Code.INVALID_SAVE,result.message_key,{"component":"cne_memory"})
  if candidate.locations.is_physical(candidate.location_id):
   var location: Dictionary = config.section("locations")[str(candidate.location_id)]
   var bounds: Array = location.player_bounds
