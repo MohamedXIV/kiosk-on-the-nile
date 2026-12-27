@@ -170,6 +170,12 @@ def retarget_clip(tgt_arm, tgt_rest_rot, tgt_hips_rest_z: float, fbx_path: str, 
     hips_scale = tgt_hips_rest_z / src_hips_rest_z
     tgt_world_inv = tgt_arm.matrix_world.inverted()
 
+    # Record initial Hips horizontal origin for root-motion walk forward stride
+    bpy.context.scene.frame_set(frames[0])
+    bpy.context.view_layer.update()
+    src_hips_start = (src_arm.matrix_world @ src_arm.pose.bones[src_hips_name].head).copy() if src_hips_name else Vector((0.0, 0.0, 0.0))
+    is_walk_clip = bool(clip_spec.get("is_walk", False))
+
     for f in frames:
         bpy.context.scene.frame_set(f)
         bpy.context.view_layer.update()
@@ -206,8 +212,10 @@ def retarget_clip(tgt_arm, tgt_rest_rot, tgt_hips_rest_z: float, fbx_path: str, 
             if hname == "Hips" and src_hips_name:
                 src_p = src_arm.matrix_world @ src_arm.pose.bones[src_hips_name].head
                 dz = (src_p.z - src_hips_rest_z) * hips_scale
-                # Convert world vertical delta (0, 0, dz) into Hips bone local space
-                world_delta = Vector((0.0, 0.0, dz))
+                # For walk clips, preserve authentic forward horizontal stride (Blender -Y = Godot +Z)
+                # so Godot AnimationPlayer.root_motion_track = ".:Hips" extracts true human gait velocity!
+                dy = ((src_p.y - src_hips_start.y) * hips_scale) if is_walk_clip else 0.0
+                world_delta = Vector((0.0, dy, dz))
                 arm_delta = tgt_world_inv.to_3x3() @ world_delta
                 bone_delta = b.matrix_local.to_3x3().transposed() @ arm_delta
                 pb.location = bone_delta

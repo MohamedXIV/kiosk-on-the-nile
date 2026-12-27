@@ -138,6 +138,7 @@ const PASSER_HAIR_TINTS: Array[Color] = [
 
 static var _cached_mixamo_lib: AnimationLibrary = null
 static var _cached_mixamo_metrics: Dictionary = {}
+static var _cached_mixamo_ref_hips_y: float = 0.0
 static var _mixamo_load_attempted: bool = false
 
 var profile_id: StringName = &"player"
@@ -377,6 +378,10 @@ static func _ensure_shared_mixamo_library() -> void:
 				if clean.track_get_type(t) == Animation.TYPE_SCALE_3D:
 					clean.remove_track(t)
 					continue
+				if clean.track_get_type(t) == Animation.TYPE_POSITION_3D and bname == "Hips" and str(anim_name) == "idle_male" and clean.track_get_key_count(t) > 0:
+					var k0: Variant = clean.track_get_key_value(t, 0)
+					if k0 is Vector3 and (k0 as Vector3).y > 0.35:
+						_cached_mixamo_ref_hips_y = (k0 as Vector3).y
 				clean.track_set_path(t, NodePath(".:" + bname))
 			lib.add_animation(StringName(anim_name), clean)
 		if not lib.get_animation_list().is_empty():
@@ -392,10 +397,11 @@ func _mount_mixamo_and_modifier() -> void:
 	_proc_modifier.name = "ProceduralIKModifier"
 	_proc_modifier.bone_map = _bone_map
 	_proc_modifier.rest_rot = _rest_rot
+	_proc_modifier.rest_pos = _rest_pos
 	_proc_modifier.is_tpose_arms = _is_tpose_arms
 	_skeleton.add_child(_proc_modifier)
 
-	# Mount shared Mixamo AnimationPlayer on external VRoid skeletons
+	# Mount shared Mixamo AnimationPlayer with native Godot 4.7 Root Motion on external VRoid skeletons
 	uses_mixamo_animations = false
 	if uses_external_glb:
 		_ensure_shared_mixamo_library()
@@ -404,8 +410,11 @@ func _mount_mixamo_and_modifier() -> void:
 			_anim_player.name = "MixamoAnimPlayer"
 			_skeleton.add_child(_anim_player)
 			_anim_player.root_node = NodePath("..")
+			_anim_player.root_motion_track = NodePath(".:Hips")
 			_anim_player.add_animation_library(&"", _cached_mixamo_lib)
 			uses_mixamo_animations = true
+			_proc_modifier.uses_mixamo = true
+			_proc_modifier.mixamo_ref_hips_y = _cached_mixamo_ref_hips_y
 			_play_mixamo_clip(_resolve_mixamo_clip_name(&"idle"), 0.0, 1.0)
 
 
@@ -476,6 +485,25 @@ func clear_look_target() -> void:
 func trigger_pick_pulse(duration: float = 0.45) -> void:
 	if is_instance_valid(_proc_modifier):
 		_proc_modifier.trigger_pick_pulse(duration)
+
+
+func set_turn_rate(rad_per_sec: float) -> void:
+	if is_instance_valid(_proc_modifier):
+		_proc_modifier.turn_rate_rad = rad_per_sec
+
+
+func get_root_motion_stride_factor(delta: float) -> float:
+	if not uses_mixamo_animations or not is_instance_valid(_anim_player) or delta <= 0.0005:
+		return 1.0
+	if _active_mixamo_anim != &"walk_male" and _active_mixamo_anim != &"walk_female":
+		return 1.0
+	var rm_pos := _anim_player.get_root_motion_position()
+	var horiz := Vector2(rm_pos.x, rm_pos.z).length()
+	var ref_speed := _ref_speed_for_clip(_active_mixamo_anim)
+	var expected := ref_speed * maxf(0.35, last_playback_speed) * delta
+	if expected <= 0.0001 or horiz <= 0.00005:
+		return 1.0
+	return clampf(horiz / expected, 0.78, 1.24)
 
 
 func _build_articulated_fallback(spec: Dictionary) -> void:
