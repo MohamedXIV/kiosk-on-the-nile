@@ -209,7 +209,7 @@ func ground_clicked(point: Vector2, height_ratio: float = 0.0) -> void:
  if _controller.request==null:
   _status.text=_text.text("arrange_select_piece")
   return
- _host.select(0)
+ if _host.item_count > 0: _host.select(0)
  move_cursor(Vector2i(floori(point.x/0.25),floori(point.y/0.25)))
 
 func _select_host(index: int) -> void:

@@ -603,7 +603,7 @@ func _unhandled_input(event: InputEvent) -> void:
  if _inventory_panel.visible:
   if event.is_action_pressed("cancel"):_inventory_panel.hide()
   return
- if _session.build.active and not (_is_3d_active() and _world_3d.is_build_mode_active()):
+ if _session.build.active and _build_panel.visible and not (_is_3d_active() and _world_3d.is_build_mode_active()):
   if event.is_action_pressed("cancel"):
    _session.build.cancel()
    _build_panel.hide()
