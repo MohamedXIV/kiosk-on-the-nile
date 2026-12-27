@@ -346,6 +346,7 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 	overlay_host.add_child(_floating_bar)
 	_floating_bar.configure()
 	_decor_dock = UnifiedBuildDock.new()
+	overlay_host.add_child(_decor_dock)
 	_decor_dock.configure(_surface_catalog, _decor_placed_root, _session, _kiosk_placed_root, _floating_bar)
 	_decor_dock.apartment_ownership_toggled.connect(set_apartment_owned)
 	_decor_dock.kiosk_paint_selected.connect(set_kiosk_paint)
@@ -360,7 +361,6 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 			_session.visitors.seat_catalog.invalidate_extra()
 		save_decor_state()
 	)
-	overlay_host.add_child(_decor_dock)
 
 	load_decor_state()
 

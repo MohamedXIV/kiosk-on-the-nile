@@ -29,7 +29,7 @@ const ROOF_MIN_Z := -5.5
 const ROOF_MAX_Z := 5.5
 
 const DOCK_HEIGHT_DESKTOP := 212.0
-const DOCK_HEIGHT_SHORT := 184.0
+const DOCK_HEIGHT_SHORT := 156.0
 
 const CATALOG_CATEGORY := {
 	&"chair": &"seating",
@@ -786,13 +786,25 @@ func _preview_gameplay_at(world_xz: Vector2) -> void:
 	var cell := Vector2i.ZERO
 	_active_host_label = ""
 
-	# Auto-Mount: snap mountable items directly onto placed surface items under cursor.
+	# Auto-Mount: snap mountable items centered onto placed surface items under cursor.
 	if _active_gameplay_is_mountable():
 		var best_host := _find_surface_host_at(world_xz, space, req.location_id)
 		if not best_host.is_empty():
 			host_id = StringName(best_host.id)
 			slot_id = &"top"
-			cell = Vector2i(int(best_host.cell[0]), int(best_host.cell[1]))
+			var host_box: Rect2 = GridPlacementRules.physical_footprint(best_host.rec, best_host.def, space)
+			var item_rec := _session.items.get_item(req.instance_id)
+			var item_def: Dictionary = _session.items.definition(StringName(item_rec.definition_id)) if not item_rec.is_empty() else {}
+			if not item_def.is_empty() and item_def.has("footprint"):
+				var fp: Array = item_def.footprint
+				var fp_cells := Vector2i(int(fp[0]), int(fp[1]))
+				if int(req.rotation) % 2 == 1:
+					fp_cells = Vector2i(fp_cells.y, fp_cells.x)
+				var item_size_m := Vector2(fp_cells.x, fp_cells.y) * scale
+				var centered_pos := host_box.get_center() - item_size_m * 0.5
+				cell = Vector2i(roundi((centered_pos.x - origin.x) / scale), roundi((centered_pos.y - origin.y) / scale))
+			else:
+				cell = Vector2i(int(best_host.cell[0]), int(best_host.cell[1]))
 			_active_host_label = _tr("ui3d.on_counter", "فوق الكاونتر", "On Counter")
 
 	if host_id.is_empty():
@@ -834,7 +846,7 @@ func _find_surface_host_at(world_xz: Vector2, space: Dictionary, loc_id: StringN
 			var d := world_xz.distance_to(box.get_center())
 			if d < best_d:
 				best_d = d
-				best = {"id": pid, "cell": rec.cell}
+				best = {"id": pid, "cell": rec.cell, "rec": rec, "def": host_def}
 	return best
 
 
@@ -1533,6 +1545,7 @@ func _build_ui() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var root_v := VBoxContainer.new()
+	root_v.name = "DockRootVBox"
 	root_v.add_theme_constant_override("separation", 4)
 	add_child(root_v)
 
@@ -1772,14 +1785,38 @@ func _build_ui() -> void:
 
 
 func _fit_dock() -> void:
+	if not is_inside_tree():
+		return
 	var vp := get_viewport_rect().size
 	if vp.x <= 1.0 or vp.y <= 1.0:
 		return
 	var short_land := CozyTheme.short_landscape_for(vp)
 	theme = CozyTheme.for_viewport(vp)
+	var root_v := get_node_or_null("DockRootVBox") as VBoxContainer
+	if is_instance_valid(root_v):
+		root_v.add_theme_constant_override("separation", 2 if short_land else 4)
+	for p_key in _tab_pages.keys():
+		var page := _tab_pages[p_key] as VBoxContainer
+		if is_instance_valid(page):
+			page.add_theme_constant_override("separation", 2 if short_land else 4)
+			for ch in page.get_children():
+				if ch is ScrollContainer and (ch as ScrollContainer).size_flags_vertical == Control.SIZE_EXPAND_FILL:
+					(ch as ScrollContainer).custom_minimum_size.y = 60.0 if short_land else 82.0
+	if short_land:
+		var compact_sb := CozyTheme.box(CozyTheme.IVORY, CozyTheme.LINE, 12, 8, true)
+		compact_sb.content_margin_top = 4
+		compact_sb.content_margin_bottom = 4
+		add_theme_stylebox_override("panel", compact_sb)
+	else:
+		remove_theme_stylebox_override("panel")
+	var card_h := 58.0 if short_land else 72.0
+	for card_btn in find_children("*", "Button", true, false):
+		var b := card_btn as Button
+		if b != null and b.has_meta(&"badge_lbl"):
+			b.custom_minimum_size.y = card_h
 	var h := DOCK_HEIGHT_SHORT if short_land else DOCK_HEIGHT_DESKTOP
 	var side_pad := 8.0 if CozyTheme.compact_for(vp) else 14.0
-	var bottom_pad := 6.0 if short_land else 8.0
+	var bottom_pad := 4.0 if short_land else 8.0
 	set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	offset_left = side_pad
 	offset_right = -side_pad
@@ -1996,9 +2033,12 @@ func _build_thumb_card(tex: Texture2D, label_text: String, badge_text: String, o
 
 
 func _build_control_card(visual: Control, label_text: String, badge_text: String, badge_color: Color, on_click: Callable) -> Button:
+	var short_land := is_inside_tree() and CozyTheme.short_landscape_for(get_viewport_rect().size)
 	var btn := Button.new()
 	btn.focus_mode = Control.FOCUS_NONE
-	btn.custom_minimum_size = Vector2(84, 72)
+	btn.custom_minimum_size = Vector2(84, 58 if short_land else 72)
+	if short_land and visual is TextureRect:
+		visual.custom_minimum_size = Vector2(28, 28)
 	btn.add_theme_stylebox_override("normal", _make_card_style(false))
 	btn.add_theme_stylebox_override("hover", _make_card_style(true))
 	btn.add_theme_stylebox_override("pressed", _make_card_style(true))

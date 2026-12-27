@@ -4,11 +4,11 @@ const EXPECTED_ENVELOPES := {
 	&"kiosk": {
 		"base": Vector3(0.3, 0.15, 0.1),
 		"yaw": 45.0, "pitch": 30.0, "size": 10.0,
-		"yaw_range": Vector2(-42.0, 52.0),
-		"pitch_range": Vector2(22.0, 46.0),
-		"size_range": Vector2(5.0, 11.8),
-		"pan_x": Vector2(-6.0, 6.0),
-		"pan_z": Vector2(-1.5, 1.8),
+		"yaw_range": Vector2(-32.0, 45.0),
+		"pitch_range": Vector2(29.0, 46.0),
+		"size_range": Vector2(5.0, 10.0),
+		"pan_x": Vector2(-2.0, 1.6),
+		"pan_z": Vector2(-0.6, 0.5),
 	},
 	&"rooftop": {
 		"base": Vector3(0.0, 0.15, 0.55),
@@ -167,8 +167,8 @@ func run(check, tree) -> void:
 	# Clamps far player positions to envelope
 	rig.update_follow(Vector3(500.0, 0.0, -500.0), true, false, 10.0)
 	var clamped_pan: Vector2 = rig.get_state().target_pan
-	check.near(clamped_pan.x, 6.0, 0.0001)
-	check.near(clamped_pan.y, -1.5, 0.0001)
+	check.near(clamped_pan.x, 1.6, 0.0001)
+	check.near(clamped_pan.y, -0.6, 0.0001)
 
 	check.case("camera_rig_direction_and_step_camera")
 	rig.set_location(&"kiosk", true)

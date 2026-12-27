@@ -126,7 +126,13 @@ func set_screen_anchor(screen_pos: Vector2, dock_top_y: float) -> void:
 	var max_x := maxf(MARGIN_PX, vp.x - bar_size.x - MARGIN_PX)
 	var max_y := maxf(MARGIN_PX, minf(vp.y, dock_top_y) - bar_size.y - DOCK_GAP_PX)
 	var target_x := clampf(screen_pos.x - bar_size.x * 0.5, MARGIN_PX, max_x)
-	var target_y := clampf(screen_pos.y - bar_size.y - ANCHOR_GAP_PX, MARGIN_PX, max_y)
+	var short_land := CozyTheme.short_landscape_for(vp)
+	# Keep clear of the top StatusStrip and right-side CameraHudBar strip
+	var base_min_y := 74.0 if short_land else 80.0
+	var right_hud_clear_y := 134.0 if short_land else 142.0
+	var overlaps_right_hud := (target_x + bar_size.x) > (vp.x - 420.0)
+	var min_top_y := minf(right_hud_clear_y if overlaps_right_hud else base_min_y, max_y)
+	var target_y := clampf(screen_pos.y - bar_size.y - ANCHOR_GAP_PX, min_top_y, max_y)
 	position = Vector2(target_x, target_y)
 
 

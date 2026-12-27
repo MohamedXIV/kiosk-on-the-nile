@@ -64,7 +64,7 @@ func configure() -> void:
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	grow_vertical = Control.GROW_DIRECTION_END
 	offset_right = -10.0
-	offset_top = 64.0
+	offset_top = 80.0
 
 	_panel = PanelContainer.new()
 	_panel.theme_type_variation = "HudBadge"
@@ -106,8 +106,17 @@ func configure() -> void:
 		_row.add_child(btn)
 
 	_connect_locale()
+	if get_viewport() != null and not get_viewport().size_changed.is_connected(_fit_top_margin):
+		get_viewport().size_changed.connect(_fit_top_margin)
+	_fit_top_margin()
 	_apply_visibility()
 	_refresh_labels()
+
+
+func _fit_top_margin() -> void:
+	var vp := get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
+	var short_land := CozyTheme.short_landscape_for(vp)
+	offset_top = 74.0 if short_land else 80.0
 
 
 func _exit_tree() -> void:
