@@ -338,12 +338,22 @@ def _count_tris(mesh_obj) -> int:
 def strip_shapekeys_and_decimate(meshes, target_tris: int, keep_shapekeys: bool):
     total_tris = sum(_count_tris(m) for m in meshes)
     print(f"[VRoidOpt] Initial exact triangles across {len(meshes)} meshes: {total_tris}")
-    ratio = min(1.0, max(0.08, float(target_tris) / max(1.0, float(total_tris))))
+    base_ratio = min(1.0, max(0.08, float(target_tris) / max(1.0, float(total_tris))))
 
     for obj in meshes:
         bpy.context.view_layer.objects.active = obj
         if not keep_shapekeys and obj.data.shape_keys:
             obj.shape_key_clear()
+        lname = obj.name.lower()
+        mesh_tris = _count_tris(obj)
+        # Protect delicate hair ribbons and facial geometry from aggressive collapse decimation
+        ratio = base_ratio
+        if "hair" in lname:
+            ratio = max(base_ratio, 0.38)
+            if mesh_tris > 0 and mesh_tris * ratio < 1800:
+                ratio = min(1.0, 1800.0 / float(mesh_tris))
+        elif "face" in lname:
+            ratio = max(base_ratio, 0.35)
         if ratio < 0.98:
             mod = obj.modifiers.new(name="MobileDecimate", type="DECIMATE")
             mod.decimate_type = "COLLAPSE"
