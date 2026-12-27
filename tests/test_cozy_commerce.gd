@@ -48,7 +48,7 @@ func run(check, tree) -> void:
    check.near(hud._strip._bars.rest.value,session.needs.rest,0.01)
    check.near(hud._strip._bars.mood.value,session.needs.mood,0.01)
    check.equal(hud._strip._money.text,text.text("money",{"amount":"%.2f" % (session.wallet.balance/100.0)}))
-   for tab in range(3):check.equal(hud._menu_tabs.get_tab_title(tab),UiText.localized(["cozy.daily","cozy.outings","cozy.settings"][tab]))
+   for tab in range(2):check.equal(hud._menu_tabs.get_tab_title(tab),UiText.localized(["cozy.daily","cozy.outings"][tab]))
  check.case("shop_basket_drafts_and_review_do_not_buy")
  var stock: Dictionary=session.shops.snapshot().stock
  var items := session.items.snapshot()

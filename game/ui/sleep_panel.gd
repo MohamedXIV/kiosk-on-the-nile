@@ -12,7 +12,7 @@ var _care := SheetControls.label()
 func configure(text: UiText) -> void:
  _text = text
  theme = text.make_theme()
- SheetControls.shell(self,680,132,66)
+ SheetControls.dialog(self,540,260)
  theme_type_variation="SleepCard"
  var root := VBoxContainer.new();root.add_theme_constant_override("separation",14);add_child(root)
  SheetControls.header(root,text.key_label("sleep_title"),text,hide)

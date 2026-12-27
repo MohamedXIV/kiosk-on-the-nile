@@ -37,18 +37,21 @@ func run(check, tree) -> void:
  locale.set_locale("en")
  inventory.open();inventory._search.text="tea";inventory._render()
  check.equal(inventory.theme_type_variation,&"InventoryBag")
- check.is_true(not inventory._rows.find_children("*","ItemGlyph",true,false).is_empty())
+ check.is_true(not inventory._grid.find_children("*","ItemGlyph",true,false).is_empty())
  inventory._search.grab_focus()
  var search_id := inventory._search.get_instance_id()
  inventory.refresh();inventory._process(0)
  check.equal(inventory._search.get_instance_id(),search_id)
  check.equal(inventory._search.text,"tea")
  check.equal(viewport.gui_get_focus_owner(),inventory._search)
+ var found_tea_qty := false
  for item in stock_before.items.values():
   if item.definition_id=="tea_portion":
-   var expected := ItemText.t("quantity",{"name":ItemText.instance(session,item),"quantity":ItemText.quantity(session,str(item.definition_id),item.quantity)})
-   check.is_true(_has_label(inventory._rows,expected))
- for button in inventory._rows.find_children("*","Button",true,false):
+   var qty_txt := ItemText.quantity(session,str(item.definition_id),item.quantity)
+   if _has_label(inventory._grid,qty_txt) or _has_label(inventory._inspector_box,qty_txt):
+    found_tea_qty = true
+ check.is_true(found_tea_qty)
+ for button in inventory._inspector_box.find_children("*","Button",true,false):
   var key := str(button.get_meta("inventory_focus",""))
   if key.is_empty() or button.disabled:continue
   button.grab_focus();inventory._render()

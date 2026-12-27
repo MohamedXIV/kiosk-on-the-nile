@@ -13,7 +13,7 @@ var _topic_key := ""
 var _elapsed: float=0
 func configure(text: UiText, session: GameSession) -> void:
  _session=session;_text=text;theme=text.make_theme()
- SheetControls.shell(self,780)
+ SheetControls.dialog(self,600,220)
  theme_type_variation="VisitorNote"
  var box := VBoxContainer.new();box.add_theme_constant_override("separation",14);add_child(box)
  SheetControls.header(box,_heading,text,hide)

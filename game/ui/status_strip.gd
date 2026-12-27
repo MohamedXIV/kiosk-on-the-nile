@@ -190,7 +190,8 @@ func show_save_status(key: String) -> void:
 
 func present(session: GameSession) -> void:
 	var compact := CozyTheme.compact_for(get_viewport_rect().size)
-	_fit_density(compact)
+	var narrow := get_viewport_rect().size.x < 740.0
+	_fit_density(compact, narrow)
 	var minute := int(session.clock.minutes) % 1440
 	_clock.text = "%02d:%02d" % [minute / 60, minute % 60]
 	_day.text = ("ي%s" if LocaleService.current.rtl() else "D%s") % session.clock.day if compact else ("اليوم %s" if LocaleService.current.rtl() else "Day %s") % session.clock.day
@@ -209,7 +210,7 @@ func present(session: GameSession) -> void:
 			_day_icon.texture = CozyTheme.icon_texture(icon_key)
 			_day_icon.tooltip_text = _text.text(label_key)
 			_day.tooltip_text = _day_icon.tooltip_text
-	_money.text = _text.text("money", {"amount": "%.0f" % (session.wallet.balance / 100.0) if compact else "%.2f" % (session.wallet.balance / 100.0)})
+	_money.text = _text.text("money", {"amount": "%.2f" % (session.wallet.balance / 100.0)})
 	_state.text = _text.text("open") if session.kiosk_open else _text.text("closed")
 	if not session.accounts.business_allowed():
 		_state.text += " · " + _text.text("hud_business_suspended")
@@ -228,16 +229,25 @@ func present(session: GameSession) -> void:
 		_bars[key].value = session.needs.get(key)
 		_bars[key].tooltip_text = _text.text(key)
 
-func _fit_density(compact: bool) -> void:
+func _fit_density(compact: bool, narrow: bool = false) -> void:
 	var desired_theme := CozyTheme.for_viewport(get_viewport_rect().size)
 	if theme != desired_theme:
 		theme = desired_theme
+	_day.visible = not narrow
+	if is_instance_valid(_state) and _state.get_parent() != null:
+		var state_panel := _state.get_parent().get_parent() as Control
+		if state_panel != null:
+			state_panel.visible = not narrow
+	if _shortcut_buttons.has("outings"):
+		_shortcut_buttons.outings.visible = not narrow
+	if _shortcut_buttons.has("notebook"):
+		_shortcut_buttons.notebook.visible = not narrow
 	if _density_initialized and _compact == compact:
 		return
 	_density_initialized = true
 	_compact = compact
 	for key in _bars:
-		_bars[key].custom_minimum_size = Vector2(26 if compact else 38, 7)
+		_bars[key].custom_minimum_size = Vector2(20 if compact else 36, 7)
 
 func focus_menu() -> void:
 	var origin := _popup_anchor if is_instance_valid(_popup_anchor) else _menu_button

@@ -73,12 +73,24 @@ static func muted(control: Label) -> void:
  control.theme_type_variation="Muted"
 static func primary(control: Button) -> void:
  control.theme_type_variation="PrimaryButton"
-static func shell(panel: Control, width: float=1100, top: float=122, bottom: float=18) -> void:
+static func shell(panel: Control, width: float=1100, top: float=76, bottom: float=14) -> void:
  panel.theme_type_variation="Sheet"
  panel.set_meta("sheet_width",width)
  panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
  var reference: WeakRef=weakref(panel)
  var queue_fit := func():_queue_sheet_fit(reference,width,top,bottom)
+ panel.get_viewport().size_changed.connect(queue_fit)
+ panel.minimum_size_changed.connect(queue_fit)
+ panel.visibility_changed.connect(queue_fit)
+ queue_fit.call()
+static func dialog(panel: Control, max_width: float=560, min_height: float=180) -> void:
+ panel.theme_type_variation="CompactDialog"
+ panel.set_meta("sheet_width",max_width)
+ panel.set_meta("compact_dialog",true)
+ panel.set_meta("dialog_min_height",min_height)
+ panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+ var reference: WeakRef=weakref(panel)
+ var queue_fit := func():_queue_sheet_fit(reference,max_width,72,16)
  panel.get_viewport().size_changed.connect(queue_fit)
  panel.minimum_size_changed.connect(queue_fit)
  panel.visibility_changed.connect(queue_fit)
@@ -105,7 +117,16 @@ static func _fit_sheet(reference: WeakRef, width: float, top: float, bottom: flo
  if panel.theme!=desired_theme:panel.theme=desired_theme
  var margin := 8.0 if compact else 16.0
  var available := minf(width,extent.x-margin*2)
- var inset := minf(top,CozyTheme.COMPACT_HUD_CLEARANCE) if compact else minf(top,extent.y*0.22)
+ if panel.get_meta("compact_dialog",false):
+  var top_cap := CozyTheme.COMPACT_HUD_CLEARANCE if compact else 72.0
+  var max_h := maxf(140.0,extent.y-top_cap-16.0)
+  var natural_h := panel.get_combined_minimum_size().y
+  var min_h := float(panel.get_meta("dialog_min_height",180.0))
+  var h := clampf(natural_h,minf(min_h,max_h),max_h)
+  panel.position=Vector2((extent.x-available)*0.5,top_cap+(max_h-h)*0.5)
+  panel.size=Vector2(available,h)
+  return
+ var inset := minf(top,CozyTheme.COMPACT_HUD_CLEARANCE) if compact else minf(top,extent.y*0.18)
  var lower_margin := minf(bottom,10.0) if compact else bottom
  panel.position=Vector2((extent.x-available)*0.5,inset)
  panel.size=Vector2(available,maxf(120,extent.y-inset-lower_margin))

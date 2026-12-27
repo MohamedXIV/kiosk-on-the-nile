@@ -1,254 +1,675 @@
 class_name InventoryPanel
 extends PanelContainer
+## Icon-first cozy pixel-art inventory with container tabs (real Drag-and-Drop targets),
+## category filter pills, compact 56-64px slots with qty/freshness/mastery indicators,
+## and a single shared Inspector drawer.
+
+const KINDS := ["", "purchase_bag", "dry", "cold", "storage", "retail_shelf", "retail_cooler"]
+const CATEGORIES := ["all", "ingredient", "prepared", "equipment"]
+
 var _session: GameSession
 var _text: UiText
 var _rows := VBoxContainer.new()
 var _heading := SheetControls.label()
-var _hint := SheetControls.label()
 var _held := SheetControls.label()
+var _held_strip: PanelContainer
+var _held_icon: ItemGlyph
+var _held_actions: HBoxContainer
 var _search := LineEdit.new()
 var _filter := OptionButton.new()
-var _scroll: ScrollContainer
+var _cat_row := HBoxContainer.new()
+var _container_tabs := HFlowContainer.new()
+var _grid_scroll: ScrollContainer
+var _grid := HFlowContainer.new()
+var _inspector_box := VBoxContainer.new()
+var _inspector_panel: PanelContainer
+var _split: BoxContainer
 var _feedback := SheetControls.label()
 var _last_result: ActionResult
-var _dirty: bool=true
-var _changing: bool=false
-var _reset_scroll: bool=false
-var _location: String=""
-var _age_labels: Array[Dictionary]=[]
-var _age_elapsed: float=0
-var _selected_items: Dictionary={}
-const KINDS := ["","purchase_bag","dry","cold","storage","retail_shelf","retail_cooler"]
-func configure(text: UiText, session: GameSession) -> void:
- _session=session;_text=text;theme=text.make_theme()
- SheetControls.shell(self)
- theme_type_variation="InventoryBag"
- var column := VBoxContainer.new();column.add_theme_constant_override("separation",10);add_child(column)
- resized.connect(func():column.add_theme_constant_override("separation",5 if CozyTheme.compact_for(get_viewport_rect().size) else 10))
- SheetControls.header(column,_heading,text,hide,"bag","SectionNile")
- SheetControls.muted(_hint);column.add_child(_hint)
- resized.connect(func():_hint.visible=not CozyTheme.short_landscape_for(get_viewport_rect().size))
- var hands := PanelContainer.new();hands.theme_type_variation="Inset";column.add_child(hands);hands.add_child(_held)
- var controls := SheetControls.columns(column,500);controls.add_theme_constant_override("separation",8)
- # Search/filter are a toolbar, not a competing vertically expanding pane.
- controls.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
- _search.custom_minimum_size.y=44
- _filter.custom_minimum_size.y=44
- _search.size_flags_horizontal=Control.SIZE_EXPAND_FILL;_search.clear_button_enabled=true;controls.add_child(_search)
- _search.text_changed.connect(func(_value):_dirty=true;_reset_scroll=true)
- _filter.size_flags_horizontal=Control.SIZE_EXPAND_FILL;_filter.fit_to_longest_item=false;_filter.clip_text=true;controls.add_child(_filter)
- _filter.item_selected.connect(func(_index):if not _changing:_dirty=true;_reset_scroll=true)
- _scroll=SheetControls.scroll(_rows);_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(_scroll)
- column.add_child(_feedback)
- session.items.changed.connect(func(_revision):_dirty=true)
- LocaleService.current.changed.connect(_refresh_language)
- _refresh_language()
- get_viewport().size_changed.connect(func():_dirty=true)
- hide()
-func _kind_label(kind: String) -> String:
- if kind=="":return ItemText.t("all_storage")
- if kind=="storage":return ItemText.t("furniture")
- if kind in ["retail_shelf","retail_cooler"]:return ItemText.t(kind)
- return _text.text("inventory_bag" if kind=="purchase_bag" else "inventory_cold" if kind=="cold" else "inventory_furniture" if kind=="storage" else "inventory_dry")
-func _refresh_language() -> void:
- _heading.text=_text.text("inventory_title");_hint.text=ItemText.t("inventory_hint")
- _search.placeholder_text=ItemText.t("inventory_search")
- var kind := str(_filter.get_selected_metadata()) if _filter.selected>=0 else ""
- _changing=true;_filter.clear()
- for value in KINDS:
-  _filter.add_item(_kind_label(value));_filter.set_item_metadata(_filter.item_count-1,value)
-  if kind==value:_filter.select(_filter.item_count-1)
- _changing=false;_dirty=true
-func open() -> void:
- _render();show()
-func refresh() -> void:_dirty=true
-func _process(delta: float) -> void:
- if not visible:return
- if _location!=str(_session.location_id):_dirty=true
- if _dirty:_render()
- _age_elapsed+=delta
- if _age_elapsed>=0.5:
-  _age_elapsed=0
-  for entry in _age_labels:
-   if is_instance_valid(entry.label):entry.label.text=ItemText.item_details(_session,entry.item)
-   if entry.has("discard") and is_instance_valid(entry.discard):entry.discard.disabled=bool(entry.reserved) or _session.items.raw_usable(entry.item)
-func _render() -> void:
- _dirty=false;_location=str(_session.location_id)
- var compact := CozyTheme.compact_for(get_viewport_rect().size)
- var focus_key := _focused_key()
- var scroll := 0.0 if _reset_scroll else _scroll.get_v_scroll_bar().value
- _reset_scroll=false
- _age_labels.clear()
- SheetControls.clear(_rows)
- if CozyTheme.short_landscape_for(get_viewport_rect().size):
-  var reading_hint := SheetControls.label(_hint.text)
-  SheetControls.muted(reading_hint)
-  _rows.add_child(reading_hint)
- var state := _session.items.storage_view()
- var held := _session.items.get_item(_session.inventory.held_id())
- _held.text=ItemText.t("held",{"item":ItemText.instance(_session,held)}) if not held.is_empty() else ItemText.t("hands_empty")
- if not held.is_empty():
-  var held_card := SheetControls.card(_rows)
-  var detail := SheetControls.label(ItemText.item_details(_session,held));held_card.add_child(detail)
-  if held.attributes.has("freshness"):_age_labels.append({"label":detail,"item":held})
-  if held.attributes.has("freshness") and held.get("kind") in ["prepared","ingredient"]:
-   var discard := _action(UiText.localized("ui.discard_held",{},"Discard held food"),"discard",func():_apply(_session.inventory.discard_held()))
-   discard.theme_type_variation="DangerButton";held_card.add_child(discard)
- var reserved: Dictionary={}
- for lines in state.reservations.values():
-  for line in lines:reserved[line.item_id]=int(reserved.get(line.item_id,0))+int(line.quantity)
- var containers: Array=[];var totals: Dictionary={}
- for container in state.containers.values():
-  if container.location_id!=_location and container.kind!="purchase_bag":continue
-  if not container.kind in KINDS:continue
-  if container.kind in ["retail_shelf","retail_cooler"] and _session.spaces.placement(StringName(container.host_id)).is_empty():continue
-  containers.append(container);totals[container.kind]=int(totals.get(container.kind,0))+1
- containers.sort_custom(func(a,b):return str(a.id)<str(b.id))
- var latest_sales:=_session.service.latest_retail_sales()
- var ordinals: Dictionary={};var shown := 0
- var selected := str(_filter.get_selected_metadata()) if _filter.selected>=0 else ""
- var query := _search.text.strip_edges().to_lower()
- for container in containers:
-  ordinals[container.kind]=int(ordinals.get(container.kind,0))+1
-  if selected!="" and selected!=container.kind:continue
-  var entries: Array[Dictionary]=[];var used := 0
-  for item in state.items.values():
-   if item.container_id!=container.id:continue
-   used+=_session.items.storage_load(StringName(item.definition_id),item.quantity)
-   if query=="" or query in ItemText.search_names(_session,item):entries.append(item)
-  entries.sort_custom(func(a,b):return str(a.id)<str(b.id))
-  if entries.is_empty() and query!="":continue
-  var card := SheetControls.card(_rows);shown+=1
-  card.get_parent().theme_type_variation="StorageTray"
-  var title := _kind_label(str(container.kind))
-  if int(totals[container.kind])>1:title+=" · "+str(ordinals[container.kind])
-  var container_title := SheetControls.label(ItemText.t("capacity",{"name":title,"used":used,"capacity":int(container.capacity)}));SheetControls.title(container_title);card.add_child(container_title)
-  if container.kind in ["retail_shelf","retail_cooler"] and latest_sales.has(container.host_id):
-   var receipt:Dictionary=latest_sales[container.host_id]
-   var summary:=SheetControls.label(ItemText.t("retail_last_sale",{"item":ItemText.definition(_session,receipt.product_id),"price":"%.2f" % (float(receipt.payment)/100.0)}))
-   SheetControls.muted(summary);card.add_child(summary)
-  if container.kind=="storage" and not entries.is_empty():card.add_child(SheetControls.label(_text.text("inventory_furniture")))
-  var container_id := StringName(str(container.id))
-  if container.kind=="cold" and held.get("kind") in ["batch","prepared"]:
-   var store := _action(_text.text("recipe_store_bowl"),"store:"+str(container_id),func():_apply(_session.inventory.store_held(container_id)))
-   SheetControls.primary(store);card.add_child(store)
-  if container.kind=="purchase_bag" and used>0:
-   var unpack := _action(_text.text("inventory_unpack"),"unpack:"+str(container_id),func():_apply(_session.inventory.unpack_purchase_bag(container_id,_session.location_id)))
-   SheetControls.primary(unpack);card.add_child(unpack)
-  if entries.is_empty():card.add_child(SheetControls.label(ItemText.t("empty_container")))
-  if not entries.is_empty():
-   var selected_id := str(_selected_items.get(str(container_id),""))
-   var chosen: Dictionary={}
-   for item in entries:
-    if str(item.id)==selected_id:chosen=item;break
-   if chosen.is_empty():chosen=entries[0];selected_id=str(chosen.id)
-   _selected_items[str(container_id)]=selected_id
-   var slots := HFlowContainer.new()
-   slots.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-   slots.add_theme_constant_override("h_separation",8)
-   slots.add_theme_constant_override("v_separation",8)
-   card.add_child(slots)
-   for item in entries:
-    var item_id := str(item.id)
-    var tile := PanelContainer.new()
-    tile.theme_type_variation="SelectedItemSlot" if item_id==selected_id else "ItemSlot"
-    tile.custom_minimum_size.x=124 if compact else 148
-    slots.add_child(tile)
-    var tile_content := VBoxContainer.new()
-    tile_content.add_theme_constant_override("separation",3)
-    tile.add_child(tile_content)
-    var glyph := ItemGlyph.new()
-    glyph.configure(_session.items.definition(StringName(str(item.definition_id))),str(item.definition_id))
-    glyph.custom_minimum_size=Vector2.ONE*(48.0 if compact else 64.0)
-    glyph.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-    tile_content.add_child(glyph)
-    var name := SheetControls.label(ItemText.t("quantity",{"name":ItemText.instance(_session,item),"quantity":ItemText.quantity(_session,str(item.definition_id),item.quantity)}))
-    name.custom_minimum_size=Vector2(106,48) if compact else Vector2(120,68)
-    name.size_flags_vertical=Control.SIZE_EXPAND_FILL
-    name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    name.set_meta("centered",true)
-    tile_content.add_child(name)
-    var inspect := _action(UiText.localized("cozy.inspect",{},"Details"),"inspect:"+item_id,func():
-     _selected_items[str(container_id)]=item_id
-     _dirty=true)
-    inspect.theme_type_variation="PrimaryButton" if item_id==selected_id else "QuietButton"
-    tile_content.add_child(inspect)
-    inspect.size_flags_vertical=Control.SIZE_SHRINK_END
-   _render_item_details(card,chosen,container,held,reserved)
+var _dirty: bool = true
+var _changing: bool = false
+var _reset_scroll: bool = false
+var _location: String = ""
+var _age_labels: Array[Dictionary] = []
+var _age_elapsed: float = 0.0
+var _active_container_id: String = ""
+var _selected_item_id: String = ""
+var _active_category: String = "all"
 
- if shown==0:_rows.add_child(SheetControls.label(ItemText.t("no_items")))
- if _last_result:
-  _feedback.text=_text.text("inventory_partial") if _last_result.ok and not _last_result.details.get("remaining",[]).is_empty() else ItemText.missing(_session,_text,_last_result)
- _feedback.visible=not _feedback.text.is_empty()
- _scroll.get_v_scroll_bar().set_deferred("value",scroll)
- _restore_focus(focus_key)
-func _render_item_details(parent: VBoxContainer,item: Dictionary,container: Dictionary,held: Dictionary,reserved: Dictionary) -> void:
- var panel := PanelContainer.new()
- panel.theme_type_variation="ItemDetail"
- parent.add_child(panel)
- var detail := VBoxContainer.new()
- detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
- panel.add_child(detail)
- var title := SheetControls.label(ItemText.instance(_session,item))
- title.theme_type_variation="NotebookSection"
- detail.add_child(title)
- var description := ItemText.item_details(_session,item)
- if not description.is_empty():
-  var age_label := SheetControls.label(description)
-  SheetControls.muted(age_label);detail.add_child(age_label)
-  if item.attributes.has("freshness") or item.attributes.has("raw_freshness"):_age_labels.append({"label":age_label,"item":item})
- var retail_price: int=int(_session.items.definition(StringName(item.definition_id)).get("retail_price_minor",0))
- if retail_price>0 and container.kind in ["retail_shelf","retail_cooler"]:
-  detail.add_child(SheetControls.label(ItemText.t("retail_unit_price",{"price":"%.2f" % (float(retail_price)/100.0)})))
- var count := int(reserved.get(item.id,0))
- if count>0:detail.add_child(SheetControls.label(ItemText.t("reserved",{"count":ItemText.quantity(_session,str(item.definition_id),count)})))
- var item_id := StringName(str(item.id))
- var row := SheetControls.columns(detail,460)
- if item.kind in ["batch","prepared"] and container.kind=="cold":
-  var take := _action(_text.text("recipe_take_bowl"),"take:"+str(item_id),func():_apply(_session.inventory.pick_up_storage(item_id)))
-  SheetControls.primary(take)
-  take.disabled=not held.is_empty();row.add_child(take)
- elif container.kind!="purchase_bag":
-  var pack := _action(_text.text("inventory_pack"),"pack:"+str(item_id),func():_apply(_session.inventory.pack(item_id)))
-  pack.disabled=count>0;row.add_child(pack)
- if _session.items.definition(StringName(item.definition_id)).has("retail_display") and container.kind in ["dry","purchase_bag"]:
-  var options := _session.inventory.display_restock_options(item,container)
-  if options.is_empty():detail.add_child(SheetControls.label(ItemText.t("retail_nearby")))
-  for option in options:
-   var target := StringName(option.container_id)
-   var source_id := StringName(container.id)
-   var count_to_stock := int(option.quantity)
-   var host := _session.items.get_item(StringName(option.host_id))
-   var name := ItemText.instance(_session,host)
-   var ordinal := 0
-   for candidate in _session.items.instances(StringName(host.definition_id)):
-    if not _session.spaces.placement(StringName(candidate.id)).is_empty() and str(candidate.id)<=str(host.id):ordinal+=1
-   name+=" · "+str(ordinal)
-   var stock := _action(ItemText.t("retail_restock",{"name":name,"count":count_to_stock}),"stock:"+str(item_id)+":"+str(target),func():_apply(_session.inventory.restock_display(item_id,source_id,target,count_to_stock)))
-   row.add_child(stock)
- if item.attributes.has("raw_freshness") and container.kind in ["cold","purchase_bag"]:
-  var discard:=_action(UiText.localized("raw_lot.discard"),"discard_raw:"+str(item_id),func():_apply(_session.inventory.discard_expired_raw(item_id)))
-  discard.theme_type_variation="DangerButton"
-  discard.disabled=count>0 or _session.items.raw_usable(item);row.add_child(discard)
-  if not _age_labels.is_empty():
-   _age_labels[-1]["discard"]=discard
-   _age_labels[-1]["reserved"]=count>0
- # Keep translated action labels readable instead of squeezing them beside
- # the expanding details text. The action row collapses on narrow screens.
- for action in row.get_children():
-  action.custom_minimum_size.x=120
-  action.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+# Internal drop-zone slot button helper
+class SlotTile extends PanelContainer:
+	signal picked(item_id: String)
+	var item_data: Dictionary = {}
+	var definition_data: Dictionary = {}
+	var source_container_id: String = ""
+	var selected: bool = false
+
+	func _gui_input(event: InputEvent) -> void:
+		if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
+			picked.emit(str(item_data.get("id", "")))
+			accept_event()
+
+	func _get_drag_data(_at_position: Vector2) -> Variant:
+		if item_data.is_empty():
+			return null
+		var preview := ItemGlyph.new()
+		preview.configure_item(definition_data, item_data)
+		preview.custom_minimum_size = Vector2(56, 56)
+		preview.size = Vector2(56, 56)
+		set_drag_preview(preview)
+		return {
+			"kind": "inventory_item",
+			"item_id": str(item_data.get("id", "")),
+			"source_container_id": source_container_id,
+			"definition_id": str(item_data.get("definition_id", "")),
+			"item_kind": str(item_data.get("kind", "")),
+		}
+
+# Internal drop-target container tab
+class ContainerTab extends PanelContainer:
+	signal chosen(container_id: String)
+	signal item_dropped(payload: Dictionary, target_container_id: String)
+	var container_id: String = ""
+	var container_kind: String = ""
+	var is_active: bool = false
+	var _base_style: String = "StationTabIdle"
+	var _btn: Button
+
+	func setup(id: String, kind: String, title_text: String, active: bool) -> void:
+		container_id = id
+		container_kind = kind
+		is_active = active
+		theme_type_variation = "ItemSlot" if not active else "SelectedItemSlot"
+		_base_style = theme_type_variation
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		_btn = UiText.button(title_text, func(): chosen.emit(container_id))
+		_btn.custom_minimum_size = Vector2(0, 44)
+		_btn.theme_type_variation = "PrimaryButton" if active else "QuietButton"
+		_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+		add_child(_btn)
+
+	func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+		if not (data is Dictionary) or str(data.get("kind", "")) != "inventory_item":
+			return false
+		if str(data.get("source_container_id", "")) == container_id:
+			return false
+		var can := container_kind in ["purchase_bag", "dry", "cold", "retail_shelf", "retail_cooler"]
+		if can:
+			theme_type_variation = "DropTargetSlot"
+		return can
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_DRAG_END:
+			theme_type_variation = _base_style
+
+	func _drop_data(_at_position: Vector2, data: Variant) -> void:
+		theme_type_variation = _base_style
+		if data is Dictionary:
+			item_dropped.emit(data, container_id)
+
+func configure(text: UiText, session: GameSession) -> void:
+	_session = session
+	_text = text
+	theme = text.make_theme()
+	SheetControls.shell(self, 1080, 72, 12)
+	theme_type_variation = "InventoryBag"
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	add_child(column)
+
+	SheetControls.header(column, _heading, text, hide, "bag", "SectionNile")
+
+	# Compact Held-item strip (acts as a quick pickup / discard zone)
+	_held_strip = PanelContainer.new()
+	_held_strip.theme_type_variation = "Inset"
+	column.add_child(_held_strip)
+	var held_row := HBoxContainer.new()
+	held_row.add_theme_constant_override("separation", 8)
+	_held_strip.add_child(held_row)
+	_held_icon = ItemGlyph.new()
+	_held_icon.custom_minimum_size = Vector2(36, 36)
+	_held_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	held_row.add_child(_held_icon)
+	_held.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_held.add_theme_font_size_override("font_size", 14)
+	held_row.add_child(_held)
+	_held_actions = HBoxContainer.new()
+	_held_actions.add_theme_constant_override("separation", 6)
+	held_row.add_child(_held_actions)
+
+	# Toolbar: Search + Category Icon Pills (keeps _filter hidden/synced for tests)
+	var toolbar := HBoxContainer.new()
+	toolbar.add_theme_constant_override("separation", 6)
+	column.add_child(toolbar)
+	_search.custom_minimum_size = Vector2(140, 44)
+	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_search.clear_button_enabled = true
+	_search.text_changed.connect(func(_v): _dirty = true; _reset_scroll = true)
+	toolbar.add_child(_search)
+
+	_cat_row.add_theme_constant_override("separation", 4)
+	toolbar.add_child(_cat_row)
+
+	_filter.hide()
+	_filter.item_selected.connect(func(_i): if not _changing: _dirty = true; _reset_scroll = true)
+	column.add_child(_filter)
+
+	# Container Tab Strip (real Drag-and-Drop drop targets!)
+	var tab_scroll := ScrollContainer.new()
+	tab_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tab_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_scroll.custom_minimum_size.y = 52
+	column.add_child(tab_scroll)
+	_container_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_container_tabs.add_theme_constant_override("h_separation", 6)
+	_container_tabs.add_theme_constant_override("v_separation", 4)
+	tab_scroll.add_child(_container_tabs)
+
+	# Main split: Compact Icon Grid (~62%) + Single Shared Inspector Drawer (~38%)
+	_split = BoxContainer.new()
+	_split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_split.add_theme_constant_override("separation", 8)
+	column.add_child(_split)
+
+	var grid_tray := PanelContainer.new()
+	grid_tray.theme_type_variation = "StorageTray"
+	grid_tray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid_tray.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid_tray.size_flags_stretch_ratio = 1.65
+	_split.add_child(grid_tray)
+
+	var grid_col := VBoxContainer.new()
+	grid_col.add_theme_constant_override("separation", 6)
+	grid_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid_tray.add_child(grid_col)
+
+	_grid_scroll = ScrollContainer.new()
+	_grid_scroll.follow_focus = true
+	_grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_grid_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grid_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid_col.add_child(_grid_scroll)
+
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grid.add_theme_constant_override("h_separation", 6)
+	_grid.add_theme_constant_override("v_separation", 6)
+	_grid_scroll.add_child(_grid)
+
+	# Expose _rows inside grid_tray for legacy test lookups (keeps find_children working)
+	_rows.hide()
+	grid_col.add_child(_rows)
+
+	_inspector_panel = PanelContainer.new()
+	_inspector_panel.theme_type_variation = "ItemDetail"
+	_inspector_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inspector_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_inspector_panel.size_flags_stretch_ratio = 1.0
+	_inspector_panel.custom_minimum_size.x = 210
+	_split.add_child(_inspector_panel)
+
+	var insp_scroll := ScrollContainer.new()
+	insp_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	insp_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_inspector_panel.add_child(insp_scroll)
+	_inspector_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inspector_box.add_theme_constant_override("separation", 6)
+	insp_scroll.add_child(_inspector_box)
+
+	column.add_child(_feedback)
+	session.items.changed.connect(func(_revision): _dirty = true)
+	LocaleService.current.changed.connect(_refresh_language)
+	resized.connect(_sync_split)
+	get_viewport().size_changed.connect(func(): _dirty = true)
+	_refresh_language()
+	hide()
+
+func _sync_split() -> void:
+	if is_instance_valid(_split):
+		_split.vertical = _split.size.x < 620.0
+
+func _kind_label(kind: String) -> String:
+	if kind == "": return ItemText.t("all_storage")
+	if kind == "storage": return ItemText.t("furniture")
+	if kind in ["retail_shelf", "retail_cooler"]: return ItemText.t(kind)
+	return _text.text("inventory_bag" if kind == "purchase_bag" else "inventory_cold" if kind == "cold" else "inventory_furniture" if kind == "storage" else "inventory_dry")
+
+func _refresh_language() -> void:
+	_heading.text = _text.text("inventory_title")
+	_search.placeholder_text = ItemText.t("inventory_search")
+	var kind := str(_filter.get_selected_metadata()) if _filter.selected >= 0 else ""
+	_changing = true
+	_filter.clear()
+	for value in KINDS:
+		_filter.add_item(_kind_label(value))
+		_filter.set_item_metadata(_filter.item_count - 1, value)
+		if kind == value:
+			_filter.select(_filter.item_count - 1)
+	_changing = false
+	_rebuild_category_pills()
+	_dirty = true
+
+func _rebuild_category_pills() -> void:
+	SheetControls.clear(_cat_row)
+	var icons := {"all": "cat_all", "ingredient": "cat_ingredient", "prepared": "cat_prepared", "equipment": "cat_equipment"}
+	var rtl := LocaleService.current == null or LocaleService.current.rtl()
+	var tips := {
+		"all": "الكل" if rtl else "All",
+		"ingredient": "مكونات" if rtl else "Ingredients",
+		"prepared": "أكل جاهز" if rtl else "Dishes",
+		"equipment": "معدات وأثاث" if rtl else "Gear",
+	}
+	for cat in CATEGORIES:
+		var btn := UiText.button("", func(): _active_category = cat; _rebuild_category_pills(); _dirty = true; _reset_scroll = true)
+		btn.custom_minimum_size = Vector2(44, 44)
+		btn.tooltip_text = str(tips[cat])
+		btn.theme_type_variation = "PrimaryButton" if _active_category == cat else "QuietButton"
+		UiText.center_button_icon(btn, CozyTheme.icon_texture(str(icons[cat])), 20.0)
+		_cat_row.add_child(btn)
+
+func open() -> void:
+	_render()
+	show()
+
+func refresh() -> void:
+	_dirty = true
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	if _location != str(_session.location_id):
+		_dirty = true
+	if _dirty:
+		_render()
+	_age_elapsed += delta
+	if _age_elapsed >= 0.5:
+		_age_elapsed = 0.0
+		for entry in _age_labels:
+			if is_instance_valid(entry.label):
+				entry.label.text = ItemText.item_details(_session, entry.item)
+			if entry.has("discard") and is_instance_valid(entry.discard):
+				entry.discard.disabled = bool(entry.reserved) or _session.items.raw_usable(entry.item)
+
+func _item_matches_category(item: Dictionary) -> bool:
+	if _active_category == "all":
+		return true
+	var k := str(item.get("kind", ""))
+	if _active_category == "ingredient":
+		return k in ["ingredient", "batch"]
+	if _active_category == "prepared":
+		return k == "prepared"
+	if _active_category == "equipment":
+		return k in ["equipment", "furniture"]
+	return true
+
+func _freshness_color(item: Dictionary) -> Color:
+	var attrs: Variant = item.get("attributes", {})
+	if not (attrs is Dictionary):
+		return Color.TRANSPARENT
+	if attrs.has("raw_freshness"):
+		return Color("#5fa85a") if _session.items.raw_usable(item) else Color("#c94a38")
+	if attrs.has("freshness"):
+		var f: Dictionary = attrs.freshness
+		var state_name := str(f.get("state", "fresh"))
+		if state_name == "fresh": return Color("#5fa85a")
+		if state_name == "declined": return Color("#e09b3d")
+		return Color("#c94a38")
+	return Color.TRANSPARENT
+
+func _render() -> void:
+	_dirty = false
+	_location = str(_session.location_id)
+	var compact := CozyTheme.compact_for(get_viewport_rect().size)
+	var focus_key := _focused_key()
+	var scroll := 0.0 if _reset_scroll else _grid_scroll.get_v_scroll_bar().value
+	_reset_scroll = false
+	_age_labels.clear()
+	_sync_split()
+
+	var state := _session.items.storage_view()
+	var held := _session.items.get_item(_session.inventory.held_id())
+	_render_held_strip(held)
+
+	var reserved: Dictionary = {}
+	for lines in state.reservations.values():
+		for line in lines:
+			reserved[line.item_id] = int(reserved.get(line.item_id, 0)) + int(line.quantity)
+
+	var containers: Array = []
+	var totals: Dictionary = {}
+	for container in state.containers.values():
+		if container.location_id != _location and container.kind != "purchase_bag":
+			continue
+		if not (container.kind in KINDS):
+			continue
+		if container.kind in ["retail_shelf", "retail_cooler"] and _session.spaces.placement(StringName(container.host_id)).is_empty():
+			continue
+		containers.append(container)
+		totals[container.kind] = int(totals.get(container.kind, 0)) + 1
+	containers.sort_custom(func(a, b): return str(a.id) < str(b.id))
+
+	# Keep active container valid
+	var filter_kind := str(_filter.get_selected_metadata()) if _filter.selected >= 0 else ""
+	if filter_kind != "":
+		containers = containers.filter(func(c): return str(c.kind) == filter_kind)
+
+	var active_container: Dictionary = {}
+	for c in containers:
+		if str(c.id) == _active_container_id:
+			active_container = c
+			break
+	if active_container.is_empty() and not containers.is_empty():
+		active_container = containers[0]
+		_active_container_id = str(active_container.id)
+
+	# Build Container Tabs (real Drag-and-Drop drop targets!)
+	SheetControls.clear(_container_tabs)
+	var ordinals: Dictionary = {}
+	for container in containers:
+		ordinals[container.kind] = int(ordinals.get(container.kind, 0)) + 1
+		var used := 0
+		for item in state.items.values():
+			if item.container_id == container.id:
+				used += _session.items.storage_load(StringName(item.definition_id), item.quantity)
+		var label_str := _kind_label(str(container.kind))
+		if int(totals.get(container.kind, 1)) > 1:
+			label_str += " %d" % int(ordinals[container.kind])
+		label_str += " (%d/%d)" % [used, int(container.capacity)]
+		var tab := ContainerTab.new()
+		var cid := str(container.id)
+		tab.setup(cid, str(container.kind), label_str, cid == _active_container_id)
+		tab.chosen.connect(func(target_id): _active_container_id = target_id; _dirty = true; _reset_scroll = true)
+		tab.item_dropped.connect(func(payload, target_id): _handle_drop_to_container(payload, target_id, state))
+		_container_tabs.add_child(tab)
+
+	# Populate Compact Icon Grid for active container
+	SheetControls.clear(_grid)
+	SheetControls.clear(_rows)
+	SheetControls.clear(_inspector_box)
+	var query := _search.text.strip_edges().to_lower()
+	var entries: Array[Dictionary] = []
+	if not active_container.is_empty():
+		for item in state.items.values():
+			if item.container_id != active_container.id:
+				continue
+			if not _item_matches_category(item):
+				continue
+			if query == "" or query in ItemText.search_names(_session, item):
+				entries.append(item)
+		entries.sort_custom(func(a, b): return str(a.id) < str(b.id))
+
+	if active_container.is_empty() or entries.is_empty():
+		var empty_lbl := SheetControls.label(ItemText.t("empty_container" if not active_container.is_empty() else "no_items"))
+		SheetControls.muted(empty_lbl)
+		_grid.add_child(empty_lbl)
+		_render_empty_inspector(active_container, held)
+	else:
+		var chosen: Dictionary = {}
+		for item in entries:
+			if str(item.id) == _selected_item_id:
+				chosen = item
+				break
+		if chosen.is_empty():
+			chosen = entries[0]
+			_selected_item_id = str(chosen.id)
+
+		var slot_side := 56.0 if compact else 64.0
+		for item in entries:
+			var item_id := str(item.id)
+			var def := _session.items.definition(StringName(str(item.definition_id)))
+			var tile := SlotTile.new()
+			tile.item_data = item
+			tile.definition_data = def
+			tile.source_container_id = str(active_container.id)
+			tile.selected = (item_id == _selected_item_id)
+			tile.theme_type_variation = "SelectedItemSlot" if tile.selected else "ItemSlot"
+			tile.custom_minimum_size = Vector2(slot_side, slot_side)
+			tile.tooltip_text = ItemText.instance(_session, item)
+			tile.set_meta("inventory_focus", "slot:" + item_id)
+			tile.picked.connect(func(picked_id):
+				_selected_item_id = picked_id
+				_dirty = true)
+			_grid.add_child(tile)
+
+			var overlay := Control.new()
+			overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tile.add_child(overlay)
+
+			var glyph := ItemGlyph.new()
+			glyph.configure_item(def, item)
+			glyph.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			glyph.offset_left = 4
+			glyph.offset_right = -4
+			glyph.offset_top = 4
+			glyph.offset_bottom = -8
+			glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			overlay.add_child(glyph)
+
+			# Corner quantity badge
+			var qty_badge := Label.new()
+			qty_badge.text = str(ItemText.quantity(_session, str(item.definition_id), item.quantity))
+			qty_badge.add_theme_font_size_override("font_size", 10)
+			qty_badge.add_theme_color_override("font_color", CozyTheme.IVORY)
+			qty_badge.add_theme_stylebox_override("normal", CozyTheme.box(Color("#3d291c", 220), Color.TRANSPARENT, 3, 2))
+			qty_badge.anchor_left = 1.0
+			qty_badge.anchor_right = 1.0
+			qty_badge.anchor_top = 1.0
+			qty_badge.anchor_bottom = 1.0
+			qty_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			qty_badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+			qty_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			overlay.add_child(qty_badge)
+
+			# Top-right freshness pip
+			var pip_col := _freshness_color(item)
+			if pip_col.a > 0.0:
+				var pip := ColorRect.new()
+				pip.color = pip_col
+				pip.custom_minimum_size = Vector2(8, 8)
+				pip.size = Vector2(8, 8)
+				pip.anchor_left = 1.0
+				pip.anchor_right = 1.0
+				pip.offset_left = -10
+				pip.offset_right = -2
+				pip.offset_top = 2
+				pip.offset_bottom = 10
+				pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				overlay.add_child(pip)
+
+			# Top-left golden sparkle dot for Cozy Mastery ("نَفَس حلو")
+			if item.attributes is Dictionary and bool(item.attributes.get("craft_mastery", false)):
+				var star := CozyTheme.pixel_icon("sparkle", 14.0)
+				star.position = Vector2(1, 1)
+				overlay.add_child(star)
+
+		_render_item_details(_inspector_box, chosen, active_container, held, reserved, containers)
+
+	# Keep container quick actions (store bowl / unpack bag) inside Inspector when present
+	if not active_container.is_empty():
+		var cid := StringName(str(active_container.id))
+		if active_container.kind == "cold" and held.get("kind") in ["batch", "prepared"]:
+			var store := _action(_text.text("recipe_store_bowl"), "store:" + str(cid), func(): _apply(_session.inventory.store_held(cid)))
+			SheetControls.primary(store)
+			_inspector_box.add_child(store)
+		if active_container.kind == "purchase_bag":
+			var bag_has_items := false
+			for item in state.items.values():
+				if item.container_id == active_container.id:
+					bag_has_items = true
+					break
+			if bag_has_items:
+				var unpack := _action(_text.text("inventory_unpack"), "unpack:" + str(cid), func(): _apply(_session.inventory.unpack_purchase_bag(cid, _session.location_id)))
+				SheetControls.primary(unpack)
+				_inspector_box.add_child(unpack)
+
+	if _last_result:
+		_feedback.text = _text.text("inventory_partial") if _last_result.ok and not _last_result.details.get("remaining", []).is_empty() else ItemText.missing(_session, _text, _last_result)
+	_feedback.visible = not _feedback.text.is_empty()
+	_grid_scroll.get_v_scroll_bar().set_deferred("value", scroll)
+	_restore_focus(focus_key)
+
+func _render_held_strip(held: Dictionary) -> void:
+	SheetControls.clear(_held_actions)
+	if held.is_empty():
+		_held_icon.visible = false
+		_held.text = ItemText.t("hands_empty")
+		return
+	var def := _session.items.definition(StringName(str(held.definition_id)))
+	_held_icon.visible = true
+	_held_icon.configure_item(def, held)
+	_held.text = ItemText.t("held", {"item": ItemText.instance(_session, held)})
+	if held.attributes.has("freshness") and held.get("kind") in ["prepared", "ingredient"]:
+		var discard := _action(UiText.localized("ui.discard_held", {}, "Discard"), "discard", func(): _apply(_session.inventory.discard_held()))
+		discard.theme_type_variation = "DangerButton"
+		_held_actions.add_child(discard)
+
+func _render_empty_inspector(container: Dictionary, _held: Dictionary) -> void:
+	var note := SheetControls.label(ItemText.t("empty_container") if not container.is_empty() else ItemText.t("no_items"))
+	SheetControls.muted(note)
+	_inspector_box.add_child(note)
+
+func _render_item_details(parent: VBoxContainer, item: Dictionary, container: Dictionary, held: Dictionary, reserved: Dictionary, all_containers: Array) -> void:
+	var def := _session.items.definition(StringName(str(item.definition_id)))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	parent.add_child(top)
+	var big_glyph := ItemGlyph.new()
+	big_glyph.configure_item(def, item)
+	big_glyph.custom_minimum_size = Vector2(56, 56)
+	top.add_child(big_glyph)
+	var title_col := VBoxContainer.new()
+	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_col.add_theme_constant_override("separation", 2)
+	top.add_child(title_col)
+	var title := SheetControls.label(ItemText.instance(_session, item))
+	title.theme_type_variation = "NotebookSection"
+	title_col.add_child(title)
+	var qty_lbl := SheetControls.label(ItemText.quantity(_session, str(item.definition_id), item.quantity))
+	SheetControls.muted(qty_lbl)
+	title_col.add_child(qty_lbl)
+
+	if item.attributes is Dictionary and bool(item.attributes.get("craft_mastery", false)):
+		var badge := PanelContainer.new()
+		badge.theme_type_variation = "MasteryBadge"
+		badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		var brow := HBoxContainer.new()
+		brow.add_theme_constant_override("separation", 4)
+		badge.add_child(brow)
+		brow.add_child(CozyTheme.pixel_icon("sparkle", 16.0))
+		var rtl := LocaleService.current == null or LocaleService.current.rtl()
+		brow.add_child(SheetControls.label(UiText.localized("cooking.mastery_badge", {}, "نَفَس حلو" if rtl else "Crafted with Love")))
+		parent.add_child(badge)
+
+	var description := ItemText.item_details(_session, item)
+	if not description.is_empty():
+		var age_label := SheetControls.label(description)
+		SheetControls.muted(age_label)
+		parent.add_child(age_label)
+		if item.attributes.has("freshness") or item.attributes.has("raw_freshness"):
+			_age_labels.append({"label": age_label, "item": item})
+
+	var retail_price: int = int(def.get("retail_price_minor", 0))
+	if retail_price > 0 and container.kind in ["retail_shelf", "retail_cooler"]:
+		parent.add_child(SheetControls.label(ItemText.t("retail_unit_price", {"price": "%.2f" % (float(retail_price) / 100.0)})))
+
+	var count := int(reserved.get(item.id, 0))
+	if count > 0:
+		parent.add_child(SheetControls.label(ItemText.t("reserved", {"count": ItemText.quantity(_session, str(item.definition_id), count)})))
+
+	var item_id := StringName(str(item.id))
+	var actions := VBoxContainer.new()
+	actions.add_theme_constant_override("separation", 6)
+	parent.add_child(actions)
+
+	if item.kind in ["batch", "prepared"] and container.kind == "cold":
+		var take := _action(_text.text("recipe_take_bowl"), "take:" + str(item_id), func(): _apply(_session.inventory.pick_up_storage(item_id)))
+		SheetControls.primary(take)
+		take.disabled = not held.is_empty()
+		actions.add_child(take)
+	elif container.kind != "purchase_bag":
+		var pack := _action(_text.text("inventory_pack"), "pack:" + str(item_id), func(): _apply(_session.inventory.pack(item_id)))
+		pack.disabled = count > 0
+		actions.add_child(pack)
+
+	if def.has("retail_display") and container.kind in ["dry", "purchase_bag"]:
+		var options := _session.inventory.display_restock_options(item, container)
+		if options.is_empty():
+			actions.add_child(SheetControls.label(ItemText.t("retail_nearby")))
+		for option in options:
+			var target := StringName(option.container_id)
+			var source_id := StringName(container.id)
+			var count_to_stock := int(option.quantity)
+			var host := _session.items.get_item(StringName(option.host_id))
+			var name := ItemText.instance(_session, host)
+			var ordinal := 0
+			for candidate in _session.items.instances(StringName(host.definition_id)):
+				if not _session.spaces.placement(StringName(candidate.id)).is_empty() and str(candidate.id) <= str(host.id):
+					ordinal += 1
+			name += " · " + str(ordinal)
+			var stock := _action(ItemText.t("retail_restock", {"name": name, "count": count_to_stock}), "stock:" + str(item_id) + ":" + str(target), func(): _apply(_session.inventory.restock_display(item_id, source_id, target, count_to_stock)))
+			actions.add_child(stock)
+
+	if item.attributes.has("raw_freshness") and container.kind in ["cold", "purchase_bag"]:
+		var discard := _action(UiText.localized("raw_lot.discard"), "discard_raw:" + str(item_id), func(): _apply(_session.inventory.discard_expired_raw(item_id)))
+		discard.theme_type_variation = "DangerButton"
+		discard.disabled = count > 0 or _session.items.raw_usable(item)
+		actions.add_child(discard)
+		if not _age_labels.is_empty():
+			_age_labels[-1]["discard"] = discard
+			_age_labels[-1]["reserved"] = count > 0
+
+	# Hint line for Drag-and-Drop
+	if all_containers.size() > 1:
+		var rtl := LocaleService.current == null or LocaleService.current.rtl()
+		var hint := SheetControls.label(UiText.localized("inventory.drag_hint", {}, "اسحب الأيقونة لتبويب حاوية أخرى للنقل." if rtl else "Drag an item onto another container tab to transfer."))
+		SheetControls.muted(hint)
+		hint.add_theme_font_size_override("font_size", 11)
+		parent.add_child(hint)
+
+func _handle_drop_to_container(payload: Dictionary, target_id: String, state: Dictionary) -> void:
+	var item_id_str := str(payload.get("item_id", ""))
+	var source_id_str := str(payload.get("source_container_id", ""))
+	if item_id_str.is_empty() or source_id_str == target_id:
+		return
+	var target: Dictionary = state.containers.get(target_id, {})
+	var source: Dictionary = state.containers.get(source_id_str, {})
+	var item: Dictionary = state.items.get(item_id_str, {})
+	if target.is_empty() or source.is_empty() or item.is_empty():
+		return
+	var item_id := StringName(item_id_str)
+	var target_kind := str(target.kind)
+	if target_kind == "purchase_bag" and str(source.kind) != "purchase_bag":
+		_apply(_session.inventory.pack(item_id))
+	elif str(source.kind) == "purchase_bag" and target_kind in ["dry", "cold"]:
+		_apply(_session.inventory.unpack_purchase_bag(StringName(source_id_str), _session.location_id))
+	elif target_kind in ["retail_shelf", "retail_cooler"]:
+		var opts := _session.inventory.display_restock_options(item, source)
+		for opt in opts:
+			if str(opt.container_id) == target_id:
+				_apply(_session.inventory.restock_display(item_id, StringName(source_id_str), StringName(target_id), int(opt.quantity)))
+				return
 
 func _apply(result: ActionResult) -> void:
- _last_result=result;_dirty=true
+	_last_result = result
+	_dirty = true
+
 func _action(value: String, key: String, action: Callable) -> Button:
- var button := SheetControls.button(value,action);button.set_meta("inventory_focus",key);button.custom_minimum_size.x=0
- return button
+	var button := SheetControls.button(value, action)
+	button.set_meta("inventory_focus", key)
+	button.custom_minimum_size = Vector2(0, 44)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return button
+
 func _focused_key() -> String:
- var focused := get_viewport().gui_get_focus_owner()
- return str(focused.get_meta("inventory_focus","")) if focused!=null and is_ancestor_of(focused) else ""
+	var focused := get_viewport().gui_get_focus_owner()
+	return str(focused.get_meta("inventory_focus", "")) if focused != null and is_ancestor_of(focused) else ""
+
 func _restore_focus(key: String) -> void:
- if key.is_empty():return
- for control in _rows.find_children("*","Button",true,false):
-  if str(control.get_meta("inventory_focus",""))==key and not control.disabled:
-   control.call_deferred("grab_focus");return
+	if key.is_empty():
+		return
+	for control in find_children("*", "Button", true, false):
+		if str(control.get_meta("inventory_focus", "")) == key and not control.disabled:
+			control.call_deferred("grab_focus")
+			return
