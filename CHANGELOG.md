@@ -5,6 +5,28 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — Aseprite true pixel art UI kit, Loading Screen, Pause Menu, tactile cooking & Cozy Mastery
+
+- Added a reproducible Aseprite true-pixel-art UI kit (`assets/ui/pixel/source/build_ui_pixel_art.lua`) generating `.aseprite` sources, `.png` atlases (`TEXTURE_FILTER_NEAREST`), and `pixel_atlas_manifest.json` with **72 unique item & dish sprites** (64 non-prepared items at `24x24` + 8 cooked Egyptian dishes at `32x32`), 40 HUD/cooking/UI icons, 30 warm Cairo 9-slice frames, 32 cooking station sprites, and an 8-frame steaming Nile tea loading animation.
+- Added `LoadingScreen` (animated Nile tea glass, pixel progress bar, cozy flavor lines) for boot, session/3D start, and location transitions.
+- Added `PauseMenu` (`Esc`, HUD pause button, Android Back `NOTIFICATION_WM_GO_BACK_REQUEST`) with clean simulation pause, Save Now, Settings (Language, `Master`/`Ambience`/`SFX` audio sliders, Mute, Fatigue Visual FX, embedded 3D Visuals controls), Controls guide, Return to Title with confirmation, and Quit (desktop only).
+- Added `UserSettings` (`user://settings.cfg`) with automatic migration from legacy `user://language.cfg` and programmatic `Ambience`/`SFX` audio bus routing in `Soundscape`.
+- Added positive-only **Cozy Mastery ("نَفَس حلو")** bonus (`game/cooking/cozy_mastery.gd`) awarding optional quality bonuses (+4 per sweet-spot up to +12), sparkles, and badge without any stress or penalty on normal play.
+
+### Changed — compact HUD, drag-and-drop inventory, tactile cooking workbenches & unified 3D UI
+
+- Redesigned `StatusStrip` into a sleek single-row pixel top bar (`~54–60px` tall), shrunk the interaction prompt to a floating `InteractionPill`, moved active cooking/cleaning timers to compact `MiniStatusChip` badges, and rebuilt `ToastStack` into an animated multi-pill stack (up to 3 concurrent pills with fixed RTL/LTR centering).
+- Redesigned `InventoryPanel` into an icon-first `56–64px` pixel grid with corner quantity badges, freshness pips, mastery sparkle dots, container tabs acting as real Drag-and-Drop targets, category icon filter pills, and a single shared Inspector drawer; compacted `ProductCard` and switched `PaymentPanel`, `VisitorPanel`, `SleepPanel`, and `JourneyPanel` to content-adaptive `SheetControls.dialog()`.
+- Upgraded `RecipePanel` with a persistent Order Ticket Rail, Visual Station Strip, natural Prep Flow (`Chopping → Pan → controls`), and upgraded all 8 cooking station art canvases (`tea`, `chopping`, `pan`, `serving`, `pot`, `fryer`, `oven`, `shawarma`) to extend `CookingFeedbackSurface` with pixel animation, flames, drop-zone highlights, sparkles, and extended audio cues.
+- Unified `World3DBridge` overlays and `SimsDecorDock3D` into the warm Cairo `CozyTheme` (`>=44px` touch targets, localized `ar_EG`/`en`, registered in `ModalCoordinator`, routed 3D toasts/prompts into `Hud`, moved 3D Visuals into `PauseMenu -> Settings`).
+
+### Fixed
+
+- Fixed the `prepared_food` blank-plate bug in `InventoryPanel` by loading `ItemGlyph` sprites via `attributes.food_id`, so all 8 cooked Egyptian dishes display distinct icons.
+- Fixed `UiText.refresh_tree()` resetting horizontal centering on centered labels and `ToastStack` pills.
+- Fixed `_unhandled_input` modal priority in `Main` so `Escape`/Back cannot dismiss active `PaymentPanel` settlements.
+- **Save compatibility:** No reset required; Cozy Mastery stores optional backward-compatible fields (`craft_mastery` on active jobs and prepared items) while preserving save schema 4 / revision 30.
+
 ### Added — offline CNE free-chat, romance progression & proactive social AI
 
 - Wired the offline Character Narrative Engine (`CNEDialogueRuntime`, `CharacterMind`, `IntentResolver`, `StoryletDirector`) into `GameSession`, `NarrativeDirector`, `VisitorPanel`, and `DialoguePanel` for bilingual Egyptian Arabic and English free-chat ("دردشة حرة / Free chat") with any visiting resident, responding to live mood, needs, time of day, tasted kiosk food memory, and bystander privacy within `hearing_radius`, plus optional CNE ambient and counter reactions when no authored Ink encounter is queued.
