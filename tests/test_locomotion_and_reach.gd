@@ -1,6 +1,7 @@
 extends RefCounted
 
 const CharacterVisual = preload("res://game/world/three_d/character_visual_3d.gd")
+const WorldTween = preload("res://game/world/three_d/world_tween_3d.gd")
 
 func run(check, tree) -> void:
 	var store := ContentStore.new()
@@ -101,4 +102,30 @@ func run(check, tree) -> void:
 	check.is_true(t_only != null and t_only.id == &"__world_context__" and t_only.primary == "استخدام الحمام")
 	room.free()
 	bridge.free()
+
+	check.case("world_tween_api_and_exit_despawn")
+	WorldTween.register_preset(&"custom_test", {"duration": 0.15, "trans": Tween.TRANS_LINEAR, "ease": Tween.EASE_IN})
+	var p_cfg := WorldTween.get_preset(&"custom_test", {"duration": 0.25})
+	check.is_true(absf(float(p_cfg.duration) - 0.25) < 0.001)
+	var dummy := Node3D.new()
+	tree.root.add_child(dummy)
+	var tw := WorldTween.swing_door(dummy, 0.0, 1.4, {"duration": 0.05})
+	check.is_true(tw != null)
+	var tw_pop := WorldTween.pop_in(dummy, Vector3.ONE, {"duration": 0.05})
+	check.is_true(tw_pop != null)
+	var tw_bump := WorldTween.bump(dummy, {"duration": 0.04})
+	check.is_true(tw_bump != null)
+	WorldTween.cancel(dummy, &"door_swing")
+	WorldTween.cancel(dummy, &"prop_place_pop")
+	WorldTween.cancel(dummy, &"interact_bump")
+	dummy.free()
+	# Verify departing visitors cleanly despawn within exit zone without deadlocking at 0.15m
+	session.location_id = &"kiosk"
+	var leaving_v := session.visitors.spawn(&"amgad")
+	leaving_v.phase = &"leaving"
+	leaving_v.destination = Vector2(-10.0, 2.8)
+	leaving_v.pose.ground = Vector2(-9.35, 2.8) # 0.65m from exit center (> 0.15m old arrival_radius, <= 0.90m exit zone)
+	session.visitors.tick(0.05, 0.05)
+	check.is_true(not session.visitors.visits.has(str(leaving_v.id)))
+
 	session.free()

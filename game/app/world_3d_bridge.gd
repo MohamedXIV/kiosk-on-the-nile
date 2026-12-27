@@ -19,6 +19,7 @@ const MarketVisual = preload("res://game/world/three_d/market_visual_3d.gd")
 const CairoDetails = preload("res://game/world/three_d/cairo_details_3d.gd")
 const QualityProfile = preload("res://game/world/three_d/quality_profile_3d.gd")
 const CharacterVisual = preload("res://game/world/three_d/character_visual_3d.gd")
+const WorldTween = preload("res://game/world/three_d/world_tween_3d.gd")
 const FELUCCA_GLB = preload("res://assets/three_d/kiosk/nile_felucca.glb")
 
 const MARKET_SHOP_X := {
@@ -66,6 +67,8 @@ var _smoothed_move_input: Vector2 = Vector2.ZERO
 var _apt_yaw: float = 0.0
 var _actor_yaws: Dictionary = {}
 var _context_key_hint: String = "E"
+var _last_door_yaws: Dictionary = {}
+var _fan_spin_speed: float = 0.0
 var _floor_toggle_btn: Button
 var _decor_toggle_btn: Button
 var _market_decor_shop_btn: Button
@@ -585,13 +588,16 @@ func trigger_nearby_interaction() -> bool:
 		return false
 	var kind: StringName = _active_interaction.kind
 	if kind == &"bath":
+		trigger_player_pick_pulse()
 		_show_toast("انتعشت في الحمام — طاقة متجددة وجاهز لليوم!")
 		return true
 	elif kind == &"tv":
 		var tv_node: Node3D = _active_interaction.node
 		if is_instance_valid(tv_node):
+			trigger_player_pick_pulse()
 			var next_on := not bool(tv_node.get_meta(&"tv_on", false))
 			set_crt_tv_power(tv_node, next_on)
+			WorldTween.bump(tv_node)
 			_show_toast("التلفزيون شغال — سهرة قاهرية!" if next_on else "تم إطفاء التلفزيون.")
 			return true
 	elif kind == &"seat":
@@ -643,10 +649,14 @@ func _show_toast(msg: String) -> void:
 		_interact_toast_timer = 3.0
 
 
-func _frame_camera(target: Vector3, ortho_size: float) -> void:
-	camera.size = ortho_size
-	camera.position = target + GroundSpace3D.camera_direction() * 18.0
-	camera.look_at(target)
+func _frame_camera(target: Vector3, ortho_size: float, smooth: bool = false) -> void:
+	var dest_pos := target + GroundSpace3D.camera_direction() * 18.0
+	if smooth and is_instance_valid(camera) and camera.is_inside_tree():
+		WorldTween.animate(camera, &"camera_focus", {"position": dest_pos, "size": ortho_size})
+	else:
+		camera.size = ortho_size
+		camera.position = dest_pos
+		camera.look_at(target)
 
 
 func is_active() -> bool:
@@ -903,10 +913,10 @@ func set_rooftop_floor(lower: bool) -> void:
 	if is_instance_valid(_floor_toggle_btn):
 		_floor_toggle_btn.text = "Floor: Apts" if lower else "Floor: Roof"
 	if lower:
-		_frame_camera(Vector3(0.0, -2.65, 0.55), 12.8)
+		_frame_camera(Vector3(0.0, -2.65, 0.55), 12.8, true)
 		if is_instance_valid(_decor_dock): _decor_dock.set_floor_y(-2.88)
 	else:
-		_frame_camera(Vector3(0.0, 0.15, 0.55), 11.2)
+		_frame_camera(Vector3(0.0, 0.15, 0.55), 11.2, true)
 		if is_instance_valid(_decor_dock): _decor_dock.set_floor_y(0.0)
 
 
@@ -1007,10 +1017,12 @@ func present(session: GameSession, delta: float) -> void:
 		if is_instance_valid(_city_lit_mat):
 			_city_lit_mat.emission_energy_multiplier = city_lit
 			_city_lit_mat.albedo_color = Color("#24333a").lerp(Color("#ffcf7a"), clampf(dusk_w * 0.6 + night_w, 0.0, 1.0))
-		if is_instance_valid(props):
+		var target_fan_spd := 14.0 if (session.home != null and session.home.fan_on) else 0.0
+		_fan_spin_speed = lerpf(_fan_spin_speed, target_fan_spd, clampf(delta * 3.2, 0.0, 1.0))
+		if _fan_spin_speed > 0.05 and is_instance_valid(props):
 			for child in props.get_children():
 				var blades := child.get_node_or_null("FanBlades")
-				if blades != null: blades.rotation.z += delta * 14.0
+				if blades != null: blades.rotation.z += delta * _fan_spin_speed
 	_actor("player", runtime.player, session.seat_use.player_slot(), delta, &"player")
 	var building_open_for_build := session.build.active
 	if _location_id == &"kiosk":
@@ -1104,6 +1116,40 @@ func _refresh_visuals() -> void:
 		KioskVisual.apply_kiosk_paint(props, _kiosk_paint_id)
 	else:
 		RooftopVisual.build_dynamic_rooftop(props, _session, runtime.geometry)
+	_tween_changed_doors(props)
+
+
+func _tween_changed_doors(root_node: Node3D) -> void:
+	if not is_instance_valid(root_node):
+		return
+	for door_name: String in ["HomeDoorPivot", "BathDoorPivot", "KioskDoorLeaf"]:
+		var door := root_node.get_node_or_null(door_name) as Node3D
+		if door == null:
+			continue
+		var key: String = str(_location_id) + ":" + door_name
+		var target_yaw := door.rotation.y
+		if _last_door_yaws.has(key):
+			var prev_yaw := float(_last_door_yaws[key])
+			if absf(target_yaw - prev_yaw) > 0.05:
+				WorldTween.swing_door(door, prev_yaw, target_yaw)
+		_last_door_yaws[key] = target_yaw
+
+
+func _is_in_real_conversation(visit_id: StringName) -> bool:
+	if not is_instance_valid(_session):
+		return false
+	# 1. Direct face-to-face personal dialogue with player
+	if _session.personal != null and _session.personal.holds_visit(visit_id):
+		return true
+	# 2. Focused encounter with player (never solo ambient thoughts/remarks!)
+	if _session.narrative != null:
+		var focused := _session.narrative.focused_session()
+		if focused != null and not focused.finished and str(visit_id) in focused.participants:
+			return true
+	# 3. Face-to-face peer conversation with another visitor (only once both arrived and paused together)
+	if _session.visitors != null and _session.visitors.peers.active(visit_id) and _session.visitors.peers.paused(visit_id):
+		return true
+	return false
 
 
 func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float = 0.016, character_id: StringName = &"") -> void:
@@ -1130,7 +1176,7 @@ func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float =
 	if is_seated:
 		visual.position = GroundSpace3D.world(sitting.anchor - motor.pose.ground, float(sitting.height) - 0.45)
 	var is_carrying := (id == "player" and is_instance_valid(_session) and _session.cooking != null and _session.cooking.held_item() != null)
-	var is_talking := (id != "player" and is_instance_valid(_session) and _session.narrative != null and _session.narrative.speech_active(StringName(id)))
+	var is_talking := (id != "player" and _is_in_real_conversation(StringName(id)))
 	visual.update_from_world_motion(delta, motor.global_position, is_seated, is_seated and id != "player", is_carrying, is_talking)
 	if id != "player" and is_instance_valid(runtime) and is_instance_valid(runtime.player):
 		var player_node: Node3D = runtime.player as Node3D

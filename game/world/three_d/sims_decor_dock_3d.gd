@@ -5,6 +5,7 @@ extends PanelContainer
 
 const SurfaceCatalog = preload("res://game/world/three_d/cairo_surface_catalog_3d.gd")
 const KioskVisual = preload("res://game/world/three_d/kiosk_visual_3d.gd")
+const WorldTween = preload("res://game/world/three_d/world_tween_3d.gd")
 
 const APT2_LEASE_MINOR := 24000 # 240.00 EGP official apartment lease
 
@@ -333,6 +334,7 @@ func place_catalog_item(catalog_id: StringName, xz: Vector2, floor_y: float, rot
 	inst.rotation.y = float(rot_steps % 4) * PI * 0.5
 	if catalog_id in [&"kilim_rug", &"wall_frame"]: _disable_shadows_recursive(inst)
 	target_root.add_child(inst)
+	WorldTween.pop_in(inst)
 	_placed_items.append({
 		"catalog_id": catalog_id,
 		"label": str(spec.label),
