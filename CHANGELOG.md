@@ -27,6 +27,16 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Fixed `_unhandled_input` modal priority in `Main` so `Escape`/Back cannot dismiss active `PaymentPanel` settlements.
 - **Save compatibility:** No reset required; Cozy Mastery stores optional backward-compatible fields (`craft_mastery` on active jobs and prepared items) while preserving save schema 4 / revision 30.
 
+### Changed — playtest polish: crisp 32x32 items, restored Nile clock & icons, full-bleed loading screen, visual stovetop
+
+- Upgraded all 64 non-prepared items in `items_pixel_atlas.png` to solid native `32x32` pixel art (total `256x288` with the 8 dishes) and removed the centered red pin from 9-slice cell `23` (`OrderTicket` / `RecipePaper`) so wide cards display a clean, uniform terracotta top stripe.
+- Restored the circular brass Nile clock dial (`assets/ui/nile/clock.svg`) in `StatusStrip` and switched the 9 core HUD icons back to crisp `48x48` illustrated regions from `assets/ui/nile/icons.svg`; enlarged `InventoryPanel` slots (`72x72` regular / `60x60` compact) and inspector glyphs (`72x72`).
+- Replaced the small loading card with a full-bleed animated twilight Nile Corniche scene (`NileLoadingScenery`: dusk sky gradient, crescent moon, stars, Cairo domes/minaret/palms skyline, shimmering ripples, drifting felucca, flickering lantern, steaming tea glass) across both `LoadingScreen` and `LocationTransition`.
+- Replaced cookware text buttons in `RecipePanel` with an interactive visual `StovetopStage` (brushed-stainless burner grate, pulsing drop ring, real drag-and-drop cookware mount/unmount with clink pulse, grounded mounted pan/pot glyph, and visual cookware shelf); collapsed mismatched recipes into a compact muted strip.
+- Shortened simulated travel durations in `content/travel.json` to `2.5–3.5` game minutes and transition fades in `content/ui.json` (`0.25s` out / `0.18s` in).
+- Fixed `InteractionPill` vertical 1-letter-per-line Arabic wrapping by measuring single-line width before enabling `AUTOWRAP_WORD_SMART`, suppressed floating 3D overlay buttons under blocking modals, cleared stale rooftop stair prompts when inside Kiosk/Market/deactivated, and normalized pre-existing mixed tabs in `game/app/main.gd`.
+- **Save compatibility:** No save schema change (`schema 4 / revision 30`).
+
 ### Added — offline CNE free-chat, romance progression & proactive social AI
 
 - Wired the offline Character Narrative Engine (`CNEDialogueRuntime`, `CharacterMind`, `IntentResolver`, `StoryletDirector`) into `GameSession`, `NarrativeDirector`, `VisitorPanel`, and `DialoguePanel` for bilingual Egyptian Arabic and English free-chat ("دردشة حرة / Free chat") with any visiting resident, responding to live mood, needs, time of day, tasted kiosk food memory, and bystander privacy within `hearing_radius`, plus optional CNE ambient and counter reactions when no authored Ink encounter is queued.

@@ -52,7 +52,7 @@ const COMPACT_STATION_SIZE := 40.0
 const REGULAR_STATION_SIZE := 64.0
 func configure(text: UiText, session: GameSession) -> void:
  _session=session;_text=text;theme=text.make_theme();_hygiene_data=session.config.section("hygiene")
- SheetControls.shell(self)
+ SheetControls.shell(self,1100,92,14)
  theme_type_variation="CookingBoard"
  var column := VBoxContainer.new();column.theme_type_variation="ContentStack";add_child(column)
  SheetControls.header(column,_heading,text,hide,"hunger","SectionClay")
@@ -263,7 +263,7 @@ func _sync_surface() -> void:
  if is_instance_valid(_active_feedback):_active_feedback.visible=_gameplay_mode and not _active_feedback.text.is_empty()
  _fit_station_art()
  _fit_action_pages()
- SheetControls._queue_sheet_fit(weakref(self),1100,74,12)
+ SheetControls._queue_sheet_fit(weakref(self),1100,92,14)
 
 func _refresh() -> void:
  _dirty=false
@@ -471,19 +471,28 @@ func _render_recipes() -> void:
  var can_reheat:=_session.inventory.reheat_usable(_instance_id) and _render_reheat()
  _recipes.set_meta("has_recipes",not available.is_empty() or can_prepare or can_reheat)
  if can_prepare:_render_marination()
- # A station has one physical cookware slot, not one per recipe.
+ # A station has one physical cookware slot, rendered as an interactive stovetop stage.
  var required: Array[String]=[]
  for recipe in available:
   var utensil:=str(recipe.definition.get("cookware_definition",""))
   if not utensil.is_empty() and not utensil in required:required.append(utensil)
+ var mounted_item := CookwareBinding.mounted(_session.items,_instance_id)
+ var mounted_def := str(mounted_item.get("definition_id",""))
  if not required.is_empty():
-  var mount_card:=SheetControls.card(_recipes)
-  _render_cookware(mount_card,required)
+  var stage := StovetopStage.new()
+  stage.cooking_feedback.connect(cooking_feedback.emit)
+  _recipes.add_child(stage)
+  stage.configure(_session,_instance_id,_session.location_id,required,_apply)
+ var muted_recipes: Array[Dictionary] = []
  for recipe in available:
   var definition: Dictionary=recipe.definition
+  var needs_utensil := str(definition.get("cookware_definition",""))
+  if not required.is_empty() and not needs_utensil.is_empty() and needs_utensil != mounted_def:
+   muted_recipes.append(recipe)
+   continue
   var card := SheetControls.card(_recipes)
   card.get_parent().theme_type_variation="RecipePaper"
-  var tea_ready: bool=definition.has("measurement_workspace") and (not definition.has("cookware_definition") or CookwareBinding.mounted(_session.items,_instance_id).get("definition_id")==definition.cookware_definition)
+  var tea_ready: bool=definition.has("measurement_workspace") and (not definition.has("cookware_definition") or mounted_def==definition.cookware_definition)
   if tea_ready:_recipes.set_meta("has_tea_workspace",true)
   else:
    var heading := SheetControls.label(ItemText.recipe(str(recipe.id),str(definition.label)));SheetControls.title(heading);card.add_child(heading)
@@ -491,7 +500,14 @@ func _render_recipes() -> void:
    _ingredient_strip(card,definition)
    var equipment := SheetControls.label(ItemText.equipment(definition));SheetControls.muted(equipment);card.add_child(equipment)
   if definition.has("cookware_definition"):
-   var utensil := SheetControls.label(ItemText.t("required_cookware",{"item":ItemText.definition(_session,str(definition.cookware_definition))}));SheetControls.muted(utensil);card.add_child(utensil)
+   var badge := PanelContainer.new()
+   badge.theme_type_variation = "MasteryBadge"
+   badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+   var brow := HBoxContainer.new();brow.add_theme_constant_override("separation",4);badge.add_child(brow)
+   brow.add_child(CozyTheme.pixel_icon("check",16.0))
+   var rtl := LocaleService.current == null or LocaleService.current.rtl()
+   brow.add_child(SheetControls.label(("جاهز على العين: " if rtl else "Ready on burner: ") + ItemText.definition(_session,str(definition.cookware_definition))))
+   card.add_child(badge)
   if not recipe.available and not definition.has("measurement_workspace"):
    var reason := ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,recipe.missing,recipe.details)
    card.add_child(SheetControls.label(_text.text("recipe_missing",{"reason":ItemText.missing(_session,_text,reason)})))
@@ -533,6 +549,21 @@ func _render_recipes() -> void:
   start.disabled=not recipe.available;actions.add_child(start)
   var personal := _action(_text.text("self_cooking"),str(id)+":personal",func():_apply(_session.workflow.start(id,_session.location_id,PackedStringArray([str(_instance_id)]),true,_selected_ingredients.get(str(id),{}),{},int(station_sizes.get(str(id),0)))))
   personal.disabled=not recipe.available;actions.add_child(personal)
+ if not muted_recipes.is_empty():
+  var rtl := LocaleService.current == null or LocaleService.current.rtl()
+  var hint_tray := PanelContainer.new();hint_tray.theme_type_variation="Inset";_recipes.add_child(hint_tray)
+  var hint_col := VBoxContainer.new();hint_col.add_theme_constant_override("separation",4);hint_tray.add_child(hint_col)
+  var hint_title := SheetControls.label("وصفات تحتاج أداة أخرى على العين:" if rtl else "Other recipes (swap cookware on burner):")
+  hint_title.add_theme_font_size_override("font_size",12);SheetControls.muted(hint_title);hint_col.add_child(hint_title)
+  var hint_flow := HFlowContainer.new();hint_flow.add_theme_constant_override("h_separation",8);hint_flow.add_theme_constant_override("v_separation",6);hint_col.add_child(hint_flow)
+  for recipe in muted_recipes:
+   var def: Dictionary = recipe.definition
+   var chip := PanelContainer.new();chip.theme_type_variation="ItemSlot";hint_flow.add_child(chip)
+   var crow := HBoxContainer.new();crow.add_theme_constant_override("separation",6);chip.add_child(crow)
+   var ug := ItemGlyph.new();var uid := str(def.get("cookware_definition",""))
+   ug.configure(_session.items.definition(StringName(uid)),uid);ug.custom_minimum_size=Vector2(30,30);crow.add_child(ug)
+   var cl := Label.new();cl.text=ItemText.recipe(str(recipe.id),str(def.label))+" · "+ItemText.definition(_session,uid)
+   cl.add_theme_font_size_override("font_size",12);cl.add_theme_color_override("font_color",CozyTheme.MUTED);crow.add_child(cl)
  if available.is_empty() and not can_prepare and not can_reheat:_recipes.add_child(SheetControls.label(ItemText.t("recipes_empty")))
 func _render_reheat() -> bool:
  var placed:=_session.inventory.reheat_at(_instance_id)
@@ -625,38 +656,10 @@ func _batch_picker(card: VBoxContainer, definition: Dictionary, recipe_id: Strin
   picks[recipe_id]=int(picker.get_item_metadata(index));_batch_drafts[station]=picks;_dirty=true)
 
 func _render_cookware(card: VBoxContainer, required: Array[String]) -> void:
- var station := _instance_id
- var location := _session.location_id
- var mounted := CookwareBinding.mounted(_session.items,station)
- var busy := _session.equipment.is_busy(station)
- var row := SheetControls.columns(card,480)
- if not mounted.is_empty():
-  # Drag the mounted utensil back to storage or press its button to return it.
-  var source := _cookware_drag_button(ItemText.t("mounted_cookware",{"item":ItemText.instance(_session,mounted)}),"cookware:mounted",mounted,station,location)
-  source.pressed.connect(func():_apply(_session.workflow.unmount_cookware(station,location)))
-  source.disabled=busy;row.add_child(source)
-  var target := CookingDragButton.new();target.text=ItemText.t("remove_cookware");target.set_meta("recipe_focus","cookware:remove")
-  target.accepts=func(data):return _matches_cookware_drag(data,mounted,station,location)
-  target.transfer=func(_data):_apply(_session.workflow.unmount_cookware(station,location))
-  target.pressed.connect(func():_apply(_session.workflow.unmount_cookware(station,location)))
-  target.disabled=busy;row.add_child(target)
-  return
- var choices: Array[Dictionary]=[]
- for utensil in required:choices.append_array(CookwareBinding.available(_session.items,utensil,str(location)))
- var storage := VBoxContainer.new();storage.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(storage)
- for item in choices:
-  var id := StringName(item.id)
-  var label := ItemText.t("mount_cookware",{"item":ItemText.instance(_session,item)})
-  if choices.size()>1:label+=" · "+str(choices.find(item)+1)
-  var source := _cookware_drag_button(label,"cookware:mount:"+str(id),item,station,location)
-  source.pressed.connect(func():_apply(_session.workflow.mount_cookware(station,id,location)))
-  source.disabled=busy;storage.add_child(source)
- if choices.is_empty():storage.add_child(SheetControls.label(ItemText.t("no_cookware_in_storage")))
- var target := CookingDragButton.new();target.text=ItemText.t("cookware_drop_stove");target.set_meta("recipe_focus","cookware:drop_stove")
- target.focus_mode=Control.FOCUS_NONE
- target.accepts=func(data):return choices.any(func(item):return _matches_cookware_drag(data,item,station,location))
- target.transfer=func(data):_apply(_session.workflow.mount_cookware(station,StringName(data.item_id),location))
- target.disabled=busy or choices.is_empty();row.add_child(target)
+ var stage := StovetopStage.new()
+ stage.cooking_feedback.connect(cooking_feedback.emit)
+ card.add_child(stage)
+ stage.configure(_session,_instance_id,_session.location_id,required,_apply)
 
 func _cookware_drag_button(label: String,key: String,item: Dictionary,station: StringName,location: StringName) -> CookingDragButton:
  var source := CookingDragButton.new()
