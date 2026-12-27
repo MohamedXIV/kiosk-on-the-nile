@@ -1163,7 +1163,7 @@ func _conversation_partner_node(actor_id: String) -> Node3D:
 		return null
 	if actor_id == "player":
 		if _session.personal != null and _session.personal.active():
-			var vid := str(_session.personal.visit_id())
+			var vid := str(_session.personal._hub.get("visit_id", ""))
 			if runtime.motors.has(vid) and is_instance_valid(runtime.motors[vid]):
 				return runtime.motors[vid] as Node3D
 		if _session.narrative != null:
