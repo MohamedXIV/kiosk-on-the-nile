@@ -183,12 +183,21 @@ static func _place_prop(parent: Node3D, session: GameSession, record: Dictionary
 		node.name = "Prop_" + id
 		node.position = Vector3(float(g[0]), h, float(g[1]))
 		node.rotation.y = -float(rot_steps) * PI * 0.5
+		if scene == TABLE_SCENE or scene == STOOL_SCENE:
+			_set_double_sided_shadows(node)
 		parent.add_child(node)
 	else:
 		_batch_colored(parent, "Prop_" + id, [[Vector3(float(g[0]), h + float(s[2]) * 0.5, float(g[1])), Vector3(float(s[0]), float(s[2]), float(s[1])), Color("#6e7370")]], true)
 
 	for child in record.get("children", []):
 		_place_prop(parent, session, child)
+
+
+static func _set_double_sided_shadows(root_node: Node) -> void:
+	if root_node is MeshInstance3D:
+		(root_node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	for c in root_node.get_children():
+		_set_double_sided_shadows(c)
 
 
 static func _scene_for_prop(id: String, kind: String) -> PackedScene:

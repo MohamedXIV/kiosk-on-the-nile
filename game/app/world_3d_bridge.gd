@@ -161,6 +161,8 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 	_sun.light_energy = 1.12
 	_sun.rotation_degrees = Vector3(-46, -32, 0)
 	_sun.shadow_enabled = true
+	_sun.shadow_bias = 0.025
+	_sun.shadow_normal_bias = 0.35
 	_sun.directional_shadow_max_distance = 32.0
 
 	# Static scenery root 1: Corniche & Kiosk
@@ -1135,21 +1137,25 @@ func _tween_changed_doors(root_node: Node3D) -> void:
 		_last_door_yaws[key] = target_yaw
 
 
-func _is_in_real_conversation(visit_id: StringName) -> bool:
-	if not is_instance_valid(_session):
-		return false
-	# 1. Direct face-to-face personal dialogue with player
-	if _session.personal != null and _session.personal.holds_visit(visit_id):
-		return true
-	# 2. Focused encounter with player (never solo ambient thoughts/remarks!)
-	if _session.narrative != null:
-		var focused := _session.narrative.focused_session()
-		if focused != null and not focused.finished and str(visit_id) in focused.participants:
-			return true
-	# 3. Face-to-face peer conversation with another visitor (only once both arrived and paused together)
-	if _session.visitors != null and _session.visitors.peers.active(visit_id) and _session.visitors.peers.paused(visit_id):
-		return true
-	return false
+func _active_speech_key(visit_id: StringName, character_id: StringName) -> String:
+	if not is_instance_valid(_session) or _session.narrative == null:
+		return ""
+	var vid_str := str(visit_id)
+	var focused := _session.narrative.focused_session()
+	var is_personal := _session.personal != null and _session.personal.holds_visit(visit_id)
+	for conv: ConversationSession in _session.narrative.sessions.values():
+		if conv == null or conv.finished or not (vid_str in conv.participants):
+			continue
+		# Only animate gestures for real 2-person conversations (never solo thoughts/passing remarks)
+		var is_real_conv := is_personal or (conv == focused) or conv.context_extra.has("peer_id")
+		if not is_real_conv:
+			continue
+		if conv.current == null or conv.current.text.is_empty():
+			continue
+		# Only animate the character who is ACTUALLY delivering the current spoken line
+		if conv.current.speaker_id == character_id or conv.current.speaker_id == visit_id:
+			return str(conv.id) + ":" + str(conv.current.text.hash())
+	return ""
 
 
 func _conversation_partner_node(actor_id: String) -> Node3D:
@@ -1198,7 +1204,8 @@ func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float =
 		actors[id] = cv
 	var visual: CharacterVisual3D = actors[id] as CharacterVisual3D
 	var is_seated := not sitting.is_empty()
-	var is_talking := (id != "player" and _is_in_real_conversation(StringName(id)))
+	var speech_key := "" if id == "player" else _active_speech_key(StringName(id), resolved_profile)
+	var is_talking := not speech_key.is_empty()
 	var talk_partner := _conversation_partner_node(id)
 	var facing := motor.pose.facing
 	var target_yaw := atan2(facing.x, facing.y)
@@ -1216,7 +1223,7 @@ func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float =
 	if is_seated:
 		visual.position = GroundSpace3D.world(sitting.anchor - motor.pose.ground, float(sitting.height) - 0.45)
 	var is_carrying := (id == "player" and is_instance_valid(_session) and _session.cooking != null and _session.cooking.held_item() != null)
-	visual.update_from_world_motion(delta, motor.global_position, is_seated, is_seated and id != "player", is_carrying, is_talking)
+	visual.update_from_world_motion(delta, motor.global_position, is_seated, is_seated and id != "player", is_carrying, is_talking, speech_key)
 	if is_instance_valid(talk_partner):
 		visual.set_look_target(talk_partner.global_position + Vector3(0.0, 1.52, 0.0), 0.90)
 	elif id != "player" and is_instance_valid(runtime) and is_instance_valid(runtime.player):

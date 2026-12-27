@@ -43,12 +43,18 @@ func run(check, tree) -> void:
 				cv.update_animation(0.15, true, false, false, false, 3.05)
 			check.is_true(cv.current_clip == &"jog" and cv._active_mixamo_anim == &"jog_male")
 		cv.free()
-	# Verify NPC phase desync so two characters never march in lockstep
+	# Verify NPC phase desync so two characters never march in lockstep + non-looping one-shot talk clips
 	var npc_a: CharacterVisual3D = CharacterVisual.new()
 	var npc_b: CharacterVisual3D = CharacterVisual.new()
 	tree.root.add_child(npc_a); tree.root.add_child(npc_b)
 	npc_a.setup(&"passer", 101); npc_b.setup(&"passer", 202)
 	check.is_true(absf(npc_a._phase_desync - npc_b._phase_desync) > 0.01)
+	var talk_anim := npc_a._anim_player.get_animation(&"talk")
+	check.is_true(talk_anim != null and talk_anim.loop_mode == Animation.LOOP_NONE)
+	npc_a.update_animation(0.05, false, false, false, false, 0.0, true, "conv1:line1")
+	check.is_true(npc_a.current_clip == &"talk")
+	npc_a.update_animation(0.05, false, false, false, false, 0.0, false, "")
+	check.is_true(npc_a.current_clip == &"idle")
 	npc_a.free(); npc_b.free()
 
 	check.case("procedural_ik_overlays")

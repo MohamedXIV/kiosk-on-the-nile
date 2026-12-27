@@ -174,6 +174,9 @@ var _walk_blend: float = 0.0
 var _last_world_pos: Vector3 = Vector3.ZERO
 var _has_last_pos: bool = false
 var _active_mixamo_anim: StringName = &""
+var _last_speech_key: String = ""
+var _talk_gesture_active: bool = false
+var _talk_variant_counter: int = 0
 
 
 func setup(p_id: StringName = &"player", variant_seed: int = 0) -> void:
@@ -370,7 +373,10 @@ static func _ensure_shared_mixamo_library() -> void:
 				continue
 			var clean := src_anim.duplicate(true) as Animation
 			var meta: Dictionary = clips_meta.get(str(anim_name), {})
-			if bool(meta.get("loop", true)):
+			var is_oneshot_talk := str(anim_name) in ["talk", "talk_alt", "talk_b", "sit_talk", "sit_talk_alt"]
+			if is_oneshot_talk:
+				clean.loop_mode = Animation.LOOP_NONE
+			elif bool(meta.get("loop", true)):
 				clean.loop_mode = Animation.LOOP_LINEAR
 			# Retarget every humanoid bone track path (whether "Skeleton3D:Bone" or "Armature/Root/.../Bone") to ".:<BoneName>"
 			# and strip non-humanoid secondary hair/cloth tracks so AnimationMixer has zero unresolved-track warnings.
@@ -469,10 +475,11 @@ func _resolve_mixamo_clip_name(clip: StringName) -> StringName:
 		&"drink":
 			return &"sit_idle"
 		&"sit_talk":
-			return &"sit_talk_alt" if ((h % 2) == 1) else &"sit_talk"
+			var st: Array[StringName] = [&"sit_talk", &"sit_talk_alt"]
+			return st[(h + _talk_variant_counter) % st.size()]
 		&"talk":
 			var talks: Array[StringName] = [&"talk", &"talk_alt", &"talk_b"]
-			return talks[h % talks.size()]
+			return talks[(h + _talk_variant_counter) % talks.size()]
 		&"phone":
 			return &"phone"
 		&"texting":
@@ -506,19 +513,18 @@ func _ref_speed_for_clip(anim_name: StringName) -> float:
 	return 1.67
 
 
-func _play_mixamo_clip(anim_name: StringName, blend_sec: float, speed_scale_val: float) -> void:
+func _play_mixamo_clip(anim_name: StringName, blend_sec: float, speed_scale_val: float, force_restart: bool = false) -> void:
 	if _anim_player == null or not _anim_player.has_animation(anim_name):
 		return
 	last_playback_speed = speed_scale_val
 	_anim_player.speed_scale = speed_scale_val
-	if _active_mixamo_anim != anim_name or not _anim_player.is_playing():
+	if force_restart or _active_mixamo_anim != anim_name or not _anim_player.is_playing():
 		_active_mixamo_anim = anim_name
 		_anim_player.play(anim_name, blend_sec)
-		# Desync NPC animation phase so characters never march or idle in robotic lockstep
-		if profile_id != &"player" and _phase_desync > 0.001:
-			var anim := _anim_player.get_animation(anim_name)
-			if anim != null and anim.length > 0.2:
-				_anim_player.seek(fmod(_phase_desync * anim.length, anim.length), true)
+		# Desync NPC looping animation phase so characters never march or idle in lockstep
+		var anim := _anim_player.get_animation(anim_name)
+		if profile_id != &"player" and _phase_desync > 0.001 and anim != null and anim.loop_mode != Animation.LOOP_NONE and anim.length > 0.2:
+			_anim_player.seek(fmod(_phase_desync * anim.length, anim.length), true)
 
 
 func get_available_mixamo_clips() -> PackedStringArray:
@@ -721,18 +727,35 @@ func get_mapped_bone_names() -> Array[StringName]:
 	return out
 
 
-func update_animation(delta: float, is_moving: bool, is_seated: bool, is_drinking: bool = false, is_carrying: bool = false, ground_speed: float = -1.0, is_talking: bool = false) -> void:
+func update_animation(delta: float, is_moving: bool, is_seated: bool, is_drinking: bool = false, is_carrying: bool = false, ground_speed: float = -1.0, is_talking: bool = false, speech_key: String = "") -> void:
 	_anim_t += delta
 	var spd := ground_speed if ground_speed >= 0.0 else (1.65 if is_moving else 0.0)
 	_smoothed_speed = lerpf(_smoothed_speed, spd, clampf(delta * 12.0, 0.0, 1.0))
 	last_ground_speed = _smoothed_speed
 	_walk_blend = lerpf(_walk_blend, 1.0 if (is_moving and not is_seated) else 0.0, clampf(delta * 10.0, 0.0, 1.0))
 
+	# One-shot talk gesture state machine: trigger ONCE per newly spoken line, then smoothly blend back to idle/sit_idle
+	var eff_key := speech_key if not speech_key.is_empty() else ("talk_active" if is_talking else "")
+	var trigger_new_gesture := false
+	if is_moving or eff_key.is_empty():
+		_talk_gesture_active = false
+		if eff_key.is_empty():
+			_last_speech_key = ""
+	elif eff_key != _last_speech_key:
+		_last_speech_key = eff_key
+		_talk_variant_counter += 1
+		_talk_gesture_active = true
+		trigger_new_gesture = true
+	elif _talk_gesture_active and uses_mixamo_animations and _anim_player != null:
+		var cur_anim := _anim_player.get_animation(_active_mixamo_anim) if _anim_player.has_animation(_active_mixamo_anim) else null
+		if cur_anim == null or not _anim_player.is_playing() or _anim_player.current_animation_position >= maxf(0.1, cur_anim.length - 0.30):
+			_talk_gesture_active = false
+
 	var next_clip: StringName = &"idle"
 	if is_seated:
 		if is_drinking:
 			next_clip = &"drink"
-		elif is_talking:
+		elif _talk_gesture_active:
 			next_clip = &"sit_talk"
 		else:
 			next_clip = &"sit"
@@ -745,7 +768,7 @@ func update_animation(delta: float, is_moving: bool, is_seated: bool, is_drinkin
 			next_clip = &"walk"
 	elif is_carrying:
 		next_clip = &"carry"
-	elif is_talking:
+	elif _talk_gesture_active:
 		next_clip = &"talk"
 
 	current_clip = next_clip
@@ -764,7 +787,8 @@ func update_animation(delta: float, is_moving: bool, is_seated: bool, is_drinkin
 		if is_moving and not is_seated:
 			var ref_spd := _ref_speed_for_clip(target_anim)
 			playback = clampf((maxf(0.15, _smoothed_speed) / ref_spd) * _archetype_cadence(), 0.40, 1.55)
-		_play_mixamo_clip(target_anim, 0.20, playback)
+		var blend_t := 0.32 if (not _talk_gesture_active and not is_moving) else (0.28 if trigger_new_gesture else 0.20)
+		_play_mixamo_clip(target_anim, blend_t, playback, trigger_new_gesture)
 	else:
 		# Distance-synced procedural fallback (zero foot sliding!)
 		if is_moving and not is_seated:
@@ -773,7 +797,7 @@ func update_animation(delta: float, is_moving: bool, is_seated: bool, is_drinkin
 		apply_clip_pose(current_clip, _anim_t)
 
 
-func update_from_world_motion(delta: float, world_pos: Vector3, is_seated: bool, is_drinking: bool = false, is_carrying: bool = false, is_talking: bool = false) -> void:
+func update_from_world_motion(delta: float, world_pos: Vector3, is_seated: bool, is_drinking: bool = false, is_carrying: bool = false, is_talking: bool = false, speech_key: String = "") -> void:
 	var speed := 0.0
 	if _has_last_pos and delta > 0.0001:
 		speed = Vector2(world_pos.x - _last_world_pos.x, world_pos.z - _last_world_pos.z).length() / delta
@@ -782,7 +806,7 @@ func update_from_world_motion(delta: float, world_pos: Vector3, is_seated: bool,
 			speed = 0.0
 	_last_world_pos = world_pos
 	_has_last_pos = true
-	update_animation(delta, speed > 0.10, is_seated, is_drinking, is_carrying, speed, is_talking)
+	update_animation(delta, speed > 0.10, is_seated, is_drinking, is_carrying, speed, is_talking, speech_key)
 
 
 func apply_clip_pose(clip: StringName, t: float) -> void:
