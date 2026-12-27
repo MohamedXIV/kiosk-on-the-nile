@@ -185,6 +185,65 @@ static func next_preset(current_id: String) -> String:
 	return PRESET_ORDER[(idx + 1) % PRESET_ORDER.size()]
 
 
+static func build_embedded_controls(initial_cfg: Dictionary, on_change: Callable, on_reset: Callable) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	var state: Dictionary = sanitize_config(initial_cfg)
+	var rtl := LocaleService.current == null or LocaleService.current.rtl()
+
+	var enable_check := CheckButton.new()
+	enable_check.custom_minimum_size.y = 44
+	enable_check.text = UiText.localized("ui3d.psx_enabled", {}, "تأثير PSX الكلاسيكي" if rtl else "PSX Dither Effect")
+	enable_check.button_pressed = bool(state.enabled)
+	enable_check.toggled.connect(func(on: bool):
+		state.enabled = on
+		if on_change.is_valid(): on_change.call(state.duplicate(true)))
+	box.add_child(enable_check)
+
+	var preset_row := HFlowContainer.new()
+	preset_row.add_theme_constant_override("h_separation", 4)
+	preset_row.add_theme_constant_override("v_separation", 4)
+	box.add_child(preset_row)
+	for pid in PRESET_ORDER:
+		var btn := UiText.button(str(PRESETS[pid].label).replace("PSX: ", ""), func():
+			state = sanitize_config(PRESETS[pid])
+			enable_check.set_pressed_no_signal(bool(state.enabled))
+			if on_change.is_valid(): on_change.call(state.duplicate(true)))
+		btn.custom_minimum_size = Vector2(0, 44)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		preset_row.add_child(btn)
+
+	for spec in [
+		{"key": "color_levels", "ar": "درجات الألوان", "en": "Color Levels", "min": 4.0, "max": 64.0, "step": 2.0},
+		{"key": "dither_strength", "ar": "قوة الـ Dither", "en": "Dither Strength", "min": 0.0, "max": 1.5, "step": 0.05},
+		{"key": "warmth", "ar": "دفء الإضاءة", "en": "Warmth", "min": 0.0, "max": 0.4, "step": 0.02},
+	]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var lbl := SheetControls.label(str(spec.ar) if rtl else str(spec.en))
+		lbl.custom_minimum_size.x = 110
+		row.add_child(lbl)
+		var slider := HSlider.new()
+		slider.min_value = float(spec.min)
+		slider.max_value = float(spec.max)
+		slider.step = float(spec.step)
+		slider.value = float(state.get(spec.key, spec.min))
+		slider.custom_minimum_size = Vector2(120, 44)
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var key_name := str(spec.key)
+		slider.value_changed.connect(func(v: float):
+			state[key_name] = v
+			if on_change.is_valid(): on_change.call(state.duplicate(true)))
+		row.add_child(slider)
+		box.add_child(row)
+
+	var reset_btn := UiText.button(UiText.localized("ui3d.reset_visuals", {}, "إعادة ضبط العرض" if rtl else "Reset 3D Visuals"), func():
+		if on_reset.is_valid(): on_reset.call())
+	reset_btn.theme_type_variation = "QuietButton"
+	reset_btn.custom_minimum_size.y = 44
+	box.add_child(reset_btn)
+	return box
+
 static func build_settings_panel(initial_cfg: Dictionary, on_change: Callable, on_reset: Callable) -> Dictionary:
 	var panel := PanelContainer.new()
 	panel.name = "VisualSettingsPanel"

@@ -104,6 +104,8 @@ var _visual_cfg: Dictionary = {}
 var _visual_panel: Control
 var _visual_sync: Callable
 var _visual_toggle_btn: Button
+var toast_callback: Callable
+var prompt_callback: Callable
 var _roof_toggle_btn: Button
 var _roof_view_mode: String = "auto"
 var _ui_overlay: CanvasLayer
@@ -248,58 +250,80 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 	overlay_host.add_child(_visual_panel)
 	_visual_panel.visible = "--visuals-panel" in OS.get_cmdline_user_args()
 
+	var ui_theme := CozyTheme.make()
 	_visual_toggle_btn = Button.new()
+	_visual_toggle_btn.theme = ui_theme
 	_visual_toggle_btn.text = "3D Visuals"
 	_visual_toggle_btn.focus_mode = Control.FOCUS_NONE
 	_visual_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_visual_toggle_btn.offset_left = -124
 	_visual_toggle_btn.offset_right = -12
-	_visual_toggle_btn.offset_top = 128
-	_visual_toggle_btn.offset_bottom = 158
+	_visual_toggle_btn.offset_top = 68
+	_visual_toggle_btn.offset_bottom = 112
 	_visual_toggle_btn.pressed.connect(toggle_visuals_panel)
 	overlay_host.add_child(_visual_toggle_btn)
 
 	_roof_toggle_btn = Button.new()
+	_roof_toggle_btn.theme = ui_theme
+	_roof_toggle_btn.theme_type_variation = "QuietButton"
 	_roof_toggle_btn.text = "Walls: Auto"
-	_roof_toggle_btn.focus_mode = Control.FOCUS_NONE
+	_roof_toggle_btn.icon = CozyTheme.icon_texture("walls")
+	_roof_toggle_btn.expand_icon = true
+	_roof_toggle_btn.add_theme_constant_override("icon_max_width", 18)
+	_roof_toggle_btn.focus_mode = Control.FOCUS_ALL
 	_roof_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_roof_toggle_btn.offset_left = -124
+	_roof_toggle_btn.offset_left = -148
 	_roof_toggle_btn.offset_right = -12
-	_roof_toggle_btn.offset_top = 164
-	_roof_toggle_btn.offset_bottom = 194
+	_roof_toggle_btn.offset_top = 68
+	_roof_toggle_btn.offset_bottom = 112
 	_roof_toggle_btn.pressed.connect(cycle_roof_view_mode)
 	overlay_host.add_child(_roof_toggle_btn)
 
 	_floor_toggle_btn = Button.new()
+	_floor_toggle_btn.theme = ui_theme
+	_floor_toggle_btn.theme_type_variation = "QuietButton"
 	_floor_toggle_btn.text = "Floor: Roof"
-	_floor_toggle_btn.focus_mode = Control.FOCUS_NONE
+	_floor_toggle_btn.icon = CozyTheme.icon_texture("floor")
+	_floor_toggle_btn.expand_icon = true
+	_floor_toggle_btn.add_theme_constant_override("icon_max_width", 18)
+	_floor_toggle_btn.focus_mode = Control.FOCUS_ALL
 	_floor_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_floor_toggle_btn.offset_left = -124
+	_floor_toggle_btn.offset_left = -148
 	_floor_toggle_btn.offset_right = -12
-	_floor_toggle_btn.offset_top = 200
-	_floor_toggle_btn.offset_bottom = 230
+	_floor_toggle_btn.offset_top = 118
+	_floor_toggle_btn.offset_bottom = 162
 	_floor_toggle_btn.pressed.connect(toggle_rooftop_floor)
 	overlay_host.add_child(_floor_toggle_btn)
 
 	_decor_toggle_btn = Button.new()
+	_decor_toggle_btn.theme = ui_theme
+	_decor_toggle_btn.theme_type_variation = "QuietButton"
 	_decor_toggle_btn.text = "Decor / فرش"
-	_decor_toggle_btn.focus_mode = Control.FOCUS_NONE
+	_decor_toggle_btn.icon = CozyTheme.icon_texture("decor")
+	_decor_toggle_btn.expand_icon = true
+	_decor_toggle_btn.add_theme_constant_override("icon_max_width", 18)
+	_decor_toggle_btn.focus_mode = Control.FOCUS_ALL
 	_decor_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_decor_toggle_btn.offset_left = -124
+	_decor_toggle_btn.offset_left = -148
 	_decor_toggle_btn.offset_right = -12
-	_decor_toggle_btn.offset_top = 236
-	_decor_toggle_btn.offset_bottom = 266
+	_decor_toggle_btn.offset_top = 168
+	_decor_toggle_btn.offset_bottom = 212
 	_decor_toggle_btn.pressed.connect(toggle_decor_dock)
 	overlay_host.add_child(_decor_toggle_btn)
 
 	_market_decor_shop_btn = Button.new()
+	_market_decor_shop_btn.theme = ui_theme
+	_market_decor_shop_btn.theme_type_variation = "PrimaryButton"
 	_market_decor_shop_btn.text = "سوق الأثاث والدهانات"
-	_market_decor_shop_btn.focus_mode = Control.FOCUS_NONE
+	_market_decor_shop_btn.icon = CozyTheme.icon_texture("bag")
+	_market_decor_shop_btn.expand_icon = true
+	_market_decor_shop_btn.add_theme_constant_override("icon_max_width", 18)
+	_market_decor_shop_btn.focus_mode = Control.FOCUS_ALL
 	_market_decor_shop_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_market_decor_shop_btn.offset_left = -170
+	_market_decor_shop_btn.offset_left = -196
 	_market_decor_shop_btn.offset_right = -12
-	_market_decor_shop_btn.offset_top = 164
-	_market_decor_shop_btn.offset_bottom = 198
+	_market_decor_shop_btn.offset_top = 68
+	_market_decor_shop_btn.offset_bottom = 112
 	_market_decor_shop_btn.pressed.connect(open_market_decor_shop)
 	overlay_host.add_child(_market_decor_shop_btn)
 
@@ -537,7 +561,7 @@ func _update_proximity_prompts(delta: float) -> void:
 			and _has_clear_rooftop_los(p_xz, Vector2(0.0, 3.65), false)
 		)
 	if is_instance_valid(_stair_action_btn):
-		_stair_action_btn.visible = near_stairs
+		_stair_action_btn.visible = near_stairs and not prompt_callback.is_valid()
 		var stair_base := "اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇"
 		_stair_action_btn.text = "%s (%s)" % [stair_base, _context_key_hint]
 
@@ -565,9 +589,17 @@ func _update_proximity_prompts(delta: float) -> void:
 					_active_interaction = {"kind": &"seat", "node": rec.node, "pos": rec.pos, "label": "جلوس / راحة"}
 
 	if is_instance_valid(_interact_btn):
-		_interact_btn.visible = not _active_interaction.is_empty()
+		_interact_btn.visible = not _active_interaction.is_empty() and not prompt_callback.is_valid()
 		if _interact_btn.visible:
 			_interact_btn.text = "%s (%s)" % [str(_active_interaction.label), _context_key_hint]
+	if prompt_callback.is_valid():
+		if not _active_interaction.is_empty():
+			prompt_callback.call({"key": _context_key_hint, "label": str(_active_interaction.label)})
+		elif near_stairs:
+			var stair_base := "اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇"
+			prompt_callback.call({"key": _context_key_hint, "label": stair_base})
+		else:
+			prompt_callback.call({})
 
 
 func get_context_action() -> Dictionary:
@@ -652,6 +684,9 @@ func set_crt_tv_power(tv_node: Node3D, power_on: bool) -> void:
 
 
 func _show_toast(msg: String) -> void:
+	if toast_callback.is_valid():
+		toast_callback.call(msg)
+		return
 	if is_instance_valid(_interact_toast_lbl):
 		_interact_toast_lbl.text = msg
 		_interact_toast_lbl.visible = true
@@ -730,7 +765,7 @@ func activate(session: GameSession) -> ActionResult:
 	_active = true
 	visible = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = true
+	if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = not toast_callback.is_valid()
 	if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = not _market_mode
 	if is_instance_valid(_floor_toggle_btn):
 		_floor_toggle_btn.visible = (loc == &"rooftop" and not _market_mode)
@@ -762,7 +797,7 @@ func activate_market(session: GameSession) -> void:
 	_frame_camera(Vector3(0.0, 1.15, -1.0), 9.6)
 	visible = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = true
+	if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = not toast_callback.is_valid()
 	if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = false
 	if is_instance_valid(_floor_toggle_btn): _floor_toggle_btn.visible = false
 	if is_instance_valid(_decor_toggle_btn): _decor_toggle_btn.visible = false
@@ -866,6 +901,16 @@ func set_kiosk_paint(paint_id: StringName) -> void:
 	if _location_id == &"kiosk" and is_instance_valid(props):
 		KioskVisual.apply_kiosk_paint(props, _kiosk_paint_id)
 
+
+func decor_dock() -> Control:
+	return _decor_dock
+
+func close_decor_dock() -> void:
+	if is_instance_valid(_decor_dock):
+		_decor_dock.close_dock()
+
+func build_embedded_visuals_controls() -> Control:
+	return PsxPostFx.build_embedded_controls(_visual_cfg, _on_visual_config_changed, _on_visual_config_reset)
 
 func toggle_decor_dock() -> void:
 	if not is_instance_valid(_decor_dock) or not (_location_id in [&"rooftop", &"kiosk"]): return

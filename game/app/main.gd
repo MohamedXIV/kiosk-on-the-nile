@@ -284,6 +284,10 @@ func _install(candidate: GameSession) -> void:
   _world_3d = World3DBridge.new()
   add_child(_world_3d)
   _world_3d.configure(_session)
+  _world_3d.toast_callback = func(msg: String):
+   if is_instance_valid(_hud): _hud.toast.show_message(msg, "info")
+  _world_3d.prompt_callback = func(data: Dictionary):
+   if is_instance_valid(_hud): _hud.set_external_prompt(data)
  _mobile_controls=null
  if _hud: _hud.free()
  _hud = Hud.new()
@@ -336,16 +340,21 @@ func _install(candidate: GameSession) -> void:
  _hud.supplier_requested.connect(func():
   for point in _session.contact.points():
    if _session.contact.near_point(str(point.host_id)):
-	var call_result := await _session.contact.begin(str(point.host_id))
-	if not call_result.ok:_hud.toast.show_message(_text.text("phone_busy"))
-	return
+    var call_result := await _session.contact.begin(str(point.host_id))
+    if not call_result.ok:_hud.toast.show_message(_text.text("phone_busy"))
+    return
   _hud.toast.show_message(_text.text("phone_near")))
  _district_panel=DistrictPanel.new()
  _hud.add_child(_district_panel)
  _district_panel.configure(_text,_session)
  _pause_menu = PauseMenu.new()
  _hud.add_child(_pause_menu)
- _pause_menu.configure(_text, _session, _touch_enabled)
+ var visuals_provider := Callable()
+ if _use_world_3d and is_instance_valid(_world_3d):
+  visuals_provider = func(): return _world_3d.build_embedded_visuals_controls()
+  if is_instance_valid(_world_3d._visual_toggle_btn):
+   _world_3d._visual_toggle_btn.hide()
+ _pause_menu.configure(_text, _session, _touch_enabled, visuals_provider)
  _pause_menu.save_requested.connect(_request_save)
  _pause_menu.return_to_title_requested.connect(return_to_title)
  _pause_menu.quit_requested.connect(func(): get_tree().quit())
@@ -356,6 +365,8 @@ func _install(candidate: GameSession) -> void:
  for entry in [["pause",_pause_menu],["menu",_menu_panel],["payment",_payment_panel],["inventory",_inventory_panel],["recipes",_recipe_panel],["visitor",_visitor_panel],["tuning",_tuning_panel],["notebook",_hud.notebook],["sleep",_hud.sleep_panel]]:_modals.register(str(entry[0]),entry[1])
  _modals.register("build",_build_panel,_end_arrange)
  _modals.register("supplier",_supplier_panel,func():_session.contact.panel_requested=false;_supplier_panel.hide())
+ if _use_world_3d and is_instance_valid(_world_3d) and is_instance_valid(_world_3d.decor_dock()):
+  _modals.register("decor_3d", _world_3d.decor_dock(), func(): _world_3d.close_decor_dock())
  if _touch_enabled:
   _mobile_controls=MobileControls.new()
   _hud.add_child(_mobile_controls)
@@ -553,13 +564,13 @@ func _unhandled_input(event: InputEvent) -> void:
   elif event is InputEventKey and event.pressed and event.keycode==KEY_ENTER: _session.build.confirm()
   elif (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
    if _is_3d_active():
-	var tap_pos: Vector2 = event.position if event is InputEventScreenTouch else get_viewport().get_mouse_position()
-	var ground_3d := _world_3d.screen_to_ground(tap_pos)
-	_build_panel.ground_clicked(ground_3d,1.0)
+    var tap_pos: Vector2 = event.position if event is InputEventScreenTouch else get_viewport().get_mouse_position()
+    var ground_3d := _world_3d.screen_to_ground(tap_pos)
+    _build_panel.ground_clicked(ground_3d,1.0)
    else:
-	var room: LocationView=_rooms[str(_session.location_id)]
-	var ground := room.mapping.to_ground(room.get_local_mouse_position())
-	_build_panel.ground_clicked(ground,room.mapping.height_scale/room.mapping.depth_scale)
+    var room: LocationView=_rooms[str(_session.location_id)]
+    var ground := room.mapping.to_ground(room.get_local_mouse_position())
+    _build_panel.ground_clicked(ground,room.mapping.height_scale/room.mapping.depth_scale)
   get_viewport().set_input_as_handled()
   return
  if _hud.sleep_panel.visible:

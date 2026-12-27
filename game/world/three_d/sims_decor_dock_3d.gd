@@ -568,11 +568,11 @@ func _sync_apt2_button() -> void:
 func _make_card_style(selected: bool, locked: bool = false) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	if locked:
-		sb.bg_color = Color(0.13, 0.12, 0.11, 0.78)
-		sb.border_color = Color("#443c32")
+		sb.bg_color = Color("#dfd3be")
+		sb.border_color = Color("#b5a58d")
 	else:
-		sb.bg_color = Color(0.28, 0.24, 0.19, 0.96) if selected else Color(0.20, 0.18, 0.15, 0.92)
-		sb.border_color = Color("#e8b85c") if selected else Color("#5e5140")
+		sb.bg_color = Color("#fff2cf") if selected else Color("#f5e8ce")
+		sb.border_color = Color("#e5b94e") if selected else Color("#b48a5d")
 	sb.set_border_width_all(2 if selected else 1)
 	sb.set_corner_radius_all(6)
 	sb.set_content_margin_all(4)
@@ -612,7 +612,7 @@ func _build_thumbnail_card(tex: Texture2D, label_text: String, badge_text: Strin
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.clip_text = true
 	lbl.add_theme_font_size_override("font_size", 11)
-	lbl.add_theme_color_override("font_color", Color("#f2eadb"))
+	lbl.add_theme_color_override("font_color", CozyTheme.INK)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(lbl)
 
@@ -620,7 +620,7 @@ func _build_thumbnail_card(tex: Texture2D, label_text: String, badge_text: Strin
 	badge.text = badge_text
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge.add_theme_font_size_override("font_size", 10)
-	badge.add_theme_color_override("font_color", Color("#e8c36e"))
+	badge.add_theme_color_override("font_color", Color("#8c5e23"))
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(badge)
 
@@ -719,40 +719,35 @@ func _rebuild_shop_cards() -> void:
 			_shop_row.add_child(card.btn)
 
 func _build_ui() -> void:
+	theme = CozyTheme.make()
+	theme_type_variation = "Sheet"
 	set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	offset_left = 18
-	offset_right = -18
-	offset_top = -214
+	offset_left = 14
+	offset_right = -14
+	offset_top = -238
 	offset_bottom = -10
-
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.14, 0.12, 0.10, 0.94)
-	sb.border_color = Color(0.78, 0.65, 0.44, 0.88)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(8)
-	add_theme_stylebox_override("panel", sb)
 
 	var root_v := VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 6)
 	add_child(root_v)
 
-	# Top bar: Tabs + Status + Official Apt2 Lease + Close
+	# Top bar: Tabs + Status + Official Apt2 Lease + Close (all >= 44px touch targets)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 5)
 	root_v.add_child(top)
+	var rtl := LocaleService.current == null or LocaleService.current.rtl()
 
 	for tab_spec in [
-		{"id": &"furniture",   "label": "مخزون الفرش"},
-		{"id": &"walls",       "label": "دهان وورق حائط"},
-		{"id": &"floors",      "label": "الأرضيات والبلاط"},
-		{"id": &"kiosk_paint", "label": "دهان الكشك"},
-		{"id": &"shop",        "label": "السوق والشراء"},
+		{"id": &"furniture",   "label": UiText.localized("ui3d.tab_furniture", {}, "مخزون الفرش" if rtl else "Furniture")},
+		{"id": &"walls",       "label": UiText.localized("ui3d.tab_walls", {}, "دهان وورق حائط" if rtl else "Walls")},
+		{"id": &"floors",      "label": UiText.localized("ui3d.tab_floors", {}, "الأرضيات والبلاط" if rtl else "Floors")},
+		{"id": &"kiosk_paint", "label": UiText.localized("ui3d.tab_kiosk_paint", {}, "دهان الكشك" if rtl else "Kiosk Paint")},
+		{"id": &"shop",        "label": UiText.localized("ui3d.tab_shop", {}, "السوق والشراء" if rtl else "Decor Shop")},
 	]:
 		var btn := Button.new()
 		btn.text = tab_spec.label
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.custom_minimum_size = Vector2(102, 30)
+		btn.focus_mode = Control.FOCUS_ALL
+		btn.custom_minimum_size = Vector2(96, 44)
 		var tid: StringName = tab_spec.id
 		btn.pressed.connect(func(): _switch_tab(tid))
 		top.add_child(btn)
@@ -760,21 +755,22 @@ func _build_ui() -> void:
 
 	_status_lbl = Label.new()
 	_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status_lbl.text = "اشترِ الأثاث والدهانات من (السوق والشراء) أولاً ثم افرشهم من مخزون البناء."
+	_status_lbl.text = UiText.localized("ui3d.dock_hint", {}, "اشترِ الأثاث والدهانات من السوق أولاً ثم افرشهم هنا." if rtl else "Buy furniture and paints from the shop first, then place them here.")
 	_status_lbl.clip_text = true
 	top.add_child(_status_lbl)
 
 	_apt2_lease_btn = Button.new()
-	_apt2_lease_btn.text = "استئجار شقة ٢ (240 ج)"
-	_apt2_lease_btn.focus_mode = Control.FOCUS_NONE
-	_apt2_lease_btn.custom_minimum_size = Vector2(142, 30)
+	_apt2_lease_btn.text = UiText.localized("ui3d.lease_apt2", {}, "استئجار شقة ٢ (240 ج)" if rtl else "Lease Apt 2 (240 EGP)")
+	_apt2_lease_btn.focus_mode = Control.FOCUS_ALL
+	_apt2_lease_btn.custom_minimum_size = Vector2(142, 44)
 	_apt2_lease_btn.pressed.connect(func(): lease_apartment(&"apt2"))
 	top.add_child(_apt2_lease_btn)
 
 	var close_btn := Button.new()
-	close_btn.text = "إغلاق ✕"
-	close_btn.focus_mode = Control.FOCUS_NONE
-	close_btn.custom_minimum_size = Vector2(68, 30)
+	close_btn.text = UiText.localized("ui.close", {}, "اقفل" if rtl else "Close")
+	close_btn.theme_type_variation = "QuietButton"
+	close_btn.focus_mode = Control.FOCUS_ALL
+	close_btn.custom_minimum_size = Vector2(84, 44)
 	close_btn.pressed.connect(close_dock)
 	top.add_child(close_btn)
 
@@ -809,16 +805,16 @@ func _build_ui() -> void:
 	furn_actions.add_theme_constant_override("separation", 6)
 	p_furn.add_child(furn_actions)
 	_rotate_btn = Button.new()
-	_rotate_btn.text = "لف 90° (R)"
-	_rotate_btn.focus_mode = Control.FOCUS_NONE
-	_rotate_btn.custom_minimum_size = Vector2(110, 30)
+	_rotate_btn.text = UiText.localized("ui3d.rotate", {}, "لف 90° (R)" if rtl else "Rotate 90° (R)")
+	_rotate_btn.focus_mode = Control.FOCUS_ALL
+	_rotate_btn.custom_minimum_size = Vector2(120, 44)
 	_rotate_btn.pressed.connect(rotate_selected)
 	furn_actions.add_child(_rotate_btn)
 
 	_remove_btn = Button.new()
-	_remove_btn.text = "تخزين في مخزون البناء"
-	_remove_btn.focus_mode = Control.FOCUS_NONE
-	_remove_btn.custom_minimum_size = Vector2(158, 30)
+	_remove_btn.text = UiText.localized("ui3d.store", {}, "تخزين" if rtl else "Store")
+	_remove_btn.focus_mode = Control.FOCUS_ALL
+	_remove_btn.custom_minimum_size = Vector2(120, 44)
 	_remove_btn.pressed.connect(remove_selected)
 	furn_actions.add_child(_remove_btn)
 
