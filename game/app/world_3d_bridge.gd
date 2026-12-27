@@ -1011,19 +1011,23 @@ func present(session: GameSession, delta: float) -> void:
 			for child in props.get_children():
 				var blades := child.get_node_or_null("FanBlades")
 				if blades != null: blades.rotation.z += delta * 14.0
-	_actor("player", runtime.player, session.seat_use.player_slot(), delta)
+	_actor("player", runtime.player, session.seat_use.player_slot(), delta, &"player")
 	var building_open_for_build := session.build.active
 	if _location_id == &"kiosk":
 		var service := session.visitors
 		for id in runtime.motors:
-			_actor(str(id), runtime.motors[id], service.seating.slot_for(StringName(id)) if service.seating.seated(StringName(id)) else {}, delta)
+			var visit: VisitState = service.visits.get(StringName(id))
+			var char_id: StringName = visit.character_id if visit != null else StringName(id)
+			_actor(str(id), runtime.motors[id], service.seating.slot_for(StringName(id)) if service.seating.seated(StringName(id)) else {}, delta, char_id)
 		if is_instance_valid(roof):
 			var is_cutaway := _resolve_cutaway(building_open_for_build, session.spaces.building_at(&"kiosk", session.player_ground) != &"")
 			InteriorGIProbes.set_cutaway_shadow_only(roof, is_cutaway)
 	else:
 		for id in runtime.motors:
 			var gid := StringName(id)
-			_actor(str(id), runtime.motors[id], session.seat_use.guest_slot() if session.seat_use.guest_seated(gid) else {}, delta)
+			var res_rec := session.residential.current
+			var r_char_id: StringName = res_rec.character_id if (res_rec != null and res_rec.id == gid) else gid
+			_actor(str(id), runtime.motors[id], session.seat_use.guest_slot() if session.seat_use.guest_seated(gid) else {}, delta, r_char_id)
 		var rt_cutaway := _resolve_cutaway(building_open_for_build, session.spaces.building_at(&"rooftop", session.player_ground) != &"")
 		if is_instance_valid(rooftop_roof):
 			InteriorGIProbes.set_cutaway_shadow_only(rooftop_roof, rt_cutaway)
@@ -1102,12 +1106,14 @@ func _refresh_visuals() -> void:
 		RooftopVisual.build_dynamic_rooftop(props, _session, runtime.geometry)
 
 
-func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float = 0.016) -> void:
+func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float = 0.016, character_id: StringName = &"") -> void:
+	var resolved_profile: StringName = character_id if not character_id.is_empty() else (&"player" if id == "player" else StringName(id))
 	if not actors.has(id) or not is_instance_valid(actors[id]):
 		var cv: CharacterVisual3D = CharacterVisual.new()
 		cv.name = "CharVisual_" + id
 		var day_seed := int(_session.clock.day) if (_session != null and _session.clock != null) else 0
-		cv.setup(&"player" if id == "player" else StringName(id), day_seed)
+		var visit_seed := day_seed if id == "player" else (day_seed * 97 + absi(id.hash()))
+		cv.setup(resolved_profile, visit_seed)
 		cv.apply_graphics_lod_bias(str(_visual_cfg.get("quality", "balanced")))
 		motor.add_child(cv)
 		actors[id] = cv
