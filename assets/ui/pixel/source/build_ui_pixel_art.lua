@@ -551,12 +551,18 @@ local function draw_hud_icon(img, ox, oy, key)
     line(img, ox, oy, 18, 12, 18, 19, P.tea_hi)
     ellipse(img, ox, oy, 18, 20, 3, 1.5, P.tea, o)
   elseif k == "sparkle" then
-    rect(img, ox, oy, 11, 3, 2, 18, P.brass_hi)
-    rect(img, ox, oy, 3, 11, 18, 2, P.brass_hi)
-    rect(img, ox, oy, 9, 9, 6, 6, P.brass)
-    rect(img, ox, oy, 10, 10, 4, 4, P.white)
-    put(img, ox+5, oy+5, P.brass_hi); put(img, ox+18, oy+6, P.brass_hi)
-    auto_outline(img, ox, oy, 24, 24, P.brass_dk)
+    -- Golden chef's award ribbon medallion (cozy mastery emblem, no 4-point star)
+    rect(img, ox, oy, 7, 13, 4, 8, P.terra)
+    rect(img, ox, oy, 13, 13, 4, 8, P.terra_hi)
+    put(img, ox+8, oy+20, P.clear); put(img, ox+9, oy+20, P.clear)
+    put(img, ox+14, oy+20, P.clear); put(img, ox+15, oy+20, P.clear)
+    ellipse(img, ox, oy, 12, 9, 6, 6, P.brass, P.brass_dk)
+    ellipse(img, ox, oy, 12, 9, 4, 4, P.brass_hi, nil)
+    put(img, ox+11, oy+8, P.terra); put(img, ox+13, oy+8, P.terra)
+    put(img, ox+10, oy+9, P.terra); put(img, ox+11, oy+9, P.terra); put(img, ox+12, oy+9, P.terra); put(img, ox+13, oy+9, P.terra); put(img, ox+14, oy+9, P.terra)
+    put(img, ox+11, oy+10, P.terra); put(img, ox+12, oy+10, P.terra); put(img, ox+13, oy+10, P.terra)
+    put(img, ox+12, oy+11, P.terra)
+    auto_outline(img, ox, oy, 24, 24, o)
   elseif k == "warn" then
     for r = 0, 13 do
       local w = math.floor(r * 1.15) + 2
@@ -1194,10 +1200,33 @@ local function draw_station_64(img, ox, oy, key)
       line(img, ox, oy, x + shift, 34, x - shift, 22, P.white)
     end
   elseif key == "sparkle_0" or key == "sparkle_1" then
-    local s = (key == "sparkle_1") and 16 or 12
-    rect(img, ox, oy, 31, 32 - s, 2, s * 2, P.brass_hi)
-    rect(img, ox, oy, 32 - s, 31, s * 2, 2, P.brass_hi)
-    ellipse(img, ox, oy, 32, 32, 5, 5, P.white, P.brass)
+    -- Warm golden chef heart + soft aroma dots (no 4-point star)
+    local lift = (key == "sparkle_1") and -3 or 0
+    local r = (key == "sparkle_1") and 8 or 6
+    local cx_l = 32 - r + 2
+    local cx_r = 32 + r - 2
+    local cy_t = 27 + lift
+    ellipse(img, ox, oy, cx_l, cy_t, r + 1, r + 1, P.brass_dk, nil)
+    ellipse(img, ox, oy, cx_r, cy_t, r + 1, r + 1, P.brass_dk, nil)
+    for row = 0, r * 2 - 2 do
+      local w = math.max(1, math.floor((r * 2 - 2 - row) * 0.92))
+      rect(img, ox, oy, 32 - w - 1, cy_t + 3 + row, (w + 1) * 2, 1, P.brass_dk)
+    end
+    ellipse(img, ox, oy, cx_l, cy_t, r, r, P.brass_hi, nil)
+    ellipse(img, ox, oy, cx_r, cy_t, r, r, P.brass_hi, nil)
+    for row = 0, r * 2 - 3 do
+      local w = math.max(1, math.floor((r * 2 - 3 - row) * 0.92))
+      rect(img, ox, oy, 32 - w, cy_t + 2 + row, w * 2, 1, (row < 4) and P.brass_hi or P.brass)
+    end
+    ellipse(img, ox, oy, 32 - 4, cy_t - 1, 2, 2, P.cream_hi, nil)
+    if key == "sparkle_1" then
+      ellipse(img, ox, oy, 15, 19, 3, 3, P.brass_hi, nil)
+      ellipse(img, ox, oy, 49, 20, 3, 3, P.cream_hi, nil)
+      ellipse(img, ox, oy, 46, 44, 2, 2, P.brass, nil)
+    else
+      ellipse(img, ox, oy, 19, 22, 2, 2, P.cream_hi, nil)
+      ellipse(img, ox, oy, 45, 24, 2, 2, P.brass_hi, nil)
+    end
   elseif key == "burner_off" or key == "burner_on" then
     ellipse(img, ox, oy, 32, 36, 22, 14, P.iron, o)
     ellipse(img, ox, oy, 32, 36, 14, 9, (key == "burner_on") and P.blue_flm or P.iron_dk, P.steel)

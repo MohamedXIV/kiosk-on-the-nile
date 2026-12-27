@@ -345,7 +345,7 @@ func _rebuild_status_chips() -> void:
 	var cleaning := _session.hygiene.active_action()
 	if not cleaning.is_empty():
 		var mins := ceili(maxf(0, float(cleaning.required_minutes) - float(cleaning.completed_minutes)))
-		_add_chip("sparkle", _text.text("clean_progress", {"minutes": mins}))
+		_add_chip("check", _text.text("clean_progress", {"minutes": mins}))
 	var penalty := _session.mood_policy.quality_penalty(_session.needs.mood)
 	if penalty > 0 and not station_labels.is_empty():
 		_add_chip("warn", _text.text("work_mood_hint", {"penalty": penalty}))

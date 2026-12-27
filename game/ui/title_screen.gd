@@ -93,7 +93,7 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig = null, p
 	_new_button = text.key_button("new_game", func(): new_requested.emit())
 
 	_setup_action_btn(_continue_button, "play")
-	_setup_action_btn(_new_button, "sparkle")
+	_setup_action_btn(_new_button, "morning")
 
 	if can_continue:
 		SheetControls.primary(_continue_button)

@@ -42,6 +42,9 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Added official OFL `NotoSansArabic.ttf` + `NotoSans.ttf` fallback fonts alongside `Cairo.ttf` with a live persistent Font switcher (`PauseMenu -> Settings -> Font`, stored in `user://settings.cfg`).
 - Fixed hover/hover_pressed styling and font colors across `CheckButton`, `CheckBox`, `Button`, `OptionButton`, `PrimaryButton`, `QuietButton`, `DangerButton`, `NileButton`, `StationTab*`, and `PopupMenu` (zero white-on-cream text on hover).
 - Upgraded `TitleScenery3D` to render the player's **actual saved 3D Kiosk** (layout, paint, placed furniture, and saved time of day) read-only from disk when a save exists.
+- Eliminated coplanar Z-fighting across the 3D Kiosk walls, corner posts, top fascia beams, door header, front service sill, cutaway corners, and floor border/tiles in `kiosk_visual_3d.gd`, and raised orthographic camera `near` to `1.0` in `title_scenery_3d.gd` and `world_3d_bridge.gd`.
+- Replaced all 4-pointed AI sparkle icons across `items_atlas_v2.svg`, `ui_icons_extra.svg`, `hud_ui_pixel_atlas.png`, and `cooking_stations_pixel.png` with authentic Nile motifs (brass merchant wax seals, golden chef award ribbon medallion, warm golden hearts, crescent moon dots), switched `TitleScreen` `"يوم جديد"` to `"morning"` (sunrise), and switched the HUD cleaning chip to `"check"`.
+- Fixed mixed tab/space indentation in `game/app/main.gd` flagged by Godot import.
 - **Save compatibility:** No save schema change (`schema 4 / revision 30`).
 
 ### Added — offline CNE free-chat, romance progression & proactive social AI

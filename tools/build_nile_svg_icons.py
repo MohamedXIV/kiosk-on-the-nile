@@ -97,14 +97,14 @@ def g_cell(idx: int, cols: int, cell: int, body: str, stroke: str = S_ITEM) -> s
     return f'<g transform="translate({x} {y})" {stroke}>{body}</g>'
 
 
-def star_sparkle(cx: float, cy: float, r: float = 5.5, fill: str = BRASS_HI) -> str:
-    k = r * 0.32
+def gold_seal(cx: float, cy: float, r: float = 5.5, fill: str = BRASS_HI) -> str:
     return (
-        f'<path d="M{cx:.1f} {cy-r:.1f} L{cx+k:.1f} {cy-k:.1f} '
-        f'L{cx+r:.1f} {cy:.1f} L{cx+k:.1f} {cy+k:.1f} '
-        f'L{cx:.1f} {cy+r:.1f} L{cx-k:.1f} {cy+k:.1f} '
-        f'L{cx-r:.1f} {cy:.1f} L{cx-k:.1f} {cy-k:.1f} Z" '
-        f'fill="{fill}" stroke="{BRASS_DK}" stroke-width="1.2"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" '
+        f'fill="{fill}" stroke="{BRASS_DK}" stroke-width="1.3"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r*0.58:.1f}" '
+        f'fill="none" stroke="{BRASS_DK}" stroke-width="1.0"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r*0.26:.1f}" '
+        f'fill="{TERRA}" stroke="none"/>'
     )
 
 
@@ -121,7 +121,7 @@ def steam(xs=(24, 34, 44), y0=17, h=9) -> str:
 
 def draw_pack(body: str, band: str, label_bg: str, emblem: str, premium: bool = False) -> str:
     trim = f'<path d="M13 13h38v4H13z" fill="{BRASS_HI}"/>' if premium else ""
-    badge = star_sparkle(49, 14, 5.5) if premium else ""
+    badge = gold_seal(49, 14, 5.5) if premium else ""
     return (
         f'<path d="M14 14h36l4 40H10z" fill="{body}"/>'
         f'<path d="M15 16h11l-1 36H12z" fill="#ffffff" fill-opacity="0.16" stroke="none"/>'
@@ -243,7 +243,7 @@ ITEMS_ART: dict[str, str] = {
     "kebda_portion_good": (
         f'<path d="M10 30Q17 14 35 20q13-4 20 7 3 12-9 21-15 11-29 0-8-6-7-18" fill="{LIVER}"/>'
         f'<path d="M17 30q10-5 22 1m-20 8q9-3 18 1" stroke="{LIVER_HI}" fill="none"/>'
-        + star_sparkle(49, 15, 6.0)
+        + gold_seal(49, 15, 6.0)
     ),
     "chicken": (
         f'<path d="M18 21q9-12 21-6 13 7 9 19-4 11-17 11l-8 8q-1 6-7 4-7 2-8-5-3-6 5-7l8-10q-6-7-3-14z" fill="{CHICKEN}"/>'
@@ -279,7 +279,7 @@ ITEMS_ART: dict[str, str] = {
     "potato_good": (
         f'<path d="M9 34q-3-12 10-16 14-2 19 11t-8 24Q12 55 9 34z" fill="{POTATO}"/>'
         f'<path d="M33 24q15-10 22 3 8 15-5 23-12 8-20-7" fill="{POTATO_HI}"/>'
-        + star_sparkle(16, 15, 6.0)
+        + gold_seal(16, 15, 6.0)
     ),
     "onion": (
         f'<path d="M32 10q-3 11 8 17 16 8 9 20-6 10-17 10T15 47q-7-12 9-20 11-6 8-17z" fill="{ONION}"/>'
@@ -657,7 +657,8 @@ EXTRA_UI_ART: dict[str, str] = {
     ),
     "night": (
         f'<path d="M29 11a13 13 0 1 0 8 23 11 11 0 0 1-8-23z" fill="{BRASS_HI}"/>'
-        + star_sparkle(34, 15, 4.5)
+        f'<circle cx="34" cy="14" r="2.2" fill="{BRASS_HI}" stroke="none"/>'
+        f'<circle cx="39" cy="21" r="1.4" fill="{CREAM_HI}" stroke="none"/>'
     ),
     "flame_off": f'<path d="M24 12q10 11 10 19a10 10 0 0 1-20 0q0-8 10-19z" fill="{STEEL_HI}"/>',
     "flame_low": (
@@ -688,7 +689,13 @@ EXTRA_UI_ART: dict[str, str] = {
         f'<path d="M27 21l9 4v14" fill="none" stroke="{TEA}" stroke-width="3.5"/>'
         f'<ellipse cx="36" cy="40" rx="5" ry="2.6" fill="{TEA}"/>'
     ),
-    "sparkle": star_sparkle(24, 24, 15.0, BRASS_HI) + star_sparkle(12, 13, 4.5, CREAM_HI) + star_sparkle(37, 36, 4.5, CREAM_HI),
+    "sparkle": (
+        f'<path d="M17 26l-3 15 6-3 4 4 1-14z" fill="{TERRA}"/>'
+        f'<path d="M31 26l3 15-6-3-4 4-1-14z" fill="{TERRA_HI}"/>'
+        f'<circle cx="24" cy="19" r="11.5" fill="{BRASS}" stroke="{BRASS_DK}" stroke-width="2.2"/>'
+        f'<circle cx="24" cy="19" r="7.5" fill="{BRASS_HI}" stroke="{BRASS_DK}" stroke-width="1.2"/>'
+        f'<path d="M24 23.2c-4.2-2.6-5.2-5.6-3.1-7.2 1.3-1 2.5-.2 3.1.9.6-1.1 1.8-1.9 3.1-.9 2.1 1.6 1.1 4.6-3.1 7.2z" fill="{TERRA}" stroke="none"/>'
+    ),
     "warn": (
         f'<path d="M24 9l16 29H8z" fill="{BRASS_HI}"/>'
         f'<path d="M24 19v9" stroke="{INK}" stroke-width="3.4"/>'
