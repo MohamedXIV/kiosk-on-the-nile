@@ -1152,6 +1152,39 @@ func _is_in_real_conversation(visit_id: StringName) -> bool:
 	return false
 
 
+func _conversation_partner_node(actor_id: String) -> Node3D:
+	if not is_instance_valid(_session) or not is_instance_valid(runtime):
+		return null
+	if actor_id == "player":
+		if _session.personal != null and _session.personal.active():
+			var vid := str(_session.personal.visit_id())
+			if runtime.motors.has(vid) and is_instance_valid(runtime.motors[vid]):
+				return runtime.motors[vid] as Node3D
+		if _session.narrative != null:
+			var focused := _session.narrative.focused_session()
+			if focused != null and not focused.finished:
+				for p in focused.participants:
+					var ps := str(p)
+					if runtime.motors.has(ps) and is_instance_valid(runtime.motors[ps]):
+						return runtime.motors[ps] as Node3D
+		return null
+	var vid_sn := StringName(actor_id)
+	# Visitor talking with player -> face player!
+	if _session.personal != null and _session.personal.holds_visit(vid_sn):
+		return runtime.player as Node3D if is_instance_valid(runtime.player) else null
+	if _session.narrative != null:
+		var focused := _session.narrative.focused_session()
+		if focused != null and not focused.finished and actor_id in focused.participants:
+			if focused.context_extra.get("peer_participating", false) or not focused.context_extra.has("peer_id"):
+				return runtime.player as Node3D if is_instance_valid(runtime.player) else null
+	# Visitor talking face-to-face with another visitor -> face peer partner!
+	if _session.visitors != null and _session.visitors.peers.active(vid_sn):
+		var partner := str(_session.visitors.peers.partner_of(vid_sn))
+		if runtime.motors.has(partner) and is_instance_valid(runtime.motors[partner]):
+			return runtime.motors[partner] as Node3D
+	return null
+
+
 func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float = 0.016, character_id: StringName = &"") -> void:
 	var resolved_profile: StringName = character_id if not character_id.is_empty() else (&"player" if id == "player" else StringName(id))
 	if not actors.has(id) or not is_instance_valid(actors[id]):
@@ -1164,27 +1197,37 @@ func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float =
 		motor.add_child(cv)
 		actors[id] = cv
 	var visual: CharacterVisual3D = actors[id] as CharacterVisual3D
+	var is_seated := not sitting.is_empty()
+	var is_talking := (id != "player" and _is_in_real_conversation(StringName(id)))
+	var talk_partner := _conversation_partner_node(id)
 	var facing := motor.pose.facing
 	var target_yaw := atan2(facing.x, facing.y)
+	# Always turn body directly toward conversation partner when standing and talking (never talk with back turned!)
+	if not is_seated and is_instance_valid(talk_partner):
+		var to_partner := talk_partner.global_position - motor.global_position
+		if Vector2(to_partner.x, to_partner.z).length_squared() > 0.04:
+			target_yaw = atan2(to_partner.x, to_partner.z)
 	var prev_yaw: float = float(_actor_yaws.get(id, target_yaw))
 	var smooth_yaw := lerp_angle(prev_yaw, target_yaw, 1.0 - exp(-10.5 * delta))
 	_actor_yaws[id] = smooth_yaw
 	visual.rotation.y = smooth_yaw
 	visual.set_turn_rate(angle_difference(prev_yaw, smooth_yaw) / maxf(delta, 0.001))
 	visual.position = Vector3.ZERO
-	var is_seated := not sitting.is_empty()
 	if is_seated:
 		visual.position = GroundSpace3D.world(sitting.anchor - motor.pose.ground, float(sitting.height) - 0.45)
 	var is_carrying := (id == "player" and is_instance_valid(_session) and _session.cooking != null and _session.cooking.held_item() != null)
-	var is_talking := (id != "player" and _is_in_real_conversation(StringName(id)))
 	visual.update_from_world_motion(delta, motor.global_position, is_seated, is_seated and id != "player", is_carrying, is_talking)
-	if id != "player" and is_instance_valid(runtime) and is_instance_valid(runtime.player):
+	if is_instance_valid(talk_partner):
+		visual.set_look_target(talk_partner.global_position + Vector3(0.0, 1.52, 0.0), 0.90)
+	elif id != "player" and is_instance_valid(runtime) and is_instance_valid(runtime.player):
 		var player_node: Node3D = runtime.player as Node3D
 		var p_pos: Vector3 = player_node.global_position + Vector3(0.0, 1.52, 0.0)
-		if motor.global_position.distance_to(player_node.global_position) <= 2.6:
-			visual.set_look_target(p_pos, 0.75 if is_talking else 0.45)
+		if motor.global_position.distance_to(player_node.global_position) <= 2.4:
+			visual.set_look_target(p_pos, 0.40)
 		else:
 			visual.clear_look_target()
+	else:
+		visual.clear_look_target()
 	var rig := _kiosk_gi_probes if _location_id == &"kiosk" else _rooftop_gi_probes
 	if is_instance_valid(rig) and is_instance_valid(atmosphere):
 		var tw: Dictionary = atmosphere.get_time_weights()

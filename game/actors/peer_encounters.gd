@@ -10,6 +10,9 @@ func configure(data: Dictionary) -> void:
  _data=data.duplicate(true)
 func active(id: StringName) -> bool:
  return not _active.is_empty() and str(id) in [_active.initiator,_active.target]
+func partner_of(id: StringName) -> StringName:
+ if not active(id): return &""
+ return StringName(_active.target) if str(id) == _active.initiator else StringName(_active.initiator)
 func initiator() -> StringName:
  return StringName(_active.get("initiator",""))
 func prune(visits: Dictionary) -> String:

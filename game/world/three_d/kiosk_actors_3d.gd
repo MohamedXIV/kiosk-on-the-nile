@@ -68,7 +68,8 @@ func step(direction: Vector2, delta: float) -> void:
  for id in service.visits:
   var visit: VisitState=service.visits[id]
   if not motors.has(id):
-   var motor:=_motor(visit.pose,float(_spatial.npc_speed),1|4)
+   # Layer 1 only (world solids), NOT layer 4 (player-only camera bounds) so NPCs spawn & exit cleanly off-screen!
+   var motor:=_motor(visit.pose,float(_spatial.npc_speed),1)
    motors[id]=motor
    var follower:=NpcNavigation.new();follower.configure(geometry.navigation,_navigation_settings);followers[id]=follower
    avoidance.tune_motor(motor,visit.id)

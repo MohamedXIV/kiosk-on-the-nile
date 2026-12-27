@@ -546,7 +546,10 @@ func _unhandled_input(event: InputEvent) -> void:
    result = await _transition.run(func():return _commit_transition(result.details),message)
    _save.transition_active = false
   _sound.play_action(result)
-  _hud.toast.show_message(_text.text("craft_mood_penalty",{"quality":_session.cooking.quality_label(result.details.item)}) if result.ok and result.details.get("mood_penalty",0)>0 else _text.outcome(result))
+  if result.ok and result.details.get("mood_penalty",0)>0:
+   _hud.toast.show_message(_text.text("craft_mood_penalty",{"quality":_session.cooking.quality_label(result.details.item)}))
+  elif not result.ok or result.details.get("saved",false):
+   _hud.toast.show_message(_text.outcome(result))
   _busy = false
 func _commit_transition(details: Dictionary) -> ActionResult:
  var result := _session.life.sleep(int(details.sleep_hours)) if details.has("sleep_hours") else _session.life.travel(StringName(details.destination))
