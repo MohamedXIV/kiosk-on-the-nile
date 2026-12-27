@@ -499,6 +499,8 @@ func _present(delta: float = 0.0) -> void:
   _hud.dialogue.hide()
   _hud.suppress_prompts()
  _captions.visible=_session.locations.is_physical(_session.location_id)
+ if is_instance_valid(_world_3d):
+  _world_3d.set_overlay_buttons_suppressed(_modals.blocking())
  if _modals.blocking():
   _hud.dialogue.hide()
   _hud.suppress_prompts()

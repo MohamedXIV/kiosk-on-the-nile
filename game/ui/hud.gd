@@ -176,6 +176,8 @@ func configure(text: UiText) -> void:
 	var key_badge := PanelContainer.new()
 	key_badge.theme_type_variation = "MasteryBadge"
 	key_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	key_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	key_badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_prompt_keycap = Label.new()
 	_prompt_keycap.add_theme_font_size_override("font_size", 13)
 	_prompt_keycap.add_theme_color_override("font_color", CozyTheme.INK)
@@ -186,6 +188,8 @@ func configure(text: UiText) -> void:
 	_prompt = UiText.label()
 	_prompt.add_theme_font_size_override("font_size", 14)
 	_prompt.text_direction = Control.TEXT_DIRECTION_AUTO
+	_prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_prompt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_prompt.set_meta("preserve_alignment", true)
 	prompt_row.add_child(_prompt)
 	prompt_panel.hide()
@@ -229,7 +233,7 @@ func configure(text: UiText) -> void:
 
 func _layout_floating_elements() -> void:
 	if is_instance_valid(_chips_bar):
-		_chips_bar.offset_top = maxf(58.0, top_occupied_height())
+		_chips_bar.offset_top = maxf(88.0, top_occupied_height())
 	if is_instance_valid(toast):
 		toast.offset_bottom = -70.0 if not _touch_controls else -82.0
 	_touch_prompt_layout()
@@ -277,18 +281,31 @@ func present(target: InteractionTarget) -> void:
 
 	_prompt_keycap.text = key_text
 	_prompt.text = prompt_text
-	var max_prompt_w := maxf(180.0, get_viewport_rect().size.x * 0.58)
+	var max_prompt_w := maxf(240.0, get_viewport_rect().size.x * 0.62)
 	if _touch_controls:
-		max_prompt_w = maxf(140.0, get_viewport_rect().size.x - MobileControls.ACTION_SIZE.x * 2.0 - MobileControls.MARGIN * 4.0)
-	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if prompt_text.length() > 42 else TextServer.AUTOWRAP_OFF
-	_prompt.custom_minimum_size.x = 0.0
+		max_prompt_w = maxf(180.0, get_viewport_rect().size.x - MobileControls.ACTION_SIZE.x * 2.0 - MobileControls.MARGIN * 4.0)
 	_prompt_panel.visible = not prompt_text.is_empty()
 	if _prompt_panel.visible:
-		var ps := _prompt_panel.get_combined_minimum_size()
-		if ps.x > max_prompt_w:
+		# Measure single-line text width BEFORE enabling autowrap so Godot never
+		# collapses the Label inside an unsized PanelContainer to 1 letter/line.
+		var prompt_font: Font = _prompt.get_theme_font("font")
+		var prompt_fs: int = _prompt.get_theme_font_size("font_size")
+		var single_w := 0.0
+		if prompt_font != null:
+			single_w = prompt_font.get_string_size(prompt_text, HORIZONTAL_ALIGNMENT_LEFT, -1, prompt_fs).x
+		else:
+			single_w = float(prompt_text.length()) * 9.0
+		var chrome_w := 76.0
+		var avail_text_w := maxf(160.0, max_prompt_w - chrome_w)
+		if single_w > avail_text_w:
 			_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			_prompt.custom_minimum_size.x = maxf(100.0, max_prompt_w - 64.0)
-		ps = _prompt_panel.get_combined_minimum_size()
+			_prompt.custom_minimum_size.x = avail_text_w
+		else:
+			_prompt.autowrap_mode = TextServer.AUTOWRAP_OFF
+			_prompt.custom_minimum_size.x = 0.0
+		_prompt_panel.custom_minimum_size = Vector2(0.0, 36.0)
+		_prompt_panel.reset_size()
+		var ps := _prompt_panel.get_combined_minimum_size()
 		_prompt_panel.offset_left = -ps.x * 0.5
 		_prompt_panel.offset_right = ps.x * 0.5
 		_prompt_panel.offset_top = _prompt_panel.offset_bottom - ps.y

@@ -71,8 +71,9 @@ func run(check, tree: SceneTree) -> void:
 	tree.root.add_child(loader)
 	loader.show_loading("Testing…", 0.5)
 	check.is_true(loader._active)
-	loader._process(0.5)
-	check.is_true(loader._frame_index > 0)
+	check.is_true(is_instance_valid(loader._scenery))
+	loader._scenery._process(0.5)
+	check.is_true(loader._scenery._time > 0.0)
 	loader.hide_instant()
 	check.is_true(not loader._active)
 

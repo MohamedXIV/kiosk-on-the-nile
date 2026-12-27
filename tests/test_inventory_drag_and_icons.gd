@@ -11,7 +11,7 @@ func run(check, tree: SceneTree) -> void:
 		if str(item_id) == "prepared_food":
 			continue
 		var r := ItemGlyph.atlas_region_for(str(item_id))
-		check.is_true(r.size.x > 0 and r.size.y > 0)
+		check.is_true(r.size.x == 32 and r.size.y == 32)
 		var key := "%d,%d" % [int(r.position.x), int(r.position.y)]
 		check.is_true(not seen_item_regions.has(key))
 		seen_item_regions[key] = item_id
@@ -52,8 +52,8 @@ func run(check, tree: SceneTree) -> void:
 	for child in inv._grid.get_children():
 		if child is InventoryPanel.SlotTile:
 			found_slot = true
-			check.is_true(child.custom_minimum_size.x <= 64.0)
-			check.is_true(child.custom_minimum_size.y <= 64.0)
+			check.is_true(child.custom_minimum_size.x <= 76.0)
+			check.is_true(child.custom_minimum_size.y <= 76.0)
 			var expected_id := str(child.item_data.get("id", ""))
 			child.picked.emit(expected_id)
 			await tree.process_frame

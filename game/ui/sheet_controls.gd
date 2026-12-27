@@ -36,9 +36,10 @@ static func banner(parent: VBoxContainer, icon_key: String, kind: String) -> HBo
  panel.add_child(row)
  var art := TextureRect.new()
  art.texture=CozyTheme.icon_texture(icon_key)
+ art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR if CozyTheme.NILE_ICON_INDEX.has(icon_key) else CanvasItem.TEXTURE_FILTER_NEAREST
  art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
- art.custom_minimum_size=Vector2(32,32)
+ art.custom_minimum_size=Vector2(36,36)
  art.size_flags_vertical=Control.SIZE_SHRINK_CENTER
  art.mouse_filter=Control.MOUSE_FILTER_IGNORE
  row.add_child(art)
@@ -73,7 +74,7 @@ static func muted(control: Label) -> void:
  control.theme_type_variation="Muted"
 static func primary(control: Button) -> void:
  control.theme_type_variation="PrimaryButton"
-static func shell(panel: Control, width: float=1100, top: float=76, bottom: float=14) -> void:
+static func shell(panel: Control, width: float=1100, top: float=92, bottom: float=14) -> void:
  panel.theme_type_variation="Sheet"
  panel.set_meta("sheet_width",width)
  panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
@@ -90,7 +91,7 @@ static func dialog(panel: Control, max_width: float=560, min_height: float=180) 
  panel.set_meta("dialog_min_height",min_height)
  panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
  var reference: WeakRef=weakref(panel)
- var queue_fit := func():_queue_sheet_fit(reference,max_width,72,16)
+ var queue_fit := func():_queue_sheet_fit(reference,max_width,92,16)
  panel.get_viewport().size_changed.connect(queue_fit)
  panel.minimum_size_changed.connect(queue_fit)
  panel.visibility_changed.connect(queue_fit)
@@ -118,7 +119,7 @@ static func _fit_sheet(reference: WeakRef, width: float, top: float, bottom: flo
  var margin := 8.0 if compact else 16.0
  var available := minf(width,extent.x-margin*2)
  if panel.get_meta("compact_dialog",false):
-  var top_cap := CozyTheme.COMPACT_HUD_CLEARANCE if compact else 72.0
+  var top_cap := CozyTheme.COMPACT_HUD_CLEARANCE if compact else 92.0
   var max_h := maxf(140.0,extent.y-top_cap-16.0)
   var natural_h := panel.get_combined_minimum_size().y
   var min_h := float(panel.get_meta("dialog_min_height",180.0))

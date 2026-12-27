@@ -113,7 +113,7 @@ func configure(text: UiText, session: GameSession) -> void:
 	_session = session
 	_text = text
 	theme = text.make_theme()
-	SheetControls.shell(self, 1080, 72, 12)
+	SheetControls.shell(self, 1080, 92, 12)
 	theme_type_variation = "InventoryBag"
 
 	var column := VBoxContainer.new()
@@ -130,7 +130,7 @@ func configure(text: UiText, session: GameSession) -> void:
 	held_row.add_theme_constant_override("separation", 8)
 	_held_strip.add_child(held_row)
 	_held_icon = ItemGlyph.new()
-	_held_icon.custom_minimum_size = Vector2(36, 36)
+	_held_icon.custom_minimum_size = Vector2(40, 40)
 	_held_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	held_row.add_child(_held_icon)
 	_held.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -263,7 +263,7 @@ func _rebuild_category_pills() -> void:
 		btn.custom_minimum_size = Vector2(44, 44)
 		btn.tooltip_text = str(tips[cat])
 		btn.theme_type_variation = "PrimaryButton" if _active_category == cat else "QuietButton"
-		UiText.center_button_icon(btn, CozyTheme.icon_texture(str(icons[cat])), 20.0)
+		UiText.center_button_icon(btn, CozyTheme.icon_texture(str(icons[cat])), 24.0)
 		_cat_row.add_child(btn)
 
 func open() -> void:
@@ -412,7 +412,7 @@ func _render() -> void:
 			chosen = entries[0]
 			_selected_item_id = str(chosen.id)
 
-		var slot_side := 56.0 if compact else 64.0
+		var slot_side := 60.0 if compact else 72.0
 		for item in entries:
 			var item_id := str(item.id)
 			var def := _session.items.definition(StringName(str(item.definition_id)))
@@ -535,7 +535,7 @@ func _render_item_details(parent: VBoxContainer, item: Dictionary, container: Di
 	parent.add_child(top)
 	var big_glyph := ItemGlyph.new()
 	big_glyph.configure_item(def, item)
-	big_glyph.custom_minimum_size = Vector2(56, 56)
+	big_glyph.custom_minimum_size = Vector2(72, 72)
 	top.add_child(big_glyph)
 	var title_col := VBoxContainer.new()
 	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL

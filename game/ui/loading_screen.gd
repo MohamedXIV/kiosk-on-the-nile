@@ -1,11 +1,7 @@
 class_name LoadingScreen
 extends CanvasLayer
-## Warm twilight Nile pixel-art loading overlay used at boot, 3D/session load,
+## Full-bleed twilight Nile Corniche loading overlay used at boot, 3D/session load,
 ## and location transitions. Never adds generic "time keeps moving" reminders.
-const ANIM_TEX = preload("res://assets/ui/pixel/loading_nile_anim.png")
-const FRAME_COUNT := 8
-const FRAME_SIZE := 64
-const FPS := 6.0
 
 const COZY_LINES_AR := [
 	"الشاي على النار، والنيل هادي النهارده…",
@@ -21,13 +17,10 @@ const COZY_LINES_EN := [
 ]
 
 var _root: Control
-var _sprite: TextureRect
-var _atlas: AtlasTexture
+var _scenery: NileLoadingScenery
 var _stage: Label
 var _flavor: Label
 var _bar: ProgressBar
-var _frame_time: float = 0.0
-var _frame_index: int = 0
 var _line_index: int = 0
 var _active: bool = false
 
@@ -47,62 +40,77 @@ func _build() -> void:
 	_root.theme = CozyTheme.make()
 	add_child(_root)
 
-	var bg := ColorRect.new()
-	bg.color = Color("#182c38")
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_STOP
-	_root.add_child(bg)
+	_scenery = NileLoadingScenery.new()
+	_root.add_child(_scenery)
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(center)
+	# Sleek translucent title badge centered softly above the Nile horizon
+	var title_box := VBoxContainer.new()
+	title_box.anchor_left = 0.0
+	title_box.anchor_right = 1.0
+	title_box.anchor_top = 0.20
+	title_box.anchor_bottom = 0.42
+	title_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(title_box)
 
-	var card := PanelContainer.new()
-	card.theme_type_variation = "ToastPill"
-	card.custom_minimum_size = Vector2(300, 0)
-	center.add_child(card)
+	var brand := Label.new()
+	var rtl := LocaleService.current == null or LocaleService.current.rtl()
+	brand.text = "كشك ع النيل" if rtl else "Kiosk on the Nile"
+	brand.text_direction = Control.TEXT_DIRECTION_AUTO
+	brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	brand.add_theme_font_size_override("font_size", 40)
+	brand.add_theme_color_override("font_color", Color("#fff2cf"))
+	brand.add_theme_color_override("font_shadow_color", Color(0.06, 0.11, 0.16, 0.85))
+	brand.add_theme_constant_override("shadow_offset_y", 3)
+	brand.set_meta("centered", true)
+	brand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_box.add_child(brand)
+
+	# Translucent bottom strip anchored over the stone corniche deck
+	var footer := PanelContainer.new()
+	footer.anchor_left = 0.5
+	footer.anchor_right = 0.5
+	footer.anchor_top = 1.0
+	footer.anchor_bottom = 1.0
+	footer.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	footer.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	footer.offset_left = -230
+	footer.offset_right = 230
+	footer.offset_top = -114
+	footer.offset_bottom = -22
+	footer.add_theme_stylebox_override("panel", CozyTheme.box(Color(0.09, 0.13, 0.17, 0.72), Color("#e5b94e", 0.55), 14, 14))
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(footer)
 
 	var col := VBoxContainer.new()
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 10)
-	card.add_child(col)
-
-	_atlas = AtlasTexture.new()
-	_atlas.atlas = ANIM_TEX
-	_atlas.region = Rect2(0, 0, FRAME_SIZE, FRAME_SIZE)
-	_atlas.filter_clip = true
-	_sprite = TextureRect.new()
-	_sprite.texture = _atlas
-	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_sprite.custom_minimum_size = Vector2(128, 128)
-	_sprite.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	col.add_child(_sprite)
+	col.add_theme_constant_override("separation", 6)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	footer.add_child(col)
 
 	_stage = Label.new()
 	_stage.text_direction = Control.TEXT_DIRECTION_AUTO
 	_stage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stage.set_meta("centered", true)
 	_stage.add_theme_color_override("font_color", CozyTheme.IVORY)
-	_stage.add_theme_font_size_override("font_size", 18)
+	_stage.add_theme_font_size_override("font_size", 17)
 	col.add_child(_stage)
 
 	_bar = ProgressBar.new()
-	_bar.custom_minimum_size = Vector2(240, 12)
+	_bar.custom_minimum_size = Vector2(360, 10)
 	_bar.max_value = 1.0
 	_bar.value = 0.0
 	_bar.show_percentage = false
 	_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_bar.add_theme_stylebox_override("background", CozyTheme.box(Color("#2a1c12"), Color("#8c6b3d"), 4, 0))
-	_bar.add_theme_stylebox_override("fill", CozyTheme.box(Color("#e5b94e"), Color.TRANSPARENT, 4, 0))
+	_bar.add_theme_stylebox_override("background", CozyTheme.box(Color("#1f160f"), Color("#8c6b3d"), 5, 0))
+	_bar.add_theme_stylebox_override("fill", CozyTheme.box(Color("#e5b94e"), Color.TRANSPARENT, 5, 0))
 	col.add_child(_bar)
 
 	_flavor = Label.new()
 	_flavor.text_direction = Control.TEXT_DIRECTION_AUTO
 	_flavor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_flavor.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_flavor.custom_minimum_size.x = 260
+	_flavor.custom_minimum_size.x = 340
 	_flavor.set_meta("centered", true)
 	_flavor.add_theme_color_override("font_color", Color("#e4c99f"))
 	_flavor.add_theme_font_size_override("font_size", 13)
@@ -114,6 +122,8 @@ func show_loading(stage_text: String = "", progress: float = -1.0) -> void:
 	_root.show()
 	_root.modulate.a = 1.0
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	if is_instance_valid(_scenery):
+		_scenery.set_active(true)
 	set_progress(progress, stage_text)
 	_pick_flavor()
 
@@ -147,16 +157,9 @@ func fade_out(seconds: float = 0.24) -> void:
 
 func hide_instant() -> void:
 	_active = false
+	if is_instance_valid(_scenery):
+		_scenery.set_active(false)
 	if is_instance_valid(_root):
 		_root.modulate.a = 0.0
 		_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_root.hide()
-
-func _process(delta: float) -> void:
-	if not _active or not is_instance_valid(_atlas):
-		return
-	_frame_time += delta
-	if _frame_time >= 1.0 / FPS:
-		_frame_time = fposmod(_frame_time, 1.0 / FPS)
-		_frame_index = (_frame_index + 1) % FRAME_COUNT
-		_atlas.region = Rect2(_frame_index * FRAME_SIZE, 0, FRAME_SIZE, FRAME_SIZE)

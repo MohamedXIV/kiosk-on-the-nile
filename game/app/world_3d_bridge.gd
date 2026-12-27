@@ -546,6 +546,8 @@ func _update_proximity_prompts(delta: float) -> void:
 		if is_instance_valid(_stair_action_btn): _stair_action_btn.visible = false
 		if is_instance_valid(_interact_btn): _interact_btn.visible = false
 		_active_interaction = {}
+		if prompt_callback.is_valid():
+			prompt_callback.call({})
 		return
 
 	var p_xz := _apt_player_pos if _viewing_lower_floor else (_session.player_ground if is_instance_valid(_session) else Vector2.ZERO)
@@ -765,15 +767,17 @@ func activate(session: GameSession) -> ActionResult:
 	_active = true
 	visible = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = not toast_callback.is_valid()
-	if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = not _market_mode
+	if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = not toast_callback.is_valid() and not _overlay_suppressed
+	if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = not _market_mode and not _overlay_suppressed
 	if is_instance_valid(_floor_toggle_btn):
-		_floor_toggle_btn.visible = (loc == &"rooftop" and not _market_mode)
+		_floor_toggle_btn.visible = (loc == &"rooftop" and not _market_mode and not _overlay_suppressed)
 		_floor_toggle_btn.text = "Floor: Roof"
 	if is_instance_valid(_decor_toggle_btn):
-		_decor_toggle_btn.visible = (loc in [&"rooftop", &"kiosk"] and not _market_mode)
+		_decor_toggle_btn.visible = (loc in [&"rooftop", &"kiosk"] and not _market_mode and not _overlay_suppressed)
 	if is_instance_valid(_market_decor_shop_btn):
 		_market_decor_shop_btn.visible = false
+	if loc == &"kiosk" and prompt_callback.is_valid():
+		prompt_callback.call({})
 	_refresh_visuals()
 	call_deferred("_sync_psx_resolution")
 	return ActionResult.success()
@@ -797,15 +801,20 @@ func activate_market(session: GameSession) -> void:
 	_frame_camera(Vector3(0.0, 1.15, -1.0), 9.6)
 	visible = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = not toast_callback.is_valid()
+	if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = not toast_callback.is_valid() and not _overlay_suppressed
 	if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = false
 	if is_instance_valid(_floor_toggle_btn): _floor_toggle_btn.visible = false
 	if is_instance_valid(_decor_toggle_btn): _decor_toggle_btn.visible = false
-	if is_instance_valid(_market_decor_shop_btn): _market_decor_shop_btn.visible = true
+	if is_instance_valid(_market_decor_shop_btn): _market_decor_shop_btn.visible = not _overlay_suppressed
+	if prompt_callback.is_valid():
+		prompt_callback.call({})
 	if is_instance_valid(_stair_action_btn): _stair_action_btn.visible = false
 	if is_instance_valid(_interact_btn): _interact_btn.visible = false
 	if is_instance_valid(_interact_toast_lbl): _interact_toast_lbl.visible = false
 	_interact_toast_timer = 0.0
+	_active_interaction = {}
+	if prompt_callback.is_valid():
+		prompt_callback.call({})
 	if is_instance_valid(_decor_dock): _decor_dock.close_dock()
 	call_deferred("_sync_psx_resolution")
 
@@ -852,6 +861,9 @@ func deactivate() -> void:
 	if is_instance_valid(_interact_btn): _interact_btn.visible = false
 	if is_instance_valid(_interact_toast_lbl): _interact_toast_lbl.visible = false
 	_interact_toast_timer = 0.0
+	_active_interaction = {}
+	if prompt_callback.is_valid():
+		prompt_callback.call({})
 	if is_instance_valid(_decor_dock): _decor_dock.close_dock()
 	if is_instance_valid(viewport):
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -908,6 +920,23 @@ func decor_dock() -> Control:
 func close_decor_dock() -> void:
 	if is_instance_valid(_decor_dock):
 		_decor_dock.close_dock()
+
+var _overlay_suppressed: bool = false
+
+func set_overlay_buttons_suppressed(suppressed: bool) -> void:
+	if _overlay_suppressed == suppressed:
+		return
+	_overlay_suppressed = suppressed
+	if is_instance_valid(_visual_toggle_btn):
+		_visual_toggle_btn.visible = not suppressed and not toast_callback.is_valid() and (_active or _market_mode)
+	if is_instance_valid(_roof_toggle_btn):
+		_roof_toggle_btn.visible = not suppressed and _active and not _market_mode
+	if is_instance_valid(_floor_toggle_btn):
+		_floor_toggle_btn.visible = not suppressed and _active and _location_id == &"rooftop" and not _market_mode
+	if is_instance_valid(_decor_toggle_btn):
+		_decor_toggle_btn.visible = not suppressed and _active and (_location_id in [&"rooftop", &"kiosk"]) and not _market_mode
+	if is_instance_valid(_market_decor_shop_btn):
+		_market_decor_shop_btn.visible = not suppressed and _market_mode
 
 func build_embedded_visuals_controls() -> Control:
 	return PsxPostFx.build_embedded_controls(_visual_cfg, _on_visual_config_changed, _on_visual_config_reset)
