@@ -38,6 +38,9 @@ var _visitors: VisitorController
 var _router: InteractionRouter
 var _ui_layer: CanvasLayer
 var _hud: Hud
+var _pause_menu: PauseMenu
+var _loading_screen: LoadingScreen
+var _settings := UserSettings.new()
 var _title: TitleScreen
 var _transition: LocationTransition
 var _captions: SpatialCaptions
@@ -70,7 +73,10 @@ func _ready() -> void:
  _ui_layer = CanvasLayer.new()
  _ui_layer.layer = 5
  add_child(_ui_layer)
- var loading := TitleScreen.boot(_ui_layer)
+ _settings.load_settings()
+ _loading_screen = LoadingScreen.new()
+ add_child(_loading_screen)
+ _loading_screen.show_loading("بنجهّز القعدة…\nGetting things ready…", 0.25)
  _content.required_sections = SessionConfig.REQUIRED_SECTIONS.duplicate()
  add_child(_content)
  add_child(_save)
@@ -85,15 +91,18 @@ func _ready() -> void:
   result = _content.load_directory(directory)
  if not result.ok:
   push_error("Content rejected: "+str(result.details))
-  loading.text="تعذّر تجهيز القعدة. جرّب تفتح اللعبة تاني.\nCould not prepare the game. Please reopen it."
+  _loading_screen.set_progress(0.0, "تعذّر تجهيز القعدة. جرّب تفتح اللعبة تاني.\nCould not prepare the game. Please reopen it.")
   return
+ _loading_screen.set_progress(0.65)
  _config = SessionConfig.new(_content.bundle(),_content.fingerprint,_content.source_root)
  var localized := _locale.configure(_content.bundle())
  if not localized.ok:push_error("Invalid locale catalogs");return
- loading.queue_free()
+ _locale.set_locale(_settings.language)
  _text = UiText.new(_content.section("ui"))
  _save.configure_feedback(_config.section("ui").get("save_feedback",{}))
- _locale.changed.connect(func():UiText.refresh_tree(self))
+ _locale.changed.connect(func():
+  _settings.set_language(_locale.locale)
+  UiText.refresh_tree(self))
  Engine.physics_ticks_per_second = roundi(1.0/float(_config.section("time").fixed_step))
  _configure_input()
  var user_args := OS.get_cmdline_user_args()
@@ -105,7 +114,7 @@ func _ready() -> void:
  _sound = Soundscape.new()
  add_child(_sound)
  _sound.configure(_config.section("atmosphere").audio)
- _sound.set_muted(true)
+ _sound.set_muted(DisplayServer.get_name() == "headless" or _settings.audio_muted)
  _atmosphere = Atmosphere.new()
  add_child(_atmosphere)
  _atmosphere.configure(_config.section("atmosphere"))
@@ -117,7 +126,15 @@ func _ready() -> void:
  _save.completed.connect(func(result):
   if _hud:
    _hud.show_save_status("save_unconfirmed" if _save.unconfirmed else "")
-   if result.message_key!=&"web_save_unconfirmed":_hud.toast.show_message(_save_message(result)))
+   if result.message_key!=&"web_save_unconfirmed":_hud.toast.show_message(_save_message(result), "save" if result.ok else "warn"))
+ _mount_title()
+ await _loading_screen.fade_out(0.20)
+ if OS.is_debug_build():
+  _probe = QaProbe.new()
+  add_child(_probe)
+func _mount_title() -> void:
+ if is_instance_valid(_title):
+  _title.queue_free()
  _title = TitleScreen.new()
  _ui_layer.add_child(_title)
  _title.configure(_text,_save.store.has_save(),_config)
@@ -126,9 +143,37 @@ func _ready() -> void:
  _title.new_requested.connect(begin_new_game)
  _title.continue_requested.connect(continue_game)
  _title.world_3d_toggled.connect(_on_world_3d_toggled)
- if OS.is_debug_build():
-  _probe = QaProbe.new()
-  add_child(_probe)
+func return_to_title(save_first: bool = false) -> void:
+ if _busy: return
+ _busy = true
+ if save_first and _session != null:
+  _save.save_at_boundary(_session)
+ if is_instance_valid(_pause_menu):
+  _pause_menu.hide()
+  _pause_menu.queue_free()
+  _pause_menu = null
+ if is_instance_valid(_hud):
+  _hud.queue_free()
+  _hud = null
+ if is_instance_valid(_fatigue_layer):
+  _fatigue_layer.queue_free()
+  _fatigue_layer = null
+  _fatigue_overlay = null
+ if is_instance_valid(_world_3d):
+  _world_3d.deactivate()
+  _world_3d.queue_free()
+  _world_3d = null
+ if is_instance_valid(_world):
+  _world.queue_free()
+  _world = null
+ if is_instance_valid(_session):
+  _session.queue_free()
+  _session = null
+ _mobile_controls = null
+ _modals = ModalCoordinator.new()
+ if _probe: _probe.session = null
+ _mount_title()
+ _busy = false
 func _on_world_3d_toggled(enabled: bool) -> void:
  _use_world_3d = enabled
  _save.store = SaveStore.new("user://saves/kiosk_3d_preview.json") if _use_world_3d else SaveStore.new()
@@ -152,12 +197,16 @@ func _configure_input() -> void:
 func begin_new_game() -> void:
  if _busy: return
  _busy = true
+ if is_instance_valid(_loading_screen):
+  _loading_screen.show_loading("بنجهّز يوم جديد…" if _locale.rtl() else "Starting a new day…", 0.15)
+  await get_tree().process_frame
  var candidate := GameSession.new()
  add_child(candidate)
  var result := candidate.configure(_active_config())
  if not result.ok:
   candidate.queue_free()
   push_error("Session rejected: "+str(result.details))
+  if is_instance_valid(_loading_screen): _loading_screen.hide_instant()
   _busy = false
   return
  if _use_world_3d and _start_kiosk_3d:
@@ -165,19 +214,35 @@ func begin_new_game() -> void:
   candidate.player_ground = Vector2(-0.5,-0.5)
  var local := candidate.tuning.load_local()
  if not local.ok:push_warning("Invalid local tuning ignored")
+ if is_instance_valid(_loading_screen):
+  _loading_screen.set_progress(0.55)
+  await get_tree().process_frame
  _install(candidate)
+ if is_instance_valid(_loading_screen):
+  _loading_screen.set_progress(1.0)
+  await _loading_screen.fade_out(0.22)
  _busy = false
 func continue_game() -> void:
  if _busy: return
  _busy = true
+ if is_instance_valid(_loading_screen):
+  _loading_screen.show_loading("بنكمّل القعدة…" if _locale.rtl() else "Resuming your kiosk…", 0.2)
+  await get_tree().process_frame
  var result := await _save.load_candidate(_active_config())
  if result.ok:
   var candidate: GameSession = result.details.session
+  if is_instance_valid(_loading_screen):
+   _loading_screen.set_progress(0.6)
+   await get_tree().process_frame
   _install(candidate)
   var report: Dictionary=result.details.get("migration_report",{})
   if not report.is_empty() and (not report.moved.is_empty() or not report.stored.is_empty()):
    _hud.toast.show_message(_text.text("building_migration",{"moved":report.moved.size(),"stored":report.stored.size()}))
+  if is_instance_valid(_loading_screen):
+   _loading_screen.set_progress(1.0)
+   await _loading_screen.fade_out(0.22)
  else:
+  if is_instance_valid(_loading_screen): _loading_screen.hide_instant()
   push_warning("Save load rejected: %s (%s)" % [result.message_key,result.details])
   _title.show_error(result)
  _busy = false
@@ -277,8 +342,17 @@ func _install(candidate: GameSession) -> void:
  _district_panel=DistrictPanel.new()
  _hud.add_child(_district_panel)
  _district_panel.configure(_text,_session)
+ _pause_menu = PauseMenu.new()
+ _hud.add_child(_pause_menu)
+ _pause_menu.configure(_text, _session, _touch_enabled)
+ _pause_menu.save_requested.connect(_request_save)
+ _pause_menu.return_to_title_requested.connect(return_to_title)
+ _pause_menu.quit_requested.connect(func(): get_tree().quit())
+ _hud.pause_requested.connect(func(): _toggle_pause("main"))
+ _hud.settings_requested.connect(func(): _toggle_pause("settings"))
+ _session.fatigue.visual_scale = _settings.fatigue_visual_scale
  _modals=ModalCoordinator.new()
- for entry in [["menu",_menu_panel],["payment",_payment_panel],["inventory",_inventory_panel],["recipes",_recipe_panel],["visitor",_visitor_panel],["tuning",_tuning_panel],["notebook",_hud.notebook],["sleep",_hud.sleep_panel]]:_modals.register(str(entry[0]),entry[1])
+ for entry in [["pause",_pause_menu],["menu",_menu_panel],["payment",_payment_panel],["inventory",_inventory_panel],["recipes",_recipe_panel],["visitor",_visitor_panel],["tuning",_tuning_panel],["notebook",_hud.notebook],["sleep",_hud.sleep_panel]]:_modals.register(str(entry[0]),entry[1])
  _modals.register("build",_build_panel,_end_arrange)
  _modals.register("supplier",_supplier_panel,func():_session.contact.panel_requested=false;_supplier_panel.hide())
  if _touch_enabled:
@@ -317,12 +391,13 @@ func _install(candidate: GameSession) -> void:
  _captions.mouse_filter = Control.MOUSE_FILTER_IGNORE
  _hud.add_child(_captions)
  _hud.move_child(_captions,0)
- _title.hide()
- _title.queue_free()
- _title=null
+ if is_instance_valid(_title):
+  _title.hide()
+  _title.queue_free()
+  _title=null
  _session.start_new()
  _sync_world_presentation()
- _sound.set_muted(false)
+ _sound.set_muted(DisplayServer.get_name() == "headless" or _settings.audio_muted)
  if _probe: _probe.session = _session
 func _sync_world_presentation() -> void:
  if _session == null: return
@@ -437,7 +512,14 @@ func _unhandled_input(event: InputEvent) -> void:
   get_viewport().set_input_as_handled()
   return
  if _modals.blocking() and event.is_action_pressed("cancel"):
-  _modals.close_active()
+  # Protect non-dismissible payment settlement from Escape/Back.
+  if _payment_panel != null and _payment_panel.visible:
+   return
+  if _pause_menu != null and _pause_menu.visible:
+   _pause_menu.close_menu()
+  else:
+   _modals.close_active()
+  get_viewport().set_input_as_handled()
   return
  if _supplier_panel!=null and _supplier_panel.visible:
   if event.is_action_pressed("cancel"):_session.contact.panel_requested=false;_supplier_panel.hide()
@@ -510,6 +592,10 @@ func _unhandled_input(event: InputEvent) -> void:
    return
  if event.is_action_pressed("cancel") and _session.seat_use.player_seated():
   _session.seat_use.stand();get_viewport().set_input_as_handled();return
+ if event.is_action_pressed("cancel") and not _modals.blocking():
+  _toggle_pause("main")
+  get_viewport().set_input_as_handled()
+  return
  if event.is_action_pressed("interact_primary") or event.is_action_pressed("interact_secondary"):
   get_viewport().set_input_as_handled()
   _busy = true
@@ -568,8 +654,23 @@ func _toggle_notebook() -> void:
  _session.hygiene.interrupt_clean()
  if _hud.notebook.visible: _hud.notebook.hide()
  else:_hud.notebook.open()
+func _toggle_pause(view: String = "main") -> void:
+ if _pause_menu == null or _transition.active: return
+ if _pause_menu.visible:
+  _pause_menu.close_menu()
+ else:
+  _pause_menu.open(view)
 func _notification(what: int) -> void:
- if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+ if what==NOTIFICATION_WM_GO_BACK_REQUEST:
+  if _session == null: return
+  if _payment_panel != null and _payment_panel.visible: return
+  if _pause_menu != null and _pause_menu.visible:
+   _pause_menu.close_menu()
+  elif _modals.blocking():
+   _modals.close_active()
+  else:
+   _toggle_pause("main")
+ elif what==NOTIFICATION_APPLICATION_FOCUS_OUT:
   _focused = false
   if _mobile_controls!=null:_mobile_controls.reset()
   if _sound: _sound.set_muted(true)
@@ -577,7 +678,7 @@ func _notification(what: int) -> void:
    for action in _text.data.input: Input.action_release(action)
  elif what==NOTIFICATION_APPLICATION_FOCUS_IN:
   _focused = true
-  if _sound and _session and not _application_paused: _sound.set_muted(false)
+  if _sound and _session and not _application_paused: _sound.set_muted(DisplayServer.get_name() == "headless" or _settings.audio_muted)
  elif what==NOTIFICATION_APPLICATION_PAUSED:
   _application_paused=true
   if _mobile_controls!=null:_mobile_controls.reset()
@@ -586,7 +687,7 @@ func _notification(what: int) -> void:
    for action in _text.data.input:Input.action_release(action)
  elif what==NOTIFICATION_APPLICATION_RESUMED:
   _application_paused=false
-  if _sound and _session and _focused:_sound.set_muted(false)
+  if _sound and _session and _focused:_sound.set_muted(DisplayServer.get_name() == "headless" or _settings.audio_muted)
 
 func _step_motion(delta: float) -> void:
  if _is_3d_active():

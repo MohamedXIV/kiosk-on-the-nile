@@ -9,11 +9,20 @@ const PROFILES := {
  "stir": {"seconds":0.20,"frequency":470.0,"noise":0.78,"decay":14.0,"seed":31},
  "add": {"seconds":0.16,"frequency":160.0,"noise":0.75,"decay":22.0,"seed":47},
 }
+const EXTENDED_PROFILES := {
+ "sizzle": {"seconds":0.24,"frequency":900.0,"noise":0.95,"decay":10.0,"seed":59},
+ "fry": {"seconds":0.22,"frequency":620.0,"noise":0.92,"decay":12.0,"seed":67},
+ "oven_ding": {"seconds":0.30,"frequency":1480.0,"noise":0.08,"decay":9.0,"seed":73},
+ "clink": {"seconds":0.11,"frequency":1820.0,"noise":0.18,"decay":28.0,"seed":83},
+ "ui_tap": {"seconds":0.05,"frequency":780.0,"noise":0.25,"decay":55.0,"seed":97},
+ "ui_drop": {"seconds":0.09,"frequency":420.0,"noise":0.35,"decay":32.0,"seed":101},
+ "mastery": {"seconds":0.32,"frequency":1180.0,"noise":0.06,"decay":8.0,"seed":113},
+}
 
-static func build() -> Dictionary:
+static func _build_from(source: Dictionary) -> Dictionary:
  var streams: Dictionary={}
- for kind in PROFILES:
-  var profile: Dictionary=PROFILES[kind]
+ for kind in source:
+  var profile: Dictionary=source[kind]
   var count:=roundi(float(profile.seconds)*RATE)
   var samples:=PackedByteArray();samples.resize(count*2)
   var rng:=RandomNumberGenerator.new();rng.seed=int(profile.seed)
@@ -30,3 +39,9 @@ static func build() -> Dictionary:
   stream.loop_mode=AudioStreamWAV.LOOP_DISABLED;stream.data=samples
   streams[kind]=stream
  return streams
+
+static func build() -> Dictionary:
+ return _build_from(PROFILES)
+
+static func build_extended() -> Dictionary:
+ return _build_from(EXTENDED_PROFILES)

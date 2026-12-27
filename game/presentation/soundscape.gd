@@ -8,10 +8,12 @@ var _muted: bool = false
 var _cooking_cues: Dictionary = {}
 var _cooking_player: AudioStreamPlayer
 func configure(data: Dictionary) -> void:
+ UserSettings.ensure_audio_buses()
  _data = data.duplicate(true)
  for id in data.layers:
   var player := AudioStreamPlayer.new()
   player.stream = load(data.layers[id].path).duplicate()
+  player.bus = "Ambience"
   if player.stream is AudioStreamWAV:
    player.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
    player.stream.loop_begin=0
@@ -23,11 +25,15 @@ func configure(data: Dictionary) -> void:
  for id in data.cues:
   var player := AudioStreamPlayer.new()
   player.stream = load(data.cues[id])
+  player.bus = "SFX"
   add_child(player)
   _cues[id] = player
  _cooking_cues=CookingFeedbackAudio.build()
+ var extended:=CookingFeedbackAudio.build_extended()
+ for key in extended:_cooking_cues[key]=extended[key]
  _cooking_player=AudioStreamPlayer.new()
  _cooking_player.name="CookingFeedbackPlayer"
+ _cooking_player.bus="SFX"
  _cooking_player.volume_db=CookingFeedbackAudio.GAIN_DB
  add_child(_cooking_player)
 func present(location: StringName, cooking: CookingService, home: HomeService, items: ItemStore = null, spaces: SpaceService = null, workflow: RecipeWorkflow = null) -> void:
@@ -71,6 +77,8 @@ func play_cooking_feedback(kind: String) -> void:
  _cooking_player.stop()
  _cooking_player.stream=_cooking_cues[kind]
  _cooking_player.play()
+func play_ui_cue(kind: String) -> void:
+ play_cooking_feedback(kind)
 func set_muted(value: bool) -> void:
  _muted = value
  if value and is_instance_valid(_cooking_player):_cooking_player.stop()

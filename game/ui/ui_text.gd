@@ -37,10 +37,11 @@ static func button(value: String, callback: Callable) -> Button:
 ## the font baseline and the outer shadow. A passive child preserves the
 ## real native Button, keyboard focus, tooltip and pressed signal.
 const BUTTON_FACE_CENTER_Y := -2.5
-static func center_button_icon(button: Button, texture: Texture2D, extent: float = 26.0) -> TextureRect:
+static func center_button_icon(button: Button, texture: Texture2D, extent: float = 24.0) -> TextureRect:
  var image := TextureRect.new()
  image.name="CenteredIcon"
  image.texture=texture
+ image.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
  image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  image.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -69,8 +70,9 @@ static func refresh_tree(root: Node) -> void:
   root.layout_direction=Control.LAYOUT_DIRECTION_RTL if LocaleService.current.rtl() else Control.LAYOUT_DIRECTION_LTR
   if root is Label or root is Button or root is RichTextLabel:
    root.text_direction=Control.TEXT_DIRECTION_AUTO
-  if root is Label:root.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-  if root.has_meta("centered") and root is Label:root.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  if root is Label:
+   if root.has_meta("centered"):root.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+   elif not root.has_meta("preserve_alignment"):root.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
   if root.has_meta("text_ref"):root.set("text",localized(str(root.get_meta("text_ref")),root.get_meta("text_args",{}),str(root.get_meta("source_fallback",""))))
   if root is OptionButton and root.has_meta("locale_picker"):root.select(0 if LocaleService.current.rtl() else 1)
  for child in root.get_children():refresh_tree(child)
