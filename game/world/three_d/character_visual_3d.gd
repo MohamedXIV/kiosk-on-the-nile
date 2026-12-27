@@ -263,6 +263,12 @@ func _prepare_external_model(root_node: Node) -> void:
 					var mat := mi.get_active_material(s)
 					if mat is StandardMaterial3D:
 						var dup := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+						# Enforce real lit shading (never VRoid KHR_materials_unlit / unshaded)
+						dup.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+						dup.emission_enabled = false
+						dup.disable_ambient_light = false
+						dup.disable_receive_shadows = false
+						dup.metallic = 0.0
 						dup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 						dup.roughness = maxf(dup.roughness, 0.88)
 						mi.set_surface_override_material(s, dup)

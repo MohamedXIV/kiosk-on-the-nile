@@ -16,6 +16,7 @@ Usage (from repo root):
 """
 
 import argparse
+from collections import deque
 import os
 import shutil
 import sys
@@ -162,20 +163,92 @@ def _is_skin_material(mat_name: str) -> bool:
     return "_SKIN" in u and "FACE" not in u
 
 
-def remove_occluded_skin_under_cloth(meshes):
+def _get_protected_vgroup_indices(obj):
+    protected_tokens = (
+        "head", "neck", "hair", "j_sec_", "face", "eye",
+        "lefthand", "righthand", "hand", "thumb", "index", "middle", "ring", "little",
+        "leftfoot", "rightfoot", "lefttoes", "righttoes", "foot", "toe",
+    )
+    idxs = set()
+    for vg in obj.vertex_groups:
+        ln = vg.name.lower()
+        if any(tok in ln for tok in protected_tokens):
+            idxs.add(vg.index)
+    return idxs
+
+
+def _find_head_cutoff_z(arm, meshes) -> float:
+    if arm and arm.data and arm.data.bones:
+        for name in ("Head", "J_Bip_C_Head", "head", "Neck", "J_Bip_C_Neck", "neck"):
+            b = arm.data.bones.get(name)
+            if b:
+                return (arm.matrix_world @ b.head_local).z - 0.02
+    min_z, max_z = _measure_evaluated_z_bounds(meshes)
+    return min_z + (max_z - min_z) * 0.80
+
+
+def _compute_face_islands(bm):
+    """Assign each face a connected-component island ID via shared edges."""
+    island_id = {}
+    cur_id = 0
+    for f in bm.faces:
+        if f.index in island_id:
+            continue
+        q = deque([f])
+        island_id[f.index] = cur_id
+        while q:
+            cf = q.popleft()
+            for e in cf.edges:
+                for nf in e.link_faces:
+                    if nf.index not in island_id:
+                        island_id[nf.index] = cur_id
+                        q.append(nf)
+        cur_id += 1
+    return island_id
+
+
+def _raycast_outer_different_island(bvh, island_id, src_idx: int, origin: Vector, normal: Vector, max_dist: float):
     """
-    Delete occluded inner skin polygons covered by outer clothing layers via BVH raycast.
-    Works both when cloth & skin are separate materials AND for double-layered regions
-    inside a merged Body mesh (never touches Face or Hair meshes).
+    March an outward ray from a face along +normal, stepping past self-island hits
+    and inner-lining backfaces (hit_norm.dot(normal) <= 0.12), to detect any same-facing
+    outer shell from a DIFFERENT connected island covering this face.
     """
+    src_island = island_id.get(src_idx, -1)
+    cur_orig = origin + normal * 0.0002
+    rem = max_dist
+    for _ in range(8):
+        if rem <= 0.0004:
+            return None
+        hit_loc, hit_norm, hit_idx, hit_dist = bvh.ray_cast(cur_orig, normal, rem)
+        if hit_loc is None:
+            return None
+        if hit_idx != src_idx and island_id.get(hit_idx, -1) != src_island and hit_norm.dot(normal) > 0.12:
+            return (hit_loc, hit_norm, hit_idx, (hit_loc - origin).length)
+        step = max(hit_dist, 0.0004) + 0.0004
+        cur_orig = cur_orig + normal * step
+        rem -= step
+    return None
+
+
+def remove_occluded_inner_layers(arm, meshes):
+    """
+    Delete occluded inner layers (skin under cloth AND inner cloth like jeans waistbands
+    under outer T-shirts/jackets/dresses) via connected-island outward BVH raycasting,
+    and gently tuck the surviving boundary seam inward so animation never causes poking.
+    Never touches Face, Hair, Head/Neck, Hands/Fingers, or Feet/Shoes.
+    """
+    head_cutoff_z = _find_head_cutoff_z(arm, meshes)
     total_deleted = 0
+    total_tucked = 0
+
     for obj in meshes:
         lname = obj.name.lower()
         if "face" in lname or "hair" in lname:
             continue
 
+        protected_vgs = _get_protected_vgroup_indices(obj)
         mat_names = [s.material.name if s.material else "" for s in obj.material_slots]
-        has_separate_cloth = any(_is_cloth_material(n) for n in mat_names) and any(_is_skin_material(n) for n in mat_names)
+        mw = obj.matrix_world
 
         bm = bmesh.new()
         bm.from_mesh(obj.data)
@@ -183,69 +256,79 @@ def remove_occluded_skin_under_cloth(meshes):
         bm.verts.ensure_lookup_table()
         bm.normal_update()
 
-        if has_separate_cloth:
-            # Build BVH exclusively from cloth polygons
-            cloth_verts = [v.co.copy() for v in bm.verts]
-            cloth_polys = [
-                tuple(v.index for v in f.verts)
-                for f in bm.faces
-                if 0 <= f.material_index < len(mat_names) and _is_cloth_material(mat_names[f.material_index])
-            ]
-            if not cloth_polys:
-                bm.free()
+        deform_layer = bm.verts.layers.deform.active
+        island_id = _compute_face_islands(bm)
+        bvh = BVHTree.FromBMesh(bm)
+
+        # Determine which vertices are protected (head/hair/hands/feet)
+        protected_verts = set()
+        for v in bm.verts:
+            if (mw @ v.co).z >= head_cutoff_z:
+                protected_verts.add(v.index)
                 continue
-            bvh = BVHTree.FromPolygons(cloth_verts, cloth_polys)
-            to_del = []
-            near_verts = set()
-            for f in bm.faces:
-                if not (0 <= f.material_index < len(mat_names) and _is_skin_material(mat_names[f.material_index])):
+            if deform_layer is not None and protected_vgs:
+                dvert = v[deform_layer]
+                if dvert:
+                    dom_vg = max(dvert.items(), key=lambda kv: kv[1])[0]
+                    if dom_vg in protected_vgs:
+                        protected_verts.add(v.index)
+
+        to_del = []
+        for f in bm.faces:
+            # Never touch hair materials or protected head/hand/foot regions
+            if 0 <= f.material_index < len(mat_names):
+                mn_up = mat_names[f.material_index].upper()
+                if "_HAIR" in mn_up or "_EYE" in mn_up or "_FACE" in mn_up or "SHOE" in mn_up:
                     continue
-                center = f.calc_center_median()
-                normal = f.normal
-                if normal.length_squared < 1e-8:
-                    continue
-                # Check if an outward-facing cloth surface sits within 0.4mm..28mm along +normal
-                hit_loc, hit_norm, _hit_idx, hit_dist = bvh.ray_cast(center + normal * 0.0004, normal, 0.028)
-                if hit_loc is not None and hit_norm.dot(normal) > 0.05:
-                    to_del.append(f)
-                else:
-                    # Gently tuck surviving skin verts very close to cloth boundary inward by 3mm
-                    near_loc, near_norm, _ni, near_dist = bvh.find_nearest(center, 0.008)
-                    if near_loc is not None and near_norm.dot(normal) > 0.2:
-                        for v in f.verts:
-                            near_verts.add(v)
-            if to_del:
-                bmesh.ops.delete(bm, geom=to_del, context="FACES")
-                total_deleted += len(to_del)
-            for v in near_verts:
-                if v.is_valid:
-                    v.co -= v.normal * 0.003
-        else:
-            # Single-atlas merged Body mesh: check self-occlusion where an outer same-facing layer
-            # covers an inner polygon within 0.8mm..16mm along +normal (classic cloth-over-skin gap).
-            bvh = BVHTree.FromBMesh(bm)
-            to_del = []
-            for f in bm.faces:
-                center = f.calc_center_median()
-                normal = f.normal
-                if normal.length_squared < 1e-8:
-                    continue
-                hit_loc, hit_norm, hit_idx, hit_dist = bvh.ray_cast(center + normal * 0.0008, normal, 0.016)
-                if hit_loc is not None and hit_idx != f.index and hit_norm.dot(normal) > 0.35:
-                    # Confirm the covering polygon is not itself covered (i.e. it is outer cloth)
-                    h2, _, _, _ = bvh.ray_cast(hit_loc + hit_norm * 0.001, hit_norm, 0.016)
-                    if h2 is None:
-                        to_del.append(f)
-            if to_del:
-                bmesh.ops.delete(bm, geom=to_del, context="FACES")
-                total_deleted += len(to_del)
+            if any(v.index in protected_verts for v in f.verts):
+                continue
+            center = f.calc_center_median()
+            normal = f.normal
+            if normal.length_squared < 1e-8:
+                continue
+            hit = _raycast_outer_different_island(bvh, island_id, f.index, center, normal, 0.060)
+            if hit is not None:
+                to_del.append(f)
+
+        seam_verts = set()
+        for f in to_del:
+            for v in f.verts:
+                seam_verts.add(v)
+
+        if to_del:
+            bmesh.ops.delete(bm, geom=to_del, context="FACES")
+            total_deleted += len(to_del)
+
+        # Tuck surviving seam vertices right at the hem/cuff exit inward by 5mm,
+        # and their immediate 1-ring neighbors (if still close under an outer shell) by 2.5mm.
+        bm.normal_update()
+        tucked_primary = set()
+        for v in seam_verts:
+            if v.is_valid and v.normal.length_squared > 1e-8:
+                v.co -= v.normal * 0.005
+                tucked_primary.add(v)
+                total_tucked += 1
+
+        secondary_verts = set()
+        for v in tucked_primary:
+            for e in v.link_edges:
+                ov = e.other_vert(v)
+                if ov.is_valid and ov not in tucked_primary:
+                    secondary_verts.add(ov)
+        for v in secondary_verts:
+            if v.is_valid and v.normal.length_squared > 1e-8:
+                v.co -= v.normal * 0.0025
+                total_tucked += 1
 
         bm.to_mesh(obj.data)
         bm.free()
         obj.data.update()
 
-    if total_deleted > 0:
-        print(f"[VRoidOpt] Deleted {total_deleted} occluded inner skin polygons under clothing")
+    if total_deleted > 0 or total_tucked > 0:
+        print(
+            f"[VRoidOpt] Deleted {total_deleted} occluded inner-layer polygons "
+            f"(skin + inner cloth) and tucked {total_tucked} hem/cuff seam vertices"
+        )
 
 
 def _count_tris(mesh_obj) -> int:
@@ -285,6 +368,11 @@ def strip_shapekeys_and_decimate(meshes, target_tris: int, keep_shapekeys: bool)
 
 
 def normalize_materials_for_psx_mobile(meshes):
+    """
+    Replace VRoid KHR_materials_unlit (EMISSION/LIGHT_PATH) shader graphs with clean,
+    properly lit matte Principled BSDF materials (Nearest filtering, zero emission)
+    so Godot imports real lit PBR materials that respond to sun/moon, shadows & GI.
+    """
     seen = set()
     for obj in meshes:
         for slot in obj.material_slots:
@@ -292,24 +380,71 @@ def normalize_materials_for_psx_mobile(meshes):
             if not mat or mat.name in seen:
                 continue
             seen.add(mat.name)
-            if not mat.node_tree:
+            mat.use_nodes = True
+            nt = mat.node_tree
+            if not nt:
                 continue
-            bsdf = None
-            for n in mat.node_tree.nodes:
-                if n.type == "BSDF_PRINCIPLED":
-                    bsdf = n
-                    break
-            if bsdf:
-                if "Roughness" in bsdf.inputs:
-                    bsdf.inputs["Roughness"].default_value = 0.92
-                if "Specular IOR Level" in bsdf.inputs:
-                    bsdf.inputs["Specular IOR Level"].default_value = 0.08
-                elif "Specular" in bsdf.inputs:
-                    bsdf.inputs["Specular"].default_value = 0.08
-            for n in mat.node_tree.nodes:
-                if n.type == "TEX_IMAGE":
-                    n.interpolation = "Closest"
-    print(f"[VRoidOpt] Normalized {len(seen)} materials for GL Compatibility PSX look")
+
+            # Extract existing albedo texture and alpha linkage before rebuilding graph
+            albedo_img = None
+            had_alpha_link = False
+            for n in nt.nodes:
+                if n.type == "TEX_IMAGE" and n.image is not None:
+                    if albedo_img is None:
+                        albedo_img = n.image
+                    if "Alpha" in n.outputs and len(n.outputs["Alpha"].links) > 0:
+                        had_alpha_link = True
+
+            # Preserve alpha cutout/blend method for eyelashes, hair tips, and eye highlights
+            m_upper = mat.name.upper()
+            use_alpha = had_alpha_link and (
+                "_FACE" in m_upper
+                or "_EYE" in m_upper
+                or "_HAIR" in m_upper
+                or "BROW" in m_upper
+                or "LASH" in m_upper
+                or getattr(mat, "blend_method", "OPAQUE") in ("BLEND", "CLIP", "HASHED")
+            )
+
+            nt.nodes.clear()
+            out_node = nt.nodes.new(type="ShaderNodeOutputMaterial")
+            out_node.location = (320, 0)
+
+            bsdf = nt.nodes.new(type="ShaderNodeBsdfPrincipled")
+            bsdf.location = (0, 0)
+            if "Roughness" in bsdf.inputs:
+                bsdf.inputs["Roughness"].default_value = 0.92
+            if "Metallic" in bsdf.inputs:
+                bsdf.inputs["Metallic"].default_value = 0.0
+            if "Specular IOR Level" in bsdf.inputs:
+                bsdf.inputs["Specular IOR Level"].default_value = 0.08
+            elif "Specular" in bsdf.inputs:
+                bsdf.inputs["Specular"].default_value = 0.08
+            if "Emission Strength" in bsdf.inputs:
+                bsdf.inputs["Emission Strength"].default_value = 0.0
+
+            if albedo_img is not None:
+                tex = nt.nodes.new(type="ShaderNodeTexImage")
+                tex.location = (-340, 0)
+                tex.image = albedo_img
+                tex.interpolation = "Closest"
+                nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+                if use_alpha and "Alpha" in bsdf.inputs:
+                    nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+
+            nt.links.new(bsdf.outputs["BSDF"], out_node.inputs["Surface"])
+
+            if not use_alpha:
+                if hasattr(mat, "blend_method"):
+                    try:
+                        mat.blend_method = "OPAQUE"
+                    except Exception:
+                        pass
+            else:
+                if hasattr(mat, "alpha_threshold"):
+                    mat.alpha_threshold = 0.5
+
+    print(f"[VRoidOpt] Converted {len(seen)} materials to lit matte Principled BSDF (Closest filter)")
 
 
 def _measure_evaluated_z_bounds(meshes):
@@ -342,10 +477,22 @@ def normalize_metric_scale_and_origin(arm, meshes, target_height: float):
         post_min_z, _ = _measure_evaluated_z_bounds(meshes)
         root_obj.location.z -= post_min_z
         bpy.context.view_layer.update()
+
+        # Bake scale & location cleanly into Armature + Meshes so Skeleton3D has unit (1,1,1) scale
+        # (prevents double-scaled skinned AABBs and Mixamo Hips track scale distortion in Godot!)
+        bpy.ops.object.select_all(action="DESELECT")
+        if arm:
+            arm.select_set(True)
+            bpy.context.view_layer.objects.active = arm
+        for m in meshes:
+            m.select_set(True)
+        bpy.ops.object.transform_apply(location=True, rotation=False, scale=True)
+        bpy.context.view_layer.update()
+
         v_min, v_max = _measure_evaluated_z_bounds(meshes)
         print(
             f"[VRoidOpt] Normalized height {cur_h:.3f}m -> {v_max - v_min:.3f}m "
-            f"(scale={scale_f:.3f}, min_z={v_min:.4f}, max_z={v_max:.4f})"
+            f"(baked scale={scale_f:.3f}, min_z={v_min:.4f}, max_z={v_max:.4f})"
         )
 
 
@@ -375,7 +522,7 @@ def main():
     cleanup_non_essential_objects(arm)
     meshes = get_character_meshes(arm)
     rename_humanoid_bones(arm)
-    remove_occluded_skin_under_cloth(meshes)
+    remove_occluded_inner_layers(arm, meshes)
     strip_shapekeys_and_decimate(meshes, args.target_tris, args.keep_shapekeys)
     normalize_materials_for_psx_mobile(meshes)
     normalize_metric_scale_and_origin(arm, meshes, args.height)
