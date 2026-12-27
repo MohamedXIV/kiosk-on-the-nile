@@ -178,7 +178,8 @@ static func _serve(owner: RecipeWorkflow, job: Dictionary, change: ItemChangeSet
  output.id=StringName("food_%d" % int(change.state.next_id));change.state.next_id=int(change.state.next_id)+1
  output.recipe_id=StringName(job.recipe_id);output.food_id=StringName(job.definition.output.food_id)
  var hold_damage:=HoldingHeat.damage(batch.attributes,owner._clock.world_minutes)
- output.initial_quality=HoldingHeat.quality(float(job.initial_quality),hold_damage);output.prepared_at=float(job.ready_at)
+ var mastery_bonus:=CozyMastery.bonus(job)
+ output.initial_quality=clampf(HoldingHeat.quality(float(job.initial_quality),hold_damage)+mastery_bonus,0.0,100.0);output.prepared_at=float(job.ready_at)
  output.freshness=FoodFreshness.transition(batch.attributes.freshness,"ambient",owner._clock.world_minutes)
  var warmth:=float(HoldingHeat.view(batch.attributes.holding,owner._clock.world_minutes).warmth) if batch.attributes.has("holding") else PreparedTemperature.cooled(1.0,owner._clock.world_minutes-output.prepared_at)
  output.temperature=PreparedTemperature.begin(owner._clock.world_minutes,warmth)
@@ -192,6 +193,9 @@ static func _serve(owner: RecipeWorkflow, job: Dictionary, change: ItemChangeSet
  job.portions_served=int(job.portions_served)+1
  attributes.merge({"source_job_id":job.id,"portion_index":job.portions_served,"personal_use":bool(job.get("personal_use",false)),"serving_plan":plan.details.plan.duplicate(true),"serving_evidence":serving,"portioned_at":owner._clock.world_minutes})
  if job.definition.has("holding_heat"):attributes["holding_damage"]=hold_damage
+ if CozyMastery.achieved(job,str(job.recipe_id)):
+  attributes["craft_mastery"]=true
+  attributes["craft_mastery_bonus"]=mastery_bonus
  change.state.items[str(output.id)]={"id":str(output.id),"definition_id":"prepared_food","kind":"prepared","quantity":1,"container_id":"player_hand","attributes":attributes}
  batch.attributes.portions_remaining=int(batch.attributes.portions_remaining)-int(units)
  job.portion_results[str(output.id)]=attributes.duplicate(true)

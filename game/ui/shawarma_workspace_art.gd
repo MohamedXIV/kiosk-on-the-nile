@@ -1,5 +1,5 @@
-extends Control
-## Procedural preview of the actual workflow stage, not a simulation.
+extends CookingFeedbackSurface
+## Tactile pixel-art shawarma spit, marinating fridge & animated slicing preview.
 const SURFACE:=Vector2(360,140)
 var accepts: Callable
 var transfer: Callable
@@ -8,13 +8,20 @@ func _init() -> void:
  custom_minimum_size.y=150;mouse_filter=Control.MOUSE_FILTER_STOP
 func update_state(value: Dictionary) -> void:
  if _state==value:return
- _state=value.duplicate(true);queue_redraw()
+ _state=value.duplicate(true)
+ set_ambient_heat(bool(_state.get("heat_on",false)) and str(_state.get("kind",""))=="batch_heat")
+ queue_redraw()
 func _factor() -> float:return minf(size.x/SURFACE.x,size.y/SURFACE.y)
 func _can_drop_data(position: Vector2,data: Variant) -> bool:
  var point: Vector2=(position-(size-SURFACE*_factor())*0.5)/maxf(0.001,_factor())
- return _state.get("transfer") in ["store","load"] and Rect2(115,8,130,124).has_point(point) and accepts.is_valid() and accepts.call(data)
+ var ok: bool = _state.get("transfer") in ["store","load"] and Rect2(115,8,130,124).has_point(point) and accepts.is_valid() and bool(accepts.call(data))
+ set_drop_highlight(ok)
+ return ok
 func _drop_data(position: Vector2,data: Variant) -> void:
- if _can_drop_data(position,data) and transfer.is_valid():transfer.call(data)
+ set_drop_highlight(false)
+ if _can_drop_data(position,data) and transfer.is_valid():
+  pulse("sizzle")
+  transfer.call(data)
 func _draw() -> void:
  var factor:=_factor();draw_set_transform((size-SURFACE*factor)*0.5,0,Vector2.ONE*factor)
  draw_rect(Rect2(Vector2.ZERO,SURFACE),Color("#cdb38e"))
@@ -28,6 +35,7 @@ func _draw() -> void:
   if target=="load":draw_rect(Rect2(142,24,76,86),Color("#e6dfcf"),false,2);return
   if _state.get("heat_on",false):
    for y in [30,54,78,102]:draw_rect(Rect2(129,y,5,15),Color("#ee9c55"))
+   draw_feedback_steam(Vector2(180, 26), 18.0)
   var meat:=Color("#e0aa91").lerp(Color("#a66838"),ratio)
   meat=meat.darkened(float(_state.get("overdone",0))*0.35)
   if not _state.get("sellable",true):meat=meat.darkened(0.45)
@@ -36,6 +44,9 @@ func _draw() -> void:
    var half:=maxf(7,width-float(n)*2)
    draw_line(Vector2(180-half,30+n*9),Vector2(180+half,30+n*9),meat.darkened(float(n%3)*0.07),10,true)
   if _state.get("slicing",false):draw_line(Vector2(224,42),Vector2(201,95),Color("#e9eee9"),5,true)
+  draw_drop_highlight(Rect2(115,8,130,124), drop_highlight)
+  draw_feedback_ripple(Vector2(180, 68), 48.0, pulse_fraction("sizzle"))
+  draw_mastery_sparkles(Vector2(180, 66))
   return
  if kind=="assemble":
   draw_circle(Vector2(180,70),51,Color("#e8d0a2"));draw_circle(Vector2(180,70),44,Color("#d2a168"))

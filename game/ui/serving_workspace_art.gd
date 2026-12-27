@@ -1,6 +1,6 @@
 class_name ServingWorkspaceArt
-extends Control
-## A preview of a single staged portion, never an owner of food or stock.
+extends CookingFeedbackSurface
+## Tactile pixel-art serving & layered sandwich assembly preview. Never owns stock.
 const SURFACE:=Vector2(420,136)
 const BOARD:=Rect2(172,10,232,116)
 const CENTER:=Vector2(288,68)
@@ -34,9 +34,14 @@ func _get_drag_data(position: Vector2) -> Variant:
  set_drag_preview(preview)
  return payload
 func _can_drop_data(position: Vector2,data: Variant) -> bool:
- return _factor()>0.0 and BOARD.has_point(_point(position)) and accepts.is_valid() and accepts.call(data)
+ var ok: bool = _factor()>0.0 and BOARD.has_point(_point(position)) and accepts.is_valid() and bool(accepts.call(data))
+ set_drop_highlight(ok)
+ return ok
 func _drop_data(position: Vector2,data: Variant) -> void:
- if _can_drop_data(position,data) and transfer.is_valid():transfer.call(data)
+ set_drop_highlight(false)
+ if _can_drop_data(position,data) and transfer.is_valid():
+  pulse("add")
+  transfer.call(data)
 func _oval(center: Vector2,radii: Vector2,color: Color) -> void:
  var points:=PackedVector2Array()
  for i in range(48):points.append(center+Vector2.from_angle(TAU*float(i)/48)*radii)
@@ -97,3 +102,6 @@ func _draw() -> void:
  if _draft.get("takeaway",false):
   draw_colored_polygon(PackedVector2Array([CENTER+Vector2(-86,-28),CENTER+Vector2(-30,32),CENTER+Vector2(62,32),CENTER+Vector2(86,-24),CENTER+Vector2(86,48),CENTER+Vector2(-86,48)]),Color("#ece4cf"))
   draw_line(CENTER+Vector2(-86,-28),CENTER+Vector2(-30,32),Color("#ad9e82"),1.5);draw_line(CENTER+Vector2(86,-24),CENTER+Vector2(62,32),Color("#ad9e82"),1.5)
+ draw_drop_highlight(BOARD, drop_highlight)
+ draw_feedback_ripple(CENTER, 56.0, pulse_fraction("add"))
+ draw_mastery_sparkles(CENTER)

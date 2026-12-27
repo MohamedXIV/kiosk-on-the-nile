@@ -20,9 +20,14 @@ func update_state(value: Dictionary,materials: Array) -> void:
 func _factor() -> float:return minf(size.x/SURFACE.x,size.y/SURFACE.y)
 func _point(position: Vector2) -> Vector2:return (position-(size-SURFACE*_factor())*0.5)/maxf(0.001,_factor())
 func _can_drop_data(position: Vector2,data: Variant) -> bool:
- return accepts.is_valid() and accepts.call(data) and _point(position).distance_to(CENTER)<58
+ var ok: bool = accepts.is_valid() and bool(accepts.call(data)) and _point(position).distance_to(CENTER)<58
+ set_drop_highlight(ok)
+ return ok
 func _drop_data(position: Vector2,data: Variant) -> void:
- if _can_drop_data(position,data) and transfer.is_valid():transfer.call(data)
+ set_drop_highlight(false)
+ if _can_drop_data(position,data) and transfer.is_valid():
+  pulse("sizzle")
+  transfer.call(data)
 func _gui_input(event: InputEvent) -> void:
  if _state.get("kind")!="passive_heat" or _state.get("heat")=="off" or int(_state.get("pan_turns",0))>=int(_state.get("pan_target",0)) or not stir.is_valid():
   _gesture.reset();return
@@ -75,10 +80,16 @@ func _draw() -> void:
   draw_line(tip,tip+Vector2.from_angle(angle)*38,Color("#c9c9ba"),5,true);draw_circle(tip,5,Color("#c9c9ba"))
 
  draw_feedback_ripple(CENTER,48.0,pulse_fraction("add"))
+ draw_feedback_ripple(CENTER,52.0,pulse_fraction("sizzle"))
+ if drop_highlight:
+  draw_arc(CENTER,57.0,0,TAU,36,Color("#5baab2"),3.0,true)
  if ambient_heat:
+  var h := str(_state.get("heat","low"))
+  draw_flame(Rect2(CENTER + Vector2(-34, 24), Vector2(68, 28)), h)
   for n in range(4):
    var phase:=fposmod(ambient_phase/2.0+float(n)/4.0,1.0)
    var center:=CENTER+Vector2.from_angle(n*2.4)*26.0
    draw_arc(center,2.0+phase*4.0,0,TAU,16,Color(1.0,0.87,0.60,(1.0-phase)*0.55),1.2,true)
   draw_feedback_ripple(CENTER,46.0,pulse_fraction("stir"))
   draw_feedback_steam(CENTER-Vector2(0,23),17.0)
+ draw_mastery_sparkles(CENTER)

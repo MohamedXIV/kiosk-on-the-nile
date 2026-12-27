@@ -15,17 +15,20 @@ func configure(session: GameSession,job: Dictionary) -> void:
  var row:=HBoxContainer.new();add_child(row)
  for key in _spec:
   var material: String=key
-  var button:=SheetControls.button("",func():_cut(material));button.custom_minimum_size.x=0;button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  var button:=SheetControls.button("",func():_cut(material,false));button.custom_minimum_size.x=0;button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  button.icon=ItemGlyph.texture_for(material);button.expand_icon=true;button.add_theme_constant_override("icon_max_width",24)
   row.add_child(button);_buttons[material]=button
  update_active(session.workflow.progress_view(_id))
-func _cut(material: String) -> void:
+func _cut(material: String, sweet_spot: bool = true) -> void:
  if not is_inside_tree() or is_queued_for_deletion():return
  var before:=int(_session.workflow.progress_view(_id).get("chop_counts",{}).get(material,0))
- var result:=_session.workflow.act(_id,&"chop",{"material":material})
+ var result:=_session.workflow.act(_id,&"chop",{"material":material,"sweet_spot":sweet_spot})
  if result.ok:
   var after:=_session.workflow.progress_view(_id)
   update_active(after)
-  if int(after.get("chop_counts",{}).get(material,0))>before:_board.pulse("cut",material)
+  if int(after.get("chop_counts",{}).get(material,0))>before:
+   _board.pulse("cut",material)
+   if sweet_spot:_board.pulse_mastery()
 func update_active(progress: Dictionary) -> void:
  var counts: Dictionary=progress.get("chop_counts",{})
  _board.update_counts(counts)

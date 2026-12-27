@@ -1,68 +1,167 @@
 class_name CookingFeedbackSurface
 extends Control
-## Ephemeral presentation only. No simulation clocks, inventory or input ownership.
+## Ephemeral tactile presentation layer backed by Aseprite pixel-art station sprites.
+## No simulation clocks, inventory, or input ownership.
 signal feedback_started(kind: String)
-const PULSE_SECONDS := 0.32
-const REDRAW_INTERVAL := 1.0 / 12.0
+
+const STATIONS_ATLAS = preload("res://assets/ui/pixel/cooking_stations_pixel.png")
+const MANIFEST_PATH := "res://assets/ui/pixel/pixel_atlas_manifest.json"
+const PULSE_SECONDS := 0.36
+const MASTERY_SECONDS := 0.55
+const REDRAW_INTERVAL := 1.0 / 30.0
+
+static var _station_regions: Dictionary = {}
+static var _manifest_loaded: bool = false
+
 var feedback_kind := ""
 var feedback_subject := ""
 var feedback_remaining := 0.0
+var mastery_remaining := 0.0
+var mastery_pos := Vector2.ZERO
 var ambient_heat := false
 var ambient_phase := 0.0
+var drop_highlight := false
 var _redraw_elapsed := 0.0
 
+static func _ensure_manifest() -> void:
+	if _manifest_loaded:
+		return
+	_manifest_loaded = true
+	if not FileAccess.file_exists(MANIFEST_PATH):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
+	if parsed is Dictionary:
+		var stations: Dictionary = parsed.get("stations", {})
+		for k in stations:
+			var arr: Array = stations[k]
+			if arr.size() == 4:
+				_station_regions[str(k)] = Rect2(float(arr[0]), float(arr[1]), float(arr[2]), float(arr[3]))
+
+static func station_region(key: String) -> Rect2:
+	_ensure_manifest()
+	return _station_regions.get(key, Rect2())
+
 func _ready() -> void:
- visibility_changed.connect(_sync_feedback_processing)
- _sync_feedback_processing()
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	visibility_changed.connect(_sync_feedback_processing)
+	_sync_feedback_processing()
 
 func _exit_tree() -> void:
- _clear_transient_feedback()
- set_process(false)
+	_clear_transient_feedback()
+	set_process(false)
 
 func _clear_transient_feedback() -> void:
- feedback_kind="";feedback_subject="";feedback_remaining=0.0;ambient_phase=0.0;_redraw_elapsed=0.0
+	feedback_kind = ""
+	feedback_subject = ""
+	feedback_remaining = 0.0
+	mastery_remaining = 0.0
+	ambient_phase = 0.0
+	_redraw_elapsed = 0.0
 
 func pulse(kind: String, subject: String = "") -> void:
- if not is_visible_in_tree() or is_queued_for_deletion():return
- feedback_kind=kind;feedback_subject=subject;feedback_remaining=PULSE_SECONDS
- _redraw_elapsed=0.0;queue_redraw();_sync_feedback_processing()
- feedback_started.emit(kind)
+	if not is_visible_in_tree() or is_queued_for_deletion():
+		return
+	feedback_kind = kind
+	feedback_subject = subject
+	feedback_remaining = PULSE_SECONDS
+	_redraw_elapsed = 0.0
+	queue_redraw()
+	_sync_feedback_processing()
+	feedback_started.emit(kind)
+
+func pulse_mastery(at_position: Vector2 = Vector2(-1, -1)) -> void:
+	if not is_visible_in_tree() or is_queued_for_deletion():
+		return
+	mastery_remaining = MASTERY_SECONDS
+	mastery_pos = at_position if at_position.x >= 0.0 else size * 0.5
+	_redraw_elapsed = 0.0
+	queue_redraw()
+	_sync_feedback_processing()
+	feedback_started.emit("mastery")
 
 func set_ambient_heat(enabled: bool) -> void:
- if enabled==ambient_heat:return
- ambient_heat=enabled;ambient_phase=0.0;queue_redraw();_sync_feedback_processing()
+	if enabled == ambient_heat:
+		return
+	ambient_heat = enabled
+	ambient_phase = 0.0
+	queue_redraw()
+	_sync_feedback_processing()
+
+func set_drop_highlight(enabled: bool) -> void:
+	if drop_highlight == enabled:
+		return
+	drop_highlight = enabled
+	queue_redraw()
 
 func _sync_feedback_processing() -> void:
- if not is_visible_in_tree():
-  _clear_transient_feedback()
- set_process(is_visible_in_tree() and (ambient_heat or feedback_remaining>0.0))
+	if not is_visible_in_tree():
+		_clear_transient_feedback()
+	set_process(is_visible_in_tree() and (ambient_heat or feedback_remaining > 0.0 or mastery_remaining > 0.0))
 
 func _process(delta: float) -> void:
- if not is_visible_in_tree():
-  _sync_feedback_processing();return
- var had_pulse:=feedback_remaining>0.0
- feedback_remaining=maxf(0.0,feedback_remaining-delta)
- if ambient_heat:ambient_phase=fposmod(ambient_phase+delta,2.0)
- _redraw_elapsed+=delta
- if had_pulse and feedback_remaining==0.0:
-  feedback_kind="";feedback_subject="";queue_redraw()
- elif _redraw_elapsed>=REDRAW_INTERVAL:
-  _redraw_elapsed=fposmod(_redraw_elapsed,REDRAW_INTERVAL);queue_redraw()
- if not ambient_heat and feedback_remaining==0.0:set_process(false)
+	if not is_visible_in_tree():
+		_sync_feedback_processing()
+		return
+	var had_pulse := feedback_remaining > 0.0 or mastery_remaining > 0.0
+	feedback_remaining = maxf(0.0, feedback_remaining - delta)
+	mastery_remaining = maxf(0.0, mastery_remaining - delta)
+	if ambient_heat:
+		ambient_phase = fposmod(ambient_phase + delta, 2.0)
+	_redraw_elapsed += delta
+	if had_pulse and feedback_remaining == 0.0 and mastery_remaining == 0.0:
+		feedback_kind = ""
+		feedback_subject = ""
+		queue_redraw()
+	elif _redraw_elapsed >= REDRAW_INTERVAL:
+		_redraw_elapsed = fposmod(_redraw_elapsed, REDRAW_INTERVAL)
+		queue_redraw()
+	if not ambient_heat and feedback_remaining == 0.0 and mastery_remaining == 0.0:
+		set_process(false)
 
 func pulse_fraction(kind: String) -> float:
- return feedback_remaining/PULSE_SECONDS if feedback_kind==kind else 0.0
+	return feedback_remaining / PULSE_SECONDS if feedback_kind == kind else 0.0
+
+func mastery_fraction() -> float:
+	return mastery_remaining / MASTERY_SECONDS
+
+func draw_station_sprite(key: String, target: Rect2, modulate: Color = Color.WHITE) -> void:
+	var reg := station_region(key)
+	if reg.size.x > 0.0:
+		draw_texture_rect_region(STATIONS_ATLAS, target, reg, modulate)
+
+func draw_flame(target: Rect2, level: String) -> void:
+	if level == "off" or level.is_empty():
+		return
+	var frame := "0" if fposmod(ambient_phase * 5.0, 2.0) < 1.0 else "1"
+	var sprite_key := "flame_%s_%s" % [level if level in ["low", "med", "high"] else ("med" if level == "medium" else "low"), frame]
+	draw_station_sprite(sprite_key, target)
+
+func draw_drop_highlight(target: Rect2, active: bool) -> void:
+	if not active:
+		return
+	draw_dashed_line(target.position, Vector2(target.end.x, target.position.y), Color("#37818a"), 2.5, 6.0)
+	draw_dashed_line(Vector2(target.end.x, target.position.y), target.end, Color("#37818a"), 2.5, 6.0)
+	draw_dashed_line(target.end, Vector2(target.position.x, target.end.y), Color("#37818a"), 2.5, 6.0)
+	draw_dashed_line(Vector2(target.position.x, target.end.y), target.position, Color("#37818a"), 2.5, 6.0)
 
 func draw_feedback_ripple(center: Vector2, radius: float, strength: float) -> void:
- if strength<=0.0:return
- draw_arc(center,radius*(1.0-0.6*strength),0,TAU,32,Color(1.0,0.91,0.72,strength*0.75),1.7,true)
+	if strength <= 0.0:
+		return
+	draw_arc(center, radius * (1.0 - 0.55 * strength), 0, TAU, 32, Color(1.0, 0.91, 0.72, strength * 0.85), 2.0, true)
 
 func draw_feedback_steam(center: Vector2, spread: float) -> void:
- if not ambient_heat:return
- for n in range(3):
-  var phase:=fposmod(ambient_phase/2.0+float(n)/3.0,1.0)
-  var start:=center+Vector2((n-1)*spread,-phase*18.0)
-  var points:=PackedVector2Array()
-  for segment in range(5):
-   points.append(start+Vector2(sin(float(segment)*1.1+phase*TAU)*3.0,-float(segment)*4.0))
-  draw_polyline(points,Color(1.0,0.96,0.86,sin(phase*PI)*0.65),2.0,true)
+	if not ambient_heat:
+		return
+	var frame := "steam_0" if fposmod(ambient_phase * 3.0, 2.0) < 1.0 else "steam_1"
+	draw_station_sprite(frame, Rect2(center - Vector2(spread * 1.4, 34.0), Vector2(spread * 2.8, 38.0)), Color(1, 1, 1, 0.72))
+
+func draw_mastery_sparkles(center: Vector2) -> void:
+	var s := mastery_fraction()
+	if s <= 0.0:
+		return
+	var key := "sparkle_1" if s > 0.5 else "sparkle_0"
+	var spread := (1.0 - s) * 28.0 + 8.0
+	for i in range(3):
+		var ang := float(i) * TAU / 3.0 - PI * 0.5
+		var pos := center + Vector2.from_angle(ang) * spread
+		draw_station_sprite(key, Rect2(pos - Vector2(14, 14), Vector2(28, 28)), Color(1, 0.96, 0.75, s))

@@ -69,7 +69,9 @@ func _draw() -> void:
    else:draw_line(Vector2(x+2,y+h*0.3),Vector2(x+w-2,y+h*0.35),Color("#ac6851"),2,true)
   if amount<goal:
    var x:=cut_lane(index).get_center().x
-   draw_dashed_line(Vector2(x,lane.position.y+4),Vector2(x,lane.end.y-4),Color("#fff3d5"),2,5)
+   draw_dashed_line(Vector2(x,lane.position.y+4),Vector2(x,lane.end.y-4),Color("#ffe28a"),2.5,5)
+   draw_circle(Vector2(x,lane.position.y+10),3.5,Color("#e5b94e"))
+   draw_circle(Vector2(x,lane.end.y-10),3.5,Color("#e5b94e"))
   for n in range(goal):draw_circle(Vector2(center.x+(n-(goal-1)*0.5)*12,120),4,Color("#52794e") if n<amount else Color("#8b7661"))
 
   if feedback_subject==key and pulse_fraction("cut")>0.0:
@@ -79,3 +81,4 @@ func _draw() -> void:
    draw_line(Vector2(x,center.y-22),Vector2(x,center.y+22),Color(1.0,0.91,0.72,strength),2,true)
    draw_line(tip,tip+Vector2(22,-13),Color("#c9d0ca"),9,true)
    draw_line(tip+Vector2(22,-13),tip+Vector2(36,-21),Color("#5a4637"),7,true)
+ draw_mastery_sparkles(BOARD * 0.5)

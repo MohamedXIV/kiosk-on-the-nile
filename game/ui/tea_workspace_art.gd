@@ -100,15 +100,24 @@ func _draw() -> void:
   draw_rect(Rect2(28,48,98,53),Color("#908678"))
   draw_rect(Rect2(34,54,86,41),Color("#d7c9ac"))
   for x in [40,114]:draw_line(Vector2(x,62),Vector2(x,88),ink,3,true)
+ if drop_highlight:
+  var tgt := Vector2(305,77) if _stage=="heat" else Vector2(77,74) if _stage=="brew" else Vector2(85,73)
+  draw_arc(tgt,36.0,0,TAU,32,Color("#5baab2"),2.5,true)
+ draw_mastery_sparkles(CUP_CENTER)
 
 func _can_drop_data(position: Vector2,data: Variant) -> bool:
- if not accepts.is_valid() or not accepts.call(data):return false
+ if not accepts.is_valid() or not accepts.call(data):
+  set_drop_highlight(false)
+  return false
  var scale_factor := minf(size.x/360.0,size.y/126.0)
  if scale_factor<=0:return false
  var point := (position-(size-Vector2(360,126)*scale_factor)*0.5)/scale_factor
  var target := Vector2(55 if data.get("material")=="tea" else 116,73) if _stage=="measure" else Vector2(305,77) if _stage=="heat" else Vector2(77,74)
- return point.distance_to(target)<=(32.0 if _stage!="brew" else 48.0)
+ var ok := point.distance_to(target)<=(32.0 if _stage!="brew" else 48.0)
+ set_drop_highlight(ok)
+ return ok
 func _drop_data(position: Vector2,data: Variant) -> void:
+ set_drop_highlight(false)
  if _can_drop_data(position,data) and transfer.is_valid():transfer.call(data)
 
 func _get_drag_data(position: Vector2) -> Variant:

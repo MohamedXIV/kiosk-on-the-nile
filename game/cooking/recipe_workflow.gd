@@ -122,24 +122,33 @@ func act(job_id: StringName, action_id: StringName, options: Dictionary={}) -> A
  if action_id==&"chop":
   var material: Variant=options.get("material")
   var spec:=ChoppingPreparation.targets(candidate.definition)
-  if step.kind!="prepare" or candidate.inputs_consumed or options.size()!=1 or not material is String or not spec.has(material) or int(candidate.get("chop_counts",{}).get(material,0))>=int(spec[material]):return _fail("invalid_cooking_stage")
+  var has_sweet := options.has("sweet_spot") and options.get("sweet_spot") is bool
+  var valid_size := options.size()==1 or (options.size()==2 and has_sweet)
+  if step.kind!="prepare" or candidate.inputs_consumed or not valid_size or not material is String or not spec.has(material) or int(candidate.get("chop_counts",{}).get(material,0))>=int(spec[material]):return _fail("invalid_cooking_stage")
   if not _near(StringName(candidate.devices[step.capability]),StringName(candidate.location_id)):return _fail("equipment_out_of_reach")
   _jobs[str(job_id)].chop_counts[material]=int(candidate.chop_counts[material])+1
-  return ActionResult.success({"chop_counts":_jobs[str(job_id)].chop_counts.duplicate(true)})
+  if has_sweet: CozyMastery.record(_jobs[str(job_id)], bool(options.get("sweet_spot", false)))
+  return ActionResult.success({"chop_counts":_jobs[str(job_id)].chop_counts.duplicate(true),"mastery":CozyMastery.state(_jobs[str(job_id)])})
  if action_id in [&"pan_add",&"pan_stir"]:
   var pan:=PanPreparation.spec(candidate.definition)
   if pan.is_empty():return _fail("invalid_cooking_stage")
   if not _near(StringName(candidate.devices[step.capability]),StringName(candidate.location_id)):return _fail("equipment_out_of_reach")
   if action_id==&"pan_add":
    var material: Variant=options.get("material")
-   if candidate.inputs_consumed or options.size()!=1 or not material is String or material in candidate.pan_loaded or not candidate.definition.inputs.any(func(input):return input.definition_id==material):return _fail("invalid_cooking_stage")
+   var has_sweet_add := options.has("sweet_spot") and options.get("sweet_spot") is bool
+   var valid_add_size := options.size()==1 or (options.size()==2 and has_sweet_add)
+   if candidate.inputs_consumed or not valid_add_size or not material is String or material in candidate.pan_loaded or not candidate.definition.inputs.any(func(input):return input.definition_id==material):return _fail("invalid_cooking_stage")
+   if has_sweet_add: CozyMastery.record(_jobs[str(job_id)], bool(options.get("sweet_spot", false)))
    if step.kind=="passive_heat":return _publish_process(RecipeProcesses.add_pan_input(self,candidate,material))
    if step.kind!="prepare":return _fail("invalid_cooking_stage")
    _jobs[str(job_id)].pan_loaded.append(material)
   else:
-   if step.kind!="passive_heat" or not options.is_empty() or candidate.heat=="off" or int(candidate.pan_turns)>=int(pan.stir_target):return _fail("invalid_cooking_stage")
+   var has_sweet_stir := options.has("sweet_spot") and options.get("sweet_spot") is bool
+   var valid_stir_opts := options.is_empty() or (options.size()==1 and has_sweet_stir)
+   if step.kind!="passive_heat" or not valid_stir_opts or candidate.heat=="off" or int(candidate.pan_turns)>=int(pan.stir_target):return _fail("invalid_cooking_stage")
    _jobs[str(job_id)].pan_turns=int(candidate.pan_turns)+1
-  return ActionResult.success()
+   if has_sweet_stir: CozyMastery.record(_jobs[str(job_id)], bool(options.get("sweet_spot", false)))
+  return ActionResult.success({"mastery":CozyMastery.state(_jobs[str(job_id)])})
  if RecipeProcesses.supports(candidate.definition):return _publish_process(RecipeProcesses.prepare_action(self,candidate,action_id,options))
  if step.kind=="batch_heat":
   BatchPreparation.sync_roast(_jobs[str(job_id)],_clock.world_minutes)
@@ -151,11 +160,14 @@ func act(job_id: StringName, action_id: StringName, options: Dictionary={}) -> A
  if not _near(StringName(action_device),StringName(candidate.location_id)):return _fail("equipment_out_of_reach")
  if action_id==&"stir":
   var target := TeaMeasurement.stir_target(candidate.definition)
-  if candidate.recipe_id!="tea" or step.kind!="brew" or not candidate.inputs_consumed or target<=0 or int(candidate.get("stir_turns",0))>=target or not options.is_empty():return _fail("invalid_cooking_stage")
+  var has_sweet_tea := options.has("sweet_spot") and options.get("sweet_spot") is bool
+  var valid_tea_opts := options.is_empty() or (options.size()==1 and has_sweet_tea)
+  if candidate.recipe_id!="tea" or step.kind!="brew" or not candidate.inputs_consumed or target<=0 or int(candidate.get("stir_turns",0))>=target or not valid_tea_opts:return _fail("invalid_cooking_stage")
   # Like elapsed progress, this is job-owned state, not a new inventory transaction.
   # Do not rebuild the workbench mid-gesture; progress_view observes this immediately.
   _jobs[str(job_id)]["stir_turns"]=int(candidate.get("stir_turns",0))+1
-  return ActionResult.success({"stir_turns":_jobs[str(job_id)].stir_turns})
+  if has_sweet_tea: CozyMastery.record(_jobs[str(job_id)], bool(options.get("sweet_spot", false)))
+  return ActionResult.success({"stir_turns":_jobs[str(job_id)].stir_turns,"mastery":CozyMastery.state(_jobs[str(job_id)])})
  var result := RecipeStepHandlers.apply(step,candidate,action_id,{})
  if not result.ok:return result
  var change := _inventory.items.candidate()
@@ -255,7 +267,7 @@ func progress_view(id: StringName) -> Dictionary:
     holding=HoldingHeat.view(batch.attributes.holding,_clock.world_minutes)
     holding["dry"]=float(holding.damage)>=float(batch.attributes.holding.profile.dry_at)
     holding["burnt"]=HoldingHeat.quality(float(batch.attributes.initial_quality),float(holding.damage))<=0
- return {"texture_stage":texture_stage,"holding":holding,"sellable":sellable,"pan_loaded":record.get("pan_loaded",[]).duplicate(true),"pan_can_start":PanPreparation.can_start(record),"pan_additions":record.get("pan_additions",{}).duplicate(true),"pan_base_duration":float(step.duration),"pan_waiting":step.kind=="passive_heat" and not PanPreparation.all_loaded(record) and float(record.elapsed)>=float(step.duration),"pan_turns":int(record.get("pan_turns",0)),"pan_target":int(PanPreparation.spec(record.definition).get("stir_target",0)),"chop_counts":record.get("chop_counts",{}).duplicate(true),"stir_turns":int(record.get("stir_turns",0)),"stir_target":TeaMeasurement.stir_target(record.definition),"freshness_stage":freshness_stage,"step_id":str(step.id),"kind":str(step.kind),"elapsed":float(roast.get("elapsed",record.elapsed)),"duration":float(roast.get("duration",PanPreparation.duration(record,float(step.duration)) if step.kind=="passive_heat" else step.duration)),"roast_burnt":bool(roast.get("burnt",false)),"roast_overdone":float(roast.get("overdone",0)),"portions":portions,"portions_served":int(record.get("portions_served",0)),"heat_on":bool(roast.get("heat_on",record.get("heat_on",true))),"slicing":record.has("pending_slice"),"heat":str(record.get("heat","medium")),"process":RecipeProcesses.supports(record.definition)}
+ return {"mastery":CozyMastery.state(record),"mastery_achieved":CozyMastery.achieved(record),"texture_stage":texture_stage,"holding":holding,"sellable":sellable,"pan_loaded":record.get("pan_loaded",[]).duplicate(true),"pan_can_start":PanPreparation.can_start(record),"pan_additions":record.get("pan_additions",{}).duplicate(true),"pan_base_duration":float(step.duration),"pan_waiting":step.kind=="passive_heat" and not PanPreparation.all_loaded(record) and float(record.elapsed)>=float(step.duration),"pan_turns":int(record.get("pan_turns",0)),"pan_target":int(PanPreparation.spec(record.definition).get("stir_target",0)),"chop_counts":record.get("chop_counts",{}).duplicate(true),"stir_turns":int(record.get("stir_turns",0)),"stir_target":TeaMeasurement.stir_target(record.definition),"freshness_stage":freshness_stage,"step_id":str(step.id),"kind":str(step.kind),"elapsed":float(roast.get("elapsed",record.elapsed)),"duration":float(roast.get("duration",PanPreparation.duration(record,float(step.duration)) if step.kind=="passive_heat" else step.duration)),"roast_burnt":bool(roast.get("burnt",false)),"roast_overdone":float(roast.get("overdone",0)),"portions":portions,"portions_served":int(record.get("portions_served",0)),"heat_on":bool(roast.get("heat_on",record.get("heat_on",true))),"slicing":record.has("pending_slice"),"heat":str(record.get("heat","medium")),"process":RecipeProcesses.supports(record.definition)}
 func active_at(instance_id: StringName) -> Dictionary:
  for id in _active_jobs:
   var record: Dictionary=_jobs[id]
@@ -369,7 +381,7 @@ func _prepared_output(job: Dictionary, change: ItemChangeSet, options: Dictionar
  var hygiene_penalty := 0
  for evidence in job.step_results:hygiene_penalty=maxi(hygiene_penalty,int(evidence.get("hygiene_evidence",{}).get("penalty",0)))
  for input in job.input_evidence:hygiene_penalty=maxi(hygiene_penalty,int(input.attributes.get("hygiene_penalty",0)))
- item.initial_quality=RecipeProcesses.initial_quality(job,technique)
+ item.initial_quality=clampf(RecipeProcesses.initial_quality(job,technique)+CozyMastery.bonus(job),0.0,100.0)
  item.prepared_at=float(job.get("ready_at",_clock.world_minutes))
  item.freshness=FoodFreshness.transition(job.get("freshness",FoodFreshness.begin(item.prepared_at)),"ambient",_clock.world_minutes)
  for input in job.input_evidence:
@@ -391,6 +403,9 @@ func _prepared_output(job: Dictionary, change: ItemChangeSet, options: Dictionar
  attributes["portioned_at"]=_clock.world_minutes
  attributes["serving_plan"]=plan.details.plan.duplicate(true);attributes["serving_evidence"]=serving.details.evidence
  attributes.merge({"personal_use":bool(job.get("personal_use",false)) or job.input_evidence.any(func(input):return input.attributes.get("personal_use",false)),"source_job_id":job.id,"technique_grade":technique,"mood_penalty":job.quality_penalty,"hygiene_penalty":hygiene_penalty,"step_evidence":job.step_results.duplicate(true)})
+ if CozyMastery.achieved(job,str(job.recipe_id)):
+  attributes["craft_mastery"]=true
+  attributes["craft_mastery_bonus"]=CozyMastery.bonus(job)
  change.state.items[str(item.id)]={"id":str(item.id),"definition_id":"prepared_food","kind":"prepared","quantity":1,"container_id":"player_hand","attributes":attributes}
  return ActionResult.success({"item":item})
 func _hygiene_evidence(job: Dictionary, step: Dictionary) -> Dictionary:

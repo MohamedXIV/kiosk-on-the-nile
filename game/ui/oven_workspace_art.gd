@@ -1,12 +1,29 @@
-extends Control
-## Schematic oven and tray; the ready transition and portions come from RecipeWorkflow.
+extends CookingFeedbackSurface
+## Tactile pixel-art oven with animated glow and real Drag-and-Drop tray loading.
 const SURFACE:=Vector2(360,140)
+const OVEN_TARGET:=Rect2(112,24,136,100)
+var accepts: Callable
+var transfer: Callable
 var _state: Dictionary={}
 func _init() -> void:
- custom_minimum_size.y=150;mouse_filter=Control.MOUSE_FILTER_IGNORE
+ custom_minimum_size.y=150;mouse_filter=Control.MOUSE_FILTER_STOP
 func update_state(value: Dictionary) -> void:
  if _state==value:return
- _state=value.duplicate(true);queue_redraw()
+ _state=value.duplicate(true)
+ var h := str(_state.get("heat","off"))
+ set_ambient_heat(h!="off" and str(_state.get("kind",""))=="passive_heat")
+ queue_redraw()
+func _factor() -> float:return minf(size.x/SURFACE.x,size.y/SURFACE.y)
+func _point(position: Vector2) -> Vector2:return (position-(size-SURFACE*_factor())*0.5)/maxf(0.001,_factor())
+func _can_drop_data(position: Vector2,data: Variant) -> bool:
+ var ok: bool = str(_state.get("kind","")) in ["prepare","transfer"] and OVEN_TARGET.has_point(_point(position)) and accepts.is_valid() and bool(accepts.call(data))
+ set_drop_highlight(ok)
+ return ok
+func _drop_data(position: Vector2,data: Variant) -> void:
+ set_drop_highlight(false)
+ if _can_drop_data(position,data) and transfer.is_valid():
+  pulse("oven_ding")
+  transfer.call(data)
 func _draw() -> void:
  var factor:=minf(size.x/SURFACE.x,size.y/SURFACE.y)
  draw_set_transform((size-SURFACE*factor)*0.5,0,Vector2.ONE*factor)
@@ -35,8 +52,15 @@ func _draw() -> void:
  if kind=="passive_heat":
   draw_rect(Rect2(122,43,116,76),Color(0.63,0.72,0.73,0.14));draw_rect(Rect2(122,43,116,76),frame.darkened(0.25),false,3)
   draw_line(Vector2(139,48),Vector2(221,48),frame.lightened(0.3),5,true)
+  if active:
+   var pulse_a := 0.14 + 0.10 * sin(ambient_phase * PI * 2.0)
+   draw_rect(Rect2(128,49,104,64),Color(1.0,0.68,0.24,pulse_a))
+   draw_feedback_steam(Vector2(180, 32), 20.0)
  else:
   draw_rect(Rect2(122,119,116,12),frame.darkened(0.25));draw_line(Vector2(137,126),Vector2(223,126),frame.lightened(0.3),3,true)
+ draw_drop_highlight(OVEN_TARGET, drop_highlight)
+ draw_feedback_ripple(Vector2(180, 74), 52.0, pulse_fraction("oven_ding"))
+ draw_mastery_sparkles(Vector2(180, 70))
 func _tray(origin: Vector2,ratio: float,count: int,sellable: bool) -> void:
  draw_rect(Rect2(origin,Vector2(82,34)),Color("#a4ada7"));draw_rect(Rect2(origin+Vector2(4,4),Vector2(74,26)),Color("#795f42"))
  var color:=Color("#f0dfa3").lerp(Color("#c78e43"),clampf(ratio,0,1))

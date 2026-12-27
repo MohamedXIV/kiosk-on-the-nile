@@ -315,7 +315,8 @@ func _install(candidate: GameSession) -> void:
  _payment_panel=PaymentPanel.new();_hud.add_child(_payment_panel);_payment_panel.configure(_text,_session)
  _payment_panel.completed.connect(func(result):
   _sound.play_action(result)
-  _hud.toast.show_message(_text.text("payment_gift_done") if result.details.get("settlement")=="gift" else _text.text("payment_discount_done" if int(result.details.get("discount_minor",0))>0 else "payment_paid_done",{"amount":NotebookView.money(int(result.details.get("payment",0)))})))
+  var msg := _text.text("payment_gift_done") if result.details.get("settlement")=="gift" else _text.text("payment_discount_done" if int(result.details.get("discount_minor",0))>0 else "payment_paid_done",{"amount":NotebookView.money(int(result.details.get("payment",0)))})
+  _hud.toast.show_message(msg, "sparkle" if bool(result.details.get("craft_mastery", false)) else "money"))
  _payment_panel.withdrawn.connect(func(result):
   var actor := StringName(result.details.character_id)
   var name := NotebookView.name(str(actor),str(_session.visitors.character(actor).name))
@@ -335,9 +336,9 @@ func _install(candidate: GameSession) -> void:
  _hud.supplier_requested.connect(func():
   for point in _session.contact.points():
    if _session.contact.near_point(str(point.host_id)):
-    var call_result := await _session.contact.begin(str(point.host_id))
-    if not call_result.ok:_hud.toast.show_message(_text.text("phone_busy"))
-    return
+	var call_result := await _session.contact.begin(str(point.host_id))
+	if not call_result.ok:_hud.toast.show_message(_text.text("phone_busy"))
+	return
   _hud.toast.show_message(_text.text("phone_near")))
  _district_panel=DistrictPanel.new()
  _hud.add_child(_district_panel)
@@ -552,13 +553,13 @@ func _unhandled_input(event: InputEvent) -> void:
   elif event is InputEventKey and event.pressed and event.keycode==KEY_ENTER: _session.build.confirm()
   elif (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
    if _is_3d_active():
-    var tap_pos: Vector2 = event.position if event is InputEventScreenTouch else get_viewport().get_mouse_position()
-    var ground_3d := _world_3d.screen_to_ground(tap_pos)
-    _build_panel.ground_clicked(ground_3d,1.0)
+	var tap_pos: Vector2 = event.position if event is InputEventScreenTouch else get_viewport().get_mouse_position()
+	var ground_3d := _world_3d.screen_to_ground(tap_pos)
+	_build_panel.ground_clicked(ground_3d,1.0)
    else:
-    var room: LocationView=_rooms[str(_session.location_id)]
-    var ground := room.mapping.to_ground(room.get_local_mouse_position())
-    _build_panel.ground_clicked(ground,room.mapping.height_scale/room.mapping.depth_scale)
+	var room: LocationView=_rooms[str(_session.location_id)]
+	var ground := room.mapping.to_ground(room.get_local_mouse_position())
+	_build_panel.ground_clicked(ground,room.mapping.height_scale/room.mapping.depth_scale)
   get_viewport().set_input_as_handled()
   return
  if _hud.sleep_panel.visible:

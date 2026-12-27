@@ -38,7 +38,7 @@ func configure_draft(session: GameSession,station: String,definition: Dictionary
   var source := CookingDragButton.new();source.name="Measure"+kind.capitalize()
   source.text=tr_key("spoon_"+kind,{"amount":_spec[kind+"_step"]})
   source.payload={"kind":"tea_measure","material":kind,"station":station,"definition_id":id}
-  source.preview_definition=session.items.definition(StringName(id))
+  source.configure_visual(session.items.definition(StringName(id)),id)
   source.pressed.connect(func():_adjust(kind,1));column.add_child(source);_sources[kind]=source
   var remove := SheetControls.button(tr_key("remove_"+kind),func():_adjust(kind,-1));remove.custom_minimum_size.x=0;column.add_child(remove);_remove[kind]=remove
  _target=CookingDragButton.new();_target.name="MeasureDrop";_target.text=tr_key("drop_measure")
@@ -94,7 +94,7 @@ func configure_active(session: GameSession, job: Dictionary, advance: Callable) 
  _active_source.text=tr_key("pour_kettle" if adding else "brewed_cup")
  var definition_id := str(job.definition.get("cookware_definition","kettle")) if adding else "paper_cup"
  _active_source.payload={"kind":"tea_action","job":_job_id,"step":str(step.id),"definition_id":definition_id}
- _active_source.preview_definition=session.items.definition(StringName(definition_id))
+ _active_source.configure_visual(session.items.definition(StringName(definition_id)),definition_id)
  _active_source.pressed.connect(advance);row.add_child(_active_source)
  _active_target=CookingDragButton.new();_active_target.name="TeaActionTarget"
  _active_target.text=tr_key("pour_into_cup" if adding else "serve_cup")
@@ -104,17 +104,21 @@ func configure_active(session: GameSession, job: Dictionary, advance: Callable) 
  _art.accepts=_active_target.accepts;_art.transfer=_active_target.transfer
  _art.drag_source=_active_source
  if not adding and TeaMeasurement.stir_target(job.definition)>0:
-  _stir_action=func():
+  _stir_action=func(sweet_spot: bool = false):
    if not is_inside_tree() or is_queued_for_deletion():return
    var before:=int(session.workflow.progress_view(StringName(_job_id)).get("stir_turns",0))
-   var result := session.workflow.act(StringName(_job_id),&"stir")
+   var result := session.workflow.act(StringName(_job_id),&"stir",{"sweet_spot":sweet_spot})
    if result.ok:
     var after:=session.workflow.progress_view(StringName(_job_id))
     update_active(after)
-    if int(after.get("stir_turns",0))>before:_art.pulse("stir")
-  _art.stir_action=_stir_action
+    if int(after.get("stir_turns",0))>before:
+     _art.pulse("stir")
+     if sweet_spot:_art.pulse_mastery()
+  _art.stir_action=func():_stir_action.call(true)
   var stirring := HBoxContainer.new();add_child(stirring);move_child(stirring,row.get_index())
-  _stir_button=SheetControls.button(tr_key("stir"),_stir_action);_stir_button.name="StirTea";_stir_button.custom_minimum_size.x=0;_stir_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;stirring.add_child(_stir_button)
+  _stir_button=SheetControls.button(tr_key("stir"),func():_stir_action.call(false));_stir_button.name="StirTea";_stir_button.custom_minimum_size.x=0;_stir_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  _stir_button.icon=CozyTheme.icon_texture("stir");_stir_button.expand_icon=true;_stir_button.add_theme_constant_override("icon_max_width",22)
+  stirring.add_child(_stir_button)
   _stir_status=SheetControls.label();_stir_status.size_flags_horizontal=Control.SIZE_EXPAND_FILL;stirring.add_child(_stir_status)
  update_active(session.workflow.progress_view(StringName(_job_id)))
 

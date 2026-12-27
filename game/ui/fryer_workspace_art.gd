@@ -1,5 +1,5 @@
-extends Control
-## A schematic fryer and its contents. No independent basket or cooking simulation.
+extends CookingFeedbackSurface
+## Tactile pixel-art fryer & bubbling oil animation. No simulation state here.
 const SURFACE:=Vector2(360,140)
 const TARGET:=Rect2(108,30,144,95)
 var accepts: Callable
@@ -9,13 +9,21 @@ func _init() -> void:
  custom_minimum_size.y=150;mouse_filter=Control.MOUSE_FILTER_STOP
 func update_state(value: Dictionary) -> void:
  if _state==value:return
- _state=value.duplicate(true);queue_redraw()
+ _state=value.duplicate(true)
+ var h := str(_state.get("heat","off"))
+ set_ambient_heat(h!="off" and str(_state.get("kind",""))=="passive_heat")
+ queue_redraw()
 func _factor() -> float:return minf(size.x/SURFACE.x,size.y/SURFACE.y)
 func _point(position: Vector2) -> Vector2:return (position-(size-SURFACE*_factor())*0.5)/maxf(0.001,_factor())
 func _can_drop_data(position: Vector2,data: Variant) -> bool:
- return _state.get("kind")=="transfer" and TARGET.has_point(_point(position)) and accepts.is_valid() and accepts.call(data)
+ var ok: bool = _state.get("kind")=="transfer" and TARGET.has_point(_point(position)) and accepts.is_valid() and bool(accepts.call(data))
+ set_drop_highlight(ok)
+ return ok
 func _drop_data(position: Vector2,data: Variant) -> void:
- if _can_drop_data(position,data) and transfer.is_valid():transfer.call(data)
+ set_drop_highlight(false)
+ if _can_drop_data(position,data) and transfer.is_valid():
+  pulse("fry")
+  transfer.call(data)
 func _draw() -> void:
  var factor:=_factor();draw_set_transform((size-SURFACE*factor)*0.5,0,Vector2.ONE*factor)
  draw_rect(Rect2(Vector2.ZERO,SURFACE),Color("#d5bd98"))
@@ -49,4 +57,11 @@ func _draw() -> void:
   var p:=Vector2(129+(i%7)*15,basket_y+8+(i/7)*23) if food=="potato_fried" else Vector2(130+(i%3)*34,basket_y+8+(i/3)*23)
   draw_rect(Rect2(p,Vector2(9,23) if food=="potato_fried" else Vector2(28,20)),color)
  if not ready and heat!="off":
-  for i in range(9):draw_arc(Vector2(125+(i%5)*23,53+(i%3)*17),3+float(i%3),0,TAU,12,Color("#f5dfab"),1,true)
+  for i in range(9):
+   var phase := fposmod(ambient_phase * 1.4 + float(i) * 0.23, 1.0)
+   var b_pos := Vector2(125+(i%5)*23, 55+(i%3)*16 - phase * 6.0)
+   draw_arc(b_pos, 2.5 + phase * 3.0, 0, TAU, 12, Color("#fff2b8", 1.0 - phase * 0.7), 1.3, true)
+  draw_feedback_steam(Vector2(180, 38), 28.0)
+ draw_drop_highlight(TARGET, drop_highlight or kind=="transfer")
+ draw_feedback_ripple(Vector2(180, 74), 52.0, pulse_fraction("fry"))
+ draw_mastery_sparkles(Vector2(180, 66))

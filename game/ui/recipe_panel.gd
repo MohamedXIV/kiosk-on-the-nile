@@ -7,6 +7,8 @@ var _text: UiText
 var _instance_id: StringName
 var _host_id: StringName
 var _slot_picker := OptionButton.new()
+var _station_strip := HFlowContainer.new()
+var _ticket_rail := HFlowContainer.new()
 var _heading := SheetControls.label()
 var _held := SheetControls.label()
 var _station_art: ItemGlyph
@@ -72,6 +74,14 @@ func configure(text: UiText, session: GameSession) -> void:
  _slot_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;_slot_picker.fit_to_longest_item=false;_slot_picker.clip_text=true;column.add_child(_slot_picker)
  _slot_picker.item_selected.connect(_choose_slot)
  _slot_picker.hide()
+ _station_strip.add_theme_constant_override("h_separation",6)
+ _station_strip.add_theme_constant_override("v_separation",4)
+ column.add_child(_station_strip)
+ _station_strip.hide()
+ _ticket_rail.add_theme_constant_override("h_separation",6)
+ _ticket_rail.add_theme_constant_override("v_separation",4)
+ column.add_child(_ticket_rail)
+ _ticket_rail.hide()
  _tabs.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(_tabs)
  _tabs.get_tab_bar().theme_type_variation="NotebookTabs"
  for rows in [_care,_active,_recipes]:
@@ -164,15 +174,63 @@ func present(instance_id: StringName, _unused_recipes: Array[Dictionary] = []) -
  show()
 func _sync_slots() -> void:
  _slot_picker.clear()
+ SheetControls.clear(_station_strip)
  var stations := _session.items.station_ids(_host_id)
- _slot_picker.visible=stations.size()>1
- for station in stations:
+ _slot_picker.visible=false
+ _station_strip.visible=stations.size()>1
+ for idx in range(stations.size()):
+  var station: String=stations[idx]
   var slot := CookingSlots.slot_id(station)
   var label := UiText.localized("cooking.slot."+slot,{},slot)
   var job := _session.workflow.active_at(StringName(station))
-  if not job.is_empty():label+=" · "+ItemText.recipe(str(job.recipe_id),str(job.definition.label))
+  var flame_key := "flame_off"
+  if not job.is_empty():
+   label+=" · "+ItemText.recipe(str(job.recipe_id),str(job.definition.label))
+   var h := str(job.get("heat","off"))
+   flame_key = "flame_high" if h=="high" else "flame_med" if h=="medium" else "flame_low" if h=="low" else "flame_off"
   _slot_picker.add_item(label);_slot_picker.set_item_metadata(_slot_picker.item_count-1,station)
-  if station==str(_instance_id):_slot_picker.select(_slot_picker.item_count-1)
+  var selected := station==str(_instance_id)
+  if selected:_slot_picker.select(_slot_picker.item_count-1)
+  if stations.size()>1:
+   var tab := UiText.button(label, func(): _choose_slot(idx))
+   tab.theme_type_variation = "StationTabActive" if selected else "StationTabIdle"
+   tab.custom_minimum_size = Vector2(0, 44)
+   tab.icon = CozyTheme.icon_texture(flame_key)
+   tab.expand_icon = true
+   tab.add_theme_constant_override("icon_max_width", 18)
+   _station_strip.add_child(tab)
+ _sync_order_tickets()
+func _sync_order_tickets() -> void:
+ SheetControls.clear(_ticket_rail)
+ if _session == null or _session.service == null:
+  _ticket_rail.hide()
+  return
+ var pending: Array = []
+ var snap: Dictionary = _session.service.snapshot()
+ for order_id in snap.get("orders", {}):
+  var o: Dictionary = snap.orders[order_id]
+  if str(o.get("status", "")) == "pending" and _session.visitors.is_available(StringName(str(o.get("visit_id", "")))):
+   pending.append(o)
+ _ticket_rail.visible = not pending.is_empty()
+ for o in pending:
+  var ticket := PanelContainer.new()
+  ticket.theme_type_variation = "OrderTicket"
+  ticket.mouse_filter = Control.MOUSE_FILTER_PASS
+  var row := HBoxContainer.new()
+  row.add_theme_constant_override("separation", 5)
+  ticket.add_child(row)
+  var food_id := str(o.get("food_id", o.get("quote", {}).get("food_id", "")))
+  var glyph := ItemGlyph.new()
+  glyph.configure_item({}, {"kind":"prepared","definition_id":"prepared_food","attributes":{"food_id":food_id}})
+  glyph.custom_minimum_size = Vector2(28, 28)
+  glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+  row.add_child(glyph)
+  var lbl := Label.new()
+  lbl.text = OutingText.serving(_session, o.get("quote", {"food_id": food_id}))
+  lbl.add_theme_font_size_override("font_size", 12)
+  lbl.add_theme_color_override("font_color", CozyTheme.INK)
+  row.add_child(lbl)
+  _ticket_rail.add_child(ticket)
 func _choose_slot(index: int) -> void:
  if index<0 or index>=_slot_picker.item_count:return
  _instance_id=StringName(_slot_picker.get_item_metadata(index))
@@ -205,7 +263,7 @@ func _sync_surface() -> void:
  if is_instance_valid(_active_feedback):_active_feedback.visible=_gameplay_mode and not _active_feedback.text.is_empty()
  _fit_station_art()
  _fit_action_pages()
- SheetControls._queue_sheet_fit(weakref(self),1100,122,18)
+ SheetControls._queue_sheet_fit(weakref(self),1100,74,12)
 
 func _refresh() -> void:
  _dirty=false
@@ -297,6 +355,7 @@ func _render_jobs() -> void:
   if job.recipe_id in ["shawarma_batch","shawarma_assemble"]:
    var workspace:=ShawarmaWorkspace.new();card.add_child(workspace);card.move_child(workspace,0)
    workspace.configure(_session,job,_instance_id,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))),_apply)
+   if workspace._art is CookingFeedbackSurface:workspace._art.feedback_started.connect(cooking_feedback.emit)
    presentation["shawarma_workspace"]=workspace
   elif fry_workbench or oven_workbench:
    var workspace: HeatedBatchWorkspace=FryerWorkspace.new() if fry_workbench else HeatedBatchWorkspace.new()
@@ -305,6 +364,7 @@ func _render_jobs() -> void:
    var change_heat:=func(heat):_apply(_session.workflow.act(id,StringName("heat:"+heat)))
    if fry_workbench:(workspace as FryerWorkspace).configure(_session,job,_instance_id,command,change_heat)
    else:workspace.configure_batch(_session,job,_instance_id,command,change_heat,preload("res://game/ui/oven_workspace_art.gd"),"oven","OvenWorkspace")
+   if workspace._art is CookingFeedbackSurface:workspace._art.feedback_started.connect(cooking_feedback.emit)
    presentation["fryer_workspace" if fry_workbench else "oven_workspace"]=workspace
    if step.kind=="batch_hold":
     var serve:=_action(ItemText.step(str(job.recipe_id),step),str(id)+":advance",workspace._trigger)
@@ -312,6 +372,7 @@ func _render_jobs() -> void:
   elif pot_workbench:
    var workspace:=PotWorkspace.new();card.add_child(workspace);card.move_child(workspace,0)
    workspace.configure(_session,job,_instance_id,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))),func(heat):_apply(_session.workflow.act(id,StringName("heat:"+heat))))
+   if workspace._art is CookingFeedbackSurface:workspace._art.feedback_started.connect(cooking_feedback.emit)
    presentation["pot_workspace"]=workspace
   elif job.recipe_id=="tea":
    var workspace := TeaWorkspace.new();card.add_child(workspace)
@@ -337,7 +398,9 @@ func _render_jobs() -> void:
    var pan_workspace:=PanWorkspace.new();card.add_child(pan_workspace)
    pan_workspace.cooking_feedback.connect(cooking_feedback.emit)
    pan_workspace.addition_rejected.connect(_apply)
-   if step.kind!="prepare":card.move_child(pan_workspace,0)
+   # Natural Prep Flow: ChoppingBoard -> PanWorkspace -> compact controls below (never Cancel in between!).
+   var insert_idx := 1 if (step.kind=="prepare" and presentation.has("chopping_workspace")) else 0
+   card.move_child(pan_workspace,insert_idx)
    pan_workspace.configure(_session,job,func():_apply(_session.workflow.act(id,action,_serving_options.get(str(id),{}))),func(heat):_apply(_session.workflow.act(id,StringName("heat:"+heat))))
    presentation["pan_workspace"]=pan_workspace
   if interactive_serving:
@@ -346,6 +409,7 @@ func _render_jobs() -> void:
     var result:=_session.workflow.act(id,action,options)
     if result.ok:_assembly_drafts.erase(str(id))
     _apply(result))
+   if assembly._art is CookingFeedbackSurface:assembly._art.feedback_started.connect(cooking_feedback.emit)
    presentation["serving_workspace"]=assembly
   if step.kind=="soak" and not pot_workbench:summary.add_child(SheetControls.label(ItemText.t("soak_hint")))
   if RecipeProcesses.supports(job.definition):
