@@ -168,6 +168,7 @@ func _build_diorama() -> void:
 	_camera = Camera3D.new()
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.size = 10.6
+	_camera.near = 1.0
 	_camera.far = 85.0
 	_viewport.add_child(_camera)
 	_aim_camera(0.0)
@@ -308,15 +309,15 @@ func _build_showcase_kiosk(parent: Node3D) -> void:
 		m.position = pos
 		walls.add_child(m)
 
-	add_wall.call(Vector3(0.0, 0.55, -2.05), Vector3(5.2, 1.1, 0.18), teal_mat)
-	add_wall.call(Vector3(0.0, 1.75, -2.05), Vector3(5.2, 1.3, 0.18), plaster_mat)
-	add_wall.call(Vector3(0.0, 2.43, -2.05), Vector3(5.26, 0.08, 0.24), trim_mat)
-	add_wall.call(Vector3(-2.55, 0.55, -0.75), Vector3(0.18, 1.1, 2.6), teal_mat)
-	add_wall.call(Vector3(-2.55, 1.75, -0.75), Vector3(0.18, 1.3, 2.6), plaster_mat)
-	add_wall.call(Vector3(-2.55, 2.43, -0.75), Vector3(0.24, 0.08, 2.64), trim_mat)
-	add_wall.call(Vector3(2.55, 0.45, -0.5), Vector3(0.18, 0.9, 3.1), teal_mat)
-	add_wall.call(Vector3(0.45, 0.45, 1.05), Vector3(4.2, 0.9, 0.18), teal_mat)
-	add_wall.call(Vector3(0.45, 0.93, 1.05), Vector3(4.26, 0.07, 0.28), trim_mat)
+	add_wall.call(Vector3(0.0, 0.55, -2.05), Vector3(4.92, 1.1, 0.18), teal_mat)
+	add_wall.call(Vector3(0.0, 1.745, -2.05), Vector3(4.92, 1.29, 0.18), plaster_mat)
+	add_wall.call(Vector3(0.0, 2.43, -2.05), Vector3(4.92, 0.08, 0.24), trim_mat)
+	add_wall.call(Vector3(-2.55, 0.55, -0.75), Vector3(0.18, 1.1, 2.42), teal_mat)
+	add_wall.call(Vector3(-2.55, 1.745, -0.75), Vector3(0.18, 1.29, 2.42), plaster_mat)
+	add_wall.call(Vector3(-2.55, 2.43, -0.75), Vector3(0.24, 0.08, 2.42), trim_mat)
+	add_wall.call(Vector3(2.55, 0.45, -0.5), Vector3(0.18, 0.9, 2.92), teal_mat)
+	add_wall.call(Vector3(0.45, 0.45, 1.05), Vector3(4.02, 0.9, 0.18), teal_mat)
+	add_wall.call(Vector3(0.45, 0.935, 1.05), Vector3(4.02, 0.07, 0.28), trim_mat)
 
 	_place_glb(walls, BACK_DETAILS_GLB, Vector3(0.0, 0.0, -1.92), 0.0)
 	_place_glb(walls, COUNTER_GLB, Vector3(-0.35, 0.0, -0.35), 0.0)

@@ -147,6 +147,7 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 	viewport.add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 10.0
+	camera.near = 1.0
 	camera.far = 85.0
 	_frame_camera(Vector3(0.3, 0.15, 0.1), 10.0)
 	camera.current = true

@@ -56,16 +56,17 @@ static func apply_kiosk_paint(kiosk_props: Node3D, paint_id: StringName) -> void
 
 static func build_static_floor(parent: Node3D) -> void:
 	# Interior Egyptian terrazzo/balat checkerboard floor (Aseprite pixel texture).
+	# Keep clear vertical separation above Corniche pavement (y=0.0) and pull inside wall centerlines.
 	_batch_colored(parent, "KioskFloorBorder", [
-		[Vector3(0.0, 0.004, -0.5), Vector3(5.06, 0.02, 3.06), COL_FLOOR_BORDER],
+		[Vector3(0.0, 0.008, -0.5), Vector3(4.96, 0.016, 2.96), COL_FLOOR_BORDER],
 	], false)
 	var floor_mesh := BoxMesh.new()
-	floor_mesh.size = Vector3(4.84, 0.02, 2.84)
+	floor_mesh.size = Vector3(4.78, 0.016, 2.78)
 	floor_mesh.material = _textured_material(TEX_FLOOR, 0.5)
 	var floor_node := MeshInstance3D.new()
 	floor_node.name = "KioskFloorTiles"
 	floor_node.mesh = floor_mesh
-	floor_node.position = Vector3(0.0, 0.009, -0.5)
+	floor_node.position = Vector3(0.0, 0.020, -0.5)
 	floor_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(floor_node)
 
@@ -97,37 +98,81 @@ static func build_cutaway_roof(parent: Node3D) -> Node3D:
 	return roof_root
 
 
+static func _trim_size(sx: float, sz: float, thick_pad: float, len_inset: float) -> Vector2:
+	# Expand trim only perpendicular to the wall so adjacent segments never overlap at joints.
+	if sx >= sz:
+		return Vector2(maxf(0.01, sx - len_inset), sz + thick_pad)
+	return Vector2(sx + thick_pad, maxf(0.01, sz - len_inset))
+
+
 static func build_dynamic_kiosk(parent: Node3D, session: GameSession, geometry: LocationGeometry3D) -> void:
 	var space: Dictionary = session.spaces.definitions().locations.kiosk
 	var door_states: Dictionary = session.spaces.snapshot().door_states
 
 	# 1. Batch walls by Aseprite texture material (teal paneling, warm plaster, timber trim).
+	# Corner posts sit at (±2.50, -2.00/+1.00) with size 0.22 (inner faces at ±2.39, -1.89, +0.89).
+	# Clamp every wall segment strictly between post faces / neighbor faces to eliminate coplanar Z-fighting.
 	var teal_boxes: Array = []
 	var plaster_boxes: Array = []
 	var trim_boxes: Array = []
+	var plaster_top := WALL_FULL_H - 0.10
+	var plaster_h := plaster_top - WALL_WAINSCOT_H
 
 	for solid in GridPlacementRules.structure_solids(space, door_states):
 		var b: Array = solid.rect
 		var sid := str(solid.id)
-		var cx := (float(b[0]) + float(b[2])) * 0.5
-		var cz := (float(b[1]) + float(b[3])) * 0.5
-		var sx := float(b[2]) - float(b[0])
-		var sz := float(b[3]) - float(b[1])
+		var x0 := float(b[0])
+		var z0 := float(b[1])
+		var x1 := float(b[2])
+		var z1 := float(b[3])
+
+		match sid:
+			"kiosk_back":
+				x0 = maxf(x0, -2.39)
+				x1 = minf(x1, 2.39)
+			"kiosk_left_back":
+				z0 = maxf(z0, -1.89)
+				z1 = minf(z1, -1.01)
+			"kiosk_left_front":
+				z0 = maxf(z0, 0.01)
+				z1 = minf(z1, 0.89)
+			"kiosk_right":
+				z0 = maxf(z0, -1.89)
+				z1 = minf(z1, 0.89)
+			"kiosk_front_left":
+				x0 = maxf(x0, -2.39)
+				x1 = minf(x1, -2.05)
+			"kiosk_service_sill":
+				x0 = maxf(x0, -2.03)
+				x1 = minf(x1, 1.95)
+			"kiosk_front_right":
+				x0 = maxf(x0, 1.97)
+				x1 = minf(x1, 2.39)
+			"kiosk_door":
+				continue
+
+		var cx := (x0 + x1) * 0.5
+		var cz := (z0 + z1) * 0.5
+		var sx := x1 - x0
+		var sz := z1 - z0
+		if sx <= 0.01 or sz <= 0.01:
+			continue
 
 		if sid == "kiosk_back" or sid == "kiosk_left_back" or sid == "kiosk_left_front":
 			teal_boxes.append([Vector3(cx, WALL_WAINSCOT_H * 0.5, cz), Vector3(sx, WALL_WAINSCOT_H, sz)])
-			plaster_boxes.append([Vector3(cx, WALL_WAINSCOT_H + (WALL_FULL_H - WALL_WAINSCOT_H) * 0.5, cz), Vector3(sx, WALL_FULL_H - WALL_WAINSCOT_H, sz)])
-			trim_boxes.append([Vector3(cx, WALL_WAINSCOT_H, cz), Vector3(sx + 0.02, 0.05, sz + 0.02), COL_WOOD_DARK])
-			trim_boxes.append([Vector3(cx, WALL_FULL_H - 0.05, cz), Vector3(sx + 0.03, 0.10, sz + 0.03), COL_WOOD_DARK])
+			plaster_boxes.append([Vector3(cx, WALL_WAINSCOT_H + plaster_h * 0.5, cz), Vector3(sx, plaster_h, sz)])
+			var rail_xz := _trim_size(sx, sz, 0.05, 0.004)
+			trim_boxes.append([Vector3(cx, WALL_WAINSCOT_H, cz), Vector3(rail_xz.x, 0.055, rail_xz.y), COL_WOOD_DARK])
+			var fascia_xz := _trim_size(sx, sz, 0.05, 0.0)
+			trim_boxes.append([Vector3(cx, WALL_FULL_H - 0.05, cz), Vector3(fascia_xz.x, 0.10, fascia_xz.y), COL_WOOD_DARK])
 		elif sid == "kiosk_service_sill":
 			teal_boxes.append([Vector3(cx, SILL_H * 0.5, cz), Vector3(sx, SILL_H, sz)])
-			trim_boxes.append([Vector3(cx, 0.10, cz), Vector3(sx + 0.02, 0.16, sz + 0.03), COL_TEAL_DARK])
-			trim_boxes.append([Vector3(cx, SILL_H + 0.025, cz), Vector3(sx + 0.04, 0.05, sz + 0.10), COL_WOOD_CAP])
-		elif sid == "kiosk_door":
-			continue
+			trim_boxes.append([Vector3(cx, 0.09, cz), Vector3(maxf(0.01, sx - 0.004), 0.16, sz + 0.055), COL_TEAL_DARK])
+			trim_boxes.append([Vector3(cx, SILL_H + 0.025, cz), Vector3(sx, 0.05, sz + 0.10), COL_WOOD_CAP])
 		else:
 			teal_boxes.append([Vector3(cx, CUTAWAY_H * 0.5, cz), Vector3(sx, CUTAWAY_H, sz)])
-			trim_boxes.append([Vector3(cx, CUTAWAY_H + 0.02, cz), Vector3(sx + 0.02, 0.04, sz + 0.02), COL_WOOD_DARK])
+			var cap_xz := _trim_size(sx, sz, 0.04, 0.004)
+			trim_boxes.append([Vector3(cx, CUTAWAY_H + 0.02, cz), Vector3(cap_xz.x, 0.04, cap_xz.y), COL_WOOD_DARK])
 			# Invisible upper wall shadow caster so outdoor sun never cheats through the cutaway wall!
 			var upper_h := WALL_FULL_H - CUTAWAY_H
 			var sh_mesh := BoxMesh.new()
@@ -139,9 +184,21 @@ static func build_dynamic_kiosk(parent: Node3D, session: GameSession, geometry: 
 			sh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			parent.add_child(sh_node)
 
-	for post_pos in [Vector3(-2.5, WALL_FULL_H * 0.5, -2.0), Vector3(2.5, WALL_FULL_H * 0.5, -2.0), Vector3(-2.5, WALL_FULL_H * 0.5, 1.0)]:
-		trim_boxes.append([post_pos, Vector3(0.18, WALL_FULL_H, 0.18), COL_WOOD_DARK])
-	trim_boxes.append([Vector3(-2.5, DOOR_H + (WALL_FULL_H - DOOR_H) * 0.5, -0.5), Vector3(0.16, WALL_FULL_H - DOOR_H, 1.02), COL_WOOD_DARK])
+	# 4 proud corner posts (strictly thicker & taller than walls/trim so zero coplanar joints).
+	var full_post_h := WALL_FULL_H + 0.03
+	for post_pos in [
+		Vector3(-2.50, full_post_h * 0.5, -2.00),
+		Vector3(2.50, full_post_h * 0.5, -2.00),
+		Vector3(-2.50, full_post_h * 0.5, 1.00),
+	]:
+		trim_boxes.append([post_pos, Vector3(0.22, full_post_h, 0.22), COL_WOOD_DARK])
+	var cutaway_post_h := CUTAWAY_H + 0.06
+	trim_boxes.append([Vector3(2.50, cutaway_post_h * 0.5, 1.00), Vector3(0.22, cutaway_post_h, 0.22), COL_WOOD_DARK])
+
+	# Door header & matching top fascia beam cleanly between left_back (z=-1.01) and left_front (z=0.01).
+	var header_h := plaster_top - DOOR_H
+	trim_boxes.append([Vector3(-2.50, DOOR_H + header_h * 0.5, -0.50), Vector3(0.11, header_h, 0.98), COL_WOOD_DARK])
+	trim_boxes.append([Vector3(-2.50, WALL_FULL_H - 0.05, -0.50), Vector3(0.13, 0.10, 1.00), COL_WOOD_DARK])
 
 	_batch_textured(parent, "KioskWallsTeal", teal_boxes, TEX_WALL_TEAL, 0.25, true)
 	_batch_textured(parent, "KioskWallsPlaster", plaster_boxes, TEX_WALL_PLASTER, 0.25, true)
@@ -156,7 +213,7 @@ static func build_dynamic_kiosk(parent: Node3D, session: GameSession, geometry: 
 	if DOOR_SCENE != null:
 		var door: Node3D = DOOR_SCENE.instantiate()
 		door.name = "KioskDoorLeaf"
-		door.position = Vector3(-2.5, 0.0, -1.0)
+		door.position = Vector3(-2.50, 0.03, -1.00)
 		var is_open := bool(door_states.get("kiosk_door", true))
 		door.rotation.y = deg_to_rad(-82.0) if is_open else 0.0
 		parent.add_child(door)
