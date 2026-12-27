@@ -5,6 +5,7 @@ var _room: Node
 var _target_provider: Callable
 var _text: UiText
 var touch_controls: bool=false
+var context_action_provider: Callable = Callable()
 func _init(session: GameSession, room: Node, text: UiText, provider: Callable = Callable()) -> void:
  _session = session
  _room = room
@@ -74,6 +75,29 @@ func nearest() -> InteractionTarget:
   if item and order and item.food_id==order.food_id:return person
   selected.secondary=person.primary
   selected.secondary_visit_id=person.visit_id
+ # General 2-slot automatic distributor: when primary target has no secondary action,
+ # automatically assign a second distinct nearby target (or 3D context action like bath/stairs/TV) to [F].
+ var ctx: Dictionary = context_action_provider.call() if context_action_provider.is_valid() else {}
+ if selected == null:
+  if not ctx.is_empty():
+   var ctx_target := InteractionTarget.new(&"__world_context__", _session.player_ground, 1.5)
+   ctx_target.primary = str(ctx.get("label", ""))
+   return ctx_target
+  return null
+ if selected.secondary.is_empty():
+  if not ctx.is_empty():
+   selected.secondary = str(ctx.get("label", ""))
+   selected.secondary_is_context = true
+  else:
+   var others: Array[InteractionTarget] = []
+   for t in targets:
+    if t != selected and t.id != selected.id and not t.primary.is_empty():
+     others.append(t)
+   var second := InteractionSelector.nearest(_session.player_ground, others)
+   if second != null:
+    selected.secondary = second.primary
+    selected.secondary_target_id = second.id
+    selected.secondary_visit_id = second.visit_id
  return selected
 func _can_reach_target(target_ground: Vector2, target_id: String = "") -> bool:
  if _session == null or _session.spaces == null: return true
@@ -91,27 +115,33 @@ func _payment_order(visit_id: StringName) -> OrderState:
  return _session.service.unsettled_for(visit_id)
 func execute(secondary: bool) -> ActionResult:
  var target := nearest()
+ if target != null and ((not secondary and target.id == &"__world_context__") or (secondary and target.secondary_is_context)):
+  return ActionResult.success({"trigger_world_context": true})
  if secondary and target!=null and not target.secondary_visit_id.is_empty():
   _session.hygiene.interrupt_clean()
   var payment := _payment_order(target.secondary_visit_id)
   if payment!=null:return ActionResult.success({"show_payment":str(payment.id)})
   return await _session.person_interaction(target.secondary_visit_id)
+ if secondary and target != null and not target.secondary_target_id.is_empty():
+  return await _execute_target_by_id(target.secondary_target_id, false)
  if secondary and _session.cooking.held_item() and (target==null or target.secondary.is_empty()): return _session.life.consume_held()
  if target==null: return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"no_target")
- if target.id==&"stand" and not secondary:_session.seat_use.stand();return ActionResult.success()
- if str(target.id).begins_with("sit:") and not secondary:return _session.seat_use.sit(str(target.id).trim_prefix("sit:"))
- var station := _session.cooking.job(target.id)
- if secondary and station!=null and (station.stage!=&"EMPTY" or _session.cooking.process_status(target.id).get("process",false)) and not _session.cooking.legacy_busy(target.id):return ActionResult.success({"show_recipes":str(target.id)})
- if str(target.id).begins_with("phone:") and not secondary:return await _session.contact.begin(str(target.id).trim_prefix("phone:"))
  if not target.visit_id.is_empty():
   if secondary: return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"no_secondary")
   var payment := _payment_order(target.visit_id)
   if payment!=null:return ActionResult.success({"show_payment":str(payment.id)})
   return await _session.person_interaction(target.visit_id)
+ return await _execute_target_by_id(target.id, secondary, not target.secondary.is_empty())
+func _execute_target_by_id(target_id: StringName, secondary: bool, has_secondary: bool = false) -> ActionResult:
+ if target_id==&"stand" and not secondary:_session.seat_use.stand();return ActionResult.success()
+ if str(target_id).begins_with("sit:") and not secondary:return _session.seat_use.sit(str(target_id).trim_prefix("sit:"))
+ var station := _session.cooking.job(target_id)
+ if secondary and station!=null and (station.stage!=&"EMPTY" or _session.cooking.process_status(target_id).get("process",false)) and not _session.cooking.legacy_busy(target_id):return ActionResult.success({"show_recipes":str(target_id)})
+ if str(target_id).begins_with("phone:") and not secondary:return await _session.contact.begin(str(target_id).trim_prefix("phone:"))
  var record: Dictionary = {}
  for data in _room.definition.data.interactions:
-  if data.id==str(target.id): record=data;break
- var action: String = record.get("secondary_action","") if secondary and not target.secondary.is_empty() else record.get("action","") if not secondary else ""
+  if data.id==str(target_id): record=data;break
+ var action: String = record.get("secondary_action","") if secondary and has_secondary else record.get("action","") if not secondary else ""
  if action!="clean":_session.hygiene.interrupt_clean()
  match action:
   "clean":return _session.hygiene.begin_clean(StringName(record.instance_id))

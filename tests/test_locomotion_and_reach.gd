@@ -22,6 +22,8 @@ func run(check, tree) -> void:
 		cv.setup(cid, 1)
 		check.is_true(cv.uses_external_glb)
 		check.is_true(cv.uses_mixamo_animations)
+		check.is_true(cv._anim_player.root_motion_track == NodePath(".:Hips"))
+		check.is_true(cv._proc_modifier.mixamo_ref_hips_y > 0.35)
 		for rec in cv._tint_materials:
 			var m: StandardMaterial3D = rec.mat
 			check.is_true(m.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL)
@@ -68,5 +70,23 @@ func run(check, tree) -> void:
 	check.is_true(bridge._is_inside_bathroom_trigger(Vector2(-7.25, -4.35), false))
 	check.is_true(not bridge._is_inside_bathroom_trigger(Vector2(4.6, -2.1), true))
 	check.is_true(bridge._is_inside_bathroom_trigger(Vector2(-3.25, -4.90), true))
+	# General automatic 2-slot interaction distributor ([E] door + [F] context bath -> zero collision!)
+	var ui_text := UiText.new(store.section("ui"))
+	var room := LocationView.new()
+	room.configure(LocationDefinition.new(&"rooftop", store.section("locations").rooftop), session)
+	var router := InteractionRouter.new(session, room, ui_text)
+	router.context_action_provider = func(): return {"kind": &"bath", "label": "استخدام الحمام"}
+	# Standing right inside bathroom doorway: door is in [E], bath is automatically assigned to [F]
+	session.player_ground = Vector2(-6.5, -4.35)
+	var t_both := router.nearest()
+	check.is_true(t_both != null)
+	if t_both != null:
+		check.is_true(not t_both.primary.is_empty())
+		check.is_true(t_both.secondary == "استخدام الحمام" and t_both.secondary_is_context)
+	# Standing further inside bathroom away from door: bath automatically promoted to [E]
+	session.player_ground = Vector2(-7.8, -4.8)
+	var t_only := router.nearest()
+	check.is_true(t_only != null and t_only.id == &"__world_context__" and t_only.primary == "استخدام الحمام")
+	room.free()
 	bridge.free()
 	session.free()

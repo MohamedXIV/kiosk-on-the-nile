@@ -62,6 +62,10 @@ var _apt_player_node: Node3D
 var _apt_player_pos: Vector2 = Vector2(0.0, 2.35)
 var _apt_player_facing: Vector2 = Vector2(0.0, -1.0)
 var _apt_player_seated: bool = false
+var _smoothed_move_input: Vector2 = Vector2.ZERO
+var _apt_yaw: float = 0.0
+var _actor_yaws: Dictionary = {}
+var _context_key_hint: String = "E"
 var _floor_toggle_btn: Button
 var _decor_toggle_btn: Button
 var _market_decor_shop_btn: Button
@@ -444,7 +448,13 @@ func _is_inside_bathroom_trigger(p_xz: Vector2, is_lower_floor: bool) -> bool:
 
 
 func _step_apartment_player(screen_input: Vector2, delta: float) -> void:
-	if not is_instance_valid(_apt_player_node) or screen_input.length_squared() < 0.001:
+	if not is_instance_valid(_apt_player_node):
+		return
+	var rate := 7.5 if screen_input.length_squared() > 0.01 else 11.0
+	_smoothed_move_input = _smoothed_move_input.move_toward(screen_input, delta * rate)
+	if _smoothed_move_input.length_squared() < 0.0004:
+		if _apt_player_node is CharacterVisual3D:
+			(_apt_player_node as CharacterVisual3D).set_turn_rate(0.0)
 		return
 	_apt_player_seated = false
 	var cam_fwd := -camera.global_transform.basis.z
@@ -453,13 +463,15 @@ func _step_apartment_player(screen_input: Vector2, delta: float) -> void:
 	var cam_right := camera.global_transform.basis.x
 	cam_right.y = 0.0
 	cam_right = cam_right.normalized()
-	var world_dir := (cam_right * screen_input.x - cam_fwd * screen_input.y)
+	var world_dir := (cam_right * _smoothed_move_input.x - cam_fwd * _smoothed_move_input.y)
 	var move_2d := Vector2(world_dir.x, world_dir.z)
-	if move_2d.length_squared() > 0.001:
-		move_2d = move_2d.normalized()
-		_apt_player_facing = move_2d
-		var walk_spd := _resolve_player_walk_speed()
-		var step_vec := move_2d * (walk_spd * delta)
+	if move_2d.length_squared() > 0.0004:
+		var mag := minf(1.0, move_2d.length())
+		var dir_norm := move_2d / maxf(0.0001, move_2d.length())
+		_apt_player_facing = dir_norm
+		var rm_factor := (_apt_player_node as CharacterVisual3D).get_root_motion_stride_factor(delta) if _apt_player_node is CharacterVisual3D else 1.0
+		var walk_spd := _resolve_player_walk_speed() * mag * rm_factor
+		var step_vec := dir_norm * (walk_spd * delta)
 		var cand := _apt_player_pos + step_vec
 		if _is_apt_walkable(cand):
 			_apt_player_pos = cand
@@ -468,7 +480,12 @@ func _step_apartment_player(screen_input: Vector2, delta: float) -> void:
 		elif _is_apt_walkable(Vector2(_apt_player_pos.x, _apt_player_pos.y + step_vec.y)):
 			_apt_player_pos.y += step_vec.y
 	_apt_player_node.position = Vector3(_apt_player_pos.x, -2.88, _apt_player_pos.y)
-	_apt_player_node.rotation.y = atan2(_apt_player_facing.x, _apt_player_facing.y)
+	var target_yaw := atan2(_apt_player_facing.x, _apt_player_facing.y)
+	var prev_yaw := _apt_yaw
+	_apt_yaw = lerp_angle(_apt_yaw, target_yaw, 1.0 - exp(-10.5 * delta))
+	_apt_player_node.rotation.y = _apt_yaw
+	if _apt_player_node is CharacterVisual3D:
+		(_apt_player_node as CharacterVisual3D).set_turn_rate(angle_difference(prev_yaw, _apt_yaw) / maxf(delta, 0.001))
 
 
 func _use_stairs_transition() -> void:
@@ -509,12 +526,13 @@ func _update_proximity_prompts(delta: float) -> void:
 		)
 	if is_instance_valid(_stair_action_btn):
 		_stair_action_btn.visible = near_stairs
-		_stair_action_btn.text = "اطلع السطوح ⬆ (E)" if _viewing_lower_floor else "انزل السلم ⬇ (E)"
+		var stair_base := "اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇"
+		_stair_action_btn.text = "%s (%s)" % [stair_base, _context_key_hint]
 
 	# 2. Interactive Bath & Placed Furniture proximity prompt (strictly inside actual bathroom room + wall LOS)
 	_active_interaction = {}
 	if _is_inside_bathroom_trigger(p_xz, _viewing_lower_floor):
-		_active_interaction = {"kind": &"bath", "label": "استخدام الحمام (E)"}
+		_active_interaction = {"kind": &"bath", "label": "استخدام الحمام"}
 	elif is_instance_valid(_decor_dock):
 		var best_d := 1.35
 		for rec in _decor_dock.get_placed_items():
@@ -529,15 +547,34 @@ func _update_proximity_prompts(delta: float) -> void:
 				if cid == &"tv_crt":
 					best_d = d
 					var is_on := bool((rec.node as Node3D).get_meta(&"tv_on", false))
-					_active_interaction = {"kind": &"tv", "node": rec.node, "label": ("إطفاء التلفزيون (E)" if is_on else "تشغيل التلفزيون (E)")}
+					_active_interaction = {"kind": &"tv", "node": rec.node, "label": ("إطفاء التلفزيون" if is_on else "تشغيل التلفزيون")}
 				elif cid in [&"salon_sofa", &"armchair", &"kanaba", &"bed"]:
 					best_d = d
-					_active_interaction = {"kind": &"seat", "node": rec.node, "pos": rec.pos, "label": "جلوس / راحة (E)"}
+					_active_interaction = {"kind": &"seat", "node": rec.node, "pos": rec.pos, "label": "جلوس / راحة"}
 
 	if is_instance_valid(_interact_btn):
 		_interact_btn.visible = not _active_interaction.is_empty()
 		if _interact_btn.visible:
-			_interact_btn.text = str(_active_interaction.label)
+			_interact_btn.text = "%s (%s)" % [str(_active_interaction.label), _context_key_hint]
+
+
+func get_context_action() -> Dictionary:
+	if not _active or _location_id != &"rooftop" or (is_instance_valid(_decor_dock) and _decor_dock.visible):
+		return {}
+	if not _active_interaction.is_empty():
+		return _active_interaction
+	if is_instance_valid(_stair_action_btn) and _stair_action_btn.visible:
+		return {"kind": &"stairs", "label": ("اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇")}
+	return {}
+
+
+func set_context_action_key_hint(key_label: String) -> void:
+	_context_key_hint = key_label if not key_label.is_empty() else "E"
+	if is_instance_valid(_interact_btn) and _interact_btn.visible and not _active_interaction.is_empty():
+		_interact_btn.text = "%s (%s)" % [str(_active_interaction.label), _context_key_hint]
+	if is_instance_valid(_stair_action_btn) and _stair_action_btn.visible:
+		var stair_base := "اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇"
+		_stair_action_btn.text = "%s (%s)" % [stair_base, _context_key_hint]
 
 
 func trigger_nearby_interaction() -> bool:
@@ -821,11 +858,6 @@ func toggle_decor_dock() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _active:
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
-		if _location_id == &"rooftop" and (not is_instance_valid(_decor_dock) or not _decor_dock.visible):
-			if trigger_nearby_interaction():
-				get_viewport().set_input_as_handled()
-				return
 	if not (_location_id in [&"rooftop", &"kiosk"]) or not is_instance_valid(_decor_dock) or not _decor_dock.visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
@@ -921,9 +953,15 @@ func step(screen_input: Vector2, delta: float) -> void:
 	if _location_id == &"rooftop" and _viewing_lower_floor:
 		_step_apartment_player(screen_input.limit_length(1.0), delta)
 	else:
+		var clamped := screen_input.limit_length(1.0)
+		var ramp := 7.5 if clamped.length_squared() > 0.01 else 11.0
+		_smoothed_move_input = _smoothed_move_input.move_toward(clamped, delta * ramp)
+		var rm_factor := 1.0
+		if actors.has("player") and is_instance_valid(actors["player"]):
+			rm_factor = (actors["player"] as CharacterVisual3D).get_root_motion_stride_factor(delta)
 		if is_instance_valid(runtime) and is_instance_valid(runtime.player):
-			runtime.player._speed = _resolve_player_walk_speed()
-		runtime.step_screen(screen_input.limit_length(1.0), camera, delta)
+			runtime.player._speed = _resolve_player_walk_speed() * rm_factor
+		runtime.step_screen(_smoothed_move_input, camera, delta)
 
 
 func present(session: GameSession, delta: float) -> void:
@@ -1075,7 +1113,12 @@ func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float =
 		actors[id] = cv
 	var visual: CharacterVisual3D = actors[id] as CharacterVisual3D
 	var facing := motor.pose.facing
-	visual.rotation.y = atan2(facing.x, facing.y)
+	var target_yaw := atan2(facing.x, facing.y)
+	var prev_yaw: float = float(_actor_yaws.get(id, target_yaw))
+	var smooth_yaw := lerp_angle(prev_yaw, target_yaw, 1.0 - exp(-10.5 * delta))
+	_actor_yaws[id] = smooth_yaw
+	visual.rotation.y = smooth_yaw
+	visual.set_turn_rate(angle_difference(prev_yaw, smooth_yaw) / maxf(delta, 0.001))
 	visual.position = Vector3.ZERO
 	var is_seated := not sitting.is_empty()
 	if is_seated:

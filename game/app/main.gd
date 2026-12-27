@@ -334,6 +334,7 @@ func _sync_world_presentation() -> void:
    _atmosphere.visible = false
    _router = InteractionRouter.new(_session,_world_3d.geometry(),_text,func(nearby: bool):return _world_3d.geometry().interaction_targets(_session,nearby))
    _router.touch_controls = _touch_enabled
+   _router.context_action_provider = func(): return _world_3d.get_context_action() if is_instance_valid(_world_3d) else {}
    return
  if is_instance_valid(_world_3d) and _world_3d.is_active():
   _world_3d.deactivate()
@@ -372,6 +373,8 @@ func _present(delta: float = 0.0) -> void:
   AdaptiveViewport.fit_camera(_camera,get_viewport_rect().size,float(_session.config.section("spatial").camera_vertical_anchor))
  perf=RuntimePerformance.begin()
  var nearest := _router.nearest()
+ if _is_3d_active() and is_instance_valid(_world_3d):
+  _world_3d.set_context_action_key_hint("F" if (nearest != null and nearest.secondary_is_context) else "E")
  RuntimePerformance.finish("interaction_projection",perf)
  perf=RuntimePerformance.begin()
  _hud.present(nearest)
@@ -512,6 +515,10 @@ func _unhandled_input(event: InputEvent) -> void:
   if _is_3d_active() and is_instance_valid(_world_3d): _world_3d.trigger_player_pick_pulse()
   _busy = true
   var result := await _router.execute(event.is_action_pressed("interact_secondary"))
+  if result.ok and result.details.get("trigger_world_context", false):
+   if _is_3d_active() and is_instance_valid(_world_3d): _world_3d.trigger_nearby_interaction()
+   _busy = false
+   return
   if result.ok and result.details.has("show_payment"):
    _payment_panel.present(StringName(result.details.show_payment))
    _busy=false
