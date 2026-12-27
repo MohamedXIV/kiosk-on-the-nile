@@ -70,11 +70,8 @@ func step(motor: Node, destination: Vector2, delta: float, paused: bool=false, r
   _best=distance;_stall=0
  else:_stall+=delta
  if _settings.get("enabled",false) and _stall>=float(_settings.stall_seconds):
-  # A validated retreat belongs to the coordinator. Keep its current cursor;
-  # replaying its original prefix from a later corner would invent a new segment.
-  # Pair expiry/layout/protection changes decide when to discard that route.
   if route_override.is_empty():_retry()
-  else:_stall=0
+  elif _stall>=float(_settings.stall_seconds)*1.5:_retry()
 func _retry() -> void:
  if not _settings.get("enabled",false):return
  if _attempts>=int(_settings.max_replans):

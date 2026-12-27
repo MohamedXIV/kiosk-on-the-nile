@@ -11,6 +11,7 @@ var _source: LocationDefinition
 var _spatial: Dictionary
 var _navigation_settings: Dictionary
 var _simulation_input := Vector2.ZERO
+var _stuck_state: Dictionary = {} # visit_id -> {pos: Vector2, t: float, stage: int}
 func configure(current: GameSession) -> ActionResult:
  if session!=null or current.location_id!=&"kiosk" or current.motion_step.is_valid():return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"invalid_destination")
  session=current
@@ -64,7 +65,7 @@ func step(direction: Vector2, delta: float) -> void:
  var service:=session.visitors
  for id in motors.keys():
   if not service.visits.has(id):
-   avoidance.remove_actor(StringName(id));motors[id].queue_free();motors.erase(id);followers.erase(id)
+   avoidance.remove_actor(StringName(id));motors[id].queue_free();motors.erase(id);followers.erase(id);_stuck_state.erase(id)
  for id in service.visits:
   var visit: VisitState=service.visits[id]
   if not motors.has(id):
@@ -95,7 +96,42 @@ func step(direction: Vector2, delta: float) -> void:
    elif service.seating.reserved(visit.id):service.seating.release(visit.id)
    elif follower.claim_fallback() and service.navigation_alternative(visit.id):RuntimePerformance.observe("npc_route_fallback",0)
   if sitting:motor.pose.facing=service.seating.slot_for(visit.id).facing
+  _step_stuck_recovery(id, visit, motor, follower, paused or sitting, delta)
   service.commit_pose(visit.id,motor.pose)
+func _step_stuck_recovery(id: String, visit: VisitState, motor: ActorMotor3D, follower: NpcNavigation, is_paused: bool, delta: float) -> void:
+ var goal := session.visitors.effective_goal(visit)
+ if is_paused or motor.pose.ground.distance_to(goal) <= 0.35:
+  _stuck_state.erase(id)
+  return
+ var rec: Dictionary = _stuck_state.get(id, {"pos": motor.pose.ground, "t": 0.0, "stage": 0})
+ if motor.pose.ground.distance_to(rec.pos as Vector2) >= 0.12:
+  rec["pos"] = motor.pose.ground
+  rec["t"] = 0.0
+  rec["stage"] = 0
+ else:
+  rec["t"] = float(rec.t) + delta
+  var t := float(rec.t)
+  var stage := int(rec.stage)
+  if t >= 1.2 and stage < 1:
+   rec["stage"] = 1
+   follower.invalidate()
+  elif t >= 2.8 and stage < 2:
+   rec["stage"] = 2
+   if not session.visitors.navigation_alternative(visit.id):
+    follower.invalidate()
+  elif t >= 5.0:
+   # Last-resort unstuck: cleanly despawn if leaving, else nudge to nearest walkable point along path
+   if visit.phase == &"leaving":
+    motor.teleport(&"kiosk", visit.destination)
+   else:
+    var p := geometry.navigation.path(motor.pose.ground, goal)
+    var target_pt := p[mini(2, p.size() - 1)] if p.size() >= 2 else goal
+    motor.teleport(&"kiosk", target_pt)
+   follower.invalidate()
+   rec["pos"] = motor.pose.ground
+   rec["t"] = 0.0
+   rec["stage"] = 0
+ _stuck_state[id] = rec
 func _refresh(id: StringName) -> void:
  if id!=&"kiosk":return
  geometry.refresh(_source,session)
