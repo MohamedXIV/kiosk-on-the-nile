@@ -2,8 +2,9 @@
   "x_scale": 68,
   "depth_scale": 54,
   "height_scale": 48,
-  "player_speed": 4.5,
-  "npc_speed": 2.6,
+  "player_speed": 1.65,
+  "player_brisk_speed": 2.35,
+  "npc_speed": 1.25,
   "foot_radius": 8,
   "initial_location": "rooftop",
   "initial_ground": [

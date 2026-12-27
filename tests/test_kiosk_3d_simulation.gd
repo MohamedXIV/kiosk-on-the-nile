@@ -15,7 +15,8 @@ func run(check,tree) -> void:
   runtime.advance_simulation(Vector2.RIGHT,1.0/60.0)
  check.equal(session.clock.tick,tick+8)
  check.near(session.clock.world_minutes,initial_time+8.0/60.0)
- check.is_true(session.player_ground.x>initial_ground.x+0.3)
+ var expected_move:=float(config.section("spatial").player_speed)*(8.0/60.0)*0.65
+ check.is_true(session.player_ground.x>initial_ground.x+expected_move)
  check.equal(runtime.player.pose,session.player_pose)
  check.is_true(session.last_result.ok)
  session.running=false

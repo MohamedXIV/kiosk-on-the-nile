@@ -1,0 +1,58 @@
+extends RefCounted
+
+const CharacterVisual = preload("res://game/world/three_d/character_visual_3d.gd")
+
+func run(check, tree) -> void:
+	var store := ContentStore.new()
+	check.is_true(store.load_directory("res://content").ok)
+	var config := SessionConfig.new(store.bundle(), store.fingerprint, store.source_root)
+
+	check.case("natural_walk_speeds_and_reach")
+	var sp: Dictionary = store.section("spatial")
+	check.is_true(float(sp.player_speed) <= 2.0 and float(sp.player_speed) >= 1.2)
+	check.is_true(float(sp.get("player_brisk_speed", 0.0)) > float(sp.player_speed))
+	check.is_true(float(sp.npc_speed) <= 1.6 and float(sp.npc_speed) >= 0.9)
+	var vis: Dictionary = store.section("visitors")
+	check.is_true(float(vis.interaction_radius) <= 1.75)
+
+	check.case("character_grounding_scale_and_mixamo_sync")
+	for cid in [&"player", &"salma", &"amgad"]:
+		var cv: CharacterVisual3D = CharacterVisual.new()
+		tree.root.add_child(cv)
+		cv.setup(cid, 1)
+		check.is_true(cv.uses_external_glb)
+		check.is_true(cv.uses_mixamo_animations)
+		var bounds := cv.get_local_bounds_y()
+		check.is_true(absf(float(bounds.min_y)) <= 0.035)
+		check.is_true(float(bounds.height) >= 1.55 and float(bounds.height) <= 1.85)
+		cv.update_animation(0.2, true, false, false, false, 1.25)
+		var slow_rate := cv.last_playback_speed
+		cv.update_animation(0.2, true, false, false, false, 2.35)
+		var fast_rate := cv.last_playback_speed
+		check.is_true(fast_rate > slow_rate)
+		cv.free()
+
+	check.case("procedural_ik_overlays")
+	var cvp: CharacterVisual3D = CharacterVisual.new()
+	tree.root.add_child(cvp)
+	cvp.setup(&"player", 0)
+	cvp.set_look_target(Vector3(1.0, 1.5, 2.0), 0.9)
+	cvp.trigger_pick_pulse(0.45)
+	cvp.update_animation(0.15, true, false, false, true, 1.65)
+	var weights: Dictionary = cvp._proc_modifier.get_active_overlay_weights()
+	check.is_true(float(weights.carry) > 0.2)
+	check.is_true(float(weights.pick) > 0.2)
+	check.is_true(float(weights.look) > 0.2)
+	cvp.clear_look_target()
+	cvp.free()
+
+	check.case("wall_safe_interaction_los")
+	var session := GameSession.new()
+	tree.root.add_child(session)
+	check.is_true(session.configure(config).ok)
+	session.start_new()
+	check.is_true(not session.spaces.interaction_line_clear(&"rooftop", Vector2(0.0, 0.5), Vector2(0.0, 3.65)))
+	check.is_true(session.spaces.interaction_line_clear(&"rooftop", Vector2(0.0, 3.3), Vector2(0.0, 3.65)))
+	check.is_true(session.spaces.interaction_line_clear(&"kiosk", Vector2(-0.4, -0.2), Vector2(-0.4, 2.2)))
+	check.is_true(not session.spaces.interaction_line_clear(&"kiosk", Vector2(0.0, -0.5), Vector2(0.0, -2.8)))
+	session.free()

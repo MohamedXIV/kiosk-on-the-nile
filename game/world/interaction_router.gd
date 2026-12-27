@@ -12,7 +12,11 @@ func _init(session: GameSession, room: Node, text: UiText, provider: Callable = 
  _target_provider=provider
 func nearest() -> InteractionTarget:
  if _room==null or not _session.locations.is_physical(_session.location_id):return null
- var targets: Array[InteractionTarget] = _target_provider.call(true) if _target_provider.is_valid() else _room.interaction_targets(true)
+ var raw_targets: Array[InteractionTarget] = _target_provider.call(true) if _target_provider.is_valid() else _room.interaction_targets(true)
+ var targets: Array[InteractionTarget] = []
+ for candidate in raw_targets:
+  if _can_reach_target(candidate.ground, str(candidate.id)):
+   targets.append(candidate)
  var balance: Dictionary = _session.config.section("balance")
  var format: Dictionary = {}
  for key in balance:
@@ -31,6 +35,7 @@ func nearest() -> InteractionTarget:
   var person_radius := float(_session.config.section("visitors").interaction_radius)
   for visit in _session.presence.at(_session.location_id):
    if _session.player_ground.distance_squared_to(visit.pose.ground)>person_radius*person_radius:continue
+   if not _can_reach_target(visit.pose.ground): continue
    if not _session.presence.is_available(visit.id): continue
    var target := InteractionTarget.new(visit.id,visit.pose.ground,person_radius)
    target.visit_id = visit.id
@@ -47,11 +52,13 @@ func nearest() -> InteractionTarget:
  for point in _session.contact.points():
   if point.location_id!=str(_session.location_id):continue
   if _session.player_ground.distance_squared_to(point.ground)>pow(float(_session.config.section("suppliers").phone_radius),2):continue
+  if not _can_reach_target(point.ground): continue
   var phone := InteractionTarget.new(StringName("phone:"+str(point.host_id)),point.ground,float(_session.config.section("suppliers").phone_radius))
   phone.primary=_text.text("supplier_phone")
   targets.append(phone)
  for slot in _session.visitors.seat_catalog.entries(_session.location_id):
   if _session.player_ground.distance_to(slot.access)>0.65:continue
+  if not _can_reach_target(slot.access): continue
   if _session.seat_use.player_slot().get("id","")==slot.id:
    var target := InteractionTarget.new(&"stand",_session.player_ground,0.7);target.primary=_text.text("stand");targets.push_front(target)
   elif _session.seat_use.available(slot):
@@ -68,6 +75,15 @@ func nearest() -> InteractionTarget:
   selected.secondary=person.primary
   selected.secondary_visit_id=person.visit_id
  return selected
+func _can_reach_target(target_ground: Vector2, target_id: String = "") -> bool:
+ if _session == null or _session.spaces == null: return true
+ var ignore_id := ""
+ if _room != null and _room.definition != null:
+  for data in _room.definition.data.interactions:
+   if str(data.get("id","")) == target_id and str(data.get("action","")) == "door":
+    ignore_id = str(data.get("door_id",""))
+    break
+ return _session.spaces.interaction_line_clear(_session.location_id, _session.player_ground, target_ground, ignore_id)
 func _payment_order(visit_id: StringName) -> OrderState:
  var pending := _session.service.pending_for(visit_id)
  var item := _session.cooking.held_item()

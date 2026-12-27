@@ -122,6 +122,23 @@ func ground(id: StringName) -> Vector2:
  var record := placement(id)
  if record.is_empty(): return Vector2.ZERO
  return GridPlacementRules.footprint(record,_items.definition(StringName(_items.get_item(id).definition_id)),_definitions.locations[record.location_id]).get_center()
+func interaction_line_clear(location_id: StringName, from_pt: Vector2, to_pt: Vector2, ignore_id: String = "") -> bool:
+ var space: Dictionary = _definitions.locations.get(str(location_id),{})
+ if space.is_empty(): return true
+ if from_pt.distance_squared_to(to_pt) <= 0.0001: return true
+ var window_ids: Dictionary = {}
+ for sw in space.get("service_windows",[]):
+  if sw is Dictionary and sw.has("wall_id"): window_ids[str(sw.wall_id)] = true
+ for b in space.get("buildings",[]):
+  if b is Dictionary:
+   for sw in b.get("service_windows",[]):
+    if sw is Dictionary and sw.has("wall_id"): window_ids[str(sw.wall_id)] = true
+ for solid in GridPlacementRules.structure_solids(space,_layout.door_states,false):
+  var sid := str(solid.get("id",""))
+  if sid != "" and (window_ids.has(sid) or sid == ignore_id): continue
+  if solid.get("kind","") == "rect" and KioskNavigation._segment_crosses_box(from_pt,to_pt,solid.rect):
+   return false
+ return true
 func _items_definitions() -> Dictionary:
  var result: Dictionary = {}
  for item in _items.snapshot().items.values(): result[item.definition_id]=_items.definition(StringName(item.definition_id))

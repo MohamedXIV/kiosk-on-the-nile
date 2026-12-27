@@ -15,7 +15,8 @@ func run(check,tree) -> void:
  for i in range(12):
   await tree.physics_frame
   runtime.step(Vector2.RIGHT,1.0/60.0)
- check.is_true(session.player_ground.x>start.x+0.5)
+ var expected_move:=float(store.section("spatial").player_speed)*(12.0/60.0)*0.65
+ check.is_true(session.player_ground.x>start.x+expected_move)
  check.equal(GroundSpace3D.ground(runtime.player.position),session.player_ground)
  for i in range(60):
   await tree.physics_frame

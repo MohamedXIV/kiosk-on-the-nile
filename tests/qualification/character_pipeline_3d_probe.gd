@@ -45,16 +45,23 @@ func _run() -> void:
 		return
 	probe_char.queue_free()
 
-	# 1b. Verify all 12 named Cairo visitors load external GLBs & dynamic wardrobe tinting works
-	for vid in [&"amgad", &"mahmoud", &"samir", &"hassan", &"farid", &"youssef", &"passer", &"nadia", &"salma", &"mona", &"dina", &"nour"]:
+	# 1b. Verify all 12 named Cairo visitors + player load external GLBs, exact grounding (min_y~0), true metric height & Mixamo library
+	for cid in [&"player", &"amgad", &"mahmoud", &"samir", &"hassan", &"farid", &"youssef", &"passer", &"nadia", &"salma", &"mona", &"dina", &"nour"]:
 		var vchar: CharacterVisual3D = CharacterVisual.new()
 		root.add_child(vchar)
-		vchar.setup(vid, 2)
-		if not _check(vchar.uses_external_glb, "Expected external GLB for visitor: " + str(vid)):
+		vchar.setup(cid, 2)
+		if not _check(vchar.uses_external_glb, "Expected external GLB for character: " + str(cid)):
+			return
+		if not _check(vchar.uses_mixamo_animations, "Expected shared Mixamo animations for character: " + str(cid)):
+			return
+		var bounds := vchar.get_local_bounds_y()
+		if not _check(absf(float(bounds.min_y)) <= 0.035, "Character " + str(cid) + " floating/sinking min_y=" + str(bounds.min_y)):
+			return
+		if not _check(float(bounds.height) >= 1.55 and float(bounds.height) <= 1.85, "Character " + str(cid) + " bad height=" + str(bounds.height)):
 			return
 		var vmapped := vchar.get_mapped_bone_names()
 		for req in [&"Hips", &"Spine", &"Head", &"RightHand", &"LeftUpperArm", &"RightUpperArm"]:
-			if not _check(req in vmapped, "Visitor " + str(vid) + " missing humanoid bone: " + str(req)):
+			if not _check(req in vmapped, "Character " + str(cid) + " missing humanoid bone: " + str(req)):
 				return
 		vchar.queue_free()
 

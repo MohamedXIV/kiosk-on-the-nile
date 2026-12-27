@@ -440,7 +440,8 @@ func _step_apartment_player(screen_input: Vector2, delta: float) -> void:
 	if move_2d.length_squared() > 0.001:
 		move_2d = move_2d.normalized()
 		_apt_player_facing = move_2d
-		var step_vec := move_2d * (2.8 * delta)
+		var walk_spd := _resolve_player_walk_speed()
+		var step_vec := move_2d * (walk_spd * delta)
 		var cand := _apt_player_pos + step_vec
 		if _is_apt_walkable(cand):
 			_apt_player_pos = cand
@@ -479,31 +480,35 @@ func _update_proximity_prompts(delta: float) -> void:
 	var p_xz := _apt_player_pos if _viewing_lower_floor else (_session.player_ground if is_instance_valid(_session) else Vector2.ZERO)
 	var fy := -2.88 if _viewing_lower_floor else 0.0
 
-	# 1. Stairwell proximity prompt
+	# 1. Stairwell proximity prompt (strictly outside bedroom wall + clear wall LOS)
 	var near_stairs := false
 	if _viewing_lower_floor:
-		near_stairs = (p_xz.x >= -1.8 and p_xz.x <= 1.8 and p_xz.y >= 1.5 and p_xz.y <= 4.0)
+		near_stairs = (p_xz.x >= -1.25 and p_xz.x <= 1.25 and p_xz.y >= 1.85 and p_xz.y <= 3.35)
 	else:
-		near_stairs = (p_xz.x >= -2.4 and p_xz.x <= 2.4 and p_xz.y >= 2.0 and p_xz.y <= 5.4)
+		near_stairs = (
+			p_xz.x >= -1.25 and p_xz.x <= 1.25 and p_xz.y >= 3.10 and p_xz.y <= 4.35
+			and _has_clear_rooftop_los(p_xz, Vector2(0.0, 3.65), false)
+		)
 	if is_instance_valid(_stair_action_btn):
 		_stair_action_btn.visible = near_stairs
 		_stair_action_btn.text = "اطلع السطوح ⬆ (E)" if _viewing_lower_floor else "انزل السلم ⬇ (E)"
 
-	# 2. Interactive Bath & Placed Furniture proximity prompt
+	# 2. Interactive Bath & Placed Furniture proximity prompt (tight realistic reach + wall LOS)
 	_active_interaction = {}
 	var bath_pos := Vector2(4.6, -2.1) if _viewing_lower_floor else Vector2(-3.2, -1.2)
-	if p_xz.distance_to(bath_pos) <= 2.0:
+	if p_xz.distance_to(bath_pos) <= 1.35 and _has_clear_rooftop_los(p_xz, bath_pos, _viewing_lower_floor):
 		_active_interaction = {"kind": &"bath", "label": "استخدام الحمام (E)"}
 	elif is_instance_valid(_decor_dock):
-		var best_d := 1.85
+		var best_d := 1.35
 		for rec in _decor_dock.get_placed_items():
 			if StringName(rec.get("loc", &"rooftop")) != &"rooftop":
 				continue
 			if absf(float(rec.floor_y) - fy) > 1.0:
 				continue
 			var cid: StringName = rec.catalog_id
-			var d := p_xz.distance_to(rec.pos as Vector2)
-			if d < best_d:
+			var rpos: Vector2 = rec.pos as Vector2
+			var d := p_xz.distance_to(rpos)
+			if d < best_d and _has_clear_rooftop_los(p_xz, rpos, _viewing_lower_floor):
 				if cid == &"tv_crt":
 					best_d = d
 					var is_on := bool((rec.node as Node3D).get_meta(&"tv_on", false))
@@ -863,11 +868,44 @@ func toggle_visuals_panel() -> void:
 		_visual_sync.call(_visual_cfg)
 
 
+func _has_clear_rooftop_los(from_xz: Vector2, to_xz: Vector2, lower_floor: bool) -> bool:
+	if not lower_floor:
+		if is_instance_valid(_session) and _session.spaces != null:
+			return _session.spaces.interaction_line_clear(&"rooftop", from_xz, to_xz)
+		return true
+	# Lower floor: prevent interacting across the central stairwell dividing wall (x = ±1.15)
+	if (from_xz.x < -1.15 and to_xz.x > -1.15) or (from_xz.x > -1.15 and to_xz.x < -1.15):
+		return false
+	if (from_xz.x < 1.15 and to_xz.x > 1.15) or (from_xz.x > 1.15 and to_xz.x < 1.15):
+		if not (from_xz.y >= 1.55 and to_xz.y >= 1.55):
+			return false
+	return true
+
+
+func _resolve_player_walk_speed() -> float:
+	var base_spd := 1.65
+	var brisk_spd := 2.35
+	if is_instance_valid(_session) and _session.config != null:
+		var sp: Dictionary = _session.config.section("spatial")
+		base_spd = float(sp.get("player_speed", 1.65))
+		brisk_spd = float(sp.get("player_brisk_speed", base_spd * 1.42))
+	return brisk_spd if Input.is_key_pressed(KEY_SHIFT) else base_spd
+
+
+func trigger_player_pick_pulse() -> void:
+	if _location_id == &"rooftop" and _viewing_lower_floor and _apt_player_node is CharacterVisual3D:
+		(_apt_player_node as CharacterVisual3D).trigger_pick_pulse()
+	elif actors.has("player") and is_instance_valid(actors["player"]):
+		(actors["player"] as CharacterVisual3D).trigger_pick_pulse()
+
+
 func step(screen_input: Vector2, delta: float) -> void:
 	if not is_active(): return
 	if _location_id == &"rooftop" and _viewing_lower_floor:
 		_step_apartment_player(screen_input.limit_length(1.0), delta)
 	else:
+		if is_instance_valid(runtime) and is_instance_valid(runtime.player):
+			runtime.player._speed = _resolve_player_walk_speed()
 		runtime.step_screen(screen_input.limit_length(1.0), camera, delta)
 
 
@@ -1015,6 +1053,7 @@ func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float =
 		cv.name = "CharVisual_" + id
 		var day_seed := int(_session.clock.day) if (_session != null and _session.clock != null) else 0
 		cv.setup(&"player" if id == "player" else StringName(id), day_seed)
+		cv.apply_graphics_lod_bias(str(_visual_cfg.get("quality", "balanced")))
 		motor.add_child(cv)
 		actors[id] = cv
 	var visual: CharacterVisual3D = actors[id] as CharacterVisual3D
@@ -1024,7 +1063,16 @@ func _actor(id: String, motor: ActorMotor3D, sitting: Dictionary, delta: float =
 	var is_seated := not sitting.is_empty()
 	if is_seated:
 		visual.position = GroundSpace3D.world(sitting.anchor - motor.pose.ground, float(sitting.height) - 0.45)
-	visual.update_from_world_motion(delta, motor.global_position, is_seated, is_seated and id != "player", false)
+	var is_carrying := (id == "player" and is_instance_valid(_session) and _session.cooking != null and _session.cooking.held_item() != null)
+	var is_talking := (id != "player" and is_instance_valid(_session) and _session.narrative != null and _session.narrative.speech_active(StringName(id)))
+	visual.update_from_world_motion(delta, motor.global_position, is_seated, is_seated and id != "player", is_carrying, is_talking)
+	if id != "player" and is_instance_valid(runtime) and is_instance_valid(runtime.player):
+		var player_node: Node3D = runtime.player as Node3D
+		var p_pos: Vector3 = player_node.global_position + Vector3(0.0, 1.52, 0.0)
+		if motor.global_position.distance_to(player_node.global_position) <= 2.6:
+			visual.set_look_target(p_pos, 0.75 if is_talking else 0.45)
+		else:
+			visual.clear_look_target()
 	var rig := _kiosk_gi_probes if _location_id == &"kiosk" else _rooftop_gi_probes
 	if is_instance_valid(rig) and is_instance_valid(atmosphere):
 		var tw: Dictionary = atmosphere.get_time_weights()

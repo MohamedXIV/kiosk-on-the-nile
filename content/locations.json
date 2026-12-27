@@ -532,7 +532,7 @@
           -1.65,
           -1.2
         ],
-        "radius": 1.65,
+        "radius": 1.35,
         "primary": "اختار مدة النوم والراحة",
         "action": "sleep",
         "instance_id": "bed"
@@ -543,7 +543,7 @@
           1.6,
           -1.45
         ],
-        "radius": 1.55,
+        "radius": 1.35,
         "primary": "لقمة خفيفة بـ {snack_price} ج.م (يسد الجوع)",
         "action": "snack",
         "instance_id": "desk"
@@ -554,7 +554,7 @@
           0.25,
           -1.35
         ],
-        "radius": 1.5,
+        "radius": 1.25,
         "primary": "شغّل المروحة (تلطيف الجو والراحة)",
         "action": "toggle_fan",
         "requires": {
@@ -568,7 +568,7 @@
           0,
           4.25
         ],
-        "radius": 1.0,
+        "radius": 0.95,
         "primary": "انزل السلم وروح للكشك ع النيل",
         "action": "travel",
         "destination": "kiosk"
