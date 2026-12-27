@@ -37,6 +37,7 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Fixed `InteractionPill` vertical 1-letter-per-line Arabic wrapping by measuring single-line width before enabling `AUTOWRAP_WORD_SMART`, suppressed floating 3D overlay buttons under blocking modals, cleared stale rooftop stair prompts when inside Kiosk/Market/deactivated, and normalized pre-existing mixed tabs in `game/app/main.gd`.
 - Replaced blocky pixel icons with a unified Nile Storybook SVG icon system (`tools/build_nile_svg_icons.py` generating `assets/ui/nile/items_atlas_v2.svg` with all 64 items + 8 Egyptian dishes at `64x64`, `items_svg_manifest.json`, and `assets/ui/nile/ui_icons_extra.svg` with 31 UI icons at `48x48`, rendered with `TEXTURE_FILTER_LINEAR` in `CozyTheme` and `ItemGlyph`).
 - Fixed vertical 1-letter-per-line wrapping on shrink-wrapped `MasteryBadge` pills (`"جاهز على العين: طاسة"` and `"نَفَس حلو"`) by introducing `SheetControls.badge_label()` (`AUTOWRAP_OFF`) and enforcing `AUTOWRAP_OFF` on `OrderTicket` / `MiniStatusChip` labels.
+- Redesigned `TitleScreen` around a live 3D golden-dusk Kiosk & Nile Corniche diorama (`TitleScenery3D`, smooth dusk gradient vignette, masthead diamond flourish, icon-equipped actions, integrated 3D/2D switch, Sound/Quit row, and `VERSION` stamp) and enabled 3D Kiosk mode by default in `Main` (`--world-2d` opt-out; existing 3D saves preserved).
 - **Save compatibility:** No save schema change (`schema 4 / revision 30`).
 
 ### Added — offline CNE free-chat, romance progression & proactive social AI

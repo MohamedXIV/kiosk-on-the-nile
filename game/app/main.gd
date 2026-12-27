@@ -28,7 +28,7 @@ var _placement_preview: PlacementPreview
 var _physical: PhysicalWorldController
 var _world: Node2D
 var _world_3d: World3DBridge
-var _use_world_3d: bool = false
+var _use_world_3d: bool = true
 var _start_kiosk_3d: bool = false
 var _rooms: Dictionary = {}
 var _motor: ActorMotor
@@ -107,7 +107,7 @@ func _ready() -> void:
  _configure_input()
  var user_args := OS.get_cmdline_user_args()
  _touch_enabled=OS.has_feature("mobile") or user_args.has("--touch-controls")
- _use_world_3d=user_args.has("--world-3d")
+ _use_world_3d=not user_args.has("--world-2d")
  _start_kiosk_3d=user_args.has("--start-kiosk")
  if _use_world_3d:
   _save.store = SaveStore.new("user://saves/kiosk_3d_preview.json")
@@ -139,10 +139,15 @@ func _mount_title() -> void:
  _ui_layer.add_child(_title)
  _title.configure(_text,_save.store.has_save(),_config)
  _title.set_world_3d(_use_world_3d)
+ _title.set_muted(_settings.audio_muted)
  UiText.refresh_tree(_title)
  _title.new_requested.connect(begin_new_game)
  _title.continue_requested.connect(continue_game)
  _title.world_3d_toggled.connect(_on_world_3d_toggled)
+ _title.mute_toggled.connect(func(muted: bool):
+  _settings.set_audio_muted(muted)
+  if _sound: _sound.set_muted(DisplayServer.get_name() == "headless" or muted))
+ _title.quit_requested.connect(func(): get_tree().quit())
 func return_to_title(save_first: bool = false) -> void:
  if _busy: return
  _busy = true
