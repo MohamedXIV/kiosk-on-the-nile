@@ -364,6 +364,8 @@ func _add_chip(icon_key: String, caption: String) -> void:
 	var lbl := Label.new()
 	lbl.text = caption
 	lbl.text_direction = Control.TEXT_DIRECTION_AUTO
+	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_size_override("font_size", 12)
 	lbl.add_theme_color_override("font_color", CozyTheme.INK)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE

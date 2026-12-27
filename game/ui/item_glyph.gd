@@ -1,10 +1,10 @@
 class_name ItemGlyph
 extends Control
-## Crisp Aseprite true-pixel-art item & dish glyph loader backed by
-## assets/ui/pixel/items_pixel_atlas.png and pixel_atlas_manifest.json.
+## Crisp Nile Storybook SVG item & dish glyph loader backed by
+## assets/ui/nile/items_atlas_v2.svg and items_svg_manifest.json.
 ## Fixes the prepared_food blank-plate bug by reading attributes.food_id.
-const ITEMS_ATLAS = preload("res://assets/ui/pixel/items_pixel_atlas.png")
-const MANIFEST_PATH := "res://assets/ui/pixel/pixel_atlas_manifest.json"
+const ITEMS_ATLAS = preload("res://assets/ui/nile/items_atlas_v2.svg")
+const MANIFEST_PATH := "res://assets/ui/nile/items_svg_manifest.json"
 static var _regions_items: Dictionary = {}
 static var _regions_foods: Dictionary = {}
 static var _manifest_loaded: bool = false
@@ -60,7 +60,7 @@ static func texture_for(identity: String, is_prepared: bool = false, food_id: St
 func _init() -> void:
 	custom_minimum_size = Vector2(48, 48)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 func configure(definition: Dictionary, identity: String = "") -> void:
 	_definition = definition

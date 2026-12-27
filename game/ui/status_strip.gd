@@ -184,7 +184,7 @@ func _shortcut(parent: HBoxContainer, key: String, action: Callable) -> Button:
 	button.custom_minimum_size = Vector2(46, 46)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.theme_type_variation = "QuietButton"
-	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if CozyTheme.NILE_ICON_INDEX.has(key) else CanvasItem.TEXTURE_FILTER_NEAREST
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	UiText.center_button_icon(button, CozyTheme.icon_texture(key), 28.0)
 	button.pressed.connect(func():
 		_popup_anchor = button

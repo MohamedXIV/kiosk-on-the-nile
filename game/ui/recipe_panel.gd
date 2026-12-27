@@ -227,6 +227,9 @@ func _sync_order_tickets() -> void:
   row.add_child(glyph)
   var lbl := Label.new()
   lbl.text = OutingText.serving(_session, o.get("quote", {"food_id": food_id}))
+  lbl.text_direction = Control.TEXT_DIRECTION_AUTO
+  lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+  lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
   lbl.add_theme_font_size_override("font_size", 12)
   lbl.add_theme_color_override("font_color", CozyTheme.INK)
   row.add_child(lbl)
@@ -506,7 +509,7 @@ func _render_recipes() -> void:
    var brow := HBoxContainer.new();brow.add_theme_constant_override("separation",4);badge.add_child(brow)
    brow.add_child(CozyTheme.pixel_icon("check",16.0))
    var rtl := LocaleService.current == null or LocaleService.current.rtl()
-   brow.add_child(SheetControls.label(("جاهز على العين: " if rtl else "Ready on burner: ") + ItemText.definition(_session,str(definition.cookware_definition))))
+   brow.add_child(SheetControls.badge_label(("جاهز على العين: " if rtl else "Ready on burner: ") + ItemText.definition(_session,str(definition.cookware_definition)), 13))
    card.add_child(badge)
   if not recipe.available and not definition.has("measurement_workspace"):
    var reason := ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,recipe.missing,recipe.details)

@@ -557,7 +557,7 @@ func _render_item_details(parent: VBoxContainer, item: Dictionary, container: Di
 		badge.add_child(brow)
 		brow.add_child(CozyTheme.pixel_icon("sparkle", 16.0))
 		var rtl := LocaleService.current == null or LocaleService.current.rtl()
-		brow.add_child(SheetControls.label(UiText.localized("cooking.mastery_badge", {}, "نَفَس حلو" if rtl else "Crafted with Love")))
+		brow.add_child(SheetControls.badge_label(UiText.localized("cooking.mastery_badge", {}, "نَفَس حلو" if rtl else "Crafted with Love"), 13))
 		parent.add_child(badge)
 
 	var description := ItemText.item_details(_session, item)

@@ -12,7 +12,7 @@ func _init() -> void:
 	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	custom_minimum_size = Vector2(0, 46)
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	expand_icon = true
 	add_theme_constant_override("icon_max_width", 26)
 

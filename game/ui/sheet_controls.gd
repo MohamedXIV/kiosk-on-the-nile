@@ -6,6 +6,18 @@ static func label(value: String = "") -> Label:
  control.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  control.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  return control
+static func badge_label(value: String, size_px: int = 13) -> Label:
+ var control := Label.new()
+ control.text=value
+ control.text_direction=Control.TEXT_DIRECTION_AUTO
+ control.autowrap_mode=TextServer.AUTOWRAP_OFF
+ control.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ control.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+ control.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+ control.add_theme_font_size_override("font_size",size_px)
+ control.add_theme_color_override("font_color",CozyTheme.INK)
+ control.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ return control
 static func button(value: String, action: Callable) -> Button:
  var control := UiText.button(value,action)
  control.focus_mode=Control.FOCUS_ALL
@@ -36,7 +48,7 @@ static func banner(parent: VBoxContainer, icon_key: String, kind: String) -> HBo
  panel.add_child(row)
  var art := TextureRect.new()
  art.texture=CozyTheme.icon_texture(icon_key)
- art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR if CozyTheme.NILE_ICON_INDEX.has(icon_key) else CanvasItem.TEXTURE_FILTER_NEAREST
+ art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
  art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  art.custom_minimum_size=Vector2(36,36)

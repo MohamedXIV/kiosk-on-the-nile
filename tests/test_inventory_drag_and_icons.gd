@@ -11,14 +11,14 @@ func run(check, tree: SceneTree) -> void:
 		if str(item_id) == "prepared_food":
 			continue
 		var r := ItemGlyph.atlas_region_for(str(item_id))
-		check.is_true(r.size.x == 32 and r.size.y == 32)
+		check.is_true(r.size.x == 64 and r.size.y == 64)
 		var key := "%d,%d" % [int(r.position.x), int(r.position.y)]
 		check.is_true(not seen_item_regions.has(key))
 		seen_item_regions[key] = item_id
 	var seen_food_regions: Dictionary = {}
 	for food_id in foods_json:
 		var r := ItemGlyph.atlas_region_for("prepared_food", true, str(food_id))
-		check.is_true(r.size.x == 32 and r.size.y == 32)
+		check.is_true(r.size.x == 64 and r.size.y == 64)
 		var key := "%d,%d" % [int(r.position.x), int(r.position.y)]
 		check.is_true(not seen_food_regions.has(key))
 		seen_food_regions[key] = food_id
