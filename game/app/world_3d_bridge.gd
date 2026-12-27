@@ -412,17 +412,35 @@ func get_apartment_player_position() -> Vector2:
 
 
 func _is_apt_walkable(xz: Vector2) -> bool:
-	# Stairwell landing corridor (always walkable)
-	if xz.x >= -1.15 and xz.x <= 1.15 and xz.y >= 1.60 and xz.y <= 3.35:
+	# Stairwell landing corridor (always walkable; spans doorways into Apt 1 & Apt 2)
+	if xz.x >= -1.35 and xz.x <= 1.35 and xz.y >= 1.60 and xz.y <= 3.35:
 		return true
-	# Apt 1 (East — always owned)
-	if xz.x >= 0.85 and xz.x <= 5.75 and xz.y >= -2.75 and xz.y <= 2.95:
+	# Apt 1 (West — always owned: reception + bedroom + wet kitchen/bathroom)
+	if xz.x >= -8.70 and xz.x <= -1.20 and xz.y >= -5.75 and xz.y <= 5.75:
 		return true
-	# Apt 2 (West — walkable ONLY if leased/owned!)
+	# Apt 2 (East — walkable ONLY if leased/owned!)
 	if _surface_catalog != null and _surface_catalog.is_apartment_owned(&"apt2"):
-		if xz.x >= -5.75 and xz.x <= -0.85 and xz.y >= -2.75 and xz.y <= 2.95:
+		if xz.x >= 1.20 and xz.x <= 8.70 and xz.y >= -5.75 and xz.y <= 5.75:
 			return true
 	return false
+
+
+func _is_inside_bathroom_trigger(p_xz: Vector2, is_lower_floor: bool) -> bool:
+	if is_lower_floor:
+		# Lower-floor Apt 1 bathroom (West wet room: x in [-4.60, -1.25], z in [-5.95, -3.00])
+		if p_xz.x >= -4.60 and p_xz.x <= -1.25 and p_xz.y >= -5.95 and p_xz.y <= -3.05:
+			return p_xz.distance_to(Vector2(-3.25, -5.15)) <= 1.75
+		# Lower-floor Apt 2 bathroom (East wet room: x in [1.25, 4.60], z in [-5.95, -3.00])
+		if _surface_catalog != null and _surface_catalog.is_apartment_owned(&"apt2"):
+			if p_xz.x >= 1.25 and p_xz.x <= 4.60 and p_xz.y >= -5.95 and p_xz.y <= -3.05:
+				return p_xz.distance_to(Vector2(3.25, -5.15)) <= 1.75
+		return false
+	# Rooftop NW shared bathroom interior (exact slab: x in [-8.25, -6.25], z in [-5.25, -3.25];
+	# toilet at (-7.68, -4.76), sink at (-6.82, -4.96)). Never fires outside walls or behind bedroom!
+	if p_xz.x < -8.25 or p_xz.x > -6.25 or p_xz.y < -5.25 or p_xz.y > -3.25:
+		return false
+	var fixture_center := Vector2(-7.25, -4.65)
+	return p_xz.distance_to(fixture_center) <= 1.65 and _has_clear_rooftop_los(p_xz, fixture_center, false)
 
 
 func _step_apartment_player(screen_input: Vector2, delta: float) -> void:
@@ -493,10 +511,9 @@ func _update_proximity_prompts(delta: float) -> void:
 		_stair_action_btn.visible = near_stairs
 		_stair_action_btn.text = "اطلع السطوح ⬆ (E)" if _viewing_lower_floor else "انزل السلم ⬇ (E)"
 
-	# 2. Interactive Bath & Placed Furniture proximity prompt (tight realistic reach + wall LOS)
+	# 2. Interactive Bath & Placed Furniture proximity prompt (strictly inside actual bathroom room + wall LOS)
 	_active_interaction = {}
-	var bath_pos := Vector2(4.6, -2.1) if _viewing_lower_floor else Vector2(-3.2, -1.2)
-	if p_xz.distance_to(bath_pos) <= 1.35 and _has_clear_rooftop_los(p_xz, bath_pos, _viewing_lower_floor):
+	if _is_inside_bathroom_trigger(p_xz, _viewing_lower_floor):
 		_active_interaction = {"kind": &"bath", "label": "استخدام الحمام (E)"}
 	elif is_instance_valid(_decor_dock):
 		var best_d := 1.35

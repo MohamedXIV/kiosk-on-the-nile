@@ -83,6 +83,11 @@ func _run() -> void:
 	if not _check(bridge.actors.has("player") and bridge.actors["player"] is CharacterVisual3D, "Expected CharacterVisual3D for Kiosk player"):
 		return
 	var player_cv: CharacterVisual3D = bridge.actors["player"] as CharacterVisual3D
+	# Verify all character materials are real lit PBR (never VRoid unlit / SHADING_MODE_UNSHADED)
+	for rec in player_cv._tint_materials:
+		var m: StandardMaterial3D = rec.mat
+		if not _check(m.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and not m.emission_enabled, "Character material must be lit per-pixel without emission"):
+			return
 	player_cv.update_animation(0.16, true, false, false, true)
 	await _wait_frames(4)
 	var m_day := bridge.sample_render_metrics()

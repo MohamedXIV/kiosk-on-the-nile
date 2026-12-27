@@ -22,6 +22,10 @@ func run(check, tree) -> void:
 		cv.setup(cid, 1)
 		check.is_true(cv.uses_external_glb)
 		check.is_true(cv.uses_mixamo_animations)
+		for rec in cv._tint_materials:
+			var m: StandardMaterial3D = rec.mat
+			check.is_true(m.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL)
+			check.is_true(not m.emission_enabled)
 		var bounds := cv.get_local_bounds_y()
 		check.is_true(absf(float(bounds.min_y)) <= 0.035)
 		check.is_true(float(bounds.height) >= 1.55 and float(bounds.height) <= 1.85)
@@ -55,4 +59,14 @@ func run(check, tree) -> void:
 	check.is_true(session.spaces.interaction_line_clear(&"rooftop", Vector2(0.0, 3.3), Vector2(0.0, 3.65)))
 	check.is_true(session.spaces.interaction_line_clear(&"kiosk", Vector2(-0.4, -0.2), Vector2(-0.4, 2.2)))
 	check.is_true(not session.spaces.interaction_line_clear(&"kiosk", Vector2(0.0, -0.5), Vector2(0.0, -2.8)))
+	# Bathroom trigger must fire ONLY inside actual rooftop bathroom (-8.25..-6.25, -5.25..-3.25)
+	var bridge_script = load("res://game/app/world_3d_bridge.gd")
+	var bridge = bridge_script.new()
+	bridge._session = session
+	check.is_true(not bridge._is_inside_bathroom_trigger(Vector2(-3.2, -1.2), false))
+	check.is_true(not bridge._is_inside_bathroom_trigger(Vector2(-5.8, -4.3), false))
+	check.is_true(bridge._is_inside_bathroom_trigger(Vector2(-7.25, -4.35), false))
+	check.is_true(not bridge._is_inside_bathroom_trigger(Vector2(4.6, -2.1), true))
+	check.is_true(bridge._is_inside_bathroom_trigger(Vector2(-3.25, -4.90), true))
+	bridge.free()
 	session.free()
