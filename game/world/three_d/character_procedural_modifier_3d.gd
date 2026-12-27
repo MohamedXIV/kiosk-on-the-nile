@@ -71,7 +71,7 @@ func _process_modification() -> void:
 		return
 
 	# 0. Exact per-character Hips grounding anchor (keeps soles planted flush on y=0 across all heights 1.61m..1.77m
-	# while preserving scaled Mixamo vertical stride bob & seated hip drop, and stripping any residual horizontal drift)
+	# while preserving scaled Mixamo vertical stride bob & seated hip drop and full authentic Mixamo Hips rotation)
 	if uses_mixamo and mixamo_ref_hips_y > 0.35 and bone_map.has(&"Hips"):
 		var hips_idx: int = bone_map[&"Hips"]
 		var rpos: Vector3 = rest_pos.get(hips_idx, skel.get_bone_rest(hips_idx).origin)
@@ -79,15 +79,6 @@ func _process_modification() -> void:
 		var leg_scale := clampf(rpos.y / mixamo_ref_hips_y, 0.72, 1.18)
 		var rel_y := cur_p.y - mixamo_ref_hips_y
 		skel.set_bone_pose_position(hips_idx, Vector3(rpos.x, rpos.y + rel_y * leg_scale, rpos.z))
-
-	# 0b. Subtle human turn-banking (Spine tilts slightly into turn, Head leads turn direction)
-	if absf(_smooth_turn) > 0.04:
-		var lean := clampf(_smooth_turn * 0.022, -0.075, 0.075)
-		var head_lead := clampf(_smooth_turn * 0.06, -0.18, 0.18)
-		if bone_map.has(&"Spine"):
-			_blend_additive_euler(skel, &"Spine", Vector3(0.0, 0.0, -lean), 1.0)
-		if bone_map.has(&"Head") and _look_w < 0.35:
-			_blend_additive_euler(skel, &"Head", Vector3(0.0, head_lead, 0.0), 1.0 - _look_w)
 
 	# 1. Head / Neck Look-At overlay (additive on top of Mixamo pose)
 	if _look_w > 0.005 and has_look_target and bone_map.has(&"Head"):

@@ -22,7 +22,6 @@ func run(check, tree) -> void:
 		cv.setup(cid, 1)
 		check.is_true(cv.uses_external_glb)
 		check.is_true(cv.uses_mixamo_animations)
-		check.is_true(cv._anim_player.root_motion_track == NodePath(".:Hips"))
 		check.is_true(cv._proc_modifier.mixamo_ref_hips_y > 0.35)
 		for rec in cv._tint_materials:
 			var m: StandardMaterial3D = rec.mat

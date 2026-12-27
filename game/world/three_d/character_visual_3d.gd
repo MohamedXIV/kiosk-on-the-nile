@@ -410,7 +410,6 @@ func _mount_mixamo_and_modifier() -> void:
 			_anim_player.name = "MixamoAnimPlayer"
 			_skeleton.add_child(_anim_player)
 			_anim_player.root_node = NodePath("..")
-			_anim_player.root_motion_track = NodePath(".:Hips")
 			_anim_player.add_animation_library(&"", _cached_mixamo_lib)
 			uses_mixamo_animations = true
 			_proc_modifier.uses_mixamo = true
