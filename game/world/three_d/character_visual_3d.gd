@@ -142,12 +142,17 @@ static var _cached_mixamo_ref_hips_y: float = 0.0
 static var _mixamo_load_attempted: bool = false
 
 var profile_id: StringName = &"player"
+var loaded_glb_path: String = ""
 var uses_external_glb: bool = false
 var uses_mixamo_animations: bool = false
 var current_clip: StringName = &"idle"
 var holding_cup: bool = false
 var last_ground_speed: float = 0.0
 var last_playback_speed: float = 1.0
+
+var _variant_seed: int = 0
+var _phase_desync: float = 0.0
+var _is_female_visual: bool = false
 
 var _last_probe_tint: Color = Color.WHITE
 var _skeleton: Skeleton3D
@@ -173,26 +178,43 @@ var _active_mixamo_anim: StringName = &""
 
 func setup(p_id: StringName = &"player", variant_seed: int = 0) -> void:
 	profile_id = p_id
+	_variant_seed = variant_seed
+	var seed_hash := absi((str(p_id) + ":" + str(variant_seed)).hash())
+	_phase_desync = 0.0 if p_id == &"player" else (float(seed_hash % 1000) / 1000.0)
 	var spec := _profile_for(p_id)
 	var direct_glb := CHARACTER_DIR + str(p_id) + ".glb"
 	var profile_glb := CHARACTER_DIR + str(spec.glb)
 	var fallback_pilot := CHARACTER_DIR + "pilot.glb"
 	var fallback_passer := CHARACTER_DIR + "passer.glb"
 	var load_path := ""
-	if ResourceLoader.exists(direct_glb):
-		load_path = direct_glb
-	elif ResourceLoader.exists(profile_glb):
-		load_path = profile_glb
-	elif p_id == &"player" and ResourceLoader.exists(fallback_pilot):
-		load_path = fallback_pilot
-	elif p_id != &"player" and ResourceLoader.exists(fallback_passer):
-		load_path = fallback_passer
+	_is_female_visual = p_id in FEMALE_PROFILES
+	# Give generic passersby rich silhouette variety (~35% female Corniche pedestrians using tinted female bases)
+	var is_generic_passer := (p_id == &"passer" or (p_id != &"player" and not ResourceLoader.exists(direct_glb) and not ResourceLoader.exists(profile_glb)))
+	if is_generic_passer and (seed_hash % 10) < 4:
+		var fem_pool: Array[String] = ["mona.glb", "dina.glb", "nour.glb", "salma.glb"]
+		var fem_pick := CHARACTER_DIR + fem_pool[(seed_hash / 11) % fem_pool.size()]
+		if ResourceLoader.exists(fem_pick):
+			load_path = fem_pick
+			_is_female_visual = true
+	if load_path.is_empty():
+		if ResourceLoader.exists(direct_glb):
+			load_path = direct_glb
+		elif ResourceLoader.exists(profile_glb):
+			load_path = profile_glb
+		elif p_id == &"player" and ResourceLoader.exists(fallback_pilot):
+			load_path = fallback_pilot
+		elif p_id != &"player" and ResourceLoader.exists(fallback_passer):
+			load_path = fallback_passer
 
+	loaded_glb_path = load_path
 	if not load_path.is_empty():
 		var res := load(load_path)
 		if res is PackedScene:
 			var inst: Node3D = (res as PackedScene).instantiate()
 			inst.name = "VRoidModel"
+			if is_generic_passer:
+				var h_var := 0.95 + (float((seed_hash / 19) % 11) / 100.0) # 0.95..1.05 natural height variation
+				inst.scale = Vector3.ONE * h_var
 			add_child(inst)
 			_external_root = inst
 			uses_external_glb = true
@@ -418,27 +440,57 @@ func _mount_mixamo_and_modifier() -> void:
 
 
 func _is_female_profile() -> bool:
-	return profile_id in FEMALE_PROFILES
+	return _is_female_visual or (profile_id in FEMALE_PROFILES)
+
+
+func _archetype_cadence() -> float:
+	if profile_id in [&"amgad", &"hassan", &"nadia"]:
+		return 0.92
+	if profile_id in [&"dina", &"youssef", &"salma"]:
+		return 1.04
+	return 1.0
 
 
 func _resolve_mixamo_clip_name(clip: StringName) -> StringName:
 	var fem := _is_female_profile()
+	var h := absi((str(profile_id) + ":" + str(_variant_seed)).hash())
 	match clip:
+		&"jog":
+			return &"jog_female" if fem else &"jog_male"
 		&"walk", &"carry":
-			return &"walk_female" if fem else &"walk_male"
+			if fem:
+				if profile_id in [&"salma", &"dina"] or (profile_id == &"passer" and (h % 3) == 0):
+					return &"walk_stylish"
+				return &"walk_female"
+			return &"walk_male"
 		&"sit":
-			return &"sit_idle"
+			var sits: Array[StringName] = [&"sit_idle", &"sit_alt", &"sit_casual"]
+			return sits[h % sits.size()]
 		&"drink":
 			return &"sit_idle"
-		&"talk":
-			return &"talk"
 		&"sit_talk":
-			return &"sit_talk"
+			return &"sit_talk_alt" if ((h % 2) == 1) else &"sit_talk"
+		&"talk":
+			var talks: Array[StringName] = [&"talk", &"talk_alt", &"talk_b"]
+			return talks[h % talks.size()]
 		&"phone":
 			return &"phone"
+		&"texting":
+			return &"texting"
 		&"sleep":
 			return &"sleep"
 		_:
+			# Ambient personality idle variety for NPCs (never override player idle)
+			if profile_id != &"player":
+				if profile_id in [&"dina", &"youssef", &"samir"] and (h % 3) == 0:
+					return &"texting"
+				if profile_id in [&"farid", &"mona"] and (h % 3) == 0:
+					return &"phone"
+				if profile_id == &"passer":
+					if (h % 7) == 0:
+						return &"texting"
+					if (h % 7) == 1:
+						return &"phone"
 			return &"idle_female" if fem else &"idle_male"
 
 
@@ -449,6 +501,8 @@ func _ref_speed_for_clip(anim_name: StringName) -> float:
 		var spd := float(rec.get("ref_speed_mps", 0.0))
 		if spd > 0.2:
 			return spd
+	if anim_name == &"jog_male" or anim_name == &"jog_female":
+		return 3.05
 	return 1.67
 
 
@@ -460,6 +514,11 @@ func _play_mixamo_clip(anim_name: StringName, blend_sec: float, speed_scale_val:
 	if _active_mixamo_anim != anim_name or not _anim_player.is_playing():
 		_active_mixamo_anim = anim_name
 		_anim_player.play(anim_name, blend_sec)
+		# Desync NPC animation phase so characters never march or idle in robotic lockstep
+		if profile_id != &"player" and _phase_desync > 0.001:
+			var anim := _anim_player.get_animation(anim_name)
+			if anim != null and anim.length > 0.2:
+				_anim_player.seek(fmod(_phase_desync * anim.length, anim.length), true)
 
 
 func get_available_mixamo_clips() -> PackedStringArray:
@@ -678,7 +737,12 @@ func update_animation(delta: float, is_moving: bool, is_seated: bool, is_drinkin
 		else:
 			next_clip = &"sit"
 	elif is_moving:
-		next_clip = &"carry" if is_carrying else &"walk"
+		if is_carrying:
+			next_clip = &"carry"
+		elif _smoothed_speed >= 2.20:
+			next_clip = &"jog"
+		else:
+			next_clip = &"walk"
 	elif is_carrying:
 		next_clip = &"carry"
 	elif is_talking:
@@ -696,11 +760,11 @@ func update_animation(delta: float, is_moving: bool, is_seated: bool, is_drinkin
 		var target_anim := _resolve_mixamo_clip_name(current_clip)
 		if current_clip == &"carry" and not is_moving:
 			target_anim = _resolve_mixamo_clip_name(&"idle")
-		var playback := 1.0
+		var playback := _archetype_cadence()
 		if is_moving and not is_seated:
 			var ref_spd := _ref_speed_for_clip(target_anim)
-			playback = clampf(maxf(0.15, _smoothed_speed) / ref_spd, 0.35, 1.75)
-		_play_mixamo_clip(target_anim, 0.22, playback)
+			playback = clampf((maxf(0.15, _smoothed_speed) / ref_spd) * _archetype_cadence(), 0.40, 1.55)
+		_play_mixamo_clip(target_anim, 0.20, playback)
 	else:
 		# Distance-synced procedural fallback (zero foot sliding!)
 		if is_moving and not is_seated:

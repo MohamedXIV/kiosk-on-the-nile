@@ -32,10 +32,23 @@ func run(check, tree) -> void:
 		check.is_true(float(bounds.height) >= 1.55 and float(bounds.height) <= 1.85)
 		cv.update_animation(0.2, true, false, false, false, 1.25)
 		var slow_rate := cv.last_playback_speed
-		cv.update_animation(0.2, true, false, false, false, 2.35)
+		cv.update_animation(0.2, true, false, false, false, 1.95)
 		var fast_rate := cv.last_playback_speed
 		check.is_true(fast_rate > slow_rate)
+		check.is_true(cv.loaded_glb_path.ends_with(str(cid) + ".glb"))
+		if cid == &"player":
+			check.is_true(cv._active_mixamo_anim == &"walk_male")
+			for _k in range(6):
+				cv.update_animation(0.15, true, false, false, false, 3.05)
+			check.is_true(cv.current_clip == &"jog" and cv._active_mixamo_anim == &"jog_male")
 		cv.free()
+	# Verify NPC phase desync so two characters never march in lockstep
+	var npc_a: CharacterVisual3D = CharacterVisual.new()
+	var npc_b: CharacterVisual3D = CharacterVisual.new()
+	tree.root.add_child(npc_a); tree.root.add_child(npc_b)
+	npc_a.setup(&"passer", 101); npc_b.setup(&"passer", 202)
+	check.is_true(absf(npc_a._phase_desync - npc_b._phase_desync) > 0.01)
+	npc_a.free(); npc_b.free()
 
 	check.case("procedural_ik_overlays")
 	var cvp: CharacterVisual3D = CharacterVisual.new()

@@ -24,13 +24,49 @@
       "loop": true,
       "ref_speed_mps": 1.6762
     },
+    "walk_stylish": {
+      "duration": 1.2,
+      "frames": 37,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
+    "jog_male": {
+      "duration": 0.8333,
+      "frames": 26,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
+    "jog_female": {
+      "duration": 2.5667,
+      "frames": 78,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
     "sit_idle": {
       "duration": 4.3,
       "frames": 66,
       "loop": true,
       "ref_speed_mps": 0.0
     },
+    "sit_alt": {
+      "duration": 1.1667,
+      "frames": 36,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
+    "sit_casual": {
+      "duration": 5.0,
+      "frames": 76,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
     "sit_talk": {
+      "duration": 5.0,
+      "frames": 76,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
+    "sit_talk_alt": {
       "duration": 5.0,
       "frames": 76,
       "loop": true,
@@ -48,7 +84,19 @@
       "loop": true,
       "ref_speed_mps": 0.0
     },
+    "talk_b": {
+      "duration": 5.0,
+      "frames": 76,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
     "phone": {
+      "duration": 5.0,
+      "frames": 76,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
+    "texting": {
       "duration": 5.0,
       "frames": 76,
       "loop": true,

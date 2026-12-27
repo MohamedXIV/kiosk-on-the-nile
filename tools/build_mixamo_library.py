@@ -60,16 +60,24 @@ HUMANOID_ORDER = [
 ]
 
 CLIP_MANIFEST = [
-    {"name": "idle_male",   "rel": "male/idle.fbx",            "loop": True,  "strip_xy": True, "is_walk": False},
-    {"name": "idle_female", "rel": "female/idle.fbx",          "loop": True,  "strip_xy": True, "is_walk": False},
-    {"name": "walk_male",   "rel": "male/walking.fbx",         "loop": True,  "strip_xy": True, "is_walk": True},
-    {"name": "walk_female", "rel": "female/walking.fbx",       "loop": True,  "strip_xy": True, "is_walk": True},
-    {"name": "sit_idle",    "rel": "Sitting Idle.fbx",         "loop": True,  "strip_xy": True, "is_walk": False},
-    {"name": "sit_talk",    "rel": "Sitting Talking.fbx",      "loop": True,  "strip_xy": True, "is_walk": False},
-    {"name": "talk",        "rel": "Talking.fbx",              "loop": True,  "strip_xy": True, "is_walk": False},
-    {"name": "talk_alt",    "rel": "Talking (1).fbx",          "loop": True,  "strip_xy": True, "is_walk": False},
-    {"name": "phone",       "rel": "Talking On Phone.fbx",     "loop": True,  "strip_xy": True, "is_walk": False},
-    {"name": "sleep",       "rel": "Laying Sleeping.fbx",      "loop": True,  "strip_xy": True, "is_walk": False},
+    {"name": "idle_male",     "rel": "male/idle.fbx",              "loop": True, "strip_xy": True, "is_walk": False},
+    {"name": "idle_female",   "rel": "female/idle.fbx",            "loop": True, "strip_xy": True, "is_walk": False},
+    {"name": "walk_male",     "rel": "male/walking.fbx",           "loop": True, "strip_xy": True, "is_walk": True},
+    {"name": "walk_female",   "rel": "female/walking.fbx",         "loop": True, "strip_xy": True, "is_walk": True},
+    {"name": "walk_stylish",  "rel": "Catwalk Walk Forward.fbx",   "loop": True, "strip_xy": True, "is_walk": True},
+    {"name": "jog_male",      "rel": "Male Jog Forward.fbx",       "loop": True, "strip_xy": True, "is_walk": True},
+    {"name": "jog_female",    "rel": "Female Jogging.fbx",         "loop": True, "strip_xy": True, "is_walk": True},
+    {"name": "sit_idle",      "rel": "Sitting Idle.fbx",           "loop": True, "strip_xy": True, "is_walk": False},
+    {"name": "sit_alt",       "rel": "Sitting.fbx",                "loop": True, "strip_xy": True, "is_walk": False},
+    {"name": "sit_casual",    "rel": "Sitting (1).fbx",            "loop": True, "strip_xy": True, "is_walk": False},
+    {"name": "sit_talk",      "rel": "Sitting Talking.fbx",        "loop": True, "strip_xy": True, "is_walk": False},
+    {"name": "sit_talk_alt",  "rel": "Sitting Talking (1).fbx",    "loop": True, "strip_xy": True, "is_walk": False},
+    {"name": "talk",          "rel": "Talking.fbx",                "loop": True, "strip_xy": True, "is_walk": False},
+    {"name": "talk_alt",      "rel": "Talking (1).fbx",            "loop": True, "strip_xy": True, "is_walk": False},
+    {"name": "talk_b",        "rel": "Talking (2).fbx",            "loop": True, "strip_xy": True, "is_walk": False},
+    {"name": "phone",         "rel": "Talking On Phone.fbx",       "loop": True, "strip_xy": True, "is_walk": False},
+    {"name": "texting",       "rel": "Texting.fbx",                "loop": True, "strip_xy": True, "is_walk": False},
+    {"name": "sleep",         "rel": "Laying Sleeping.fbx",        "loop": True, "strip_xy": True, "is_walk": False},
 ]
 
 
