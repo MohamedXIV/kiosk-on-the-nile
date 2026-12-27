@@ -15,13 +15,18 @@ func run(check, tree: SceneTree) -> void:
 	prefs.set_volume("sfx", 0.6)
 	prefs.set_fatigue_scale(0.35)
 	prefs.set_language("en")
+	prefs.set_font_family("noto")
+	check.equal(CozyTheme.font_family(), "noto")
 	var reloaded := UserSettings.new(tmp_path)
 	reloaded.load_settings()
 	check.equal(reloaded.language, "en")
+	check.equal(reloaded.font_family, "noto")
 	check.is_true(absf(reloaded.audio_master - 0.5) < 0.01)
 	check.is_true(absf(reloaded.audio_ambience - 0.4) < 0.01)
 	check.is_true(absf(reloaded.audio_sfx - 0.6) < 0.01)
 	check.is_true(absf(reloaded.fatigue_visual_scale - 0.35) < 0.01)
+	reloaded.set_font_family("cairo")
+	check.equal(CozyTheme.font_family(), "cairo")
 	if FileAccess.file_exists(tmp_path):
 		DirAccess.remove_absolute(tmp_path)
 

@@ -18,18 +18,19 @@ func configure(text: UiText) -> void:
  SheetControls.header(root,text.key_label("sleep_title"),text,hide)
  var box := VBoxContainer.new();box.add_theme_constant_override("separation",8);box.size_flags_vertical=Control.SIZE_EXPAND_FILL;root.add_child(box)
  var duration := SheetControls.card(box)
- var bed := TextureRect.new();bed.texture=CozyTheme.icon_texture("rest");bed.custom_minimum_size=Vector2(64,52);bed.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bed.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;bed.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;duration.add_child(bed)
+ var bed := TextureRect.new();bed.texture=CozyTheme.icon_texture("rest");bed.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR;bed.custom_minimum_size=Vector2(44,38);bed.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;bed.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;bed.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;duration.add_child(bed)
  _hours = SpinBox.new()
  _hours.rounded = true
  _hours.update_on_text_changed = true
  _hours.suffix = text.text("sleep_hours_suffix")
- _hours.custom_minimum_size.y=48
+ _hours.custom_minimum_size.y=44
  _hours.get_line_edit().text_direction=Control.TEXT_DIRECTION_LTR
  _hours.value_changed.connect(func(_value):if visible and _routine:_refresh())
  LocaleService.current.changed.connect(func():_hours.suffix=_text.text("sleep_hours_suffix"))
  duration.add_child(_hours)
  _preview = SheetControls.label()
- SheetControls.title(_preview)
+ _preview.add_theme_font_size_override("font_size",14)
+ _preview.add_theme_color_override("font_color",CozyTheme.INK)
  duration.add_child(_preview)
  duration.add_child(_timing)
  var care := SheetControls.card(box);SheetControls.muted(_care);care.add_child(_care)

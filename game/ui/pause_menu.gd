@@ -154,6 +154,28 @@ func _render_settings() -> void:
 			prefs.set_language("ar_EG" if idx == 0 else "en"))
 	lang_row.add_child(picker)
 
+	# Font family switcher (Cairo / Noto Sans)
+	var font_row := HBoxContainer.new()
+	font_row.add_theme_constant_override("separation", 8)
+	_body.add_child(font_row)
+	font_row.add_child(SheetControls.label(_t("pause.font", "الخط", "Font")))
+	var font_picker := OptionButton.new()
+	font_picker.name = "FontPicker"
+	font_picker.custom_minimum_size = Vector2(150, 44)
+	font_picker.add_item("Cairo (القاهرة)")
+	font_picker.set_item_metadata(0, "cairo")
+	font_picker.add_item("Noto Sans (نوتو)")
+	font_picker.set_item_metadata(1, "noto")
+	var cur_font := prefs.font_family if prefs != null else CozyTheme.font_family()
+	font_picker.select(1 if cur_font == "noto" else 0)
+	font_picker.item_selected.connect(func(idx: int):
+		var fam := str(font_picker.get_item_metadata(idx))
+		if prefs != null:
+			prefs.set_font_family(fam)
+		else:
+			CozyTheme.set_font_family(fam))
+	font_row.add_child(font_picker)
+
 	# Mute toggle
 	var mute_btn := CheckButton.new()
 	mute_btn.custom_minimum_size.y = 44
@@ -260,6 +282,7 @@ func _icon_btn(icon_key: String, label_text: String, action: Callable) -> Button
 	btn.custom_minimum_size.y = 46
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.icon = CozyTheme.icon_texture(icon_key)
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	btn.expand_icon = true
 	btn.add_theme_constant_override("icon_max_width", 22)
 	return btn

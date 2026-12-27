@@ -9,6 +9,7 @@ const LEGACY_LANG_PATH := "user://language.cfg"
 static var current: UserSettings
 
 var language: String = "ar_EG"
+var font_family: String = "cairo"
 var audio_master: float = 0.85
 var audio_ambience: float = 0.80
 var audio_sfx: float = 0.90
@@ -26,6 +27,7 @@ func load_settings() -> void:
 	var err := cfg.load(_save_path)
 	if err == OK:
 		language = str(cfg.get_value("display", "locale", language))
+		font_family = str(cfg.get_value("display", "font_family", font_family))
 		fatigue_visual_scale = clampf(float(cfg.get_value("display", "fatigue_visual_scale", fatigue_visual_scale)), 0.0, 1.0)
 		audio_master = clampf(float(cfg.get_value("audio", "master", audio_master)), 0.0, 1.0)
 		audio_ambience = clampf(float(cfg.get_value("audio", "ambience", audio_ambience)), 0.0, 1.0)
@@ -41,10 +43,12 @@ func load_settings() -> void:
 		save_settings()
 	ensure_audio_buses()
 	apply_audio()
+	CozyTheme.set_font_family(font_family)
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("display", "locale", language)
+	cfg.set_value("display", "font_family", font_family)
 	cfg.set_value("display", "fatigue_visual_scale", fatigue_visual_scale)
 	cfg.set_value("audio", "master", audio_master)
 	cfg.set_value("audio", "ambience", audio_ambience)
@@ -59,6 +63,15 @@ func set_language(value: String) -> void:
 	if language == value:
 		return
 	language = value
+	save_settings()
+	changed.emit()
+
+func set_font_family(value: String) -> void:
+	var normalized := "noto" if value == "noto" else "cairo"
+	if font_family == normalized and CozyTheme.font_family() == normalized:
+		return
+	font_family = normalized
+	CozyTheme.set_font_family(normalized)
 	save_settings()
 	changed.emit()
 

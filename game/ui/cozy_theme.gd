@@ -11,21 +11,66 @@ const LINE := Color("#ac8d66")
 const FONT_TOP_TRIM := -4
 const FONT_BOTTOM_TRIM := -3
 static var _theme: Theme
+static var _font_family: String = "cairo"
+static var _font_variation: FontVariation
+static var _cached_cairo: Font
+static var _cached_noto_ar: Font
+static var _cached_noto_en: Font
+
+static func font_family() -> String:
+ return _font_family
+
+static func _ensure_font_variation() -> FontVariation:
+ if _font_variation == null:
+  _font_variation = FontVariation.new()
+  _apply_font_to_variation(_font_family)
+ return _font_variation
+
+static func _apply_font_to_variation(family: String) -> void:
+ if _font_variation == null:
+  return
+ if family == "noto":
+  if _cached_noto_ar == null and ResourceLoader.exists("res://assets/fonts/NotoSansArabic.ttf"):
+   _cached_noto_ar = load("res://assets/fonts/NotoSansArabic.ttf") as Font
+  if _cached_noto_en == null and ResourceLoader.exists("res://assets/fonts/NotoSans.ttf"):
+   _cached_noto_en = load("res://assets/fonts/NotoSans.ttf") as Font
+  if _cached_noto_ar != null:
+   _font_variation.base_font = _cached_noto_ar
+   var fbs: Array[Font] = []
+   if _cached_noto_en != null:
+    fbs.append(_cached_noto_en)
+   _font_variation.fallbacks = fbs
+   _font_variation.spacing_top = -1
+   _font_variation.spacing_bottom = -1
+   return
+ if _cached_cairo == null:
+  _cached_cairo = load("res://assets/fonts/Cairo.ttf") as Font
+ _font_variation.base_font = _cached_cairo
+ _font_variation.fallbacks = []
+ _font_variation.spacing_top = FONT_TOP_TRIM
+ _font_variation.spacing_bottom = FONT_BOTTOM_TRIM
+
+static func set_font_family(family: String) -> void:
+ var normalized := "noto" if family == "noto" else "cairo"
+ _font_family = normalized
+ _ensure_font_variation()
+ _apply_font_to_variation(normalized)
+ for cached in [_theme, _compact_theme, _tight_theme]:
+  if cached != null:
+   cached.emit_changed()
+
 static func make() -> Theme:
  if _theme!=null:return _theme
  var t := Theme.new()
- var face := FontVariation.new()
- face.base_font=load("res://assets/fonts/Cairo.ttf") as Font
- face.spacing_top=FONT_TOP_TRIM
- face.spacing_bottom=FONT_BOTTOM_TRIM
- t.default_font=face
+ t.default_font=_ensure_font_variation()
  t.set_constant("line_spacing","Label",0)
  t.set_constant("line_separation","RichTextLabel",0)
- t.default_font_size=16
- for kind in ["Label","RichTextLabel","Button","OptionButton","CheckBox","LineEdit","TextEdit","SpinBox","TabBar","PopupMenu"]:
+ t.default_font_size=14
+ for kind in ["Label","RichTextLabel","Button","OptionButton","CheckBox","CheckButton","LineEdit","TextEdit","SpinBox","TabBar","PopupMenu"]:
   t.set_color("font_color",kind,INK)
   t.set_color("font_hover_color",kind,INK)
   t.set_color("font_pressed_color",kind,INK)
+  t.set_color("font_hover_pressed_color",kind,INK)
   t.set_color("font_focus_color",kind,INK)
   t.set_color("font_disabled_color",kind,Color("#87928a"))
   t.set_color("font_outline_color",kind,Color.TRANSPARENT)
@@ -38,27 +83,29 @@ static func make() -> Theme:
  t.set_type_variation("Inset","PanelContainer")
  t.set_stylebox("panel","Inset",box(Color("#e8eee2"),Color.TRANSPARENT,12,12))
  t.set_type_variation("Heading","Label")
- t.set_font_size("font_size","Heading",23)
+ t.set_font_size("font_size","Heading",18)
  t.set_type_variation("Muted","Label")
  t.set_color("font_color","Muted",MUTED)
- t.set_font_size("font_size","Muted",14)
+ t.set_font_size("font_size","Muted",12)
  for kind in ["Button","OptionButton"]:
   t.set_stylebox("normal",kind,box(Color("#e8eee2"),LINE,10,12))
   t.set_stylebox("hover",kind,box(Color("#dce7d6"),Color("#a6bca5"),10,12))
+  t.set_stylebox("hover_pressed",kind,box(Color("#dce7d6"),Color("#a6bca5"),10,12))
   t.set_stylebox("pressed",kind,box(Color("#cbdcc4"),SAGE,10,12))
   t.set_stylebox("disabled",kind,box(Color("#edf0e8"),Color("#e1e5dc"),10,12))
   t.set_stylebox("focus",kind,focus_box())
-  for state in ["normal","hover","pressed","disabled","focus"]:t.set_stylebox(state+"_mirrored",kind,t.get_stylebox(state,kind))
+  for state in ["normal","hover","hover_pressed","pressed","disabled","focus"]:t.set_stylebox(state+"_mirrored",kind,t.get_stylebox(state,kind))
   t.set_constant("h_separation",kind,10)
  t.set_type_variation("PrimaryButton","Button")
- for state in ["normal","hover","pressed"]:
-  t.set_stylebox(state,"PrimaryButton",box(SAGE if state=="normal" else Color("#365944") if state=="hover" else Color("#2b4938"),Color.TRANSPARENT,10,12))
+ for state in ["normal","hover","hover_pressed","pressed"]:
+  t.set_stylebox(state,"PrimaryButton",box(SAGE if state=="normal" else Color("#365944") if state in ["hover","hover_pressed"] else Color("#2b4938"),Color.TRANSPARENT,10,12))
   t.set_color("font_"+state+"_color","PrimaryButton",IVORY)
  t.set_color("font_color","PrimaryButton",IVORY)
  t.set_color("font_hover_color","PrimaryButton",IVORY)
+ t.set_color("font_hover_pressed_color","PrimaryButton",IVORY)
  t.set_color("font_pressed_color","PrimaryButton",IVORY)
  t.set_color("font_focus_color","PrimaryButton",IVORY)
- for state in ["normal","hover","pressed"]:t.set_stylebox(state+"_mirrored","PrimaryButton",t.get_stylebox(state,"PrimaryButton"))
+ for state in ["normal","hover","hover_pressed","pressed"]:t.set_stylebox(state+"_mirrored","PrimaryButton",t.get_stylebox(state,"PrimaryButton"))
  t.set_type_variation("QuietButton","Button")
  t.set_stylebox("normal","QuietButton",box(Color.TRANSPARENT,LINE,10,12))
  t.set_stylebox("normal_mirrored","QuietButton",t.get_stylebox("normal","QuietButton"))
@@ -83,8 +130,9 @@ static func make() -> Theme:
  t.set_constant("arrow_margin","OptionButton",12)
  t.set_stylebox("panel","PopupPanel",box(IVORY,LINE,18,14,true))
  t.set_stylebox("panel","PopupMenu",box(IVORY,LINE,12,10,true))
- t.set_stylebox("hover","PopupMenu",box(Color("#dce7d6"),Color.TRANSPARENT,8,6))
- t.set_constant("v_separation","PopupMenu",12)
+ t.set_stylebox("hover","PopupMenu",box(Color("#e3d2b0"),Color("#997653"),6,6))
+ t.set_color("font_hover_color","PopupMenu",INK)
+ t.set_constant("v_separation","PopupMenu",10)
  t.set_stylebox("panel","TabContainer",box(Color.TRANSPARENT,Color.TRANSPARENT,0,8))
  for state in ["tab_selected","tab_hovered","tab_unselected","tab_disabled"]:
   t.set_stylebox(state,"TabBar",box(Color("#dce7d6") if state=="tab_selected" else Color.TRANSPARENT,Color.TRANSPARENT,10,12))
@@ -93,7 +141,7 @@ static func make() -> Theme:
   t.set_color("font_selected_color",kind,INK)
   t.set_color("font_unselected_color",kind,MUTED)
   t.set_color("font_hovered_color",kind,INK)
-  t.set_font_size("font_size",kind,16)
+  t.set_font_size("font_size",kind,14)
  t.set_constant("separation","VBoxContainer",12)
  t.set_constant("separation","HBoxContainer",12)
  for kind in ["HFlowContainer","VFlowContainer"]:
@@ -213,12 +261,26 @@ static func _apply_nile_assets(t: Theme) -> void:
  for pair in [["StationTabActive",28,IVORY],["StationTabIdle",29,INK]]:
   var tab_kind: String=pair[0]
   var style := texture_box(int(pair[1]),10,5,8)
-  for state in ["normal","hover","pressed","disabled"]:
+  for state in ["normal","hover","hover_pressed","pressed","disabled"]:
    t.set_stylebox(state,tab_kind,style)
    t.set_stylebox(state+"_mirrored",tab_kind,style)
-  for prop in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+  for prop in ["font_color","font_hover_color","font_hover_pressed_color","font_pressed_color","font_focus_color"]:
    t.set_color(prop,tab_kind,pair[2])
   t.set_stylebox("focus",tab_kind,focus_box())
+ # Explicitly theme CheckButton & CheckBox so hover/hover_pressed NEVER fall back to white-on-cream!
+ for check_kind in ["CheckButton","CheckBox"]:
+  var c_normal := box(Color("#ebd6b0"),Color("#997653"),8,10)
+  var c_hover := box(Color("#f7e7c8"),Color("#543c2b"),8,10)
+  var c_pressed := box(Color("#e5cb9d"),Color("#543c2b"),8,10)
+  var c_disabled := box(Color("#e2d8c6"),Color("#a69a89"),8,10)
+  for pair_s in [["normal",c_normal],["hover",c_hover],["hover_pressed",c_hover],["pressed",c_pressed],["disabled",c_disabled]]:
+   t.set_stylebox(str(pair_s[0]),check_kind,pair_s[1])
+   t.set_stylebox(str(pair_s[0])+"_mirrored",check_kind,pair_s[1])
+  for prop in ["font_color","font_hover_color","font_hover_pressed_color","font_pressed_color","font_focus_color"]:
+   t.set_color(prop,check_kind,INK)
+  t.set_color("font_disabled_color",check_kind,Color("#756b60"))
+  t.set_stylebox("focus",check_kind,focus_box())
+  t.set_stylebox("focus_mirrored",check_kind,t.get_stylebox("focus",check_kind))
  t.set_type_variation("NileButton","Button")
  for kind in ["Button","OptionButton","PrimaryButton","QuietButton","DangerButton","NileButton"]:
   var start: int={"Button":4,"OptionButton":4,"PrimaryButton":8,"QuietButton":4,"DangerButton":16,"NileButton":12}[kind]
@@ -230,8 +292,11 @@ static func _apply_nile_assets(t: Theme) -> void:
    style.set_content_margin(SIDE_BOTTOM,7)
    t.set_stylebox(state,kind,style)
    t.set_stylebox(state+"_mirrored",kind,style)
+   if state=="hover":
+    t.set_stylebox("hover_pressed",kind,style)
+    t.set_stylebox("hover_pressed_mirrored",kind,style)
   var ink := IVORY if kind in ["PrimaryButton","DangerButton","NileButton"] else INK
-  for property in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:t.set_color(property,kind,ink)
+  for property in ["font_color","font_hover_color","font_hover_pressed_color","font_pressed_color","font_focus_color"]:t.set_color(property,kind,ink)
   t.set_color("font_disabled_color",kind,Color("#756b60"))
   t.set_stylebox("focus",kind,focus_box())
   t.set_stylebox("focus_mirrored",kind,t.get_stylebox("focus",kind))
@@ -258,10 +323,10 @@ static func _apply_story_surfaces(t: Theme) -> void:
  t.set_type_variation("SpeakerTag","Label")
  t.set_stylebox("normal","SpeakerTag",texture_box(12,14,5))
  t.set_color("font_color","SpeakerTag",IVORY)
- t.set_font_size("font_size","SpeakerTag",18)
+ t.set_font_size("font_size","SpeakerTag",15)
  t.set_type_variation("DialogueLine","Label")
  t.set_stylebox("normal","DialogueLine",story_box(SPEECH_ART,18,16,12))
- t.set_font_size("font_size","DialogueLine",17)
+ t.set_font_size("font_size","DialogueLine",15)
  t.set_type_variation("NotebookTabs","TabBar")
  t.set_stylebox("tab_selected","NotebookTabs",texture_box(12,14,6))
  t.set_stylebox("tab_hovered","NotebookTabs",texture_box(5,14,6))
@@ -271,7 +336,7 @@ static func _apply_story_surfaces(t: Theme) -> void:
  t.set_color("font_hovered_color","NotebookTabs",INK)
  t.set_type_variation("NotebookSection","Label")
  t.set_color("font_color","NotebookSection",Color("#24616b"))
- t.set_font_size("font_size","NotebookSection",20)
+ t.set_font_size("font_size","NotebookSection",16)
 
 # Distinct work surfaces: a storage tray, a seller's board, and recipe paper.
 static func _apply_work_surfaces(t: Theme) -> void:
@@ -288,10 +353,10 @@ static func _apply_work_surfaces(t: Theme) -> void:
  t.set_stylebox("panel","StationTray",texture_box(2,8,6))
  t.set_stylebox("panel","OrderSlip",texture_box(23,8,8,8))
  t.set_type_variation("ShopHeading","Label")
- t.set_font_size("font_size","ShopHeading",20)
+ t.set_font_size("font_size","ShopHeading",16)
  t.set_color("font_color","ShopHeading",Color("#24616b"))
  t.set_type_variation("PriceTag","Label")
- t.set_font_size("font_size","PriceTag",14)
+ t.set_font_size("font_size","PriceTag",13)
  t.set_color("font_color","PriceTag",Color("#78562c"))
 
 const RECEIPT_ART=preload("res://assets/ui/nile/receipt.svg")
@@ -343,7 +408,7 @@ static func _apply_reading_workbench(t: Theme) -> void:
   t.set_type_variation(kind,"Label")
   t.set_stylebox("normal",kind,texture_box(int(entry[1]),6,3))
   t.set_color("font_color",kind,entry[2])
-  t.set_font_size("font_size",kind,24 if kind=="ContactMonogram" else 14)
+  t.set_font_size("font_size",kind,20 if kind=="ContactMonogram" else 13)
  for entry in [["CookingProgress",Color("#b55e37")],["ContactProgress",Color("#66834a")]]:
   var kind: String=entry[0]
   t.set_type_variation(kind,"ProgressBar")
@@ -373,11 +438,11 @@ static func for_gameplay(extent: Vector2) -> Theme:
 static func make_compact() -> Theme:
  if _compact_theme!=null:return _compact_theme
  var t := make().duplicate() as Theme
- t.default_font_size=15
- for entry in [["Heading",20],["NotebookSection",18],["ShopHeading",18],["Muted",13],["DialogueLine",16],["SpeakerTag",16],["PriceTag",14]]:
+ t.default_font_size=13
+ for entry in [["Heading",16],["NotebookSection",15],["ShopHeading",15],["Muted",12],["DialogueLine",14],["SpeakerTag",14],["PriceTag",12]]:
   t.set_font_size("font_size",str(entry[0]),int(entry[1]))
  for kind in ["TabBar","TabContainer","NotebookTabs","NotebookBook"]:
-  t.set_font_size("font_size",kind,14)
+  t.set_font_size("font_size",kind,13)
   for state in ["tab_selected","tab_hovered","tab_unselected","tab_disabled"]:
    if not t.has_stylebox(state,kind):continue
    var tab := t.get_stylebox(state,kind).duplicate() as StyleBox
@@ -423,7 +488,7 @@ static func _apply_density_stacks(t: Theme, card_gap: int, scroll_gap: int, head
 # Clone styles to preserve the original desktop theme and optical correction.
 static func _fit_button_margins(t: Theme, horizontal: int, upper: int, lower: int) -> void:
  for kind in ["Button","OptionButton","PrimaryButton","QuietButton","DangerButton","NileButton"]:
-  for state in ["normal","hover","pressed","disabled"]:
+  for state in ["normal","hover","hover_pressed","pressed","disabled"]:
    if not t.has_stylebox(state,kind):continue
    var style := t.get_stylebox(state,kind).duplicate() as StyleBox
    style.set_content_margin(SIDE_LEFT,horizontal)
@@ -458,11 +523,11 @@ static func _fit_title_margins(t: Theme, horizontal: int, upper: int, lower: int
 static func make_tight() -> Theme:
  if _tight_theme!=null:return _tight_theme
  var t := make_compact().duplicate() as Theme
- t.default_font_size=14
- for entry in [["Heading",18],["NotebookSection",16],["ShopHeading",16],["Muted",12],["DialogueLine",15],["SpeakerTag",14],["PriceTag",13],["Button",14],["OptionButton",14]]:
+ t.default_font_size=12
+ for entry in [["Heading",15],["NotebookSection",14],["ShopHeading",14],["Muted",11],["DialogueLine",13],["SpeakerTag",13],["PriceTag",12],["Button",12],["OptionButton",12]]:
   t.set_font_size("font_size",str(entry[0]),int(entry[1]))
  for kind in ["TabBar","TabContainer","NotebookTabs","NotebookBook"]:
-  t.set_font_size("font_size",kind,13)
+  t.set_font_size("font_size",kind,12)
  for kind in ["VBoxContainer","HBoxContainer"]:t.set_constant("separation",kind,4)
  for kind in ["HFlowContainer","VFlowContainer","GridContainer"]:
   t.set_constant("h_separation",kind,4)
