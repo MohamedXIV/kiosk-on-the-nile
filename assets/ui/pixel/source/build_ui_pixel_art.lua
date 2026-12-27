@@ -119,17 +119,21 @@ local P = {
 }
 
 -- Safe drawing helpers operating on an Image inside cell (ox, oy)
-local function put(img, x, y, col)
+local function raw_put(img, x, y, col)
   local ix, iy = math.floor(x), math.floor(y)
   if ix >= 0 and iy >= 0 and ix < img.width and iy < img.height then
     img:drawPixel(ix, iy, col)
   end
 end
 
+local function put(img, x, y, col)
+  raw_put(img, x, y, col)
+end
+
 local function rect(img, ox, oy, x, y, w, h, col)
   for dy = 0, h - 1 do
     for dx = 0, w - 1 do
-      put(img, ox + x + dx, oy + y + dy, col)
+      raw_put(img, ox + x + dx, oy + y + dy, col)
     end
   end
 end
@@ -151,9 +155,9 @@ local function rrect(img, ox, oy, x, y, w, h, r, fill, border)
           end
         end
         if on_edge and border then
-          put(img, ox + x + dx, oy + y + dy, border)
+          raw_put(img, ox + x + dx, oy + y + dy, border)
         else
-          put(img, ox + x + dx, oy + y + dy, fill)
+          raw_put(img, ox + x + dx, oy + y + dy, fill)
         end
       end
     end
@@ -177,7 +181,7 @@ local function ellipse(img, ox, oy, cx, cy, rx, ry, fill, border)
             if nnx * nnx + nny * nny > 1.0 then is_border = true; break end
           end
         end
-        put(img, ox + x, oy + y, is_border and border or fill)
+        raw_put(img, ox + x, oy + y, is_border and border or fill)
       end
     end
   end
@@ -192,7 +196,7 @@ local function line(img, ox, oy, x0, y0, x1, y1, col)
   local cx, cy = math.floor(x0), math.floor(y0)
   local tx, ty = math.floor(x1), math.floor(y1)
   while true do
-    put(img, ox + cx, oy + cy, col)
+    raw_put(img, ox + cx, oy + cy, col)
     if cx == tx and cy == ty then break end
     local e2 = 2 * err
     if e2 >= dy then err = err + dy; cx = cx + sx end
@@ -350,18 +354,14 @@ local function build_frames()
   draw_frame_cell(img, 22, function(i, ox, oy)
     pixel_panel(i, ox, oy, hex("#dcefe4"), P.nile, P.white, hex("#a8d6c2"), nil, nil, P.nile)
   end)
-  -- 23: OrderTicket (paper slip with red pin)
+  -- 23: OrderTicket / RecipePaper (clean uniform terracotta top stripe, no stretching pin)
   draw_frame_cell(img, 23, function(i, ox, oy)
-    rrect(i, ox, oy, 2, 4, 44, 41, 2, hex("#fff8e8"), P.caramel)
-    -- Little scalloped bottom teeth
-    for x = 4, 42, 4 do
-      rect(i, ox, oy, x, 44, 2, 2, P.clear)
-    end
-    -- Header accent stripe
-    rect(i, ox, oy, 3, 5, 42, 3, P.terra)
-    -- Pin
-    rect(i, ox, oy, 22, 1, 4, 4, P.terra_dk)
-    rect(i, ox, oy, 23, 2, 2, 2, P.terra_hi)
+    rrect(i, ox, oy, 2, 2, 44, 43, 2, hex("#fff8e8"), P.caramel)
+    -- Subtle inner paper shadow along bottom
+    for x = 4, 43 do put(i, ox + x, oy + 43, P.sand) end
+    -- Uniform terracotta header stripe across full width (9-slice safe!)
+    rect(i, ox, oy, 3, 3, 42, 3, P.terra)
+    rect(i, ox, oy, 3, 3, 42, 1, P.terra_hi)
   end)
   -- 24: ToastPill (warm dark espresso pill with brass rim)
   draw_frame_cell(img, 24, function(i, ox, oy)
@@ -633,9 +633,9 @@ end
 
 -- ---------------------------------------------------------------------------
 -- 3. ITEMS & PREPARED DISHES ATLAS (items_pixel_atlas.png)
---    Row band 0..7: 64 non-prepared items at 24x24 (8 cols x 8 rows = 192x192)
---    Row band y=192..224: 8 prepared dishes at 32x32 (8 cols x 1 row = 256x32)
---    Total atlas size: 256x224
+--    Row band 0..7: 64 non-prepared items at 32x32 (8 cols x 8 rows = 256x256)
+--    Row band y=256..288: 8 prepared dishes at 32x32 (8 cols x 1 row = 256x32)
+--    Total atlas size: 256x288
 -- ---------------------------------------------------------------------------
 local ITEM_IDS = {
   "tea_portion","kebda_portion","fan","counter","kettle","griddle","bed","desk",
@@ -1028,15 +1028,50 @@ local function draw_dish_32(img, ox, oy, id)
 end
 
 local function build_items_atlas()
-  local spr = Sprite(256, 224, ColorMode.RGB)
+  local spr = Sprite(256, 288, ColorMode.RGB)
   local img = spr.cels[1].image
+  -- Render each 24-unit item recipe natively onto a crisp 32x32 cell by
+  -- scaling vector-rasterized helper coordinates by 4/3 (clean 1px outlines,
+  -- no blocky nearest-neighbor resize artifacts).
+  local s = 32.0 / 24.0
+  local orig_put, orig_rect, orig_rrect, orig_ellipse, orig_line, orig_outline =
+    put, rect, rrect, ellipse, line, auto_outline
+  local cur_ox, cur_oy = 0, 0
+  local function sx(v) return math.floor(v * s + 0.5) end
+  local function sw(v) return math.max(1, math.ceil(v * s)) end
+  put = function(i, x, y, col)
+    orig_put(i, cur_ox + sx(x - cur_ox), cur_oy + sx(y - cur_oy), col)
+  end
+  rect = function(i, ox, oy, x, y, w, h, col)
+    local x0, y0 = sx(x), sx(y)
+    local x1, y1 = sx(x + w), sx(y + h)
+    orig_rect(i, ox, oy, x0, y0, math.max(1, x1 - x0), math.max(1, y1 - y0), col)
+  end
+  rrect = function(i, ox, oy, x, y, w, h, r, fill, border)
+    local x0, y0 = sx(x), sx(y)
+    local x1, y1 = sx(x + w), sx(y + h)
+    orig_rrect(i, ox, oy, x0, y0, math.max(1, x1 - x0), math.max(1, y1 - y0), math.max(1, math.floor(r * s + 0.5)), fill, border)
+  end
+  ellipse = function(i, ox, oy, cx, cy, rx, ry, fill, border)
+    orig_ellipse(i, ox, oy, cx * s, cy * s, rx * s, ry * s, fill, border)
+  end
+  line = function(i, ox, oy, x0, y0, x1, y1, col)
+    orig_line(i, ox, oy, sx(x0), sx(y0), sx(x1), sx(y1), col)
+  end
+  auto_outline = function(i, ox, oy, _w, _h, col)
+    orig_outline(i, ox, oy, 32, 32, col)
+  end
   for i, id in ipairs(ITEM_IDS) do
     local idx = i - 1
-    draw_item_24(img, (idx % 8) * 24, math.floor(idx / 8) * 24, id)
+    cur_ox = (idx % 8) * 32
+    cur_oy = math.floor(idx / 8) * 32
+    draw_item_24(img, cur_ox, cur_oy, id)
   end
+  put, rect, rrect, ellipse, line, auto_outline =
+    orig_put, orig_rect, orig_rrect, orig_ellipse, orig_line, orig_outline
   for i, id in ipairs(FOOD_IDS) do
     local idx = i - 1
-    draw_dish_32(img, idx * 32, 192, id)
+    draw_dish_32(img, idx * 32, 256, id)
   end
   save_atlas(spr, "items_pixel_atlas")
 end
@@ -1259,14 +1294,14 @@ local function write_manifest()
   for i, id in ipairs(ITEM_IDS) do
     local idx = i - 1
     local comma = (i < #ITEM_IDS) and "," or ""
-    push(string.format('    "%s": [%d, %d, 24, 24]%s', json_escape(id), (idx % 8) * 24, math.floor(idx / 8) * 24, comma))
+    push(string.format('    "%s": [%d, %d, 32, 32]%s', json_escape(id), (idx % 8) * 32, math.floor(idx / 8) * 32, comma))
   end
   push('  },')
   push('  "foods": {')
   for i, id in ipairs(FOOD_IDS) do
     local idx = i - 1
     local comma = (i < #FOOD_IDS) and "," or ""
-    push(string.format('    "%s": [%d, 192, 32, 32]%s', json_escape(id), idx * 32, comma))
+    push(string.format('    "%s": [%d, 256, 32, 32]%s', json_escape(id), idx * 32, comma))
   end
   push('  },')
   push('  "hud": {')
