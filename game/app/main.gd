@@ -512,9 +512,10 @@ func _unhandled_input(event: InputEvent) -> void:
   _session.seat_use.stand();get_viewport().set_input_as_handled();return
  if event.is_action_pressed("interact_primary") or event.is_action_pressed("interact_secondary"):
   get_viewport().set_input_as_handled()
-  if _is_3d_active() and is_instance_valid(_world_3d): _world_3d.trigger_player_pick_pulse()
   _busy = true
   var result := await _router.execute(event.is_action_pressed("interact_secondary"))
+  if result.ok and bool(result.details.get("physical_hand", false)) and _is_3d_active() and is_instance_valid(_world_3d):
+   _world_3d.trigger_player_pick_pulse()
   if result.ok and result.details.get("trigger_world_context", false):
    if _is_3d_active() and is_instance_valid(_world_3d): _world_3d.trigger_nearby_interaction()
    _busy = false

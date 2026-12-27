@@ -115,7 +115,12 @@ func tick(delta: float, calendar_delta: float = -1) -> void:
     visit.shopping_state=&"declined"
     visit.retail_product=&""
     departed.emit(visit.id)
-  elif visit.phase == &"leaving" and visit.pose.ground.distance_to(visit.destination)<=float(_data.arrival_radius): visits.erase(id)
+  elif visit.phase == &"leaving":
+   var exit_radius := maxf(float(_data.arrival_radius), 0.90)
+   var d_exit := visit.pose.ground.distance_to(visit.destination)
+   var at_edge := absf(visit.pose.ground.x - visit.destination.x) <= 0.45 and absf(visit.pose.ground.y - visit.destination.y) <= 1.35
+   if d_exit <= exit_radius or at_edge:
+    visits.erase(id)
  leisure.prune(visits.keys())
  awareness.prune(visits)
  meetings.prune(visits)

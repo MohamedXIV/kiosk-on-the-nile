@@ -83,8 +83,11 @@ func step(direction: Vector2, delta: float) -> void:
   var motor: ActorMotor3D=motors[id]
   var follower: NpcNavigation=followers[id]
   var sitting:=service.seating.seated(visit.id)
-  var paused:=sitting or service.peers.paused(visit.id) or (visit.phase!=&"leaving" and service.busy_in_conversation(visit.id)) or avoidance.passage_waiting(visit.id)
-  follower.step(motor,avoidance.movement_target(visit.id,service.effective_goal(visit)),delta,paused,avoidance.movement_path(visit.id))
+  var near_exit:=visit.phase==&"leaving" and visit.pose.ground.distance_to(visit.destination)<=1.85
+  var paused:=sitting or service.peers.paused(visit.id) or (visit.phase!=&"leaving" and service.busy_in_conversation(visit.id)) or (not near_exit and avoidance.passage_waiting(visit.id))
+  var goal_pt:=visit.destination if near_exit else avoidance.movement_target(visit.id,service.effective_goal(visit))
+  var goal_path:=PackedVector2Array([visit.destination]) if near_exit else avoidance.movement_path(visit.id)
+  follower.step(motor,goal_pt,delta,paused,goal_path)
   if follower.take_failure() and not avoidance.passage_active(visit.id):
    if service.peers.active(visit.id):service.finish_peer()
    if service.meetings.active(visit.id):service.meetings.finish(visit.id)

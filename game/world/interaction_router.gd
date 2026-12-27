@@ -130,7 +130,12 @@ func execute(secondary: bool) -> ActionResult:
   if secondary: return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"no_secondary")
   var payment := _payment_order(target.visit_id)
   if payment!=null:return ActionResult.success({"show_payment":str(payment.id)})
-  return await _session.person_interaction(target.visit_id)
+  var held_before := _session.cooking.held_item()
+  var order_before := _session.service.pending_for(target.visit_id)
+  var was_serving := held_before != null and order_before != null and order_before.food_id == held_before.food_id
+  var pres := await _session.person_interaction(target.visit_id)
+  if pres.ok and was_serving: pres.details["physical_hand"] = true
+  return pres
  return await _execute_target_by_id(target.id, secondary, not target.secondary.is_empty())
 func _execute_target_by_id(target_id: StringName, secondary: bool, has_secondary: bool = false) -> ActionResult:
  if target_id==&"stand" and not secondary:_session.seat_use.stand();return ActionResult.success()
@@ -144,29 +149,32 @@ func _execute_target_by_id(target_id: StringName, secondary: bool, has_secondary
  var action: String = record.get("secondary_action","") if secondary and has_secondary else record.get("action","") if not secondary else ""
  if action!="clean":_session.hygiene.interrupt_clean()
  match action:
-  "clean":return _session.hygiene.begin_clean(StringName(record.instance_id))
+  "clean":return _with_hand(_session.hygiene.begin_clean(StringName(record.instance_id)))
   "recipes":return ActionResult.success({"show_recipes":str(record.instance_id)})
   "inventory":
-   if _session.items.get_container(StringName(record.container_id)).get("kind")=="cold" and _session.items.get_item(_session.inventory.held_id()).get("kind") in ["batch","prepared"]:return _session.inventory.store_held(StringName(record.container_id))
+   if _session.items.get_container(StringName(record.container_id)).get("kind")=="cold" and _session.items.get_item(_session.inventory.held_id()).get("kind") in ["batch","prepared"]:return _with_hand(_session.inventory.store_held(StringName(record.container_id)))
    return ActionResult.success({"show_inventory":true})
   "toggle_equipment":
    var id := StringName(record.instance_id)
-   return _session.equipment.set_enabled(id,not _session.equipment.enabled(id))
+   return _with_hand(_session.equipment.set_enabled(id,not _session.equipment.enabled(id)))
   "surface":
    var result := _session.inventory.put_down(StringName(record.slot_id)) if not _session.inventory.held_id().is_empty() else _session.inventory.pick_up(StringName(record.slot_id))
    if result.ok: _session.cooking.held_changed.emit()
-   return result
-  "door": return _session.spaces.set_door_open(StringName(record.door_id),not bool(record.opened))
-  "cook": return _session.cooking.act(StringName(record.station_id))
+   return _with_hand(result)
+  "door": return _with_hand(_session.spaces.set_door_open(StringName(record.door_id),not bool(record.opened)))
+  "cook": return _with_hand(_session.cooking.act(StringName(record.station_id)))
   "sugar": return ActionResult.success({"show_recipes":str(record.station_id)})
   "buy_stock": return _session.supplies.buy_stock()
-  "buy_fan": return _session.supplies.buy_fan()
-  "snack": return _session.life.snack()
-  "toggle_fan": return _session.life.toggle_fan()
-  "toggle_kiosk": return _session.life.toggle_kiosk()
+  "buy_fan": return _with_hand(_session.supplies.buy_fan())
+  "snack": return _with_hand(_session.life.snack())
+  "toggle_fan": return _with_hand(_session.life.toggle_fan())
+  "toggle_kiosk": return _with_hand(_session.life.toggle_kiosk())
   "river": return _session.life.look_at_river()
   "travel": return ActionResult.success({"transition":true,"destination":record.destination})
   "sleep":
    _session.routine.bed_id=StringName(str(record.get("instance_id","bed")))
    return ActionResult.success({"choose_sleep":true})
  return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"no_secondary")
+func _with_hand(res: ActionResult) -> ActionResult:
+ if res != null and res.ok: res.details["physical_hand"] = true
+ return res
