@@ -133,7 +133,7 @@ func configure(source: SessionConfig) -> ActionResult:
  initial_grants.assign(initial_layout.instances)
  for grant in initial_grants:
   var definition := items.definition(StringName(grant.definition_id))
-  if definition.get("surface",false):
+  if definition.get("surface",false) or definition.get("gathering_surface",false):
    var container_change := items.candidate()
    var slot_id := str(grant.id)+":top"
    container_change.state.containers[slot_id] = {"id":slot_id,"location_id":str(grant.container_id).trim_suffix("_world"),"kind":"surface","capacity":1,"allowed_tags":["prepared","batch","ingredient"],"host_id":grant.id}

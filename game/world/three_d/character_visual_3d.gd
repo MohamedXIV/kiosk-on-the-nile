@@ -708,7 +708,8 @@ func _mount_right_hand_cup() -> void:
 	cyl.material = mat
 	var mi := MeshInstance3D.new()
 	mi.mesh = cyl
-	mi.position = Vector3(0.0, -0.02, 0.04)
+	# Offset from wrist bone origin into the right palm center (T-pose VRoid hand extends along -X)
+	mi.position = Vector3(-0.072, -0.022, 0.042) if _is_tpose_arms else Vector3(0.0, -0.02, 0.06)
 	_cup_prop.add_child(mi)
 	_cup_prop.visible = false
 	_hand_attach.add_child(_cup_prop)

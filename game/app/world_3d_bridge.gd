@@ -69,6 +69,8 @@ var _actor_yaws: Dictionary = {}
 var _context_key_hint: String = "E"
 var _last_door_yaws: Dictionary = {}
 var _fan_spin_speed: float = 0.0
+var _surface_items_root: Node3D
+var _surface_items_sig: String = ""
 var _floor_toggle_btn: Button
 var _decor_toggle_btn: Button
 var _market_decor_shop_btn: Button
@@ -404,7 +406,8 @@ func _build_apartment_player_avatar() -> void:
 	var av: CharacterVisual3D = CharacterVisual.new()
 	av.name = "ApartmentPlayerAvatar"
 	av.setup(&"player")
-	av.position = Vector3(_apt_player_pos.x, -2.88, _apt_player_pos.y)
+	# _apartment_interior_level is already at y = -2.88; avatar local y = 0.0 stands flush on the floor!
+	av.position = Vector3(_apt_player_pos.x, 0.0, _apt_player_pos.y)
 	_apt_player_node = av
 	_apartment_interior_level.add_child(_apt_player_node)
 
@@ -413,7 +416,7 @@ func set_apartment_player_position(xz: Vector2) -> void:
 	_apt_player_pos = xz
 	_apt_player_seated = false
 	if is_instance_valid(_apt_player_node):
-		_apt_player_node.position = Vector3(xz.x, -2.88, xz.y)
+		_apt_player_node.position = Vector3(xz.x, 0.0, xz.y)
 
 
 func get_apartment_player_position() -> Vector2:
@@ -421,8 +424,8 @@ func get_apartment_player_position() -> Vector2:
 
 
 func _is_apt_walkable(xz: Vector2) -> bool:
-	# Stairwell landing corridor (always walkable; spans doorways into Apt 1 & Apt 2)
-	if xz.x >= -1.35 and xz.x <= 1.35 and xz.y >= 1.60 and xz.y <= 3.35:
+	# Stairwell terrazzo landing corridor (full landing z in [0.35, 3.45], spans Apt 1 & Apt 2 doors)
+	if xz.x >= -1.35 and xz.x <= 1.35 and xz.y >= 0.35 and xz.y <= 3.45:
 		return true
 	# Apt 1 (West — always owned: reception + bedroom + wet kitchen/bathroom)
 	if xz.x >= -8.70 and xz.x <= -1.20 and xz.y >= -5.75 and xz.y <= 5.75:
@@ -484,7 +487,7 @@ func _step_apartment_player(screen_input: Vector2, delta: float) -> void:
 			_apt_player_pos.x += step_vec.x
 		elif _is_apt_walkable(Vector2(_apt_player_pos.x, _apt_player_pos.y + step_vec.y)):
 			_apt_player_pos.y += step_vec.y
-	_apt_player_node.position = Vector3(_apt_player_pos.x, -2.88, _apt_player_pos.y)
+	_apt_player_node.position = Vector3(_apt_player_pos.x, 0.0, _apt_player_pos.y)
 	var target_yaw := atan2(_apt_player_facing.x, _apt_player_facing.y)
 	var prev_yaw := _apt_yaw
 	_apt_yaw = lerp_angle(_apt_yaw, target_yaw, 1.0 - exp(-10.5 * delta))
@@ -605,7 +608,7 @@ func trigger_nearby_interaction() -> bool:
 	elif kind == &"seat":
 		_apt_player_seated = not _apt_player_seated
 		if _viewing_lower_floor and is_instance_valid(_apt_player_node):
-			_apt_player_node.position.y = -3.14 if _apt_player_seated else -2.88
+			_apt_player_node.position.y = -0.26 if _apt_player_seated else 0.0
 		_show_toast("استراحة هادية على الأثاث..." if _apt_player_seated else "قمت من الاستراحة.")
 		return true
 	return false
@@ -1062,6 +1065,7 @@ func present(session: GameSession, delta: float) -> void:
 				InteriorGIProbes.set_cutaway_shadow_only(upper_walls, rt_cutaway)
 	if _location_id == &"rooftop" and _viewing_lower_floor and _apt_player_node is CharacterVisual3D:
 		(_apt_player_node as CharacterVisual3D).update_from_world_motion(delta, _apt_player_node.global_position, _apt_player_seated)
+	_sync_surface_items_3d(session)
 	_update_proximity_prompts(delta)
 
 
@@ -1119,6 +1123,93 @@ func _refresh_visuals() -> void:
 	else:
 		RooftopVisual.build_dynamic_rooftop(props, _session, runtime.geometry)
 	_tween_changed_doors(props)
+	_surface_items_sig = ""
+
+
+func _sync_surface_items_3d(session: GameSession) -> void:
+	if not is_instance_valid(runtime) or not is_instance_valid(session) or session.items == null or session.spaces == null:
+		return
+	var placements: Dictionary = session.spaces.snapshot().get("placements", {})
+	var sig_parts: PackedStringArray = [str(_location_id), str(revision)]
+	var entries: Array[Dictionary] = []
+	for host_id in placements:
+		var p: Dictionary = placements[host_id]
+		if StringName(str(p.get("location_id", ""))) != _location_id:
+			continue
+		var slot_id := StringName(str(host_id) + ":top")
+		var on_top: Array = session.items.items_in(slot_id)
+		if on_top.is_empty():
+			continue
+		var host_item: Dictionary = session.items.get_item(StringName(str(host_id)))
+		var host_def: Dictionary = session.items.definition(StringName(str(host_item.get("definition_id", ""))))
+		var g: Vector2 = session.spaces.ground(StringName(str(host_id)))
+		var surface_y := 0.90 if str(host_id).begins_with("counter_") else (0.74 if str(host_id).begins_with("table_") else float(host_def.get("height", 0.76)))
+		for item in on_top:
+			var iid := str(item.get("id", ""))
+			var did := str(item.get("definition_id", ""))
+			sig_parts.append(str(host_id) + ":" + iid + ":" + did)
+			entries.append({"id": iid, "def": did, "ground": g, "top_y": surface_y})
+	var next_sig := "|".join(sig_parts)
+	if next_sig == _surface_items_sig and is_instance_valid(_surface_items_root):
+		return
+	_surface_items_sig = next_sig
+	if is_instance_valid(_surface_items_root):
+		_surface_items_root.queue_free()
+	_surface_items_root = Node3D.new()
+	_surface_items_root.name = "SurfaceItems3D"
+	runtime.add_child(_surface_items_root)
+	for e in entries:
+		var prop := _build_surface_item_prop(str(e.def))
+		var g2: Vector2 = e.ground
+		prop.position = Vector3(g2.x, float(e.top_y), g2.y)
+		_surface_items_root.add_child(prop)
+		WorldTween.pop_in(prop)
+
+
+func _build_surface_item_prop(def_id: String) -> Node3D:
+	var root_n := Node3D.new()
+	var lower := def_id.to_lower()
+	var mi := MeshInstance3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.roughness = 0.65
+	if lower.contains("tea") or lower.contains("drink") or lower.contains("soda"):
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.042
+		cyl.bottom_radius = 0.034
+		cyl.height = 0.105
+		mat.albedo_color = Color("#b86b28") if lower.contains("tea") else Color("#2f7e5b")
+		mat.roughness = 0.35
+		cyl.material = mat
+		mi.mesh = cyl
+		mi.position.y = 0.0525
+	elif lower.contains("kebda") or lower.contains("sandwich") or lower.contains("kofta") or lower.contains("hawawshi") or lower.contains("shawarma") or lower.contains("potato") or lower.contains("sausage"):
+		var plate := CylinderMesh.new()
+		plate.top_radius = 0.115
+		plate.bottom_radius = 0.095
+		plate.height = 0.022
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_color = Color("#e8e2d5")
+		pmat.roughness = 0.55
+		plate.material = pmat
+		mi.mesh = plate
+		mi.position.y = 0.011
+		var food := MeshInstance3D.new()
+		var fm := BoxMesh.new()
+		fm.size = Vector3(0.14, 0.048, 0.085)
+		mat.albedo_color = Color("#c28a46")
+		fm.material = mat
+		food.mesh = fm
+		food.position.y = 0.044
+		root_n.add_child(food)
+	else:
+		var box := BoxMesh.new()
+		box.size = Vector3(0.16, 0.11, 0.14)
+		mat.albedo_color = Color("#9b7c54")
+		box.material = mat
+		mi.mesh = box
+		mi.position.y = 0.055
+	root_n.add_child(mi)
+	return root_n
 
 
 func _tween_changed_doors(root_node: Node3D) -> void:

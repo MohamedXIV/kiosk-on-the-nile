@@ -65,8 +65,8 @@ static func location(source: Dictionary, location_id: StringName, spaces: SpaceS
   var mounted_device := false
   for placed in spaces.snapshot().placements.values():
    if placed.host_id==id:mounted_device=true;break
-  if definition.get("surface",false) and not mounted_device:
-   result.interactions.append({"id":"surface:"+id,"ground":[ground.x,ground.y],"radius":1.1,"primary":labels.surface,"secondary":labels.care,"secondary_action":"recipes","action":"surface","instance_id":id,"slot_id":id+":top"})
+  if (definition.get("surface",false) or definition.get("gathering_surface",false)) and not mounted_device:
+   result.interactions.append({"id":"surface:"+id,"ground":[ground.x,ground.y],"radius":1.25,"primary":labels.surface,"secondary":labels.care if definition.get("surface",false) else labels.clean,"secondary_action":"recipes" if definition.get("surface",false) else "clean","action":"surface","instance_id":id,"slot_id":id+":top"})
  for child in mounted:
   if prop_by_id.has(child.host_id):
    var host: Dictionary=prop_by_id[child.host_id]

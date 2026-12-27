@@ -149,7 +149,7 @@ func prepare_grants(grants: Array[Dictionary]) -> ActionResult:
    if _definitions[definition_id].has("raw_expiry_minutes"):
     if attributes.has("raw_freshness"):return _fail("invalid_ingredient_lot_raw_freshness")
     attributes["raw_freshness"]=FoodFreshness.begin(float(lot.acquired_at),raw_context(change.state,change.state.items[id]))
-  if _definitions[definition_id].get("surface",false):
+  if _definitions[definition_id].get("surface",false) or _definitions[definition_id].get("gathering_surface",false):
    var owner: Dictionary=change.state.containers.get(str(grant.get("container_id","")),{})
    var slot_id := id+":top"
    change.state.containers[slot_id]={"id":slot_id,"location_id":owner.get("location_id",""),"kind":"surface","capacity":1,"allowed_tags":["prepared","batch","ingredient"],"host_id":id}
