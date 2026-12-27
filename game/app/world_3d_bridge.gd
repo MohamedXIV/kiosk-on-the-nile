@@ -79,6 +79,7 @@ var _interact_btn: Button
 var _interact_toast_lbl: Label
 var _interact_toast_timer: float = 0.0
 var _active_interaction: Dictionary = {}
+var _near_stairs: bool = false
 var _decor_dock: SimsDecorDock3D
 var _decor_placed_root: Node3D
 var _decor_save_path: String = DecorPersistence.DEFAULT_SAVE_PATH
@@ -546,6 +547,7 @@ func _update_proximity_prompts(delta: float) -> void:
 		if is_instance_valid(_stair_action_btn): _stair_action_btn.visible = false
 		if is_instance_valid(_interact_btn): _interact_btn.visible = false
 		_active_interaction = {}
+		_near_stairs = false
 		if prompt_callback.is_valid():
 			prompt_callback.call({})
 		return
@@ -562,6 +564,7 @@ func _update_proximity_prompts(delta: float) -> void:
 			p_xz.x >= -1.25 and p_xz.x <= 1.25 and p_xz.y >= 3.10 and p_xz.y <= 4.35
 			and _has_clear_rooftop_los(p_xz, Vector2(0.0, 3.65), false)
 		)
+	_near_stairs = near_stairs
 	if is_instance_valid(_stair_action_btn):
 		_stair_action_btn.visible = near_stairs and not prompt_callback.is_valid()
 		var stair_base := "اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇"
@@ -609,7 +612,7 @@ func get_context_action() -> Dictionary:
 		return {}
 	if not _active_interaction.is_empty():
 		return _active_interaction
-	if is_instance_valid(_stair_action_btn) and _stair_action_btn.visible:
+	if _near_stairs:
 		return {"kind": &"stairs", "label": ("اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇")}
 	return {}
 
@@ -621,11 +624,17 @@ func set_context_action_key_hint(key_label: String) -> void:
 	if is_instance_valid(_stair_action_btn) and _stair_action_btn.visible:
 		var stair_base := "اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇"
 		_stair_action_btn.text = "%s (%s)" % [stair_base, _context_key_hint]
+	if prompt_callback.is_valid():
+		if not _active_interaction.is_empty():
+			prompt_callback.call({"key": _context_key_hint, "label": str(_active_interaction.label)})
+		elif _near_stairs:
+			var stair_base := "اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇"
+			prompt_callback.call({"key": _context_key_hint, "label": stair_base})
 
 
 func trigger_nearby_interaction() -> bool:
 	if _active_interaction.is_empty():
-		if is_instance_valid(_stair_action_btn) and _stair_action_btn.visible:
+		if _near_stairs:
 			_use_stairs_transition()
 			return true
 		return false
@@ -806,12 +815,15 @@ func activate_market(session: GameSession) -> void:
 	if is_instance_valid(_floor_toggle_btn): _floor_toggle_btn.visible = false
 	if is_instance_valid(_decor_toggle_btn): _decor_toggle_btn.visible = false
 	if is_instance_valid(_market_decor_shop_btn): _market_decor_shop_btn.visible = not _overlay_suppressed
+	_near_stairs = false
+	_active_interaction = {}
 	if prompt_callback.is_valid():
 		prompt_callback.call({})
 	if is_instance_valid(_stair_action_btn): _stair_action_btn.visible = false
 	if is_instance_valid(_interact_btn): _interact_btn.visible = false
 	if is_instance_valid(_interact_toast_lbl): _interact_toast_lbl.visible = false
 	_interact_toast_timer = 0.0
+	_near_stairs = false
 	_active_interaction = {}
 	if prompt_callback.is_valid():
 		prompt_callback.call({})
@@ -861,6 +873,7 @@ func deactivate() -> void:
 	if is_instance_valid(_interact_btn): _interact_btn.visible = false
 	if is_instance_valid(_interact_toast_lbl): _interact_toast_lbl.visible = false
 	_interact_toast_timer = 0.0
+	_near_stairs = false
 	_active_interaction = {}
 	if prompt_callback.is_valid():
 		prompt_callback.call({})
