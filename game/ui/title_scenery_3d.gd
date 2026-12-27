@@ -1,8 +1,9 @@
 class_name TitleScenery3D
 extends Control
-## Presentation-only live 3D dusk Kiosk & Nile Corniche diorama backdrop for TitleScreen.
-## Zero GameSession, commands, saves, visitors, or simulation clocks.
-## Gracefully displays NileLoadingScenery when headless or when 2D mode is selected.
+## Presentation-only live 3D Kiosk & Nile Corniche diorama backdrop for TitleScreen.
+## When given a read-only saved preview GameSession, it renders the player's ACTUAL
+## Kiosk furniture layout, placed 3D decor, paint color, and saved time of day.
+## Zero simulation ticks, saves, commands, or visitors are ever mutated.
 
 const CornicheVisual = preload("res://game/world/three_d/corniche_visual_3d.gd")
 const KioskVisual = preload("res://game/world/three_d/kiosk_visual_3d.gd")
@@ -11,6 +12,8 @@ const CairoDetails = preload("res://game/world/three_d/cairo_details_3d.gd")
 const InteriorGIProbes = preload("res://game/world/three_d/interior_gi_probes_3d.gd")
 const PsxPostFx = preload("res://game/world/three_d/psx_post_fx_3d.gd")
 const GroundSpace = preload("res://game/world/three_d/ground_space_3d.gd")
+const DecorPersistence = preload("res://game/world/three_d/decor_persistence_3d.gd")
+const SimsDecorDock = preload("res://game/world/three_d/sims_decor_dock_3d.gd")
 
 const FELUCCA_GLB = preload("res://assets/three_d/kiosk/nile_felucca.glb")
 const COUNTER_GLB = preload("res://assets/three_d/kiosk/counter.glb")
@@ -23,7 +26,7 @@ const CAFE_TABLE_GLB = preload("res://assets/three_d/kiosk/cafe_table.glb")
 const CAFE_STOOL_GLB = preload("res://assets/three_d/kiosk/cafe_stool.glb")
 const BENCH_GLB = preload("res://assets/three_d/kiosk/corniche_bench.glb")
 
-const DUSK_MINUTES := 1065.0 # 17:45 — warm golden Nile dusk glow
+const DUSK_MINUTES := 1065.0 # 17:45 — warm golden Nile dusk glow for fresh players
 
 class _VignetteOverlay extends TextureRect:
 	func _init() -> void:
@@ -50,8 +53,12 @@ class _VignetteOverlay extends TextureRect:
 		texture = gtex
 
 var _config: SessionConfig
+var _preview_session: GameSession
+var _has_saved_state: bool = false
 var _display: SubViewportContainer
 var _viewport: SubViewport
+var _scenery_root: Node3D
+var _kiosk_props_root: Node3D
 var _camera: Camera3D
 var _atmosphere: Node3D
 var _felucca: Node3D
@@ -60,10 +67,13 @@ var _fallback_2d: NileLoadingScenery
 var _vignette: _VignetteOverlay
 var _mode_3d: bool = true
 var _time: float = 0.0
+var _display_minutes: float = DUSK_MINUTES
 var _diorama_ready: bool = false
 
-func configure(config: SessionConfig, enable_3d: bool = true) -> void:
+func configure(config: SessionConfig, enable_3d: bool = true, preview_session: GameSession = null, has_saved_state: bool = false) -> void:
 	_config = config
+	_preview_session = preview_session
+	_has_saved_state = has_saved_state
 	_mode_3d = enable_3d
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -76,11 +86,34 @@ func configure(config: SessionConfig, enable_3d: bool = true) -> void:
 
 	_sync_mode()
 
+func set_preview_session(session: GameSession, has_saved_state: bool = false) -> void:
+	if is_instance_valid(_preview_session) and _preview_session != session:
+		_preview_session.queue_free()
+	_preview_session = session
+	_has_saved_state = has_saved_state
+	if _diorama_ready and is_instance_valid(_kiosk_props_root):
+		_rebuild_kiosk_contents()
+		_update_display_minutes()
+
 func set_mode_3d(enabled: bool) -> void:
 	if _mode_3d == enabled:
 		return
 	_mode_3d = enabled
 	_sync_mode()
+
+func _exit_tree() -> void:
+	if is_instance_valid(_preview_session):
+		_preview_session.queue_free()
+		_preview_session = null
+
+func _update_display_minutes() -> void:
+	if _has_saved_state and is_instance_valid(_preview_session):
+		_display_minutes = fposmod(_preview_session.clock.minutes, 1440.0)
+	else:
+		_display_minutes = DUSK_MINUTES
+	if is_instance_valid(_atmosphere):
+		_atmosphere.set_time_mode("live" if _has_saved_state else "dusk")
+		_atmosphere.update_lighting(_display_minutes, false)
 
 func _sync_mode() -> void:
 	var can_render_3d := (
@@ -124,7 +157,7 @@ func _build_diorama() -> void:
 	_display.add_child(_viewport)
 
 	var vcfg := PsxPostFx.load_config(true)
-	vcfg.time_mode = "dusk"
+	vcfg.time_mode = "live" if _has_saved_state else "dusk"
 	vcfg = PsxPostFx.sanitize_config(vcfg)
 	_psx_mat = PsxPostFx.create_material(str(vcfg.preset))
 	PsxPostFx.apply_config(_psx_mat, vcfg)
@@ -159,36 +192,99 @@ func _build_diorama() -> void:
 	sun.directional_shadow_max_distance = 32.0
 	_viewport.add_child(sun)
 
-	var scenery := Node3D.new()
-	_viewport.add_child(scenery)
+	_scenery_root = Node3D.new()
+	_viewport.add_child(_scenery_root)
 
 	var kiosk_loc: Dictionary = _config.section("locations").kiosk
-	CornicheVisual.build(scenery, kiosk_loc)
-	KioskVisual.build_static_floor(scenery)
-	var roof: Node3D = KioskVisual.build_cutaway_roof(scenery)
+	CornicheVisual.build(_scenery_root, kiosk_loc)
+	KioskVisual.build_static_floor(_scenery_root)
+	var roof: Node3D = KioskVisual.build_cutaway_roof(_scenery_root)
 	roof.visible = false # Keep interior warmly visible on the title postcard
 
-	InteriorGIProbes.build_rig(scenery, "TitleKioskGIProbes", [
+	InteriorGIProbes.build_rig(_scenery_root, "TitleKioskGIProbes", [
 		{"pos": Vector3(0.0, 1.1, -0.5), "radius": 2.6, "indoor": 1.0, "tag": "kiosk_center"},
 		{"pos": Vector3(0.0, 1.1, 2.6), "radius": 3.5, "indoor": 0.0, "tag": "corniche_front"},
 	])
-	CairoDetails.add_kiosk_details(scenery)
-	_build_showcase_kiosk(scenery)
+	CairoDetails.add_kiosk_details(_scenery_root)
+
+	_kiosk_props_root = Node3D.new()
+	_kiosk_props_root.name = "TitleKioskLiveRoot"
+	_scenery_root.add_child(_kiosk_props_root)
+	_rebuild_kiosk_contents()
 
 	_felucca = FELUCCA_GLB.instantiate()
 	_felucca.position = Vector3(-1.5, -0.78, -6.8)
 	_felucca.rotation.y = deg_to_rad(8.0)
-	scenery.add_child(_felucca)
+	_scenery_root.add_child(_felucca)
 
 	_atmosphere = KioskAtmosphere.new()
 	_viewport.add_child(_atmosphere)
 	_atmosphere.configure(env, sun, roof, _config.section("atmosphere"), kiosk_loc)
-	_atmosphere.set_time_mode("dusk")
 	_atmosphere.apply_water_config(vcfg)
-	_atmosphere.update_lighting(DUSK_MINUTES, false)
+	_update_display_minutes()
+
+func _rebuild_kiosk_contents() -> void:
+	for c in _kiosk_props_root.get_children():
+		_kiosk_props_root.remove_child(c)
+		c.queue_free()
+
+	if is_instance_valid(_preview_session):
+		var dynamic_root := Node3D.new()
+		dynamic_root.name = "LiveSavedKiosk"
+		_kiosk_props_root.add_child(dynamic_root)
+		var kiosk_loc: Dictionary = _config.section("locations").kiosk
+		var geom := LocationGeometry3D.new()
+		geom.refresh(LocationDefinition.new(&"kiosk", kiosk_loc), _preview_session)
+		KioskVisual.build_dynamic_kiosk(dynamic_root, _preview_session, geom)
+		geom.free()
+
+		# Apply saved 3D kiosk paint & placed furniture read-only
+		var decor := DecorPersistence.load_state()
+		if not decor.is_empty():
+			var paint_id := StringName(str(decor.get("kiosk_paint_id", "classic_green")))
+			KioskVisual.apply_kiosk_paint(dynamic_root, paint_id)
+			var catalog_map := {}
+			for entry in SimsDecorDock.CATALOG_ITEMS:
+				catalog_map[str(entry.id)] = str(entry.path)
+			for rec in decor.get("placed_kiosk", []):
+				if not (rec is Dictionary):
+					continue
+				var cid := str(rec.get("catalog_id", ""))
+				if not catalog_map.has(cid):
+					continue
+				var packed := load(str(catalog_map[cid])) as PackedScene
+				if packed == null:
+					continue
+				var prop := packed.instantiate() as Node3D
+				if prop == null:
+					continue
+				prop.position = Vector3(float(rec.get("x", 0.0)), float(rec.get("floor_y", 0.0)), float(rec.get("z", 0.0)))
+				prop.rotation.y = -float(int(rec.get("rot_steps", 0))) * PI * 0.5
+				dynamic_root.add_child(prop)
+
+		_add_warm_lights(dynamic_root)
+		return
+
+	_build_showcase_kiosk(_kiosk_props_root)
+
+func _add_warm_lights(parent: Node3D) -> void:
+	var bulb := OmniLight3D.new()
+	bulb.light_color = Color("#ffcf87")
+	bulb.light_energy = 2.6
+	bulb.omni_range = 7.5
+	bulb.position = Vector3(0.2, 2.35, -0.35)
+	bulb.shadow_enabled = false
+	parent.add_child(bulb)
+
+	var porch_glow := OmniLight3D.new()
+	porch_glow.light_color = Color("#ffd598")
+	porch_glow.light_energy = 1.4
+	porch_glow.omni_range = 6.5
+	porch_glow.position = Vector3(2.8, 2.2, 1.6)
+	porch_glow.shadow_enabled = false
+	parent.add_child(porch_glow)
 
 func _build_showcase_kiosk(parent: Node3D) -> void:
-	# Presentation-only cutaway Kiosk shell & hero props positioned along the starter layout.
 	var walls := Node3D.new()
 	walls.name = "TitleKioskShowcase"
 	parent.add_child(walls)
@@ -212,49 +308,27 @@ func _build_showcase_kiosk(parent: Node3D) -> void:
 		m.position = pos
 		walls.add_child(m)
 
-	# Back wall (teal wainscot + warm plaster upper + dark timber cap)
 	add_wall.call(Vector3(0.0, 0.55, -2.05), Vector3(5.2, 1.1, 0.18), teal_mat)
 	add_wall.call(Vector3(0.0, 1.75, -2.05), Vector3(5.2, 1.3, 0.18), plaster_mat)
 	add_wall.call(Vector3(0.0, 2.43, -2.05), Vector3(5.26, 0.08, 0.24), trim_mat)
-	# Left wall (cutaway doorway feel)
 	add_wall.call(Vector3(-2.55, 0.55, -0.75), Vector3(0.18, 1.1, 2.6), teal_mat)
 	add_wall.call(Vector3(-2.55, 1.75, -0.75), Vector3(0.18, 1.3, 2.6), plaster_mat)
 	add_wall.call(Vector3(-2.55, 2.43, -0.75), Vector3(0.24, 0.08, 2.64), trim_mat)
-	# Low right cutaway wall & front service sill
 	add_wall.call(Vector3(2.55, 0.45, -0.5), Vector3(0.18, 0.9, 3.1), teal_mat)
 	add_wall.call(Vector3(0.45, 0.45, 1.05), Vector3(4.2, 0.9, 0.18), teal_mat)
 	add_wall.call(Vector3(0.45, 0.93, 1.05), Vector3(4.26, 0.07, 0.28), trim_mat)
 
-	# Authored hero props (seated neatly on the floor slab)
 	_place_glb(walls, BACK_DETAILS_GLB, Vector3(0.0, 0.0, -1.92), 0.0)
 	_place_glb(walls, COUNTER_GLB, Vector3(-0.35, 0.0, -0.35), 0.0)
 	_place_glb(walls, TEA_GLB, Vector3(-1.05, 0.90, -0.35), 0.0)
 	_place_glb(walls, GRILL_GLB, Vector3(0.35, 0.90, -0.35), 0.0)
 	_place_glb(walls, FRIDGE_GLB, Vector3(1.92, 0.0, -1.42), 0.0)
 	_place_glb(walls, SODA_CRATE_GLB, Vector3(1.95, 0.0, -0.35), 14.0)
-
-	# Outdoor corniche tables, stools & bench
 	_place_glb(walls, CAFE_TABLE_GLB, Vector3(3.65, 0.0, 1.55), 0.0)
 	_place_glb(walls, CAFE_STOOL_GLB, Vector3(3.0, 0.0, 1.75), 12.0)
 	_place_glb(walls, CAFE_STOOL_GLB, Vector3(4.25, 0.0, 1.35), -20.0)
 	_place_glb(walls, BENCH_GLB, Vector3(-3.9, 0.0, -3.1), 0.0)
-
-	# Warm cozy tungsten glow inside the kiosk at golden dusk
-	var bulb := OmniLight3D.new()
-	bulb.light_color = Color("#ffcf87")
-	bulb.light_energy = 2.6
-	bulb.omni_range = 7.5
-	bulb.position = Vector3(0.2, 2.35, -0.35)
-	bulb.shadow_enabled = false
-	walls.add_child(bulb)
-
-	var porch_glow := OmniLight3D.new()
-	porch_glow.light_color = Color("#ffd598")
-	porch_glow.light_energy = 1.4
-	porch_glow.omni_range = 6.5
-	porch_glow.position = Vector3(2.8, 2.2, 1.6)
-	porch_glow.shadow_enabled = false
-	walls.add_child(porch_glow)
+	_add_warm_lights(walls)
 
 func _place_glb(parent: Node3D, scene: PackedScene, pos: Vector3, yaw_deg: float) -> void:
 	if scene == null:
@@ -287,4 +361,4 @@ func _process(delta: float) -> void:
 		_felucca.position.y = -0.78 + sin(_time * 1.6) * 0.045
 		_felucca.rotation.z = sin(_time * 1.1) * 0.025
 	if is_instance_valid(_atmosphere):
-		_atmosphere.update_lighting(DUSK_MINUTES, false)
+		_atmosphere.update_lighting(_display_minutes, false)

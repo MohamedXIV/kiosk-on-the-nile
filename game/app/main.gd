@@ -132,12 +132,47 @@ func _ready() -> void:
  if OS.is_debug_build():
   _probe = QaProbe.new()
   add_child(_probe)
+func _refresh_title_preview(target_title: TitleScreen) -> void:
+ if not _use_world_3d or DisplayServer.get_name() == "headless":
+  return
+ if not is_instance_valid(target_title):
+  return
+ var preview: GameSession = null
+ var has_save := false
+ if _save.store.has_save():
+  var read_res := _save.store.read()
+  if read_res.ok:
+   var codec := SaveCodec.new()
+   add_child(codec)
+   var rest_res := await codec.create_candidate(read_res.details.data, _active_config(), self)
+   codec.queue_free()
+   if rest_res.ok:
+    preview = rest_res.details.session as GameSession
+    if preview != null:
+     preview.running = false
+     if preview.get_parent() == self:
+      remove_child(preview)
+     has_save = true
+ if preview == null:
+  preview = GameSession.new()
+  preview.running = false
+  var cfg_res := preview.configure(_active_config())
+  if not cfg_res.ok:
+   preview.free()
+   return
+  preview.start_new()
+  preview.running = false
+ if is_instance_valid(target_title):
+  target_title.set_preview_session(preview, has_save)
+ else:
+  preview.free()
 func _mount_title() -> void:
  if is_instance_valid(_title):
   _title.queue_free()
  _title = TitleScreen.new()
  _ui_layer.add_child(_title)
- _title.configure(_text,_save.store.has_save(),_config)
+ _title.configure(_text,_save.store.has_save(),_config,null,false)
+ _refresh_title_preview(_title)
  _title.set_world_3d(_use_world_3d)
  _title.set_muted(_settings.audio_muted)
  UiText.refresh_tree(_title)
@@ -184,6 +219,8 @@ func _on_world_3d_toggled(enabled: bool) -> void:
  _save.store = SaveStore.new("user://saves/kiosk_3d_preview.json") if _use_world_3d else SaveStore.new()
  if is_instance_valid(_title):
   _title.set_can_continue(_save.store.has_save())
+  if enabled:
+   _refresh_title_preview(_title)
 func _active_config() -> SessionConfig:
  if not _use_world_3d: return _config
  if _config_3d == null:

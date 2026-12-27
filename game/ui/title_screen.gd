@@ -41,7 +41,7 @@ class _MastheadFlourish extends Control:
 		])
 		draw_colored_polygon(diamond, gold)
 
-func configure(text: UiText, can_continue: bool, config: SessionConfig = null) -> void:
+func configure(text: UiText, can_continue: bool, config: SessionConfig = null, preview_session: GameSession = null, has_saved_state: bool = false) -> void:
 	_text = text
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = text.make_theme()
@@ -55,7 +55,7 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig = null) -
 	if config != null:
 		_scenery = SCENERY_3D.new()
 		add_child(_scenery)
-		_scenery.configure(config, true)
+		_scenery.configure(config, true, preview_session, has_saved_state)
 
 	# Floating golden masthead over the dusk Nile & 3D Kiosk diorama
 	_masthead = VBoxContainer.new()
@@ -210,6 +210,10 @@ func set_world_3d(enabled: bool) -> void:
 		_world_3d_toggle.set_pressed_no_signal(enabled)
 	if is_instance_valid(_scenery):
 		_scenery.set_mode_3d(enabled)
+
+func set_preview_session(session: GameSession, has_saved_state: bool = false) -> void:
+	if is_instance_valid(_scenery):
+		_scenery.set_preview_session(session, has_saved_state)
 
 func set_muted(muted: bool) -> void:
 	_is_muted = muted

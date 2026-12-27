@@ -38,6 +38,10 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Replaced blocky pixel icons with a unified Nile Storybook SVG icon system (`tools/build_nile_svg_icons.py` generating `assets/ui/nile/items_atlas_v2.svg` with all 64 items + 8 Egyptian dishes at `64x64`, `items_svg_manifest.json`, and `assets/ui/nile/ui_icons_extra.svg` with 31 UI icons at `48x48`, rendered with `TEXTURE_FILTER_LINEAR` in `CozyTheme` and `ItemGlyph`).
 - Fixed vertical 1-letter-per-line wrapping on shrink-wrapped `MasteryBadge` pills (`"جاهز على العين: طاسة"` and `"نَفَس حلو"`) by introducing `SheetControls.badge_label()` (`AUTOWRAP_OFF`) and enforcing `AUTOWRAP_OFF` on `OrderTicket` / `MiniStatusChip` labels.
 - Redesigned `TitleScreen` around a live 3D golden-dusk Kiosk & Nile Corniche diorama (`TitleScenery3D`, smooth dusk gradient vignette, masthead diamond flourish, icon-equipped actions, integrated 3D/2D switch, Sound/Quit row, and `VERSION` stamp) and enabled 3D Kiosk mode by default in `Main` (`--world-2d` opt-out; existing 3D saves preserved).
+- Balanced typography sizes across `CozyTheme` (`regular`/`compact`/`tight`) and `SleepPanel` (removed oversized Heading styling on sleep preview text).
+- Added official OFL `NotoSansArabic.ttf` + `NotoSans.ttf` fallback fonts alongside `Cairo.ttf` with a live persistent Font switcher (`PauseMenu -> Settings -> Font`, stored in `user://settings.cfg`).
+- Fixed hover/hover_pressed styling and font colors across `CheckButton`, `CheckBox`, `Button`, `OptionButton`, `PrimaryButton`, `QuietButton`, `DangerButton`, `NileButton`, `StationTab*`, and `PopupMenu` (zero white-on-cream text on hover).
+- Upgraded `TitleScenery3D` to render the player's **actual saved 3D Kiosk** (layout, paint, placed furniture, and saved time of day) read-only from disk when a save exists.
 - **Save compatibility:** No save schema change (`schema 4 / revision 30`).
 
 ### Added — offline CNE free-chat, romance progression & proactive social AI
