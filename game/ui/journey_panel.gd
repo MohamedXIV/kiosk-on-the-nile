@@ -9,7 +9,7 @@ var _progress := ProgressBar.new()
 var _destination: TextureRect
 func configure(text: UiText, session: GameSession) -> void:
  _text=text;_session=session;theme=text.make_theme()
- SheetControls.dialog(self,520,220)
+ SheetControls.dialog(self,520,280)
  theme_type_variation="JourneyTicket"
  var box := VBoxContainer.new();box.add_theme_constant_override("separation",14);add_child(box)
  var scroll := VBoxContainer.new();var viewport := SheetControls.scroll(scroll);viewport.size_flags_vertical=Control.SIZE_EXPAND_FILL;box.add_child(viewport)

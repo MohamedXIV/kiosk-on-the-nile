@@ -84,6 +84,8 @@ class ContainerTab extends PanelContainer:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		_btn = UiText.button(title_text, func(): chosen.emit(container_id))
 		_btn.custom_minimum_size = Vector2(0, 44)
+		_btn.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_btn.theme_type_variation = "PrimaryButton" if active else "QuietButton"
 		_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 		add_child(_btn)
@@ -155,16 +157,12 @@ func configure(text: UiText, session: GameSession) -> void:
 	_filter.item_selected.connect(func(_i): if not _changing: _dirty = true; _reset_scroll = true)
 	column.add_child(_filter)
 
-	# Container Tab Strip (real Drag-and-Drop drop targets!)
-	var tab_scroll := ScrollContainer.new()
-	tab_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	tab_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tab_scroll.custom_minimum_size.y = 52
-	column.add_child(tab_scroll)
+	# Container Tab Strip (real Drag-and-Drop drop targets, wraps cleanly on narrow screens!)
 	_container_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_container_tabs.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_container_tabs.add_theme_constant_override("h_separation", 6)
 	_container_tabs.add_theme_constant_override("v_separation", 4)
-	tab_scroll.add_child(_container_tabs)
+	column.add_child(_container_tabs)
 
 	# Main split: Compact Icon Grid (~62%) + Single Shared Inspector Drawer (~38%)
 	_split = BoxContainer.new()

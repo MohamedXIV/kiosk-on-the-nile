@@ -19,7 +19,7 @@ var _problem: StringName
 var _confirm_withdraw: bool=false
 func configure(text: UiText, session: GameSession) -> void:
  _session=session;_text=text;theme=text.make_theme()
- SheetControls.dialog(self,560,220)
+ SheetControls.dialog(self,560,340)
  theme_type_variation="ReceiptSheet"
  var box := VBoxContainer.new();box.add_theme_constant_override("separation",14);add_child(box)
  SheetControls.header(box,_heading,text,hide)
