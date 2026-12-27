@@ -1,14 +1,18 @@
 """
 VRoid Studio (.vrm / .glb) -> Kiosk on the Nile Mobile-First Godot 4.7 Optimizer
 ================================================================================
-Converts a raw VRoid Studio export (typically 30k-60k tris, 10-18 materials, MToon)
-into a crisp, mobile-first GL Compatibility .glb (~3,500 tris, 1-2 draw calls,
-matte PSX shading, Godot Humanoid bone names, soles at y=0, metric height ~1.72m).
+Converts a raw VRoid Studio export into a crisp, mobile-first GL Compatibility .glb:
+  - Strips glTF helper bone-shape meshes (e.g. Icosphere) and spring-bone colliders
+  - Deletes occluded inner skin polygons covered by outer clothing via BVH raycast
+  - Decimates with UV/SEAM/MATERIAL delimiting (zero atlas UV bleed or cloth poking)
+  - Normalizes materials to matte Principled BSDF with Nearest texture interpolation
+  - Remaps VRoid / Mixamo / VRM bones to exact Godot Humanoid bone names
+  - Computes exact metric bounds from evaluated skinned vertices (soles at y = 0.000m)
 
 Usage (from repo root):
   blender --background --python tools/optimize_vroid_character.py -- \
       path/to/raw_vroid.vrm assets/three_d/characters/player.glb \
-      --target-tris 3600 --height 1.72
+      --target-tris 6500 --height 1.72
 """
 
 import argparse
@@ -17,8 +21,10 @@ import shutil
 import sys
 import tempfile
 
+import bmesh
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 # Map common VRoid / Mixamo / VRM 0.x & 1.0 bone names -> Godot Humanoid names
 BONE_REMAP = {
@@ -28,20 +34,22 @@ BONE_REMAP = {
     "J_Bip_C_UpperChest": "UpperChest", "upperChest": "UpperChest", "mixamorig:Spine2": "UpperChest",
     "J_Bip_C_Neck": "Neck", "neck": "Neck", "mixamorig:Neck": "Neck",
     "J_Bip_C_Head": "Head", "head": "Head", "mixamorig:Head": "Head",
-    "J_Bip_L_Shoulder": "LeftShoulder", "leftShoulder": "LeftShoulder",
+    "J_Bip_L_Shoulder": "LeftShoulder", "leftShoulder": "LeftShoulder", "mixamorig:LeftShoulder": "LeftShoulder",
     "J_Bip_L_UpperArm": "LeftUpperArm", "leftUpperArm": "LeftUpperArm", "mixamorig:LeftArm": "LeftUpperArm",
     "J_Bip_L_LowerArm": "LeftLowerArm", "leftLowerArm": "LeftLowerArm", "mixamorig:LeftForeArm": "LeftLowerArm",
     "J_Bip_L_Hand": "LeftHand", "leftHand": "LeftHand", "mixamorig:LeftHand": "LeftHand",
-    "J_Bip_R_Shoulder": "RightShoulder", "rightShoulder": "RightShoulder",
+    "J_Bip_R_Shoulder": "RightShoulder", "rightShoulder": "RightShoulder", "mixamorig:RightShoulder": "RightShoulder",
     "J_Bip_R_UpperArm": "RightUpperArm", "rightUpperArm": "RightUpperArm", "mixamorig:RightArm": "RightUpperArm",
     "J_Bip_R_LowerArm": "RightLowerArm", "rightLowerArm": "RightLowerArm", "mixamorig:RightForeArm": "RightLowerArm",
     "J_Bip_R_Hand": "RightHand", "rightHand": "RightHand", "mixamorig:RightHand": "RightHand",
     "J_Bip_L_UpperLeg": "LeftUpperLeg", "leftUpperLeg": "LeftUpperLeg", "mixamorig:LeftUpLeg": "LeftUpperLeg",
     "J_Bip_L_LowerLeg": "LeftLowerLeg", "leftLowerLeg": "LeftLowerLeg", "mixamorig:LeftLeg": "LeftLowerLeg",
     "J_Bip_L_Foot": "LeftFoot", "leftFoot": "LeftFoot", "mixamorig:LeftFoot": "LeftFoot",
+    "J_Bip_L_ToeBase": "LeftToes", "leftToes": "LeftToes", "mixamorig:LeftToeBase": "LeftToes",
     "J_Bip_R_UpperLeg": "RightUpperLeg", "rightUpperLeg": "RightUpperLeg", "mixamorig:RightUpLeg": "RightUpperLeg",
     "J_Bip_R_LowerLeg": "RightLowerLeg", "rightLowerLeg": "RightLowerLeg", "mixamorig:RightLeg": "RightLowerLeg",
     "J_Bip_R_Foot": "RightFoot", "rightFoot": "RightFoot", "mixamorig:RightFoot": "RightFoot",
+    "J_Bip_R_ToeBase": "RightToes", "rightToes": "RightToes", "mixamorig:RightToeBase": "RightToes",
 }
 
 
@@ -54,7 +62,7 @@ def parse_args():
     p = argparse.ArgumentParser(description="Optimize VRoid VRM/GLB for Kiosk on the Nile")
     p.add_argument("input_path", help="Input .vrm or .glb path")
     p.add_argument("output_path", help="Output .glb path")
-    p.add_argument("--target-tris", type=int, default=3600, help="Target total triangle budget (default: 3600)")
+    p.add_argument("--target-tris", type=int, default=5000, help="Target total triangle budget (default: 5000)")
     p.add_argument("--height", type=float, default=1.72, help="Target metric character height in meters (default: 1.72)")
     p.add_argument("--keep-shapekeys", action="store_true", help="Keep facial blendshapes (default: strip for mobile)")
     return p.parse_args(argv)
@@ -69,7 +77,6 @@ def import_vrm_or_glb(path: str):
     tmp_glb = None
     import_path = path
     if ext == ".vrm":
-        # VRM 0.x/1.0 is a glTF 2.0 binary container; copy with .glb extension for native Blender glTF importer.
         fd, tmp_glb = tempfile.mkstemp(suffix=".glb")
         os.close(fd)
         shutil.copy2(path, tmp_glb)
@@ -81,10 +88,6 @@ def import_vrm_or_glb(path: str):
             os.remove(tmp_glb)
 
 
-def get_mesh_objects():
-    return [o for o in bpy.data.objects if o.type == "MESH"]
-
-
 def get_armature():
     for o in bpy.data.objects:
         if o.type == "ARMATURE":
@@ -92,14 +95,50 @@ def get_armature():
     return None
 
 
-def cleanup_non_essential_objects():
-    # Remove VRoid collider empties / secondary spring-bone empties not needed for mobile rendering
+def cleanup_non_essential_objects(arm):
+    # Remove glTF bone-shape helper meshes (e.g. Icosphere), unskinned material-less meshes,
+    # and VRoid collider / secondary spring-bone empties.
+    bone_shape_objs = set()
+    if arm and arm.pose:
+        for pb in arm.pose.bones:
+            if pb.custom_shape:
+                bone_shape_objs.add(pb.custom_shape)
+                pb.custom_shape = None
+
     to_remove = []
-    for o in bpy.data.objects:
-        if o.type == "EMPTY" and ("collider" in o.name.lower() or "secondary" in o.name.lower()):
+    for o in list(bpy.data.objects):
+        lname = o.name.lower()
+        if o in bone_shape_objs:
             to_remove.append(o)
+        elif o.type == "MESH" and (
+            lname.startswith("icosphere")
+            or lname.startswith("glTF_not_exported".lower())
+            or (len(o.material_slots) == 0 and o.parent != arm)
+        ):
+            to_remove.append(o)
+        elif o.type == "EMPTY" and ("collider" in lname or "secondary" in lname):
+            to_remove.append(o)
+
     for o in to_remove:
-        bpy.data.objects.remove(o, do_unlink=True)
+        if o.name in bpy.data.objects:
+            bpy.data.objects.remove(o, do_unlink=True)
+    if to_remove:
+        print(f"[VRoidOpt] Removed {len(to_remove)} helper/collider objects")
+
+
+def get_character_meshes(arm):
+    meshes = []
+    for o in bpy.data.objects:
+        if o.type != "MESH":
+            continue
+        if len(o.data.vertices) == 0:
+            continue
+        if arm and o.parent != arm and not any(m.type == "ARMATURE" for m in o.modifiers):
+            continue
+        meshes.append(o)
+    if not meshes:
+        meshes = [o for o in bpy.data.objects if o.type == "MESH" and len(o.data.vertices) > 0]
+    return meshes
 
 
 def rename_humanoid_bones(arm):
@@ -113,31 +152,139 @@ def rename_humanoid_bones(arm):
     print(f"[VRoidOpt] Standardized {renamed} humanoid bones on armature '{arm.name}'")
 
 
+def _is_cloth_material(mat_name: str) -> bool:
+    u = mat_name.upper()
+    return any(tok in u for tok in ("_CLOTH", "TOPS", "BOTTOMS", "ONEPIECE", "SHOE", "SOCK"))
+
+
+def _is_skin_material(mat_name: str) -> bool:
+    u = mat_name.upper()
+    return "_SKIN" in u and "FACE" not in u
+
+
+def remove_occluded_skin_under_cloth(meshes):
+    """
+    Delete occluded inner skin polygons covered by outer clothing layers via BVH raycast.
+    Works both when cloth & skin are separate materials AND for double-layered regions
+    inside a merged Body mesh (never touches Face or Hair meshes).
+    """
+    total_deleted = 0
+    for obj in meshes:
+        lname = obj.name.lower()
+        if "face" in lname or "hair" in lname:
+            continue
+
+        mat_names = [s.material.name if s.material else "" for s in obj.material_slots]
+        has_separate_cloth = any(_is_cloth_material(n) for n in mat_names) and any(_is_skin_material(n) for n in mat_names)
+
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bm.faces.ensure_lookup_table()
+        bm.verts.ensure_lookup_table()
+        bm.normal_update()
+
+        if has_separate_cloth:
+            # Build BVH exclusively from cloth polygons
+            cloth_verts = [v.co.copy() for v in bm.verts]
+            cloth_polys = [
+                tuple(v.index for v in f.verts)
+                for f in bm.faces
+                if 0 <= f.material_index < len(mat_names) and _is_cloth_material(mat_names[f.material_index])
+            ]
+            if not cloth_polys:
+                bm.free()
+                continue
+            bvh = BVHTree.FromPolygons(cloth_verts, cloth_polys)
+            to_del = []
+            near_verts = set()
+            for f in bm.faces:
+                if not (0 <= f.material_index < len(mat_names) and _is_skin_material(mat_names[f.material_index])):
+                    continue
+                center = f.calc_center_median()
+                normal = f.normal
+                if normal.length_squared < 1e-8:
+                    continue
+                # Check if an outward-facing cloth surface sits within 0.4mm..28mm along +normal
+                hit_loc, hit_norm, _hit_idx, hit_dist = bvh.ray_cast(center + normal * 0.0004, normal, 0.028)
+                if hit_loc is not None and hit_norm.dot(normal) > 0.05:
+                    to_del.append(f)
+                else:
+                    # Gently tuck surviving skin verts very close to cloth boundary inward by 3mm
+                    near_loc, near_norm, _ni, near_dist = bvh.find_nearest(center, 0.008)
+                    if near_loc is not None and near_norm.dot(normal) > 0.2:
+                        for v in f.verts:
+                            near_verts.add(v)
+            if to_del:
+                bmesh.ops.delete(bm, geom=to_del, context="FACES")
+                total_deleted += len(to_del)
+            for v in near_verts:
+                if v.is_valid:
+                    v.co -= v.normal * 0.003
+        else:
+            # Single-atlas merged Body mesh: check self-occlusion where an outer same-facing layer
+            # covers an inner polygon within 0.8mm..16mm along +normal (classic cloth-over-skin gap).
+            bvh = BVHTree.FromBMesh(bm)
+            to_del = []
+            for f in bm.faces:
+                center = f.calc_center_median()
+                normal = f.normal
+                if normal.length_squared < 1e-8:
+                    continue
+                hit_loc, hit_norm, hit_idx, hit_dist = bvh.ray_cast(center + normal * 0.0008, normal, 0.016)
+                if hit_loc is not None and hit_idx != f.index and hit_norm.dot(normal) > 0.35:
+                    # Confirm the covering polygon is not itself covered (i.e. it is outer cloth)
+                    h2, _, _, _ = bvh.ray_cast(hit_loc + hit_norm * 0.001, hit_norm, 0.016)
+                    if h2 is None:
+                        to_del.append(f)
+            if to_del:
+                bmesh.ops.delete(bm, geom=to_del, context="FACES")
+                total_deleted += len(to_del)
+
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
+
+    if total_deleted > 0:
+        print(f"[VRoidOpt] Deleted {total_deleted} occluded inner skin polygons under clothing")
+
+
+def _count_tris(mesh_obj) -> int:
+    return sum(max(1, len(p.vertices) - 2) for p in mesh_obj.data.polygons)
+
+
 def strip_shapekeys_and_decimate(meshes, target_tris: int, keep_shapekeys: bool):
-    total_tris = sum(len(m.data.polygons) * 2 for m in meshes)
-    print(f"[VRoidOpt] Initial estimated triangles across {len(meshes)} meshes: ~{total_tris}")
-    ratio = min(1.0, max(0.06, float(target_tris) / max(1.0, float(total_tris))))
+    total_tris = sum(_count_tris(m) for m in meshes)
+    print(f"[VRoidOpt] Initial exact triangles across {len(meshes)} meshes: {total_tris}")
+    ratio = min(1.0, max(0.08, float(target_tris) / max(1.0, float(total_tris))))
 
     for obj in meshes:
         bpy.context.view_layer.objects.active = obj
         if not keep_shapekeys and obj.data.shape_keys:
             obj.shape_key_clear()
-        if ratio < 0.95:
+        if ratio < 0.98:
             mod = obj.modifiers.new(name="MobileDecimate", type="DECIMATE")
             mod.decimate_type = "COLLAPSE"
             mod.ratio = ratio
+            # CRITICAL: delimit by UV, SEAM & MATERIAL so VRoid atlas UVs never bleed across cloth/skin islands!
+            mod.delimit = {"UV", "SEAM", "MATERIAL"}
             mod.use_collapse_triangulate = True
+            # Move decimate BEFORE armature modifier so modifier_apply runs cleanly on rest pose
+            arm_idx = next((i for i, m in enumerate(obj.modifiers) if m.type == "ARMATURE"), -1)
+            if arm_idx >= 0:
+                try:
+                    bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
+                except Exception:
+                    pass
             try:
                 bpy.ops.object.modifier_apply(modifier=mod.name)
             except Exception as exc:
                 print(f"[VRoidOpt] Decimate warning on {obj.name}: {exc}")
 
-    final_tris = sum(len(m.data.polygons) for m in meshes)
-    print(f"[VRoidOpt] Post-decimate polygon count: {final_tris}")
+    final_tris = sum(_count_tris(m) for m in meshes)
+    print(f"[VRoidOpt] Post-decimate exact triangle count: {final_tris}")
 
 
 def normalize_materials_for_psx_mobile(meshes):
-    # Convert materials to matte Principled BSDF (roughness 0.92, low specular) for crisp Cairo lighting
     seen = set()
     for obj in meshes:
         for slot in obj.material_slots:
@@ -145,7 +292,8 @@ def normalize_materials_for_psx_mobile(meshes):
             if not mat or mat.name in seen:
                 continue
             seen.add(mat.name)
-            mat.use_nodes = True
+            if not mat.node_tree:
+                continue
             bsdf = None
             for n in mat.node_tree.nodes:
                 if n.type == "BSDF_PRINCIPLED":
@@ -158,30 +306,47 @@ def normalize_materials_for_psx_mobile(meshes):
                     bsdf.inputs["Specular IOR Level"].default_value = 0.08
                 elif "Specular" in bsdf.inputs:
                     bsdf.inputs["Specular"].default_value = 0.08
-            # Force closest/nearest texture interpolation for crisp pixel aesthetic
             for n in mat.node_tree.nodes:
                 if n.type == "TEX_IMAGE":
                     n.interpolation = "Closest"
     print(f"[VRoidOpt] Normalized {len(seen)} materials for GL Compatibility PSX look")
 
 
-def normalize_metric_scale_and_origin(arm, meshes, target_height: float):
-    # Measure world bounding box across all meshes
+def _measure_evaluated_z_bounds(meshes):
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
     min_z = 1e9
     max_z = -1e9
     for obj in meshes:
-        for corner in obj.bound_box:
-            w = obj.matrix_world @ Vector(corner)
-            min_z = min(min_z, w.z)
-            max_z = max(max_z, w.z)
+        eo = obj.evaluated_get(dg)
+        me = eo.to_mesh()
+        mw = eo.matrix_world
+        for v in me.vertices:
+            wz = (mw @ v.co).z
+            if wz < min_z:
+                min_z = wz
+            if wz > max_z:
+                max_z = wz
+        eo.to_mesh_clear()
+    return min_z, max_z
+
+
+def normalize_metric_scale_and_origin(arm, meshes, target_height: float):
+    min_z, max_z = _measure_evaluated_z_bounds(meshes)
     cur_h = max(0.01, max_z - min_z)
     scale_f = target_height / cur_h
     root_obj = arm if arm else (meshes[0] if meshes else None)
     if root_obj:
         root_obj.scale *= scale_f
-        root_obj.location.z -= min_z * scale_f
         bpy.context.view_layer.update()
-        print(f"[VRoidOpt] Normalized height {cur_h:.3f}m -> {target_height:.3f}m (scale={scale_f:.3f}, sole y=0)")
+        post_min_z, _ = _measure_evaluated_z_bounds(meshes)
+        root_obj.location.z -= post_min_z
+        bpy.context.view_layer.update()
+        v_min, v_max = _measure_evaluated_z_bounds(meshes)
+        print(
+            f"[VRoidOpt] Normalized height {cur_h:.3f}m -> {v_max - v_min:.3f}m "
+            f"(scale={scale_f:.3f}, min_z={v_min:.4f}, max_z={v_max:.4f})"
+        )
 
 
 def export_glb(output_path: str):
@@ -206,10 +371,11 @@ def main():
         sys.exit(1)
     clear_scene()
     import_vrm_or_glb(args.input_path)
-    cleanup_non_essential_objects()
     arm = get_armature()
-    meshes = get_mesh_objects()
+    cleanup_non_essential_objects(arm)
+    meshes = get_character_meshes(arm)
     rename_humanoid_bones(arm)
+    remove_occluded_skin_under_cloth(meshes)
     strip_shapekeys_and_decimate(meshes, args.target_tris, args.keep_shapekeys)
     normalize_materials_for_psx_mobile(meshes)
     normalize_metric_scale_and_origin(arm, meshes, args.height)
