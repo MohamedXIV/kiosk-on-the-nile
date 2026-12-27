@@ -134,4 +134,12 @@ func run(check, tree) -> void:
 	session.visitors.tick(0.05, 0.05)
 	check.is_true(not session.visitors.visits.has(str(leaving_v.id)))
 
+	# Verify dynamic Decor seating integrates cleanly into SeatCatalog
+	session.visitors.seat_catalog.extra_seat_provider = func():
+		return [{"id": "decor_kanaba_1:seat", "item_id": "decor_kanaba_1", "location_id": "kiosk", "access": Vector2(4.0, 2.5), "anchor": Vector2(4.0, 1.7), "facing": Vector2(0.0, 1.0), "height": 0.46, "table_id": ""}]
+	session.visitors.seat_catalog.invalidate_extra()
+	check.is_true(not session.visitors.seat_catalog.lookup("decor_kanaba_1:seat").is_empty())
+	session.visitors.seat_catalog.extra_seat_provider = Callable()
+	session.visitors.seat_catalog.invalidate_extra()
+
 	session.free()

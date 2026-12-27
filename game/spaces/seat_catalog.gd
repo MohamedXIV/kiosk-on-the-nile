@@ -5,8 +5,11 @@ var _spaces: SpaceService
 var _items: ItemStore
 var _revision: int=-1
 var _slots: Dictionary={}
+var extra_seat_provider: Callable = Callable()
 func configure(spaces: SpaceService, items: ItemStore) -> void:
  _spaces=spaces;_items=items;_revision=-1
+func invalidate_extra() -> void:
+ _revision=-1
 func lookup(id: String) -> Dictionary:
  _refresh()
  return _slots.get(id,{}).duplicate(true)
@@ -41,6 +44,14 @@ func _refresh() -> void:
     if candidate<distance or (is_equal_approx(candidate,distance) and str(other)<table_id):distance=candidate;table_id=other
    var slot_id := SmartObjectTransform.slot_id(str(id),str(seat.id))
    _slots[slot_id]={"id":slot_id,"item_id":str(id),"location_id":str(placed.location_id),"access":SmartObjectTransform.point(center,Vector2(seat.access[0],seat.access[1]),int(placed.rotation)),"anchor":SmartObjectTransform.point(center,Vector2(seat.anchor[0],seat.anchor[1]),int(placed.rotation)),"facing":turn(Vector2(seat.facing[0],seat.facing[1]),int(placed.rotation)),"height":float(seat.height),"table_id":table_id}
+ if extra_seat_provider.is_valid():
+  var extras: Variant = extra_seat_provider.call()
+  if extras is Array:
+   for extra in extras:
+    if extra is Dictionary and extra.has("id"):
+     var sid := str(extra.id)
+     if not _slots.has(sid):
+      _slots[sid] = extra
  RuntimePerformance.finish("seat_catalog",perf)
 static func turn(point: Vector2, rotation: int) -> Vector2:
  return SmartObjectTransform.turn(point,rotation)

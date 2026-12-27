@@ -346,7 +346,11 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 	_decor_dock.configure(_surface_catalog, _decor_placed_root, _session, _kiosk_placed_root)
 	_decor_dock.apartment_ownership_toggled.connect(set_apartment_owned)
 	_decor_dock.kiosk_paint_selected.connect(set_kiosk_paint)
-	_decor_dock.state_changed.connect(save_decor_state)
+	_decor_dock.state_changed.connect(func():
+		if is_instance_valid(_session) and _session.visitors != null and _session.visitors.seat_catalog != null:
+			_session.visitors.seat_catalog.invalidate_extra()
+		save_decor_state()
+	)
 	overlay_host.add_child(_decor_dock)
 
 	load_decor_state()
@@ -679,6 +683,9 @@ func geometry() -> LocationGeometry3D:
 func activate(session: GameSession) -> ActionResult:
 	_session = session
 	if is_instance_valid(_decor_dock): _decor_dock.set_session(_session)
+	if is_instance_valid(_session) and _session.visitors != null and _session.visitors.seat_catalog != null:
+		_session.visitors.seat_catalog.extra_seat_provider = func(): return _decor_dock.get_seat_entries() if is_instance_valid(_decor_dock) else []
+		_session.visitors.seat_catalog.invalidate_extra()
 	var loc := session.location_id
 	if not (loc in [&"kiosk", &"rooftop"]):
 		return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE, &"invalid_destination")

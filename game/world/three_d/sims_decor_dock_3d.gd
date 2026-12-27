@@ -141,6 +141,37 @@ func sync_ownership_ui() -> void:
 func get_placed_items() -> Array[Dictionary]:
 	return _placed_items
 
+
+func get_seat_entries() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var idx := 0
+	for rec in _placed_items:
+		idx += 1
+		var cid: StringName = rec.get("catalog_id", &"")
+		if not (cid in [&"salon_sofa", &"armchair", &"kanaba"]):
+			continue
+		if absf(float(rec.get("floor_y", 0.0))) > 0.5:
+			continue
+		var loc_str := str(rec.get("loc", &"rooftop"))
+		var anchor: Vector2 = rec.get("pos", Vector2.ZERO) as Vector2
+		var rot_steps := int(rec.get("rot", 0)) % 4
+		var yaw := float(rot_steps) * PI * 0.5
+		var facing := Vector2(sin(yaw), cos(yaw)).normalized()
+		var access := anchor + facing * 0.78
+		var seat_h := 0.46 if cid == &"kanaba" else 0.44
+		var item_id := "decor_%s_%d" % [str(cid), idx]
+		out.append({
+			"id": item_id + ":seat",
+			"item_id": item_id,
+			"location_id": loc_str,
+			"access": access,
+			"anchor": anchor,
+			"facing": facing,
+			"height": seat_h,
+			"table_id": "",
+		})
+	return out
+
 func export_placed_items(loc_filter: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for rec in _placed_items:
