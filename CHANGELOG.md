@@ -5,6 +5,14 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — unified Sims-4 3D Build & Decor mode and clamped 3D Camera Rig
+
+- Integrated `CameraRig3D` (per-location safe envelopes for Kiosk, Rooftop, Apartments, and Market Alley; orthographic zoom/orbit/pan clamping; Front/Iso camera anchors; `near = 1.0`, `far = 95.0`; automatic interior cutaway when zoomed inside `size < 7.2`; dynamic wall cutaway direction from `camera_rig.camera_direction()`).
+- Replaced the 4 separate top-right floating 3D buttons with the unified warm Cairo `CameraHudBar` (Build/Shop, Walls Auto/Full/Cut, Floor Roof/Apt, Anchor Iso/Front, Recenter, Zoom `-`/`+`; all `>=44x44` touch targets, localized `ar_EG`/`en`, RTL/LTR aware).
+- Wired `UnifiedBuildDock3D` and world-anchored `BuildFloatingBar` into `World3DBridge` and `Main` (`_begin_arrange()` routes 3D locations straight to unified build while keeping `BuildPanel` untouched for `--world-2d`; Escape/Back cancels active selection before closing the dock; WASD/joystick pans the build camera instead of walking; added desktop mouse wheel/middle/right tap-vs-drag orbit & pan, `R`/`Enter`/`Ctrl+Z`/`Home` shortcuts, and mobile 2-finger pinch zoom & pan).
+- Added bilingual `camera_hud.*` and `ui3d.*` locale strings in `content/locales/ar_EG.json` and `content/locales/en.json`.
+- **Save compatibility:** No save schema change (`schema 4 / revision 30`; `DecorPersistence3D` compatibility preserved).
+
 ### Added — Aseprite true pixel art UI kit, Loading Screen, Pause Menu, tactile cooking & Cozy Mastery
 
 - Added a reproducible Aseprite true-pixel-art UI kit (`assets/ui/pixel/source/build_ui_pixel_art.lua`) generating `.aseprite` sources, `.png` atlases (`TEXTURE_FILTER_NEAREST`), and `pixel_atlas_manifest.json` with **72 unique item & dish sprites** (64 non-prepared items at `24x24` + 8 cooked Egyptian dishes at `32x32`), 40 HUD/cooking/UI icons, 30 warm Cairo 9-slice frames, 32 cooking station sprites, and an 8-frame steaming Nile tea loading animation.

@@ -8,7 +8,10 @@ const KioskVisual = preload("res://game/world/three_d/kiosk_visual_3d.gd")
 const RooftopVisual = preload("res://game/world/three_d/rooftop_visual_3d.gd")
 const RooftopActors = preload("res://game/world/three_d/rooftop_actors_3d.gd")
 const InteriorGIProbes = preload("res://game/world/three_d/interior_gi_probes_3d.gd")
-const SimsDecorDock = preload("res://game/world/three_d/sims_decor_dock_3d.gd")
+const UnifiedBuildDock = preload("res://game/world/three_d/unified_build_dock_3d.gd")
+const CameraRigScript = preload("res://game/world/three_d/camera_rig_3d.gd")
+const CameraHudScript = preload("res://game/ui/camera_hud_bar.gd")
+const BuildFloatingBarScript = preload("res://game/ui/build_floating_bar.gd")
 const DecorPersistence = preload("res://game/world/three_d/decor_persistence_3d.gd")
 const SurfaceCatalog = preload("res://game/world/three_d/cairo_surface_catalog_3d.gd")
 const ApartmentFloorVisual = preload("res://game/world/three_d/apartment_floor_visual_3d.gd")
@@ -34,6 +37,7 @@ const MARKET_SHOP_X := {
 var display: SubViewportContainer
 var viewport: SubViewport
 var camera: Camera3D
+var camera_rig: CameraRig3D
 var runtime: Node3D
 var atmosphere: Node3D
 var roof: Node3D
@@ -71,8 +75,8 @@ var _last_door_yaws: Dictionary = {}
 var _fan_spin_speed: float = 0.0
 var _surface_items_root: Node3D
 var _surface_items_sig: String = ""
-var _floor_toggle_btn: Button
-var _decor_toggle_btn: Button
+var _camera_hud: CameraHudBar
+var _floating_bar: BuildFloatingBar
 var _market_decor_shop_btn: Button
 var _stair_action_btn: Button
 var _interact_btn: Button
@@ -80,7 +84,7 @@ var _interact_toast_lbl: Label
 var _interact_toast_timer: float = 0.0
 var _active_interaction: Dictionary = {}
 var _near_stairs: bool = false
-var _decor_dock: SimsDecorDock3D
+var _decor_dock: UnifiedBuildDock3D
 var _decor_placed_root: Node3D
 var _decor_save_path: String = DecorPersistence.DEFAULT_SAVE_PATH
 var _surface_catalog: CairoSurfaceCatalog3D
@@ -88,7 +92,16 @@ var _apt_ownership_nodes: Dictionary = {}
 var _market_scenery: Node3D
 var _market_handles: Dictionary = {}
 var _market_mode: bool = false
-var _market_cam_x: float = 0.0
+var _market_user_panned: bool = false
+var _last_market_shop: StringName = &""
+var _mid_dragging: bool = false
+var _right_down: bool = false
+var _right_dragged: bool = false
+var _right_press_pos: Vector2 = Vector2.ZERO
+var _left_build_down: bool = false
+var _touch_points: Dictionary = {}
+var _last_pinch_dist: float = -1.0
+var _last_pinch_mid: Vector2 = Vector2.ZERO
 var _rooftop_lights: Array = []
 var _rooftop_indoor_lights: Array = []
 var _rooftop_outdoor_lights: Array = []
@@ -104,10 +117,8 @@ var _psx_material: ShaderMaterial
 var _visual_cfg: Dictionary = {}
 var _visual_panel: Control
 var _visual_sync: Callable
-var _visual_toggle_btn: Button
 var toast_callback: Callable
 var prompt_callback: Callable
-var _roof_toggle_btn: Button
 var _roof_view_mode: String = "auto"
 var _ui_overlay: CanvasLayer
 var _active: bool = false
@@ -148,8 +159,10 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 10.0
 	camera.near = 1.0
-	camera.far = 85.0
-	_frame_camera(Vector3(0.3, 0.15, 0.1), 10.0)
+	camera.far = 95.0
+	camera_rig = CameraRigScript.new()
+	camera_rig.set_location(&"kiosk", true)
+	camera_rig.step_camera(camera, 0.0)
 	camera.current = true
 
 	_env = WorldEnvironment.new()
@@ -253,65 +266,26 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 	_visual_panel.visible = "--visuals-panel" in OS.get_cmdline_user_args()
 
 	var ui_theme := CozyTheme.make()
-	_visual_toggle_btn = Button.new()
-	_visual_toggle_btn.theme = ui_theme
-	_visual_toggle_btn.text = "3D Visuals"
-	_visual_toggle_btn.focus_mode = Control.FOCUS_NONE
-	_visual_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_visual_toggle_btn.offset_left = -124
-	_visual_toggle_btn.offset_right = -12
-	_visual_toggle_btn.offset_top = 68
-	_visual_toggle_btn.offset_bottom = 112
-	_visual_toggle_btn.pressed.connect(toggle_visuals_panel)
-	overlay_host.add_child(_visual_toggle_btn)
-
-	_roof_toggle_btn = Button.new()
-	_roof_toggle_btn.theme = ui_theme
-	_roof_toggle_btn.theme_type_variation = "QuietButton"
-	_roof_toggle_btn.text = "Walls: Auto"
-	_roof_toggle_btn.icon = CozyTheme.icon_texture("walls")
-	_roof_toggle_btn.expand_icon = true
-	_roof_toggle_btn.add_theme_constant_override("icon_max_width", 18)
-	_roof_toggle_btn.focus_mode = Control.FOCUS_ALL
-	_roof_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_roof_toggle_btn.offset_left = -148
-	_roof_toggle_btn.offset_right = -12
-	_roof_toggle_btn.offset_top = 68
-	_roof_toggle_btn.offset_bottom = 112
-	_roof_toggle_btn.pressed.connect(cycle_roof_view_mode)
-	overlay_host.add_child(_roof_toggle_btn)
-
-	_floor_toggle_btn = Button.new()
-	_floor_toggle_btn.theme = ui_theme
-	_floor_toggle_btn.theme_type_variation = "QuietButton"
-	_floor_toggle_btn.text = "Floor: Roof"
-	_floor_toggle_btn.icon = CozyTheme.icon_texture("floor")
-	_floor_toggle_btn.expand_icon = true
-	_floor_toggle_btn.add_theme_constant_override("icon_max_width", 18)
-	_floor_toggle_btn.focus_mode = Control.FOCUS_ALL
-	_floor_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_floor_toggle_btn.offset_left = -148
-	_floor_toggle_btn.offset_right = -12
-	_floor_toggle_btn.offset_top = 118
-	_floor_toggle_btn.offset_bottom = 162
-	_floor_toggle_btn.pressed.connect(toggle_rooftop_floor)
-	overlay_host.add_child(_floor_toggle_btn)
-
-	_decor_toggle_btn = Button.new()
-	_decor_toggle_btn.theme = ui_theme
-	_decor_toggle_btn.theme_type_variation = "QuietButton"
-	_decor_toggle_btn.text = "Decor / فرش"
-	_decor_toggle_btn.icon = CozyTheme.icon_texture("decor")
-	_decor_toggle_btn.expand_icon = true
-	_decor_toggle_btn.add_theme_constant_override("icon_max_width", 18)
-	_decor_toggle_btn.focus_mode = Control.FOCUS_ALL
-	_decor_toggle_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_decor_toggle_btn.offset_left = -148
-	_decor_toggle_btn.offset_right = -12
-	_decor_toggle_btn.offset_top = 168
-	_decor_toggle_btn.offset_bottom = 212
-	_decor_toggle_btn.pressed.connect(toggle_decor_dock)
-	overlay_host.add_child(_decor_toggle_btn)
+	_camera_hud = CameraHudScript.new()
+	overlay_host.add_child(_camera_hud)
+	_camera_hud.configure()
+	_camera_hud.build_toggled.connect(toggle_decor_dock)
+	_camera_hud.anchor_cycled.connect(func():
+		var next_anchor := cycle_camera_anchor()
+		_camera_hud.set_anchor_state(next_anchor)
+	)
+	_camera_hud.recenter_pressed.connect(recenter_camera)
+	_camera_hud.walls_cycled.connect(cycle_roof_view_mode)
+	_camera_hud.floor_toggled.connect(toggle_rooftop_floor)
+	_camera_hud.zoom_in_pressed.connect(func():
+		if camera_rig != null:
+			camera_rig.zoom_by(-1.1)
+	)
+	_camera_hud.zoom_out_pressed.connect(func():
+		if camera_rig != null:
+			camera_rig.zoom_by(1.1)
+	)
+	_camera_hud.set_suppressed(true)
 
 	_market_decor_shop_btn = Button.new()
 	_market_decor_shop_btn.theme = ui_theme
@@ -324,8 +298,8 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 	_market_decor_shop_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_market_decor_shop_btn.offset_left = -196
 	_market_decor_shop_btn.offset_right = -12
-	_market_decor_shop_btn.offset_top = 68
-	_market_decor_shop_btn.offset_bottom = 112
+	_market_decor_shop_btn.offset_top = 118
+	_market_decor_shop_btn.offset_bottom = 162
 	_market_decor_shop_btn.pressed.connect(open_market_decor_shop)
 	overlay_host.add_child(_market_decor_shop_btn)
 
@@ -368,10 +342,19 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 	_decor_placed_root = Node3D.new()
 	_decor_placed_root.name = "DecorPlacedFurniture"
 	_rooftop_scenery.add_child(_decor_placed_root)
-	_decor_dock = SimsDecorDock.new()
-	_decor_dock.configure(_surface_catalog, _decor_placed_root, _session, _kiosk_placed_root)
+	_floating_bar = BuildFloatingBarScript.new()
+	overlay_host.add_child(_floating_bar)
+	_floating_bar.configure()
+	_decor_dock = UnifiedBuildDock.new()
+	_decor_dock.configure(_surface_catalog, _decor_placed_root, _session, _kiosk_placed_root, _floating_bar)
 	_decor_dock.apartment_ownership_toggled.connect(set_apartment_owned)
 	_decor_dock.kiosk_paint_selected.connect(set_kiosk_paint)
+	_decor_dock.gameplay_preview_changed.connect(refresh_preview)
+	_decor_dock.closed.connect(func():
+		if is_instance_valid(_camera_hud):
+			_camera_hud.set_build_active(false)
+		refresh_preview()
+	)
 	_decor_dock.state_changed.connect(func():
 		if is_instance_valid(_session) and _session.visitors != null and _session.visitors.seat_catalog != null:
 			_session.visitors.seat_catalog.invalidate_extra()
@@ -384,10 +367,6 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 	_quality_tier = QualityProfile.detect_default_tier()
 	QualityProfile.apply(_quality_tier, display, _sun)
 	visible = false
-	_visual_toggle_btn.visible = false
-	_roof_toggle_btn.visible = false
-	_floor_toggle_btn.visible = false
-	_decor_toggle_btn.visible = false
 	_market_decor_shop_btn.visible = false
 
 
@@ -706,7 +685,7 @@ func _show_toast(msg: String) -> void:
 
 
 func _frame_camera(target: Vector3, ortho_size: float, smooth: bool = false) -> void:
-	var dest_pos := target + GroundSpace3D.camera_direction() * 18.0
+	var dest_pos := target + (camera_rig.camera_direction() if camera_rig != null else GroundSpace3D.camera_direction()) * 22.0
 	if smooth and is_instance_valid(camera) and camera.is_inside_tree():
 		WorldTween.animate(camera, &"camera_focus", {"position": dest_pos, "size": ortho_size})
 	else:
@@ -750,7 +729,9 @@ func activate(session: GameSession) -> ActionResult:
 		_viewing_lower_floor = false
 		_market_scenery.visible = false
 		if is_instance_valid(atmosphere): atmosphere.visible = true
-		_frame_camera(Vector3(0.3, 0.15, 0.1), 10.0)
+		if camera_rig != null:
+			camera_rig.set_location(&"kiosk", true)
+			camera_rig.step_camera(camera, 0.0)
 	else:
 		runtime = RooftopActors.new()
 		_kiosk_scenery.visible = false
@@ -760,7 +741,9 @@ func activate(session: GameSession) -> ActionResult:
 		_viewing_lower_floor = false
 		_market_scenery.visible = false
 		if is_instance_valid(atmosphere): atmosphere.visible = false
-		_frame_camera(Vector3(0.0, 0.15, 0.55), 11.2)
+		if camera_rig != null:
+			camera_rig.set_location(&"rooftop", true)
+			camera_rig.step_camera(camera, 0.0)
 		if is_instance_valid(_decor_dock): _decor_dock.set_floor_y(0.0)
 	viewport.add_child(runtime)
 	var res: ActionResult = runtime.configure(session)
@@ -777,13 +760,13 @@ func activate(session: GameSession) -> ActionResult:
 	_active = true
 	visible = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = not toast_callback.is_valid() and not _overlay_suppressed
-	if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = not _market_mode and not _overlay_suppressed
-	if is_instance_valid(_floor_toggle_btn):
-		_floor_toggle_btn.visible = (loc == &"rooftop" and not _market_mode and not _overlay_suppressed)
-		_floor_toggle_btn.text = "Floor: Roof"
-	if is_instance_valid(_decor_toggle_btn):
-		_decor_toggle_btn.visible = (loc in [&"rooftop", &"kiosk"] and not _market_mode and not _overlay_suppressed)
+	if is_instance_valid(_camera_hud):
+		_camera_hud.set_location_mode(loc, false)
+		_camera_hud.set_anchor_state(camera_rig.current_anchor() if camera_rig != null else &"iso")
+		_camera_hud.set_walls_mode(_roof_view_mode)
+		_camera_hud.set_floor_lower(false)
+		_camera_hud.set_build_active(false)
+		_camera_hud.set_suppressed(_overlay_suppressed)
 	if is_instance_valid(_market_decor_shop_btn):
 		_market_decor_shop_btn.visible = false
 	if loc == &"kiosk" and prompt_callback.is_valid():
@@ -807,14 +790,18 @@ func activate_market(session: GameSession) -> void:
 	_viewing_lower_floor = false
 	_market_scenery.visible = true
 	if is_instance_valid(atmosphere): atmosphere.visible = false
-	_market_cam_x = 0.0
-	_frame_camera(Vector3(0.0, 1.15, -1.0), 9.6)
+	_market_user_panned = false
+	_last_market_shop = &""
+	if camera_rig != null:
+		camera_rig.set_location(&"market", true)
+		camera_rig.step_camera(camera, 0.0)
 	visible = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = not toast_callback.is_valid() and not _overlay_suppressed
-	if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = false
-	if is_instance_valid(_floor_toggle_btn): _floor_toggle_btn.visible = false
-	if is_instance_valid(_decor_toggle_btn): _decor_toggle_btn.visible = false
+	if is_instance_valid(_camera_hud):
+		_camera_hud.set_location_mode(&"market", true)
+		_camera_hud.set_anchor_state(camera_rig.current_anchor() if camera_rig != null else &"iso")
+		_camera_hud.set_build_active(false)
+		_camera_hud.set_suppressed(_overlay_suppressed)
 	if is_instance_valid(_market_decor_shop_btn): _market_decor_shop_btn.visible = not _overlay_suppressed
 	_near_stairs = false
 	_active_interaction = {}
@@ -837,8 +824,12 @@ func open_market_decor_shop() -> void:
 		return
 	if _decor_dock.visible:
 		_decor_dock.close_dock()
+		if is_instance_valid(_camera_hud):
+			_camera_hud.set_build_active(false)
 	else:
 		_decor_dock.open_shop_only()
+		if is_instance_valid(_camera_hud):
+			_camera_hud.set_build_active(true)
 
 
 func present_market(session: GameSession, selected_shop: StringName, delta: float) -> void:
@@ -848,15 +839,30 @@ func present_market(session: GameSession, selected_shop: StringName, delta: floa
 		atmosphere.update_lighting(atmosphere.effective_minutes(session.clock.minutes), false)
 	var w: Dictionary = atmosphere.get_time_weights() if is_instance_valid(atmosphere) else {"day": 1.0, "dusk": 0.0, "night": 0.0}
 	MarketVisual.update_atmosphere(_market_handles, float(w.day), float(w.dusk), float(w.night))
-	var target_x: float = float(MARKET_SHOP_X.get(selected_shop, sin(_anim_time * 0.22) * 1.6))
-	_market_cam_x = lerpf(_market_cam_x, target_x, clampf(delta * 3.5, 0.0, 1.0))
-	_frame_camera(Vector3(_market_cam_x, 1.15, -1.0), 9.6 if selected_shop.is_empty() else 8.2)
+	if camera_rig != null:
+		if selected_shop != _last_market_shop:
+			_last_market_shop = selected_shop
+			_market_user_panned = false
+		if not selected_shop.is_empty():
+			if not _market_user_panned:
+				camera_rig.set_focus_x(float(MARKET_SHOP_X.get(selected_shop, 0.0)))
+				camera_rig.set_target_size(8.2)
+		elif not _market_user_panned:
+			camera_rig.set_focus_x(sin(_anim_time * 0.22) * 1.6)
+			camera_rig.set_target_size(9.6)
+		camera_rig.step_camera(camera, delta)
 
 
 func deactivate() -> void:
 	_active = false
 	_market_mode = false
 	_location_id = &""
+	_mid_dragging = false
+	_right_down = false
+	_right_dragged = false
+	_left_build_down = false
+	_touch_points.clear()
+	_last_pinch_dist = -1.0
 	visible = false
 	if is_instance_valid(_kiosk_scenery): _kiosk_scenery.visible = false
 	if is_instance_valid(_rooftop_scenery): _rooftop_scenery.visible = false
@@ -865,10 +871,9 @@ func deactivate() -> void:
 	_viewing_lower_floor = false
 	if is_instance_valid(_market_scenery): _market_scenery.visible = false
 	if is_instance_valid(_visual_panel): _visual_panel.visible = false
-	if is_instance_valid(_visual_toggle_btn): _visual_toggle_btn.visible = false
-	if is_instance_valid(_roof_toggle_btn): _roof_toggle_btn.visible = false
-	if is_instance_valid(_floor_toggle_btn): _floor_toggle_btn.visible = false
-	if is_instance_valid(_decor_toggle_btn): _decor_toggle_btn.visible = false
+	if is_instance_valid(_camera_hud):
+		_camera_hud.set_build_active(false)
+		_camera_hud.set_suppressed(true)
 	if is_instance_valid(_market_decor_shop_btn): _market_decor_shop_btn.visible = false
 	if is_instance_valid(_stair_action_btn): _stair_action_btn.visible = false
 	if is_instance_valid(_interact_btn): _interact_btn.visible = false
@@ -901,14 +906,14 @@ func cycle_roof_view_mode() -> void:
 		_roof_view_mode = "cut"
 	else:
 		_roof_view_mode = "auto"
-	if is_instance_valid(_roof_toggle_btn):
-		_roof_toggle_btn.text = "Walls: Auto" if _roof_view_mode == "auto" else ("Walls: Full" if _roof_view_mode == "full" else "Walls: Cut")
+	if is_instance_valid(_camera_hud):
+		_camera_hud.set_walls_mode(_roof_view_mode)
 
 
 func set_roof_view_mode(mode: String) -> void:
 	_roof_view_mode = mode if mode in ["auto", "full", "cut"] else "auto"
-	if is_instance_valid(_roof_toggle_btn):
-		_roof_toggle_btn.text = "Walls: Auto" if _roof_view_mode == "auto" else ("Walls: Full" if _roof_view_mode == "full" else "Walls: Cut")
+	if is_instance_valid(_camera_hud):
+		_camera_hud.set_walls_mode(_roof_view_mode)
 
 
 func set_apartment_occlusion_target(world_pos: Vector3, active: bool = true) -> void:
@@ -941,48 +946,257 @@ func set_overlay_buttons_suppressed(suppressed: bool) -> void:
 	if _overlay_suppressed == suppressed:
 		return
 	_overlay_suppressed = suppressed
-	if is_instance_valid(_visual_toggle_btn):
-		_visual_toggle_btn.visible = not suppressed and not toast_callback.is_valid() and (_active or _market_mode)
-	if is_instance_valid(_roof_toggle_btn):
-		_roof_toggle_btn.visible = not suppressed and _active and not _market_mode
-	if is_instance_valid(_floor_toggle_btn):
-		_floor_toggle_btn.visible = not suppressed and _active and _location_id == &"rooftop" and not _market_mode
-	if is_instance_valid(_decor_toggle_btn):
-		_decor_toggle_btn.visible = not suppressed and _active and (_location_id in [&"rooftop", &"kiosk"]) and not _market_mode
+	if is_instance_valid(_camera_hud):
+		_camera_hud.set_suppressed(suppressed or (not _active and not _market_mode))
 	if is_instance_valid(_market_decor_shop_btn):
 		_market_decor_shop_btn.visible = not suppressed and _market_mode
 
 func build_embedded_visuals_controls() -> Control:
 	return PsxPostFx.build_embedded_controls(_visual_cfg, _on_visual_config_changed, _on_visual_config_reset)
 
-func toggle_decor_dock() -> void:
-	if not is_instance_valid(_decor_dock) or not (_location_id in [&"rooftop", &"kiosk"]): return
-	if _decor_dock.visible:
-		_decor_dock.close_dock()
-	elif _location_id == &"kiosk":
+func open_unified_build() -> void:
+	if not is_instance_valid(_decor_dock) or not (_location_id in [&"rooftop", &"kiosk"]):
+		return
+	if _session != null and _session.build != null and _session.location_id == _location_id:
+		if not _session.build.active or _session.build.location_id != _location_id:
+			_session.build.begin(_location_id)
+	if _location_id == &"kiosk":
 		_decor_dock.open_for_kiosk(_kiosk_paint_id)
 	else:
 		_decor_dock.open_for_floor(-2.88 if _viewing_lower_floor else 0.0)
+	if is_instance_valid(_camera_hud):
+		_camera_hud.set_build_active(true)
+	refresh_preview()
+
+
+func is_build_mode_active() -> bool:
+	return is_instance_valid(_decor_dock) and _decor_dock.visible
+
+
+func handle_build_cancel() -> bool:
+	if not is_build_mode_active():
+		return false
+	if _decor_dock.has_active_selection():
+		_decor_dock.cancel_active()
+	else:
+		_decor_dock.close_dock()
+	return true
+
+
+func step_build_camera_pan(screen_input: Vector2, delta: float) -> void:
+	if camera_rig == null or screen_input.length_squared() < 0.0004 or delta <= 0.0:
+		return
+	var clamped := screen_input.limit_length(1.0)
+	camera_rig.pan_screen(-clamped * (0.85 * delta), camera)
+	if _market_mode:
+		_market_user_panned = true
+
+
+func cycle_camera_anchor() -> StringName:
+	if camera_rig == null:
+		return &"iso"
+	var next_anchor := camera_rig.cycle_anchor()
+	if is_instance_valid(_camera_hud):
+		_camera_hud.set_anchor_state(next_anchor)
+	return next_anchor
+
+
+func recenter_camera() -> void:
+	if camera_rig == null:
+		return
+	_market_user_panned = false
+	var focus := Vector2.ZERO
+	if _active and not _market_mode:
+		var target_pos := Vector3.ZERO
+		if _location_id == &"rooftop" and _viewing_lower_floor and is_instance_valid(_apt_player_node):
+			target_pos = _apt_player_node.global_position
+		elif is_instance_valid(runtime) and is_instance_valid(runtime.player):
+			target_pos = runtime.player.global_position
+		var state := camera_rig.get_state()
+		var base: Vector3 = state.get("base", Vector3.ZERO)
+		focus = Vector2(target_pos.x - base.x, target_pos.z - base.z)
+	camera_rig.recenter(focus)
+
+
+func project_world(world_pos: Vector3) -> Vector2:
+	if (not _active and not _market_mode) or not is_instance_valid(camera) or not is_instance_valid(display):
+		return Vector2.ZERO
+	var vp_pos := camera.unproject_position(world_pos)
+	var vp_size := Vector2(viewport.size)
+	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
+		return display.global_position + vp_pos
+	return display.global_position + Vector2(vp_pos.x * display.size.x / vp_size.x, vp_pos.y * display.size.y / vp_size.y)
+
+
+func toggle_decor_dock() -> void:
+	if not is_instance_valid(_decor_dock):
+		return
+	if _market_mode:
+		open_market_decor_shop()
+		return
+	if not (_location_id in [&"rooftop", &"kiosk"]):
+		return
+	if _decor_dock.visible:
+		_decor_dock.close_dock()
+	else:
+		open_unified_build()
+
+
+func _is_point_over_build_ui(screen_pos: Vector2) -> bool:
+	if is_instance_valid(_decor_dock) and _decor_dock.visible and _decor_dock.get_global_rect().has_point(screen_pos):
+		return true
+	if is_instance_valid(_floating_bar) and _floating_bar.visible and _floating_bar.get_global_rect().has_point(screen_pos):
+		return true
+	if is_instance_valid(_camera_hud) and _camera_hud.visible:
+		if _camera_hud.get_global_rect().has_point(screen_pos):
+			return true
+		for child in _camera_hud.get_children():
+			if child is Control and (child as Control).visible and (child as Control).get_global_rect().has_point(screen_pos):
+				return true
+	return false
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _active:
+	if not _active and not _market_mode:
 		return
-	if not (_location_id in [&"rooftop", &"kiosk"]) or not is_instance_valid(_decor_dock) or not _decor_dock.visible:
+	var build_active := is_build_mode_active() and (_location_id in [&"rooftop", &"kiosk"])
+	var disp_size := display.size if (is_instance_valid(display) and display.size.x > 1.0 and display.size.y > 1.0) else Vector2(1280.0, 720.0)
+
+	# Mobile pinch-to-zoom & 2-finger pan
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if not _is_point_over_build_ui(event.position):
+				_touch_points[event.index] = event.position
+				if _touch_points.size() == 2:
+					var pts := _touch_points.values()
+					_last_pinch_dist = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+					_last_pinch_mid = ((pts[0] as Vector2) + (pts[1] as Vector2)) * 0.5
+		else:
+			_touch_points.erase(event.index)
+			if _touch_points.size() < 2:
+				_last_pinch_dist = -1.0
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
-		if _decor_dock.rotate_selected():
+	elif event is InputEventScreenDrag:
+		if _touch_points.has(event.index):
+			_touch_points[event.index] = event.position
+		if _touch_points.size() == 2 and camera_rig != null:
+			var pts2 := _touch_points.values()
+			var p0: Vector2 = pts2[0]
+			var p1: Vector2 = pts2[1]
+			var dist := p0.distance_to(p1)
+			var mid := (p0 + p1) * 0.5
+			if _last_pinch_dist > 0.0:
+				var dd := dist - _last_pinch_dist
+				if absf(dd) > 0.1:
+					camera_rig.zoom_by(-dd * 0.015)
+				var dm := mid - _last_pinch_mid
+				if dm.length_squared() > 0.01:
+					camera_rig.pan_screen(dm / disp_size, camera)
+					if _market_mode:
+						_market_user_panned = true
+			_last_pinch_dist = dist
+			_last_pinch_mid = mid
 			get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_RIGHT:
-			if _decor_dock.rotate_selected():
+			return
+	elif event is InputEventMagnifyGesture:
+		if camera_rig != null and not _is_point_over_build_ui(event.position):
+			camera_rig.zoom_by((1.0 - event.factor) * 6.0)
+			get_viewport().set_input_as_handled()
+			return
+
+	# Keyboard shortcuts
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_HOME:
+			recenter_camera()
+			get_viewport().set_input_as_handled()
+			return
+		if build_active:
+			if event.keycode == KEY_ESCAPE:
+				handle_build_cancel()
 				get_viewport().set_input_as_handled()
-		elif event.button_index == MOUSE_BUTTON_LEFT:
-			if not _decor_dock.get_global_rect().has_point(event.position):
-				var fy := -2.88 if (_location_id == &"rooftop" and _viewing_lower_floor) else 0.0
-				var xz := _screen_to_plane(event.position, fy)
-				if _decor_dock.handle_world_click(xz, fy):
+				return
+			elif event.keycode == KEY_R:
+				if _decor_dock.rotate_selected():
 					get_viewport().set_input_as_handled()
+					return
+			elif event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+				if _decor_dock.confirm_active():
+					get_viewport().set_input_as_handled()
+					return
+			elif event.keycode == KEY_Z and event.ctrl_pressed:
+				if _decor_dock.undo():
+					get_viewport().set_input_as_handled()
+					return
+
+	# Mouse buttons (wheel zoom, middle orbit/pan, right tap-rotate vs drag-orbit/pan, left build click)
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			if camera_rig != null and not _is_point_over_build_ui(event.position):
+				camera_rig.zoom_by(-0.85)
+				get_viewport().set_input_as_handled()
+			return
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			if camera_rig != null and not _is_point_over_build_ui(event.position):
+				camera_rig.zoom_by(0.85)
+				get_viewport().set_input_as_handled()
+			return
+		elif event.button_index == MOUSE_BUTTON_MIDDLE:
+			if event.pressed:
+				if not _is_point_over_build_ui(event.position):
+					_mid_dragging = true
+					get_viewport().set_input_as_handled()
+			else:
+				_mid_dragging = false
+			return
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			if event.pressed:
+				if not _is_point_over_build_ui(event.position):
+					_right_down = true
+					_right_dragged = false
+					_right_press_pos = event.position
+					get_viewport().set_input_as_handled()
+			else:
+				var was_down := _right_down
+				var was_dragged := _right_dragged
+				_right_down = false
+				_right_dragged = false
+				if was_down and not was_dragged and build_active:
+					if _decor_dock.rotate_selected():
+						get_viewport().set_input_as_handled()
+			return
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				if build_active and not _is_point_over_build_ui(event.position):
+					_left_build_down = true
+					var fy := -2.88 if (_location_id == &"rooftop" and _viewing_lower_floor) else 0.0
+					var xz := _screen_to_plane(event.position, fy)
+					if _decor_dock.handle_world_click(xz, fy):
+						get_viewport().set_input_as_handled()
+			else:
+				_left_build_down = false
+			return
+
+	# Mouse motion (camera orbit/pan or build hover/drag)
+	if event is InputEventMouseMotion:
+		if _mid_dragging or _right_down:
+			if _right_down and not _right_dragged and event.position.distance_to(_right_press_pos) >= 6.0:
+				_right_dragged = true
+			if (_mid_dragging or _right_dragged) and camera_rig != null:
+				if event.shift_pressed:
+					camera_rig.pan_screen(event.relative / disp_size, camera)
+				else:
+					camera_rig.orbit(-event.relative.x * 0.25, event.relative.y * 0.22)
+				if _market_mode:
+					_market_user_panned = true
+				get_viewport().set_input_as_handled()
+				return
+		elif build_active and not _is_point_over_build_ui(event.position):
+			var fy_m := -2.88 if (_location_id == &"rooftop" and _viewing_lower_floor) else 0.0
+			var xz_m := _screen_to_plane(event.position, fy_m)
+			if _left_build_down:
+				_decor_dock.handle_world_drag(xz_m, fy_m)
+			else:
+				_decor_dock.handle_world_hover(xz_m, fy_m)
 
 
 func _screen_to_plane(screen_pos: Vector2, plane_y: float) -> Vector2:
@@ -1010,13 +1224,15 @@ func set_rooftop_floor(lower: bool) -> void:
 	if is_instance_valid(props): props.visible = not lower
 	for a in actors.values():
 		if is_instance_valid(a): a.visible = not lower
-	if is_instance_valid(_floor_toggle_btn):
-		_floor_toggle_btn.text = "Floor: Apts" if lower else "Floor: Roof"
+	if is_instance_valid(_camera_hud):
+		_camera_hud.set_floor_lower(lower)
 	if lower:
-		_frame_camera(Vector3(0.0, -2.65, 0.55), 12.8, true)
+		if camera_rig != null:
+			camera_rig.set_location(&"apartments", false)
 		if is_instance_valid(_decor_dock): _decor_dock.set_floor_y(-2.88)
 	else:
-		_frame_camera(Vector3(0.0, 0.15, 0.55), 11.2, true)
+		if camera_rig != null:
+			camera_rig.set_location(&"rooftop", false)
 		if is_instance_valid(_decor_dock): _decor_dock.set_floor_y(0.0)
 
 
@@ -1123,6 +1339,15 @@ func present(session: GameSession, delta: float) -> void:
 			for child in props.get_children():
 				var blades := child.get_node_or_null("FanBlades")
 				if blades != null: blades.rotation.z += delta * _fan_spin_speed
+	var player_moving := _smoothed_move_input.length_squared() > 0.02
+	var player_world_pos := Vector3.ZERO
+	if _location_id == &"rooftop" and _viewing_lower_floor and is_instance_valid(_apt_player_node):
+		player_world_pos = _apt_player_node.global_position
+	elif is_instance_valid(runtime) and is_instance_valid(runtime.player):
+		player_world_pos = runtime.player.global_position
+	if camera_rig != null:
+		camera_rig.update_follow(player_world_pos, player_moving, is_build_mode_active(), delta)
+		camera_rig.step_camera(camera, delta)
 	_actor("player", runtime.player, session.seat_use.player_slot(), delta, &"player")
 	var building_open_for_build := session.build.active
 	if _location_id == &"kiosk":
@@ -1153,7 +1378,8 @@ func present(session: GameSession, delta: float) -> void:
 			if not has_occ and is_instance_valid(_apt_player_node):
 				occ_pos = _apt_player_node.global_position
 				has_occ = true
-			_apartment_occlusion.update(occ_pos, has_occ, GroundSpace3D.camera_direction(), occ_mode)
+			var cam_dir := camera_rig.camera_direction() if camera_rig != null else GroundSpace3D.camera_direction()
+			_apartment_occlusion.update(occ_pos, has_occ, cam_dir, occ_mode)
 		if is_instance_valid(props):
 			var upper_walls := props.get_node_or_null("CutawayUpperWalls")
 			if upper_walls != null:
@@ -1162,6 +1388,10 @@ func present(session: GameSession, delta: float) -> void:
 		(_apt_player_node as CharacterVisual3D).update_from_world_motion(delta, _apt_player_node.global_position, _apt_player_seated)
 	_sync_surface_items_3d(session)
 	_update_proximity_prompts(delta)
+	if is_instance_valid(_decor_dock) and _decor_dock.visible and _decor_dock.has_active_selection() and is_instance_valid(_floating_bar):
+		var anchor: Variant = _decor_dock.active_anchor_world_pos()
+		if anchor is Vector3:
+			_floating_bar.set_screen_anchor(project_world(anchor as Vector3), _decor_dock.global_position.y)
 
 
 func _resolve_cutaway(building_open_for_build: bool, player_inside: bool) -> bool:
@@ -1169,7 +1399,8 @@ func _resolve_cutaway(building_open_for_build: bool, player_inside: bool) -> boo
 		return false
 	if _roof_view_mode == "cut":
 		return true
-	return roof_auto and (building_open_for_build or player_inside)
+	var zoom_cut := camera_rig != null and camera_rig.wants_interior_cutaway()
+	return roof_auto and (building_open_for_build or player_inside or zoom_cut)
 
 
 func project_ground(ground: Vector2, height: float = 1.8) -> Vector2:

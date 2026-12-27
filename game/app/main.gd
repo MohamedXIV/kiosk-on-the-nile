@@ -394,8 +394,6 @@ func _install(candidate: GameSession) -> void:
  var visuals_provider := Callable()
  if _use_world_3d and is_instance_valid(_world_3d):
   visuals_provider = func(): return _world_3d.build_embedded_visuals_controls()
-  if is_instance_valid(_world_3d._visual_toggle_btn):
-   _world_3d._visual_toggle_btn.hide()
  _pause_menu.configure(_text, _session, _touch_enabled, visuals_provider)
  _pause_menu.save_requested.connect(_request_save)
  _pause_menu.return_to_title_requested.connect(return_to_title)
@@ -542,7 +540,9 @@ func _present(delta: float = 0.0) -> void:
   _hud.suppress_prompts()
  _captions.visible=_session.locations.is_physical(_session.location_id)
  if is_instance_valid(_world_3d):
-  _world_3d.set_overlay_buttons_suppressed(_modals.blocking())
+  _world_3d.set_overlay_buttons_suppressed(_modals.blocking() and _modals.active_id() != "decor_3d")
+ if _is_3d_active() and _world_3d.is_build_mode_active():
+  _world_3d.step_build_camera_pan(_raw_move_input(), delta)
  if _modals.blocking():
   _hud.dialogue.hide()
   _hud.suppress_prompts()
@@ -571,6 +571,10 @@ func _unhandled_input(event: InputEvent) -> void:
   # Protect non-dismissible payment settlement from Escape/Back.
   if _payment_panel != null and _payment_panel.visible:
    return
+  if _modals.active_id() == "decor_3d" and _is_3d_active():
+   if _world_3d.handle_build_cancel():
+    get_viewport().set_input_as_handled()
+    return
   if _pause_menu != null and _pause_menu.visible:
    _pause_menu.close_menu()
   else:
@@ -599,7 +603,7 @@ func _unhandled_input(event: InputEvent) -> void:
  if _inventory_panel.visible:
   if event.is_action_pressed("cancel"):_inventory_panel.hide()
   return
- if _session.build.active:
+ if _session.build.active and not (_is_3d_active() and _world_3d.is_build_mode_active()):
   if event.is_action_pressed("cancel"):
    _session.build.cancel()
    _build_panel.hide()
@@ -722,6 +726,8 @@ func _notification(what: int) -> void:
   if _payment_panel != null and _payment_panel.visible: return
   if _pause_menu != null and _pause_menu.visible:
    _pause_menu.close_menu()
+  elif _modals.active_id() == "decor_3d" and _is_3d_active() and _world_3d.handle_build_cancel():
+   return
   elif _modals.blocking():
    _modals.close_active()
   else:
@@ -745,8 +751,14 @@ func _notification(what: int) -> void:
   _application_paused=false
   if _sound and _session and _focused:_sound.set_muted(DisplayServer.get_name() == "headless" or _settings.audio_muted)
 
+func _raw_move_input() -> Vector2:
+ var keys := Input.get_vector("move_left","move_right","move_up","move_down")
+ return keys if _mobile_controls==null else (keys+_mobile_controls.direction()).limit_length()
+
 func _step_motion(delta: float) -> void:
  if _is_3d_active():
+  if _world_3d.is_build_mode_active():
+   return
   var dir: Vector2 = _physical.input_provider.call() if _physical.input_provider.is_valid() else Vector2.ZERO
   _world_3d.step(dir,delta)
  else:
@@ -789,18 +801,18 @@ func _begin_sleep(hours: int) -> void:
 func _begin_arrange() -> void:
  if _busy or _transition.active or _hud.sleep_panel.visible: return
  _session.hygiene.interrupt_clean()
+ if _is_3d_active():
+  _world_3d.open_unified_build()
+  return
  var result := _session.build.begin(_session.location_id)
  if not result.ok:
   _hud.toast.show_message(_text.outcome(result))
   return
  if _placement_preview: _placement_preview.queue_free(); _placement_preview = null
- if _is_3d_active():
-  _world_3d.refresh_preview()
- else:
-  var room: LocationView=_rooms[str(_session.location_id)]
-  _placement_preview=PlacementPreview.new()
-  room.add_child(_placement_preview)
-  _placement_preview.configure(_session.build,_session.spaces,_session.items,room.mapping)
+ var room: LocationView=_rooms[str(_session.location_id)]
+ _placement_preview=PlacementPreview.new()
+ room.add_child(_placement_preview)
+ _placement_preview.configure(_session.build,_session.spaces,_session.items,room.mapping)
  _build_panel.open()
 
 func _travel_changed() -> void:
