@@ -3,15 +3,20 @@ extends Node3D
 ## Reusable 3D Humanoid Character Controller & VRoid/GLB Adapter (#75).
 ## Supports:
 ##   1. Drop-in optimized VRoid Studio / Blender humanoid .glb files from:
-##        res://assets/three_d/characters/<profile_id>.glb (e.g. player.glb, visitor_a.glb)
-##   2. Stylized articulated 16-bone Cairo humanoid fallback rig (with real Skeleton3D)
-##      when no external .glb is dropped in yet.
-##   3. Universal procedural humanoid animation clips (idle, walk, sit, drink, carry)
-##      that drive ANY Skeleton3D with standard Godot Humanoid or VRoid bone names.
-##   4. RightHand BoneAttachment3D for held tea glass / snack props.
-##   5. InteriorGIProbes3D lighting tinting compatible with GL Compatibility mobile budget.
+##        res://assets/three_d/characters/<profile_id>.glb (e.g. player.glb, salma.glb)
+##   2. Shared retargeted Mixamo Humanoid AnimationLibrary (idle, walk, sit, talk, phone, sleep)
+##      with velocity-synced playback_speed (zero foot sliding) and smooth crossfade blending.
+##   3. Godot 4.7 SkeletonModifier3D procedural/IK overlay (Head Look-At, Right-arm Carry/Hold,
+##      Seated Drink/Sip, and Pick/Interact reach pulse) layered cleanly on top of Mixamo clips.
+##   4. Distance-synced articulated procedural fallback if external library or GLB is absent.
+##   5. RightHand BoneAttachment3D for held tea glass / snack props & InteriorGIProbes3D tinting.
 
 const CHARACTER_DIR := "res://assets/three_d/characters/"
+const MIXAMO_LIB_PATH := "res://assets/three_d/animations/humanoid_mixamo.glb"
+const MIXAMO_METRICS_PATH := "res://assets/three_d/animations/clip_metrics.json"
+const ProceduralModifier = preload("res://game/world/three_d/character_procedural_modifier_3d.gd")
+
+const FEMALE_PROFILES := [&"nadia", &"salma", &"mona", &"dina", &"nour", &"visitor_b"]
 
 const PROFILES := {
 	&"player": {
@@ -56,6 +61,7 @@ const BONE_ALIASES := {
 	&"Hips": ["Hips", "J_Bip_C_Hips", "hips", "mixamorig:Hips"],
 	&"Spine": ["Spine", "J_Bip_C_Spine", "spine", "mixamorig:Spine"],
 	&"Chest": ["Chest", "UpperChest", "J_Bip_C_Chest", "chest", "mixamorig:Spine1"],
+	&"Neck": ["Neck", "J_Bip_C_Neck", "neck", "mixamorig:Neck"],
 	&"Head": ["Head", "J_Bip_C_Head", "head", "mixamorig:Head"],
 	&"LeftUpperArm": ["LeftUpperArm", "J_Bip_L_UpperArm", "leftUpperArm", "mixamorig:LeftArm"],
 	&"LeftLowerArm": ["LeftLowerArm", "J_Bip_L_LowerArm", "leftLowerArm", "mixamorig:LeftForeArm"],
@@ -87,21 +93,21 @@ const MONA_WARDROBE_TINTS: Array[Color] = [
 ]
 
 const DINA_WARDROBE_TINTS: Array[Color] = [
-	Color("#f4efe4"), # Crisp Ivory
-	Color("#9aa882"), # Warm Olive
-	Color("#a85860"), # Burgundy
-	Color("#7d98b3"), # Slate Blue
-	Color("#cfa363"), # Ochre
-	Color("#70747d"), # Soft Charcoal
+	Color("#f0ebe1"), # Crisp Ivory
+	Color("#9cb096"), # Warm Olive
+	Color("#c98a92"), # Cairo Burgundy
+	Color("#9eb2c7"), # Slate Blue
+	Color("#d9ba8c"), # Desert Ochre
+	Color("#a3a6ad"), # Soft Charcoal
 ]
 
 const NOUR_WARDROBE_TINTS: Array[Color] = [
-	Color("#83b5ad"), # Sage Teal
-	Color("#dbb15e"), # Warm Mustard
-	Color("#cf8872"), # Dusty Terracotta
-	Color("#bfb0d6"), # Soft Lavender
-	Color("#f2e8d5"), # Cream
-	Color("#7998bd"), # Denim Blue
+	Color("#9ebbb6"), # Sage Teal
+	Color("#dfc28b"), # Warm Mustard
+	Color("#d49b87"), # Dusty Terracotta
+	Color("#beb2cf"), # Soft Lavender
+	Color("#efe6d5"), # Warm Cream
+	Color("#9db2cc"), # Denim Blue
 ]
 
 const PASSER_CLOTH_TINTS: Array[Color] = [
@@ -130,23 +136,38 @@ const PASSER_HAIR_TINTS: Array[Color] = [
 	Color("#2c2927"), # Charcoal Black
 ]
 
+static var _cached_mixamo_lib: AnimationLibrary = null
+static var _cached_mixamo_metrics: Dictionary = {}
+static var _mixamo_load_attempted: bool = false
+
 var profile_id: StringName = &"player"
 var uses_external_glb: bool = false
+var uses_mixamo_animations: bool = false
 var current_clip: StringName = &"idle"
 var holding_cup: bool = false
-var _last_probe_tint: Color = Color.WHITE
+var last_ground_speed: float = 0.0
+var last_playback_speed: float = 1.0
 
+var _last_probe_tint: Color = Color.WHITE
 var _skeleton: Skeleton3D
+var _anim_player: AnimationPlayer
+var _proc_modifier: CharacterProceduralModifier3D
+var _external_root: Node3D
+var _mesh_instances: Array[MeshInstance3D] = []
 var _bone_map: Dictionary = {} # canonical StringName -> int bone_idx
 var _rest_rot: Dictionary = {} # bone_idx -> Quaternion
 var _rest_pos: Dictionary = {} # bone_idx -> Vector3
 var _is_tpose_arms: bool = false
 var _hand_attach: BoneAttachment3D
 var _cup_prop: Node3D
-var _tint_materials: Array[Dictionary] = [] # [{mat: StandardMaterial3D, base: Color}]
+var _tint_materials: Array[Dictionary] = [] # [{mat, base, slot, tint}]
 var _anim_t: float = 0.0
+var _walk_distance_phase: float = 0.0
+var _smoothed_speed: float = 0.0
+var _walk_blend: float = 0.0
 var _last_world_pos: Vector3 = Vector3.ZERO
 var _has_last_pos: bool = false
+var _active_mixamo_anim: StringName = &""
 
 
 func setup(p_id: StringName = &"player", variant_seed: int = 0) -> void:
@@ -172,6 +193,7 @@ func setup(p_id: StringName = &"player", variant_seed: int = 0) -> void:
 			var inst: Node3D = (res as PackedScene).instantiate()
 			inst.name = "VRoidModel"
 			add_child(inst)
+			_external_root = inst
 			uses_external_glb = true
 			_prepare_external_model(inst)
 			_skeleton = _find_skeleton(inst)
@@ -182,6 +204,7 @@ func setup(p_id: StringName = &"player", variant_seed: int = 0) -> void:
 
 	_index_bones()
 	_mount_right_hand_cup()
+	_mount_mixamo_and_modifier()
 	apply_appearance_variation(variant_seed)
 
 
@@ -203,6 +226,16 @@ func _find_skeleton(root_node: Node) -> Skeleton3D:
 	return null
 
 
+func _find_anim_player(root_node: Node) -> AnimationPlayer:
+	if root_node is AnimationPlayer:
+		return root_node as AnimationPlayer
+	for c in root_node.get_children():
+		var found := _find_anim_player(c)
+		if found != null:
+			return found
+	return null
+
+
 func _classify_material_slot(mat_name: String) -> StringName:
 	var upper := mat_name.to_upper()
 	if upper.contains("_CLOTH") or upper.contains("TOPS") or upper.contains("BOTTOMS") or upper.contains("ONEPIECE") or upper.contains("SHOE"):
@@ -215,11 +248,13 @@ func _classify_material_slot(mat_name: String) -> StringName:
 
 
 func _prepare_external_model(root_node: Node) -> void:
+	_mesh_instances.clear()
 	var stack: Array = [root_node]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
+			_mesh_instances.append(mi)
 			var lname := mi.name.to_lower()
 			if lname.contains("face") or lname.contains("hair"):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -237,6 +272,206 @@ func _prepare_external_model(root_node: Node) -> void:
 			stack.append(c)
 
 
+func apply_graphics_lod_bias(tier: String) -> void:
+	var bias := 1.0
+	if tier == "mobile_low":
+		bias = 0.65
+	elif tier == "desktop_high":
+		bias = 1.35
+	for mi in _mesh_instances:
+		if is_instance_valid(mi):
+			mi.lod_bias = bias
+
+
+func get_local_bounds_y() -> Dictionary:
+	var min_y := 1e9
+	var max_y := -1e9
+	var root_inv := global_transform.affine_inverse() if is_inside_tree() else Transform3D.IDENTITY
+	for mi in _mesh_instances:
+		if not is_instance_valid(mi) or mi.mesh == null:
+			continue
+		var aabb := mi.get_aabb()
+		var xf := (root_inv * mi.global_transform) if is_inside_tree() else mi.transform
+		for ix in [0, 1]:
+			for iy in [0, 1]:
+				for iz in [0, 1]:
+					var p := xf * Vector3(
+						aabb.position.x + ix * aabb.size.x,
+						aabb.position.y + iy * aabb.size.y,
+						aabb.position.z + iz * aabb.size.z
+					)
+					min_y = minf(min_y, p.y)
+					max_y = maxf(max_y, p.y)
+	if min_y > max_y:
+		return {"min_y": 0.0, "max_y": 1.72, "height": 1.72}
+	return {"min_y": min_y, "max_y": max_y, "height": max_y - min_y}
+
+
+static func _ensure_shared_mixamo_library() -> void:
+	if _mixamo_load_attempted:
+		return
+	_mixamo_load_attempted = true
+	if FileAccess.file_exists(MIXAMO_METRICS_PATH):
+		var f := FileAccess.open(MIXAMO_METRICS_PATH, FileAccess.READ)
+		if f != null:
+			var parsed: Variant = JSON.parse_string(f.get_as_text())
+			if parsed is Dictionary:
+				_cached_mixamo_metrics = parsed
+	if not ResourceLoader.exists(MIXAMO_LIB_PATH):
+		return
+	var res := load(MIXAMO_LIB_PATH)
+	if not (res is PackedScene):
+		return
+	var inst: Node = (res as PackedScene).instantiate()
+	var src_ap: AnimationPlayer = null
+	var stack: Array = [inst]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is AnimationPlayer:
+			src_ap = n as AnimationPlayer
+			break
+		for c in n.get_children():
+			stack.append(c)
+	if src_ap != null:
+		var lib := AnimationLibrary.new()
+		var clips_meta: Dictionary = _cached_mixamo_metrics.get("clips", {})
+		for anim_name in src_ap.get_animation_list():
+			var src_anim := src_ap.get_animation(anim_name)
+			if src_anim == null:
+				continue
+			var clean := src_anim.duplicate(true) as Animation
+			var meta: Dictionary = clips_meta.get(str(anim_name), {})
+			if bool(meta.get("loop", true)):
+				clean.loop_mode = Animation.LOOP_LINEAR
+			# Retarget every humanoid bone track path (whether "Skeleton3D:Bone" or "Armature/Root/.../Bone") to ".:<BoneName>"
+			# and strip non-humanoid secondary hair/cloth tracks so AnimationMixer has zero unresolved-track warnings.
+			var keep_bones := {
+				"Hips": true, "Spine": true, "Chest": true, "UpperChest": true, "Neck": true, "Head": true,
+				"LeftShoulder": true, "LeftUpperArm": true, "LeftLowerArm": true, "LeftHand": true,
+				"RightShoulder": true, "RightUpperArm": true, "RightLowerArm": true, "RightHand": true,
+				"LeftUpperLeg": true, "LeftLowerLeg": true, "LeftFoot": true, "LeftToes": true,
+				"RightUpperLeg": true, "RightLowerLeg": true, "RightFoot": true, "RightToes": true,
+			}
+			for t in range(clean.get_track_count() - 1, -1, -1):
+				var p := str(clean.track_get_path(t))
+				var bname := ""
+				var colon := p.rfind(":")
+				if colon >= 0:
+					bname = p.substr(colon + 1)
+				else:
+					var slash := p.rfind("/")
+					bname = p.substr(slash + 1) if slash >= 0 else p
+				if not keep_bones.has(bname):
+					clean.remove_track(t)
+					continue
+				# Keep position track ONLY on Hips (root vertical bob/sit height); rotations on all humanoid bones
+				if clean.track_get_type(t) == Animation.TYPE_POSITION_3D and bname != "Hips":
+					clean.remove_track(t)
+					continue
+				if clean.track_get_type(t) == Animation.TYPE_SCALE_3D:
+					clean.remove_track(t)
+					continue
+				clean.track_set_path(t, NodePath(".:" + bname))
+			lib.add_animation(StringName(anim_name), clean)
+		if not lib.get_animation_list().is_empty():
+			_cached_mixamo_lib = lib
+	inst.free()
+
+
+func _mount_mixamo_and_modifier() -> void:
+	if _skeleton == null:
+		return
+	# Mount SkeletonModifier3D procedural/IK overlay on the Skeleton3D
+	_proc_modifier = ProceduralModifier.new()
+	_proc_modifier.name = "ProceduralIKModifier"
+	_proc_modifier.bone_map = _bone_map
+	_proc_modifier.rest_rot = _rest_rot
+	_proc_modifier.is_tpose_arms = _is_tpose_arms
+	_skeleton.add_child(_proc_modifier)
+
+	# Mount shared Mixamo AnimationPlayer on external VRoid skeletons
+	uses_mixamo_animations = false
+	if uses_external_glb:
+		_ensure_shared_mixamo_library()
+		if _cached_mixamo_lib != null:
+			_anim_player = AnimationPlayer.new()
+			_anim_player.name = "MixamoAnimPlayer"
+			_skeleton.add_child(_anim_player)
+			_anim_player.root_node = NodePath("..")
+			_anim_player.add_animation_library(&"", _cached_mixamo_lib)
+			uses_mixamo_animations = true
+			_play_mixamo_clip(_resolve_mixamo_clip_name(&"idle"), 0.0, 1.0)
+
+
+func _is_female_profile() -> bool:
+	return profile_id in FEMALE_PROFILES
+
+
+func _resolve_mixamo_clip_name(clip: StringName) -> StringName:
+	var fem := _is_female_profile()
+	match clip:
+		&"walk", &"carry":
+			return &"walk_female" if fem else &"walk_male"
+		&"sit":
+			return &"sit_idle"
+		&"drink":
+			return &"sit_idle"
+		&"talk":
+			return &"talk"
+		&"sit_talk":
+			return &"sit_talk"
+		&"phone":
+			return &"phone"
+		&"sleep":
+			return &"sleep"
+		_:
+			return &"idle_female" if fem else &"idle_male"
+
+
+func _ref_speed_for_clip(anim_name: StringName) -> float:
+	var clips_meta: Dictionary = _cached_mixamo_metrics.get("clips", {})
+	var rec: Variant = clips_meta.get(str(anim_name), {})
+	if rec is Dictionary:
+		var spd := float(rec.get("ref_speed_mps", 0.0))
+		if spd > 0.2:
+			return spd
+	return 1.67
+
+
+func _play_mixamo_clip(anim_name: StringName, blend_sec: float, speed_scale_val: float) -> void:
+	if _anim_player == null or not _anim_player.has_animation(anim_name):
+		return
+	last_playback_speed = speed_scale_val
+	_anim_player.speed_scale = speed_scale_val
+	if _active_mixamo_anim != anim_name or not _anim_player.is_playing():
+		_active_mixamo_anim = anim_name
+		_anim_player.play(anim_name, blend_sec)
+
+
+func get_available_mixamo_clips() -> PackedStringArray:
+	if _anim_player == null:
+		return PackedStringArray()
+	return _anim_player.get_animation_list()
+
+
+func set_look_target(world_pos: Vector3, weight: float = 0.85) -> void:
+	if is_instance_valid(_proc_modifier):
+		_proc_modifier.look_target_world = world_pos
+		_proc_modifier.has_look_target = true
+		_proc_modifier.look_target_weight = clampf(weight, 0.0, 1.0)
+
+
+func clear_look_target() -> void:
+	if is_instance_valid(_proc_modifier):
+		_proc_modifier.has_look_target = false
+		_proc_modifier.look_target_weight = 0.0
+
+
+func trigger_pick_pulse(duration: float = 0.45) -> void:
+	if is_instance_valid(_proc_modifier):
+		_proc_modifier.trigger_pick_pulse(duration)
+
+
 func _build_articulated_fallback(spec: Dictionary) -> void:
 	var scale_h := float(spec.height) / 1.72
 	_skeleton = Skeleton3D.new()
@@ -244,22 +479,21 @@ func _build_articulated_fallback(spec: Dictionary) -> void:
 	_skeleton.scale = Vector3(scale_h, scale_h, scale_h)
 	add_child(_skeleton)
 
-	# Build clean 13-bone humanoid hierarchy (origin y=0 at soles, +Z forward)
 	var b_hips := _add_bone("Hips", -1, Vector3(0.0, 0.88, 0.0))
 	var b_spine := _add_bone("Spine", b_hips, Vector3(0.0, 0.14, 0.0))
 	var b_chest := _add_bone("Chest", b_spine, Vector3(0.0, 0.24, 0.0))
-	var b_head := _add_bone("Head", b_chest, Vector3(0.0, 0.22, 0.0))
+	var _b_head := _add_bone("Head", b_chest, Vector3(0.0, 0.22, 0.0))
 
 	var b_lua := _add_bone("LeftUpperArm", b_chest, Vector3(-0.23, 0.14, 0.0))
-	var b_lla := _add_bone("LeftLowerArm", b_lua, Vector3(0.0, -0.26, 0.0))
+	var _b_lla := _add_bone("LeftLowerArm", b_lua, Vector3(0.0, -0.26, 0.0))
 	var b_rua := _add_bone("RightUpperArm", b_chest, Vector3(0.23, 0.14, 0.0))
 	var b_rla := _add_bone("RightLowerArm", b_rua, Vector3(0.0, -0.26, 0.0))
 	var _b_rh := _add_bone("RightHand", b_rla, Vector3(0.0, -0.22, 0.0))
 
 	var b_lul := _add_bone("LeftUpperLeg", b_hips, Vector3(-0.10, -0.04, 0.0))
-	var b_lll := _add_bone("LeftLowerLeg", b_lul, Vector3(0.0, -0.42, 0.0))
+	var _b_lll := _add_bone("LeftLowerLeg", b_lul, Vector3(0.0, -0.42, 0.0))
 	var b_rul := _add_bone("RightUpperLeg", b_hips, Vector3(0.10, -0.04, 0.0))
-	var b_rll := _add_bone("RightLowerLeg", b_rul, Vector3(0.0, -0.42, 0.0))
+	var _b_rll := _add_bone("RightLowerLeg", b_rul, Vector3(0.0, -0.42, 0.0))
 
 	var skin_mat := _make_mat(spec.skin)
 	var hair_mat := _make_mat(spec.hair)
@@ -267,24 +501,20 @@ func _build_articulated_fallback(spec: Dictionary) -> void:
 	var pants_mat := _make_mat(spec.pants)
 	var shoes_mat := _make_mat(spec.shoes)
 
-	# Attach stylized articulated body parts to their respective bones (PSX-friendly low draw count!)
 	_attach_part("Hips", Vector3(0, 0.0, 0), Vector3(0.32, 0.16, 0.20), pants_mat)
 	_attach_part("Spine", Vector3(0, 0.10, 0), Vector3(0.34, 0.24, 0.21), shirt_mat)
 	_attach_part("Chest", Vector3(0, 0.08, 0), Vector3(0.38, 0.24, 0.22), shirt_mat)
 
-	# Head + Hair cap + subtle Cairo nose/chin silhouette
 	var head_att := _make_bone_attach("Head")
 	_add_mesh_box(head_att, Vector3(0, 0.12, 0), Vector3(0.21, 0.24, 0.21), skin_mat)
 	_add_mesh_box(head_att, Vector3(0, 0.22, -0.015), Vector3(0.23, 0.10, 0.23), hair_mat)
 	_add_mesh_box(head_att, Vector3(0, 0.14, -0.095), Vector3(0.22, 0.18, 0.06), hair_mat)
 
-	# Arms
 	_attach_part("LeftUpperArm", Vector3(0, -0.13, 0), Vector3(0.11, 0.26, 0.11), shirt_mat)
 	_attach_part("LeftLowerArm", Vector3(0, -0.12, 0), Vector3(0.09, 0.24, 0.09), skin_mat)
 	_attach_part("RightUpperArm", Vector3(0, -0.13, 0), Vector3(0.11, 0.26, 0.11), shirt_mat)
 	_attach_part("RightLowerArm", Vector3(0, -0.12, 0), Vector3(0.09, 0.24, 0.09), skin_mat)
 
-	# Legs & Shoes
 	_attach_part("LeftUpperLeg", Vector3(0, -0.20, 0), Vector3(0.13, 0.42, 0.14), pants_mat)
 	var ll_att := _make_bone_attach("LeftLowerLeg")
 	_add_mesh_box(ll_att, Vector3(0, -0.18, 0), Vector3(0.11, 0.36, 0.12), pants_mat)
@@ -368,7 +598,6 @@ func _mount_right_hand_cup() -> void:
 	_hand_attach.bone_name = _skeleton.get_bone_name(rh_idx)
 	_skeleton.add_child(_hand_attach)
 
-	# Stylized Egyptian glass tea cup (كوباية شاي خمسينة)
 	_cup_prop = Node3D.new()
 	_cup_prop.name = "HeldTeaCup"
 	var cyl := CylinderMesh.new()
@@ -400,37 +629,83 @@ func get_mapped_bone_names() -> Array[StringName]:
 	return out
 
 
-func update_animation(delta: float, is_moving: bool, is_seated: bool, is_drinking: bool = false, is_carrying: bool = false) -> void:
+func update_animation(delta: float, is_moving: bool, is_seated: bool, is_drinking: bool = false, is_carrying: bool = false, ground_speed: float = -1.0, is_talking: bool = false) -> void:
 	_anim_t += delta
+	var spd := ground_speed if ground_speed >= 0.0 else (1.65 if is_moving else 0.0)
+	_smoothed_speed = lerpf(_smoothed_speed, spd, clampf(delta * 12.0, 0.0, 1.0))
+	last_ground_speed = _smoothed_speed
+	_walk_blend = lerpf(_walk_blend, 1.0 if (is_moving and not is_seated) else 0.0, clampf(delta * 10.0, 0.0, 1.0))
+
 	var next_clip: StringName = &"idle"
 	if is_seated:
-		next_clip = &"drink" if is_drinking else &"sit"
+		if is_drinking:
+			next_clip = &"drink"
+		elif is_talking:
+			next_clip = &"sit_talk"
+		else:
+			next_clip = &"sit"
 	elif is_moving:
 		next_clip = &"carry" if is_carrying else &"walk"
 	elif is_carrying:
 		next_clip = &"carry"
+	elif is_talking:
+		next_clip = &"talk"
+
 	current_clip = next_clip
 	set_holding_cup(is_drinking or is_carrying)
-	apply_clip_pose(current_clip, _anim_t)
+
+	if is_instance_valid(_proc_modifier):
+		_proc_modifier.carry_target_weight = 1.0 if (is_carrying and not is_seated) else 0.0
+		_proc_modifier.drink_target_weight = 1.0 if (is_seated and is_drinking) else 0.0
+		_proc_modifier.step_weights(delta)
+
+	if uses_mixamo_animations and _anim_player != null:
+		var target_anim := _resolve_mixamo_clip_name(current_clip)
+		if current_clip == &"carry" and not is_moving:
+			target_anim = _resolve_mixamo_clip_name(&"idle")
+		var playback := 1.0
+		if is_moving and not is_seated:
+			var ref_spd := _ref_speed_for_clip(target_anim)
+			playback = clampf(maxf(0.15, _smoothed_speed) / ref_spd, 0.35, 1.75)
+		_play_mixamo_clip(target_anim, 0.22, playback)
+	else:
+		# Distance-synced procedural fallback (zero foot sliding!)
+		if is_moving and not is_seated:
+			var stride_len := 1.15
+			_walk_distance_phase += (_smoothed_speed / stride_len) * TAU * delta
+		apply_clip_pose(current_clip, _anim_t)
 
 
-func update_from_world_motion(delta: float, world_pos: Vector3, is_seated: bool, is_drinking: bool = false, is_carrying: bool = false) -> void:
+func update_from_world_motion(delta: float, world_pos: Vector3, is_seated: bool, is_drinking: bool = false, is_carrying: bool = false, is_talking: bool = false) -> void:
 	var speed := 0.0
 	if _has_last_pos and delta > 0.0001:
 		speed = Vector2(world_pos.x - _last_world_pos.x, world_pos.z - _last_world_pos.z).length() / delta
+		# Guard against teleports across rooms/locations
+		if speed > 8.0:
+			speed = 0.0
 	_last_world_pos = world_pos
 	_has_last_pos = true
-	update_animation(delta, speed > 0.12, is_seated, is_drinking, is_carrying)
+	update_animation(delta, speed > 0.10, is_seated, is_drinking, is_carrying, speed, is_talking)
 
 
 func apply_clip_pose(clip: StringName, t: float) -> void:
 	if _skeleton == null:
 		return
-	var sway := sin(t * 2.1)
-	var stride := sin(t * 7.5)
-	var stride_opp := sin(t * 7.5 + PI)
+	if uses_mixamo_animations and _anim_player != null:
+		var target_anim := _resolve_mixamo_clip_name(clip)
+		_play_mixamo_clip(target_anim, 0.0, 1.0)
+		_anim_player.seek(fmod(maxf(0.0, t), maxf(0.1, _anim_player.current_animation_length)), true)
+		if is_instance_valid(_proc_modifier):
+			_proc_modifier.carry_target_weight = 1.0 if clip == &"carry" else 0.0
+			_proc_modifier.drink_target_weight = 1.0 if clip == &"drink" else 0.0
+			_proc_modifier.step_weights(0.5)
+		return
 
-	# Default neutral rest pose
+	var sway := sin(t * 2.1)
+	var phase := _walk_distance_phase if _walk_distance_phase > 0.001 else (t * 6.5)
+	var stride := sin(phase)
+	var stride_opp := sin(phase + PI)
+
 	_pose_bone(&"Hips", Vector3.ZERO, Vector3.ZERO)
 	_pose_bone(&"Spine", Vector3(sway * 0.02, 0.0, 0.0))
 	_pose_bone(&"Chest", Vector3(0.0, sway * 0.02, 0.0))
@@ -445,21 +720,21 @@ func apply_clip_pose(clip: StringName, t: float) -> void:
 	_pose_bone(&"RightLowerLeg", Vector3.ZERO)
 
 	if clip == &"walk" or clip == &"carry":
-		var bob := absf(stride) * 0.035
-		_pose_bone(&"Hips", Vector3(0.0, stride * 0.06, 0.0), Vector3(0.0, bob, 0.0))
-		_pose_bone(&"Spine", Vector3(0.05, -stride * 0.06, 0.0))
-		_pose_bone(&"LeftUpperLeg", Vector3(stride * 0.52, 0.0, 0.0))
-		_pose_bone(&"LeftLowerLeg", Vector3(maxf(0.0, -stride) * 0.55, 0.0, 0.0))
-		_pose_bone(&"RightUpperLeg", Vector3(stride_opp * 0.52, 0.0, 0.0))
-		_pose_bone(&"RightLowerLeg", Vector3(maxf(0.0, -stride_opp) * 0.55, 0.0, 0.0))
-		_pose_bone(&"LeftUpperArm", Vector3(stride_opp * 0.38, 0.0, 0.06))
-		_pose_bone(&"LeftLowerArm", Vector3(-0.22, 0.0, 0.0))
+		var bob := absf(stride) * 0.03
+		_pose_bone(&"Hips", Vector3(0.0, stride * 0.05, 0.0), Vector3(0.0, bob, 0.0))
+		_pose_bone(&"Spine", Vector3(0.04, -stride * 0.05, 0.0))
+		_pose_bone(&"LeftUpperLeg", Vector3(stride * 0.44, 0.0, 0.0))
+		_pose_bone(&"LeftLowerLeg", Vector3(maxf(0.0, -stride) * 0.48, 0.0, 0.0))
+		_pose_bone(&"RightUpperLeg", Vector3(stride_opp * 0.44, 0.0, 0.0))
+		_pose_bone(&"RightLowerLeg", Vector3(maxf(0.0, -stride_opp) * 0.48, 0.0, 0.0))
+		_pose_bone(&"LeftUpperArm", Vector3(stride_opp * 0.30, 0.0, 0.06))
+		_pose_bone(&"LeftLowerArm", Vector3(-0.18, 0.0, 0.0))
 		if clip == &"carry":
-			_pose_bone(&"RightUpperArm", Vector3(-0.55, -0.15, -0.05))
+			_pose_bone(&"RightUpperArm", Vector3(-0.45, -0.14, -0.05))
 			_pose_bone(&"RightLowerArm", Vector3(-0.95, 0.0, 0.0))
 		else:
-			_pose_bone(&"RightUpperArm", Vector3(stride * 0.38, 0.0, -0.06))
-			_pose_bone(&"RightLowerArm", Vector3(-0.22, 0.0, 0.0))
+			_pose_bone(&"RightUpperArm", Vector3(stride * 0.30, 0.0, -0.06))
+			_pose_bone(&"RightLowerArm", Vector3(-0.18, 0.0, 0.0))
 	elif clip == &"sit" or clip == &"drink":
 		_pose_bone(&"Hips", Vector3.ZERO, Vector3(0.0, -0.34, 0.0))
 		_pose_bone(&"LeftUpperLeg", Vector3(-1.42, 0.0, 0.04))
@@ -485,16 +760,12 @@ func _pose_bone(canonical: StringName, euler_rad: Vector3, pos_offset: Vector3 =
 	var base_q: Quaternion = _rest_rot.get(idx, Quaternion.IDENTITY)
 	var delta_q: Quaternion
 	if _is_tpose_arms and canonical == &"LeftUpperArm":
-		# Lower T-pose (+X) arm down to natural side hang, then apply forward/back swing around X
 		delta_q = Quaternion(Vector3.RIGHT, euler_rad.x) * Quaternion(Vector3.UP, euler_rad.y) * Quaternion(Vector3.BACK, -1.32 + euler_rad.z)
 	elif _is_tpose_arms and canonical == &"RightUpperArm":
-		# Lower T-pose (-X) arm down to natural side hang, then apply forward/back swing around X
 		delta_q = Quaternion(Vector3.RIGHT, euler_rad.x) * Quaternion(Vector3.UP, euler_rad.y) * Quaternion(Vector3.BACK, 1.32 + euler_rad.z)
 	elif _is_tpose_arms and canonical == &"LeftLowerArm":
-		# Bend elbow forward (+Z) from +X rest axis using Y rotation
 		delta_q = Quaternion(Vector3.UP, euler_rad.x) * Quaternion(Vector3.RIGHT, euler_rad.y)
 	elif _is_tpose_arms and canonical == &"RightLowerArm":
-		# Bend elbow forward (+Z) from -X rest axis using inverted Y rotation
 		delta_q = Quaternion(Vector3.UP, -euler_rad.x) * Quaternion(Vector3.RIGHT, euler_rad.y)
 	else:
 		delta_q = Quaternion.from_euler(euler_rad)

@@ -1,0 +1,64 @@
+{
+  "clips": {
+    "idle_male": {
+      "duration": 5.0,
+      "frames": 76,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
+    "idle_female": {
+      "duration": 5.0,
+      "frames": 76,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
+    "walk_male": {
+      "duration": 1.0333,
+      "frames": 32,
+      "loop": true,
+      "ref_speed_mps": 1.6687
+    },
+    "walk_female": {
+      "duration": 0.9667,
+      "frames": 30,
+      "loop": true,
+      "ref_speed_mps": 1.6762
+    },
+    "sit_idle": {
+      "duration": 4.3,
+      "frames": 66,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
+    "sit_talk": {
+      "duration": 5.0,
+      "frames": 76,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
+    "talk": {
+      "duration": 3.9333,
+      "frames": 60,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
+    "talk_alt": {
+      "duration": 3.7667,
+      "frames": 58,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
+    "phone": {
+      "duration": 5.0,
+      "frames": 76,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    },
+    "sleep": {
+      "duration": 1.7,
+      "frames": 52,
+      "loop": true,
+      "ref_speed_mps": 0.0
+    }
+  }
+}
