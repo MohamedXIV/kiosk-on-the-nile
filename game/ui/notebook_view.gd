@@ -167,3 +167,218 @@ static func validate_layout(bundle: Dictionary) -> ActionResult:
    for catalog in ["locale_ar","locale_en"]:
     if not bundle.get(catalog,{}).get("messages",{}).has(stage.text_ref):return ContentValidation.fail("social_life.relationships.romance_stages.text_ref")
  return ActionResult.success()
+
+# ---------------------------------------------------------------------------
+# Stitch Tactile Presentation Projections (pure read-only, zero mutations)
+# ---------------------------------------------------------------------------
+static var _portrait_cache: Dictionary = {}
+
+static func portrait_texture(actor_id: String, mood: String = "") -> Texture2D:
+ var id := actor_id.strip_edges().to_lower()
+ if id.is_empty():
+  return null
+ var m := mood.strip_edges().to_lower()
+ var cache_key := id + ":" + m
+ if _portrait_cache.has(cache_key):
+  return _portrait_cache[cache_key] as Texture2D
+ var candidates: Array[String] = []
+ if not m.is_empty():
+  candidates.append("res://assets/ui/portraits/%s_%s.png" % [id, m])
+ candidates.append("res://assets/ui/portraits/%s.png" % id)
+ for path in candidates:
+  if ResourceLoader.exists(path):
+   var tex := load(path) as Texture2D
+   if tex != null:
+    _portrait_cache[cache_key] = tex
+    return tex
+ _portrait_cache[cache_key] = null
+ return null
+
+static func actor_accent(actor_id: String) -> Color:
+ var key := actor_id.strip_edges().to_lower()
+ match key:
+  "player": return CozyTheme.NILE
+  "amgad": return CozyTheme.AMBER
+  "salma": return CozyTheme.TERRACOTTA
+  "farid": return CozyTheme.NILE
+  "mona": return CozyTheme.MINT
+  "abdul_karim": return Color("#624900")
+  "fathi": return CozyTheme.NILE_DARK
+  "youssef": return Color("#3E7C59")
+  "nadia": return Color("#9C4A3A")
+  "mahmoud": return Color("#2E5E72")
+  "samir": return Color("#B87424")
+  "hassan": return Color("#4A6B5D")
+  "dina": return Color("#8C4B62")
+  "nour": return Color("#52796F")
+ var palette: Array[Color] = [CozyTheme.AMBER, CozyTheme.NILE, CozyTheme.MINT, CozyTheme.TERRACOTTA]
+ var h := 0
+ for i in range(key.length()):
+  h = (h * 31 + key.unicode_at(i)) & 0x7fffffff
+ return palette[h % palette.size()]
+
+static func warmth_tier(score: float) -> Dictionary:
+ var clamped := clampf(score, 0.0, 100.0)
+ var en := LocaleService.current != null and not LocaleService.current.rtl()
+ if clamped >= 82.0:
+  return {
+   "pips": 5,
+   "label": UiText.localized("notebook.warmth.lifelong", {}, "Old friend" if en else "عشرة عمر"),
+   "color": CozyTheme.AMBER,
+  }
+ if clamped >= 60.0:
+  return {
+   "pips": 4,
+   "label": UiText.localized("notebook.warmth.close", {}, "Close company" if en else "قعدة قريبة"),
+   "color": CozyTheme.MINT,
+  }
+ if clamped >= 35.0:
+  return {
+   "pips": 3,
+   "label": UiText.localized("notebook.warmth.regular", {}, "Regular" if en else "زبون دايم"),
+   "color": CozyTheme.MINT,
+  }
+ if clamped >= 15.0:
+  return {
+   "pips": 2,
+   "label": UiText.localized("notebook.warmth.familiar", {}, "Familiar face" if en else "وش مألوف"),
+   "color": CozyTheme.NILE,
+  }
+ return {
+  "pips": 1,
+  "label": UiText.localized("notebook.warmth.new", {}, "New acquaintance" if en else "معرفة جديدة"),
+  "color": CozyTheme.LINE,
+ }
+
+static func side_summary(session: GameSession) -> Dictionary:
+ var result := {
+  "business_allowed": true,
+  "rent_due_minor": 0,
+  "rent_next_date": "",
+  "supplier_prepaid_minor": 0,
+  "supplier_owed_minor": 0,
+  "wallet_minor": 0,
+  "day": 1,
+ }
+ if session == null:
+  return result
+ if session.wallet != null:
+  result["wallet_minor"] = int(session.wallet.balance)
+ if session.clock != null:
+  result["day"] = int(session.clock.day)
+ if session.accounts != null and not session.accounts.state.is_empty():
+  var now := session.clock.world_minutes if session.clock != null else 0.0
+  var week := floorf(now / 10080.0) * 10080.0
+  var report := session.accounts.summary(week, week + 20160.0, false)
+  result["business_allowed"] = bool(report.get("business_allowed", true))
+  var due_total := 0
+  var earliest_due := -1.0
+  for row in report.get("rows", []):
+   var rem := int(row.gross) - int(row.paid)
+   if rem > 0:
+    due_total += rem
+    var d_at := float(row.due_at)
+    if earliest_due < 0.0 or d_at < earliest_due:
+     earliest_due = d_at
+  result["rent_due_minor"] = due_total
+  if earliest_due >= 0.0:
+   result["rent_next_date"] = SupplierText.date(earliest_due)
+  var sup: Dictionary = session.accounts.state.get("supplier", {})
+  if not sup.is_empty():
+   result["supplier_prepaid_minor"] = int(sup.get("prepaid", 0))
+   result["supplier_owed_minor"] = SupplierLedger.remaining(sup)
+ return result
+
+static func daily_recap(session: GameSession) -> Dictionary:
+ var recap := {
+  "available": false,
+  "day": 1,
+  "orders_served": 0,
+  "hospitality_count": 0,
+  "sales_minor": 0,
+  "expenses_minor": 0,
+  "net_minor": 0,
+  "people_met": 0,
+  "has_unattended_stove": false,
+  "fan_bonus": false,
+ }
+ if session == null or session.clock == null:
+  return recap
+ recap["available"] = true
+ var day := int(session.clock.day)
+ recap["day"] = day
+ var day_start := float(maxi(0, day - 1)) * 1440.0
+ var day_end := float(day) * 1440.0
+ var orders_served := 0
+ var hospitality := 0
+ var sales := 0
+ var expenses := 0
+ if session.service != null:
+  var svc_snap: Dictionary = session.service.snapshot()
+  for order_data in svc_snap.get("orders", {}).values():
+   if not order_data is Dictionary:
+    continue
+   var status := str(order_data.get("status", ""))
+   var settlement := str(order_data.get("settlement", ""))
+   var stamp := float(order_data.get("closed_at", order_data.get("served_at", -1.0)))
+   var in_today := stamp >= day_start and stamp < day_end
+   if not in_today and stamp < 0.0 and day == 1 and status == "delivered":
+    in_today = true
+   if not in_today:
+    continue
+   if status == "delivered":
+    orders_served += 1
+    if settlement == "gift":
+     hospitality += 1
+    var paid := int(order_data.get("payment", 0))
+    if paid > 0:
+     sales += paid
+  for retail in svc_snap.get("retail_sales", {}).values():
+   if not retail is Dictionary:
+    continue
+   var r_at := float(retail.get("at", -1.0))
+   if r_at >= day_start and r_at < day_end:
+    orders_served += 1
+    sales += int(retail.get("payment", 0))
+ if session.shops != null:
+  var shop_snap: Dictionary = session.shops.snapshot()
+  for receipt in shop_snap.get("receipts", {}).values():
+   if not receipt is Dictionary:
+    continue
+   var s_at := float(receipt.get("at", -1.0))
+   if s_at >= day_start and s_at < day_end:
+    expenses += int(receipt.get("total_minor", 0))
+ if session.accounts != null and not session.accounts.state.is_empty():
+  for receipt in session.accounts.state.get("receipts", {}).values():
+   if not receipt is Dictionary:
+    continue
+   var a_at := float(receipt.get("at", -1.0))
+   if a_at >= day_start and a_at < day_end:
+    expenses += int(receipt.get("net", 0))
+ var met := {}
+ if session.journal != null:
+  for entry in session.journal.entries():
+   var e_at := float(entry.get("at", -1.0))
+   var actor := str(entry.get("actor", ""))
+   if e_at >= day_start and e_at < day_end and not actor.is_empty() and actor != "player" and actor != "system":
+    met[actor] = true
+ var stove_active := false
+ if session.workflow != null:
+  if not session.workflow.heating_states(&"kiosk").is_empty():
+   stove_active = true
+ if not stove_active and session.cooking != null:
+  for sid in session.cooking.station_ids():
+   if session.cooking.legacy_busy(StringName(sid)):
+    var job := session.cooking.job(StringName(sid))
+    if job != null and job.stage != &"EMPTY":
+     stove_active = true
+     break
+ recap["orders_served"] = orders_served
+ recap["hospitality_count"] = hospitality
+ recap["sales_minor"] = sales
+ recap["expenses_minor"] = expenses
+ recap["net_minor"] = sales - expenses
+ recap["people_met"] = met.size()
+ recap["has_unattended_stove"] = stove_active
+ recap["fan_bonus"] = session.home != null and session.home.has_fan and session.home.fan_on
+ return recap
