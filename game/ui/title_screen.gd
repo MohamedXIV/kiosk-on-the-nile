@@ -9,10 +9,14 @@ signal quit_requested
 const SCENERY_3D = preload("res://game/ui/title_scenery_3d.gd")
 
 var _feedback := SheetControls.label()
+var _error_card: PanelContainer
+var _error_title: Label
+var _error_preserved: Label
 var _error: ActionResult
 var _text: UiText
 var _scenery: SCENERY_3D
 var _masthead: VBoxContainer
+var _masthead_card: PanelContainer
 var _actions: PanelContainer
 var _heading: Label
 var _continue_button: Button
@@ -20,26 +24,38 @@ var _new_button: Button
 var _world_3d_toggle: CheckButton
 var _mute_btn: Button
 var _quit_btn: Button
+var _version_pill: PanelContainer
 var _version_label: Label
 var _is_muted: bool = false
 
+
 class _MastheadFlourish extends Control:
+	## Stitch Golden Diamond Flourish: two amber hairlines + 45-degree rotated amber diamond with ink border.
 	func _init() -> void:
-		custom_minimum_size = Vector2(180, 12)
+		custom_minimum_size = Vector2(190, 16)
 		size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
 		var cx := size.x * 0.5
 		var cy := size.y * 0.5
-		var gold := Color("#e5b94e", 0.90)
-		draw_line(Vector2(cx - 72.0, cy), Vector2(cx - 10.0, cy), Color(gold.r, gold.g, gold.b, 0.55), 1.6)
-		draw_line(Vector2(cx + 10.0, cy), Vector2(cx + 72.0, cy), Color(gold.r, gold.g, gold.b, 0.55), 1.6)
-		var diamond := PackedVector2Array([
-			Vector2(cx, cy - 4.5), Vector2(cx + 5.5, cy),
-			Vector2(cx, cy + 4.5), Vector2(cx - 5.5, cy),
+		var amber := CozyTheme.AMBER
+		var ink := CozyTheme.ESPRESSO_INK
+		draw_line(Vector2(cx - 78.0, cy), Vector2(cx - 12.0, cy), Color(amber.r, amber.g, amber.b, 0.85), 2.0, true)
+		draw_line(Vector2(cx + 12.0, cy), Vector2(cx + 78.0, cy), Color(amber.r, amber.g, amber.b, 0.85), 2.0, true)
+		draw_circle(Vector2(cx - 78.0, cy), 2.2, amber)
+		draw_circle(Vector2(cx + 78.0, cy), 2.2, amber)
+		var outer := PackedVector2Array([
+			Vector2(cx, cy - 7.0), Vector2(cx + 7.0, cy),
+			Vector2(cx, cy + 7.0), Vector2(cx - 7.0, cy),
 		])
-		draw_colored_polygon(diamond, gold)
+		var inner := PackedVector2Array([
+			Vector2(cx, cy - 4.8), Vector2(cx + 4.8, cy),
+			Vector2(cx, cy + 4.8), Vector2(cx - 4.8, cy),
+		])
+		draw_colored_polygon(outer, ink)
+		draw_colored_polygon(inner, amber)
+
 
 func configure(text: UiText, can_continue: bool, config: SessionConfig = null, preview_session: GameSession = null, has_saved_state: bool = false) -> void:
 	_text = text
@@ -47,7 +63,7 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig = null, p
 	theme = text.make_theme()
 
 	var background := ColorRect.new()
-	background.color = Color("#132632")
+	background.color = CozyTheme.DUSK_SURFACE
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
@@ -57,34 +73,59 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig = null, p
 		add_child(_scenery)
 		_scenery.configure(config, true, preview_session, has_saved_state)
 
-	# Floating golden masthead over the dusk Nile & 3D Kiosk diorama
+	# Stitch Floating Dusk Golden Masthead over the dusk Nile & 3D Kiosk diorama
 	_masthead = VBoxContainer.new()
 	_masthead.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_masthead.add_theme_constant_override("separation", 4)
+	_masthead.add_theme_constant_override("separation", 0)
 	add_child(_masthead)
+
+	_masthead_card = PanelContainer.new()
+	_masthead_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_masthead_card.add_theme_stylebox_override("panel", CozyTheme.flat_box(Color(CozyTheme.DUSK_SURFACE.r, CozyTheme.DUSK_SURFACE.g, CozyTheme.DUSK_SURFACE.b, 0.88), 4, CozyTheme.RADIUS_LG, 22, 12))
+	_masthead.add_child(_masthead_card)
+
+	var mast_rivets := SheetControls.brass_rivets()
+	_masthead_card.add_child(mast_rivets)
+
+	var mast_col := VBoxContainer.new()
+	mast_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mast_col.add_theme_constant_override("separation", 4)
+	_masthead_card.add_child(mast_col)
 
 	var eyebrow := SheetControls.label(UiText.localized("cozy.title_eyebrow", {}, "A little life by the river"))
 	UiText.bind_control(eyebrow, "cozy.title_eyebrow")
-	_title_ink(eyebrow, Color("#f2c864"), 15)
-	_masthead.add_child(eyebrow)
+	eyebrow.add_theme_font_override("font", CozyTheme.display_font())
+	_title_ink(eyebrow, CozyTheme.AMBER, 14)
+	mast_col.add_child(eyebrow)
 
 	_heading = text.key_label("title")
 	_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title_ink(_heading, Color("#fff6e3"), 46)
-	_masthead.add_child(_heading)
+	_heading.add_theme_font_override("font", CozyTheme.display_font())
+	_title_ink(_heading, CozyTheme.DUSK_TEXT, 44)
+	mast_col.add_child(_heading)
 
 	var subtitle := text.key_label("subtitle")
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title_ink(subtitle, Color("#f0dec0"), 16)
-	_masthead.add_child(subtitle)
-	_masthead.add_child(_MastheadFlourish.new())
+	subtitle.add_theme_font_override("font", CozyTheme.body_font())
+	_title_ink(subtitle, CozyTheme.DUSK_MUTED, 15)
+	mast_col.add_child(subtitle)
+	mast_col.add_child(_MastheadFlourish.new())
 
-	# Warm compact Cairo menu card
+	# Compact Cairo Menu Card (TitleTray with DuskDotGrid backdrop & brass rivets)
 	_actions = PanelContainer.new()
 	_actions.theme_type_variation = "TitleTray"
 	add_child(_actions)
 
+	var dot_grid := SheetControls.dusk_dot_grid()
+	dot_grid.name = "DuskDotGrid"
+	_actions.add_child(dot_grid)
+
+	var tray_rivets := SheetControls.brass_rivets()
+	tray_rivets.name = "BrassRivets"
+	_actions.add_child(tray_rivets)
+
 	var content := VBoxContainer.new()
+	content.name = "MenuContent"
 	content.add_theme_constant_override("separation", 8)
 	_actions.add_child(content)
 
@@ -97,17 +138,19 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig = null, p
 
 	if can_continue:
 		SheetControls.primary(_continue_button)
+		SheetControls.nile(_new_button)
 		content.add_child(_continue_button)
 		content.add_child(_new_button)
 	else:
 		SheetControls.primary(_new_button)
+		SheetControls.nile(_continue_button)
 		content.add_child(_new_button)
 		content.add_child(_continue_button)
 
-	# Clean thin divider line
+	# Crisp thin divider line
 	var sep := ColorRect.new()
-	sep.color = Color("#ac8d66", 0.45)
-	sep.custom_minimum_size = Vector2(0, 1)
+	sep.color = Color(CozyTheme.AMBER.r, CozyTheme.AMBER.g, CozyTheme.AMBER.b, 0.30)
+	sep.custom_minimum_size = Vector2(0, 2)
 	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(sep)
 
@@ -117,26 +160,40 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig = null, p
 	content.add_child(settings)
 	var language := SheetControls.label(UiText.localized("cozy.language", {}, "Language"))
 	UiText.bind_control(language, "cozy.language")
-	SheetControls.muted(language)
+	language.theme_type_variation = "DuskMuted"
 	settings.add_child(language)
 	var picker := LocaleService.current.picker()
 	picker.custom_minimum_size.y = 44
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings.add_child(picker)
 
-	# Integrated clean 3D/2D world switch (3D ON by default, no floating beta pill)
+	# Integrated 3D/2D world toggle styled cleanly on Dusk card
 	_world_3d_toggle = CheckButton.new()
 	_world_3d_toggle.custom_minimum_size.y = 44
 	_world_3d_toggle.button_pressed = true
+	_world_3d_toggle.add_theme_font_override("font", CozyTheme.display_font())
 	_world_3d_toggle.add_theme_font_size_override("font_size", 14)
+	_world_3d_toggle.add_theme_color_override("font_color", CozyTheme.DUSK_TEXT)
+	_world_3d_toggle.add_theme_color_override("font_hover_color", CozyTheme.DUSK_TEXT)
+	_world_3d_toggle.add_theme_color_override("font_pressed_color", CozyTheme.AMBER)
+	_world_3d_toggle.add_theme_color_override("font_hover_pressed_color", CozyTheme.AMBER_HOVER)
+	_world_3d_toggle.add_theme_color_override("font_focus_color", CozyTheme.DUSK_TEXT)
+	var toggle_box := CozyTheme.flat_box(CozyTheme.DUSK_CONTAINER, 3, CozyTheme.RADIUS_SM, 10, 6)
+	var toggle_hover := CozyTheme.flat_box(CozyTheme.DUSK_HIGH, 3, CozyTheme.RADIUS_SM, 10, 6)
+	var toggle_press := CozyTheme.pressed_flat_box(CozyTheme.DUSK_LOW, CozyTheme.RADIUS_SM, 10, 6)
+	_world_3d_toggle.add_theme_stylebox_override("normal", toggle_box)
+	_world_3d_toggle.add_theme_stylebox_override("hover", toggle_hover)
+	_world_3d_toggle.add_theme_stylebox_override("hover_pressed", toggle_hover)
+	_world_3d_toggle.add_theme_stylebox_override("pressed", toggle_press)
 	_world_3d_toggle.toggled.connect(func(on: bool):
 		if is_instance_valid(_scenery):
 			_scenery.set_mode_3d(on)
+		Soundscape.play_ui(&"ui_tap_wood")
 		world_3d_toggled.emit(on))
 	content.add_child(_world_3d_toggle)
 	_update_world_3d_label()
 
-	# Bottom utility row: Mute toggle + Desktop Quit
+	# Bottom utility row: Mute toggle + Desktop Quit (hidden on Web & Mobile)
 	var util_row := HBoxContainer.new()
 	util_row.add_theme_constant_override("separation", 6)
 	content.add_child(util_row)
@@ -158,7 +215,7 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig = null, p
 		_quit_btn = UiText.button("", func(): quit_requested.emit())
 		_quit_btn.custom_minimum_size = Vector2(44, 44)
 		_quit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_quit_btn.theme_type_variation = "DangerButton"
+		SheetControls.danger(_quit_btn)
 		_quit_btn.icon = CozyTheme.icon_texture("close")
 		_quit_btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		_quit_btn.expand_icon = true
@@ -168,25 +225,56 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig = null, p
 
 	var hint := SheetControls.label(UiText.localized("cozy.title_hint", {}, "Take your time. The corniche has room for a quiet day."))
 	UiText.bind_control(hint, "cozy.title_hint")
-	SheetControls.muted(hint)
+	hint.theme_type_variation = "DuskMuted"
 	hint.add_theme_font_size_override("font_size", 12)
 	content.add_child(hint)
 
-	_feedback.add_theme_color_override("font_color", Color("#864b3f"))
-	content.add_child(_feedback)
-	_feedback.hide()
+	# Dedicated Warm Papyrus Corrupt/Unsupported Save Notice Card (never deletes saves!)
+	_error_card = PanelContainer.new()
+	_error_card.name = "SaveNoticeCard"
+	_error_card.add_theme_stylebox_override("panel", CozyTheme.flat_box(CozyTheme.PAPYRUS, 4, CozyTheme.RADIUS_DEFAULT, 12, 8, CozyTheme.TERRACOTTA, 2))
+	var err_col := VBoxContainer.new()
+	err_col.add_theme_constant_override("separation", 4)
+	_error_card.add_child(err_col)
 
-	# Subtle non-interactive version stamp read from VERSION file
+	var err_head := HBoxContainer.new()
+	err_head.add_theme_constant_override("separation", 6)
+	err_col.add_child(err_head)
+	err_head.add_child(CozyTheme.pixel_icon("warn", 18.0))
+	_error_title = SheetControls.label("")
+	_error_title.add_theme_font_override("font", CozyTheme.display_font())
+	_error_title.add_theme_font_size_override("font_size", 13)
+	_error_title.add_theme_color_override("font_color", CozyTheme.TERRACOTTA)
+	err_head.add_child(_error_title)
+
+	_feedback.add_theme_color_override("font_color", CozyTheme.INK)
+	_feedback.add_theme_font_size_override("font_size", 12)
+	err_col.add_child(_feedback)
+
+	_error_preserved = SheetControls.label("")
+	_error_preserved.add_theme_color_override("font_color", CozyTheme.MUTED)
+	_error_preserved.add_theme_font_size_override("font_size", 11)
+	err_col.add_child(_error_preserved)
+
+	content.add_child(_error_card)
+	_error_card.hide()
+
+	# Dynamic VERSION stamp pill read from res://VERSION
 	var ver_text := _read_version()
 	if not ver_text.is_empty():
+		_version_pill = PanelContainer.new()
+		_version_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_version_pill.add_theme_stylebox_override("panel", CozyTheme.flat_box(Color(CozyTheme.DUSK_SURFACE.r, CozyTheme.DUSK_SURFACE.g, CozyTheme.DUSK_SURFACE.b, 0.88), 3, CozyTheme.RADIUS_PILL, 10, 4))
+		add_child(_version_pill)
 		_version_label = Label.new()
 		_version_label.text = "v" + ver_text
+		_version_label.layout_direction = Control.LAYOUT_DIRECTION_LTR
+		_version_label.set_meta("pin_ltr", true)
+		_version_label.add_theme_font_override("font", CozyTheme.mono_font())
 		_version_label.add_theme_font_size_override("font_size", 12)
-		_version_label.add_theme_color_override("font_color", Color("#f5e8ce", 0.72))
-		_version_label.add_theme_color_override("font_shadow_color", Color("#111f29", 0.85))
-		_version_label.add_theme_constant_override("shadow_offset_y", 1)
+		_version_label.add_theme_color_override("font_color", CozyTheme.DUSK_MUTED)
 		_version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_version_label)
+		_version_pill.add_child(_version_label)
 
 	LocaleService.current.changed.connect(_update_error)
 	LocaleService.current.changed.connect(_update_world_3d_label)
@@ -198,6 +286,7 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig = null, p
 	_fit.call_deferred()
 	(_continue_button if can_continue else _new_button).call_deferred("grab_focus")
 
+
 func _setup_action_btn(btn: Button, icon_key: String) -> void:
 	btn.custom_minimum_size.y = 48
 	btn.icon = CozyTheme.icon_texture(icon_key)
@@ -205,56 +294,69 @@ func _setup_action_btn(btn: Button, icon_key: String) -> void:
 	btn.expand_icon = true
 	btn.add_theme_constant_override("icon_max_width", 22)
 
+
 func set_world_3d(enabled: bool) -> void:
 	if is_instance_valid(_world_3d_toggle):
 		_world_3d_toggle.set_pressed_no_signal(enabled)
 	if is_instance_valid(_scenery):
 		_scenery.set_mode_3d(enabled)
 
+
 func set_preview_session(session: GameSession, has_saved_state: bool = false) -> void:
 	if is_instance_valid(_scenery):
 		_scenery.set_preview_session(session, has_saved_state)
+
 
 func set_muted(muted: bool) -> void:
 	_is_muted = muted
 	_update_mute_button()
 
+
 func set_can_continue(can_continue: bool) -> void:
 	if is_instance_valid(_continue_button):
 		_continue_button.disabled = not can_continue
+
 
 func _update_world_3d_label() -> void:
 	if not is_instance_valid(_world_3d_toggle):
 		return
 	var rtl := LocaleService.current != null and LocaleService.current.rtl()
-	_world_3d_toggle.text = "العالم ثلاثي الأبعاد (3D)" if rtl else "3D World Mode"
+	_world_3d_toggle.text = UiText.localized("title.world_3d", {}, "العالم ثلاثي الأبعاد (3D)" if rtl else "3D World Mode")
+
 
 func _update_mute_button() -> void:
 	if not is_instance_valid(_mute_btn):
 		return
 	var rtl := LocaleService.current != null and LocaleService.current.rtl()
 	_mute_btn.icon = CozyTheme.icon_texture("mute" if _is_muted else "sound")
-	_mute_btn.text = ("كتم" if _is_muted else "الصوت") if rtl else ("Muted" if _is_muted else "Sound")
+	if _is_muted:
+		_mute_btn.text = UiText.localized("title.muted", {}, "مكتوم" if rtl else "Muted")
+	else:
+		_mute_btn.text = UiText.localized("title.sound", {}, "الصوت" if rtl else "Sound")
+
 
 func _update_quit_label() -> void:
 	if not is_instance_valid(_quit_btn):
 		return
 	var rtl := LocaleService.current != null and LocaleService.current.rtl()
-	_quit_btn.text = "خروج" if rtl else "Quit"
+	_quit_btn.text = UiText.localized("pause.quit", {}, "خروج" if rtl else "Quit")
+
 
 func _read_version() -> String:
 	if not FileAccess.file_exists("res://VERSION"):
 		return ""
 	return FileAccess.get_file_as_string("res://VERSION").strip_edges()
 
+
 func _title_ink(label: Label, ink: Color, point_size: int) -> void:
 	label.set_meta("centered", true)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_color_override("font_color", ink)
-	label.add_theme_color_override("font_shadow_color", Color("#0d1a22"))
+	label.add_theme_color_override("font_shadow_color", CozyTheme.ESPRESSO_INK)
 	label.add_theme_constant_override("shadow_offset_x", 1)
 	label.add_theme_constant_override("shadow_offset_y", 2)
 	label.add_theme_font_size_override("font_size", point_size)
+
 
 func _fit() -> void:
 	if not is_instance_valid(_actions):
@@ -269,46 +371,79 @@ func _fit() -> void:
 	if CozyTheme.short_landscape_for(extent):
 		_fit_short_landscape(extent)
 		return
-	var title_width := minf(extent.x - 40, 720)
-	_heading.add_theme_font_size_override("font_size", 34 if compact else 46)
-	_masthead.position = Vector2((extent.x - title_width) * 0.5, 18 if compact else 28)
-	_masthead.size = Vector2(title_width, 0)
-	var width := minf(336, extent.x - 32)
+	var safe := SheetControls.safe_area_insets(extent)
+	var pad_left := maxf(24.0, float(safe.get("left", 0.0)) + 12.0)
+	var pad_right := maxf(24.0, float(safe.get("right", 0.0)) + 12.0)
+	var pad_top := maxf(18.0 if compact else 28.0, float(safe.get("top", 0.0)) + 12.0)
+	var pad_bottom := maxf(20.0, float(safe.get("bottom", 0.0)) + 12.0)
+
+	var title_width := minf(extent.x - pad_left - pad_right, 680.0)
+	_heading.add_theme_font_size_override("font_size", 32 if compact else 44)
+	_masthead.size = Vector2(title_width, _masthead.get_combined_minimum_size().y)
+	_masthead.position = Vector2((extent.x - title_width) * 0.5, pad_top)
+
+	var width := minf(344.0, extent.x - pad_left - pad_right)
 	_actions.size = Vector2(width, _actions.get_combined_minimum_size().y)
-	var x := (extent.x - width) * 0.5 if compact else (28.0 if LocaleService.current.rtl() else extent.x - width - 28.0)
-	_actions.position = Vector2(x, maxf(_masthead.position.y + _masthead.size.y + 12, extent.y - _actions.size.y - 24))
+	var x := (extent.x - width) * 0.5 if compact else (pad_left if LocaleService.current.rtl() else extent.x - width - pad_right)
+	_actions.position = Vector2(x, maxf(_masthead.position.y + _masthead.size.y + 12.0, extent.y - _actions.size.y - pad_bottom))
 	_fit_version(extent)
+
 
 func _fit_short_landscape(extent: Vector2) -> void:
-	var margin := 16.0
-	var gap := 18.0
-	var action_width := minf(306.0, extent.x * 0.42)
-	var title_width := extent.x - margin * 2 - gap - action_width
+	var safe := SheetControls.safe_area_insets(extent)
+	var margin_l := maxf(14.0, float(safe.get("left", 0.0)) + 10.0)
+	var margin_r := maxf(14.0, float(safe.get("right", 0.0)) + 10.0)
+	var margin_v := maxf(12.0, float(safe.get("top", 0.0)) + 8.0)
+	var gap := 16.0
+	var avail_w := extent.x - margin_l - margin_r - gap
+	var action_width := minf(318.0, avail_w * 0.46)
+	var title_width := maxf(220.0, avail_w - action_width)
 	var rtl := LocaleService.current.rtl()
-	_heading.add_theme_font_size_override("font_size", 32)
-	_masthead.size = Vector2(title_width, 0)
-	_actions.size = Vector2(action_width, _actions.get_combined_minimum_size().y)
-	_masthead.position = Vector2(margin + action_width + gap if rtl else margin, maxf(margin, (extent.y - _masthead.size.y) * 0.5))
-	_actions.position = Vector2(margin if rtl else extent.x - margin - action_width, maxf(margin, (extent.y - _actions.size.y) * 0.5))
+
+	_heading.add_theme_font_size_override("font_size", 30)
+	_masthead.size = Vector2(title_width, _masthead.get_combined_minimum_size().y)
+	_actions.size = Vector2(action_width, minf(extent.y - margin_v * 2.0, _actions.get_combined_minimum_size().y))
+
+	if rtl:
+		_actions.position = Vector2(margin_l, maxf(margin_v, (extent.y - _actions.size.y) * 0.5))
+		_masthead.position = Vector2(margin_l + action_width + gap, maxf(margin_v, (extent.y - _masthead.size.y) * 0.5))
+	else:
+		_masthead.position = Vector2(margin_l, maxf(margin_v, (extent.y - _masthead.size.y) * 0.5))
+		_actions.position = Vector2(extent.x - margin_r - action_width, maxf(margin_v, (extent.y - _actions.size.y) * 0.5))
 	_fit_version(extent)
 
+
 func _fit_version(extent: Vector2) -> void:
-	if not is_instance_valid(_version_label):
+	if not is_instance_valid(_version_pill):
 		return
-	var vs := _version_label.get_combined_minimum_size()
-	_version_label.size = vs
-	var vx := extent.x - vs.x - 14.0 if LocaleService.current.rtl() else 14.0
-	_version_label.position = Vector2(maxf(8.0, vx), maxf(8.0, extent.y - vs.y - 10.0))
+	var vs := _version_pill.get_combined_minimum_size()
+	_version_pill.size = vs
+	var safe := SheetControls.safe_area_insets(extent)
+	var pad_x := maxf(14.0, float(safe.get("right" if LocaleService.current.rtl() else "left", 0.0)) + 8.0)
+	var pad_y := maxf(10.0, float(safe.get("bottom", 0.0)) + 8.0)
+	var vx := extent.x - vs.x - pad_x if LocaleService.current.rtl() else pad_x
+	_version_pill.position = Vector2(maxf(8.0, vx), maxf(8.0, extent.y - vs.y - pad_y))
+
 
 func show_error(result: ActionResult) -> void:
 	_error = result
 	_update_error()
+	if is_instance_valid(_error_card):
+		Soundscape.play_ui(&"ui_denied")
+		_fit.call_deferred()
+
 
 func _update_error() -> void:
 	if _error == null:
 		return
+	var rtl := LocaleService.current == null or LocaleService.current.rtl()
+	_error_title.text = UiText.localized("title.save_notice_title", {}, "تعذّر فتح الحفظ السابق" if rtl else "Could Not Open Saved Game")
 	_feedback.text = _text.outcome(_error) if _text.data.get("errors", {}).has(str(_error.message_key)) else _text.text("load_failed")
+	_error_preserved.text = UiText.localized("title.save_preserved_note", {}, "ملف الحفظ محفوظ زي ما هو ولم يتم مسحه." if rtl else "Your save file was kept intact and was not deleted.")
 	_feedback.show()
+	if is_instance_valid(_error_card):
+		_error_card.show()
+
 
 static func boot(parent: Node) -> Label:
 	var status := Label.new()
@@ -317,8 +452,10 @@ static func boot(parent: Node) -> Label:
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.add_theme_font_override("font", CozyTheme.display_font())
 	status.add_theme_font_size_override("font_size", 24)
-	status.add_theme_stylebox_override("normal", CozyTheme.box(Color("#f5e8ce"), Color.TRANSPARENT, 0, 20))
+	status.add_theme_color_override("font_color", CozyTheme.DUSK_TEXT)
+	status.add_theme_stylebox_override("normal", CozyTheme.flat_box(CozyTheme.DUSK_SURFACE, 0, 0, 20, 20, Color.TRANSPARENT, 0))
 	parent.add_child(status)
 	status.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return status

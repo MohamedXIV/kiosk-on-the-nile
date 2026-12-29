@@ -1,7 +1,7 @@
 class_name CameraHudBar
 extends Control
-## Warm Cairo CozyTheme floating top-right 3D camera & view control strip.
-## Mobile-first (>=44x44 touch targets), bilingual (ar_EG / en), RTL/LTR aware.
+## Stitch Deep Corniche Dusk floating top-right 3D camera & view control strip.
+## Mobile-first (>=44-48px touch targets), bilingual (ar_EG / en), RTL/LTR aware.
 
 signal build_toggled
 signal anchor_cycled
@@ -12,6 +12,7 @@ signal zoom_in_pressed
 signal zoom_out_pressed
 
 const TOUCH_MIN := Vector2(44, 44)
+const COMPACT_TOUCH_MIN := Vector2(48, 48)
 const ICON_SIZE := 18
 
 var _configured: bool = false
@@ -36,7 +37,7 @@ var _locale_connected: bool = false
 
 
 class _CrosshairIcon extends Control:
-	var ink_color: Color = CozyTheme.INK
+	var ink_color: Color = CozyTheme.DUSK_TEXT
 
 	func _draw() -> void:
 		var c := size * 0.5
@@ -79,28 +80,42 @@ func configure() -> void:
 
 	_row = HBoxContainer.new()
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_row.add_theme_constant_override("separation", 4)
+	_row.add_theme_constant_override("separation", 5)
 	_row.alignment = BoxContainer.ALIGNMENT_END
 	_panel.add_child(_row)
 
-	_build_btn = _make_button("decor", func(): build_toggled.emit())
-	_walls_btn = _make_button("walls", func(): walls_cycled.emit())
-	_floor_btn = _make_button("floor", func(): floor_toggled.emit())
-	_anchor_btn = _make_button("camera", func(): anchor_cycled.emit())
+	_build_btn = _make_button("decor", func():
+		Soundscape.play_ui(&"ui_confirm")
+		build_toggled.emit())
+	_walls_btn = _make_button("walls", func():
+		Soundscape.play_ui(&"camera_click")
+		walls_cycled.emit())
+	_floor_btn = _make_button("floor", func():
+		Soundscape.play_ui(&"floor_switch")
+		floor_toggled.emit())
+	_anchor_btn = _make_button("camera", func():
+		Soundscape.play_ui(&"camera_click")
+		anchor_cycled.emit())
 
-	_recenter_btn = _make_icon_button(func(): recenter_pressed.emit())
+	_recenter_btn = _make_icon_button(func():
+		Soundscape.play_ui(&"camera_click")
+		recenter_pressed.emit())
 	var crosshair := _CrosshairIcon.new()
 	crosshair.name = "CrosshairIcon"
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	crosshair.offset_left = -11.0
 	crosshair.offset_right = 11.0
-	crosshair.offset_top = -13.5
-	crosshair.offset_bottom = 8.5
+	crosshair.offset_top = -12.5
+	crosshair.offset_bottom = 9.5
 	_recenter_btn.add_child(crosshair)
 
-	_zoom_out_btn = _make_glyph_button("-", func(): zoom_out_pressed.emit())
-	_zoom_in_btn = _make_glyph_button("+", func(): zoom_in_pressed.emit())
+	_zoom_out_btn = _make_glyph_button("-", func():
+		Soundscape.play_ui(&"camera_click")
+		zoom_out_pressed.emit())
+	_zoom_in_btn = _make_glyph_button("+", func():
+		Soundscape.play_ui(&"camera_click")
+		zoom_in_pressed.emit())
 
 	for btn in [_build_btn, _walls_btn, _floor_btn, _anchor_btn, _recenter_btn, _zoom_out_btn, _zoom_in_btn]:
 		_row.add_child(btn)
@@ -116,7 +131,13 @@ func configure() -> void:
 func _fit_top_margin() -> void:
 	var vp := get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
 	var short_land := CozyTheme.short_landscape_for(vp)
-	offset_top = 74.0 if short_land else 80.0
+	var safe := SheetControls.safe_area_insets(vp)
+	offset_top = (76.0 if short_land else 84.0) + float(safe.get("top", 0.0))
+	offset_right = -(10.0 + float(safe.get("right", 0.0)))
+	var btn_min := COMPACT_TOUCH_MIN if SheetControls.is_touch_compact(vp) else TOUCH_MIN
+	for btn in [_build_btn, _walls_btn, _floor_btn, _anchor_btn, _recenter_btn, _zoom_out_btn, _zoom_in_btn]:
+		if is_instance_valid(btn):
+			btn.custom_minimum_size = btn_min
 
 
 func _exit_tree() -> void:
@@ -243,6 +264,7 @@ func _make_button(icon_key: String, callback: Callable) -> Button:
 	btn.add_theme_constant_override("icon_max_width", ICON_SIZE)
 	btn.add_theme_constant_override("h_separation", 4)
 	btn.pressed.connect(callback)
+	UiJuice.attach_button(btn, &"default")
 	return btn
 
 
@@ -255,6 +277,7 @@ func _make_icon_button(callback: Callable) -> Button:
 	btn.autowrap_mode = TextServer.AUTOWRAP_OFF
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.pressed.connect(callback)
+	UiJuice.attach_button(btn, &"default")
 	return btn
 
 
@@ -268,10 +291,14 @@ func _make_glyph_button(glyph: String, callback: Callable) -> Button:
 	btn.autowrap_mode = TextServer.AUTOWRAP_OFF
 	btn.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	btn.text_direction = Control.TEXT_DIRECTION_LTR
+	btn.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	btn.set_meta("pin_ltr", true)
 	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	btn.focus_mode = Control.FOCUS_ALL
+	btn.add_theme_font_override("font", CozyTheme.mono_font())
 	btn.add_theme_font_size_override("font_size", 18)
 	btn.pressed.connect(callback)
+	UiJuice.attach_button(btn, &"default")
 	return btn
 
 

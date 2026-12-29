@@ -290,54 +290,72 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 	_market_decor_shop_btn = Button.new()
 	_market_decor_shop_btn.theme = ui_theme
 	_market_decor_shop_btn.theme_type_variation = "PrimaryButton"
-	_market_decor_shop_btn.text = "سوق الأثاث والدهانات"
+	_market_decor_shop_btn.text = _w3d_loc("world3d.decor_shop", "سوق الأثاث والدهانات", "Furniture & Paint Shop")
 	_market_decor_shop_btn.icon = CozyTheme.icon_texture("bag")
 	_market_decor_shop_btn.expand_icon = true
 	_market_decor_shop_btn.add_theme_constant_override("icon_max_width", 18)
 	_market_decor_shop_btn.focus_mode = Control.FOCUS_ALL
+	_market_decor_shop_btn.custom_minimum_size = Vector2(180, 48)
 	_market_decor_shop_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_market_decor_shop_btn.offset_left = -196
+	_market_decor_shop_btn.offset_left = -212
 	_market_decor_shop_btn.offset_right = -12
-	_market_decor_shop_btn.offset_top = 118
-	_market_decor_shop_btn.offset_bottom = 162
+	_market_decor_shop_btn.offset_top = 128
+	_market_decor_shop_btn.offset_bottom = 176
 	_market_decor_shop_btn.pressed.connect(open_market_decor_shop)
+	UiJuice.attach_button(_market_decor_shop_btn, &"primary")
 	overlay_host.add_child(_market_decor_shop_btn)
 
-	# Stairwell transition & Interactive Furniture / Bath HUD buttons
+	# Stairwell transition & Interactive Furniture / Bath HUD buttons (Stitch Dusk/Amber StyleBoxFlat)
 	_stair_action_btn = Button.new()
-	_stair_action_btn.text = "انزل السلم ⬇ (E)"
+	_stair_action_btn.theme = ui_theme
+	_stair_action_btn.theme_type_variation = "PrimaryButton"
+	_stair_action_btn.text = "%s (%s)" % [_w3d_loc("world3d.stairs_down", "انزل السلم ⬇", "Go Downstairs ⬇"), _context_key_hint]
 	_stair_action_btn.focus_mode = Control.FOCUS_NONE
+	_stair_action_btn.custom_minimum_size = Vector2(176, 48)
 	_stair_action_btn.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_stair_action_btn.offset_left = -88
-	_stair_action_btn.offset_right = 88
+	_stair_action_btn.offset_left = -96
+	_stair_action_btn.offset_right = 96
 	_stair_action_btn.offset_top = 56
-	_stair_action_btn.offset_bottom = 88
+	_stair_action_btn.offset_bottom = 104
 	_stair_action_btn.pressed.connect(_use_stairs_transition)
 	_stair_action_btn.visible = false
+	UiJuice.attach_button(_stair_action_btn, &"primary")
 	overlay_host.add_child(_stair_action_btn)
 
 	_interact_btn = Button.new()
-	_interact_btn.text = "تفاعل (E)"
+	_interact_btn.theme = ui_theme
+	_interact_btn.theme_type_variation = "NileButton"
+	_interact_btn.text = "%s (%s)" % [_w3d_loc("world3d.interact", "تفاعل", "Interact"), _context_key_hint]
 	_interact_btn.focus_mode = Control.FOCUS_NONE
+	_interact_btn.custom_minimum_size = Vector2(216, 48)
 	_interact_btn.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_interact_btn.offset_left = -112
-	_interact_btn.offset_right = 112
-	_interact_btn.offset_top = 94
-	_interact_btn.offset_bottom = 126
+	_interact_btn.offset_left = -114
+	_interact_btn.offset_right = 114
+	_interact_btn.offset_top = 110
+	_interact_btn.offset_bottom = 158
 	_interact_btn.pressed.connect(trigger_nearby_interaction)
 	_interact_btn.visible = false
+	UiJuice.attach_button(_interact_btn, &"primary")
 	overlay_host.add_child(_interact_btn)
 
 	_interact_toast_lbl = Label.new()
+	_interact_toast_lbl.theme = ui_theme
 	_interact_toast_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_interact_toast_lbl.offset_left = -220
 	_interact_toast_lbl.offset_right = 220
-	_interact_toast_lbl.offset_top = 132
-	_interact_toast_lbl.offset_bottom = 162
+	_interact_toast_lbl.offset_top = 164
+	_interact_toast_lbl.offset_bottom = 200
 	_interact_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_interact_toast_lbl.add_theme_color_override("font_color", Color("#ffe7a8"))
+	_interact_toast_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_interact_toast_lbl.text_direction = Control.TEXT_DIRECTION_AUTO
+	_interact_toast_lbl.add_theme_font_override("font", CozyTheme.display_font())
+	_interact_toast_lbl.add_theme_font_size_override("font_size", 14)
+	_interact_toast_lbl.add_theme_color_override("font_color", CozyTheme.DUSK_TEXT)
+	_interact_toast_lbl.add_theme_stylebox_override("normal", CozyTheme.flat_box(Color(CozyTheme.DUSK_SURFACE.r, CozyTheme.DUSK_SURFACE.g, CozyTheme.DUSK_SURFACE.b, 0.95), 4, CozyTheme.RADIUS_PILL, 14, 6, CozyTheme.AMBER, 2))
 	_interact_toast_lbl.visible = false
 	overlay_host.add_child(_interact_toast_lbl)
+	if LocaleService.current != null and not LocaleService.current.changed.is_connected(_refresh_overlay_locale):
+		LocaleService.current.changed.connect(_refresh_overlay_locale)
 
 	_decor_placed_root = Node3D.new()
 	_decor_placed_root.name = "DecorPlacedFurniture"
@@ -505,16 +523,29 @@ func _step_apartment_player(screen_input: Vector2, delta: float) -> void:
 		(_apt_player_node as CharacterVisual3D).set_turn_rate(angle_difference(prev_yaw, _apt_yaw) / maxf(delta, 0.001))
 
 
+func _w3d_loc(key: String, fallback_ar: String, fallback_en: String) -> String:
+	var rtl := LocaleService.current == null or LocaleService.current.rtl()
+	return UiText.localized(key, {}, fallback_ar if rtl else fallback_en)
+
+
+func _refresh_overlay_locale() -> void:
+	if is_instance_valid(_market_decor_shop_btn):
+		_market_decor_shop_btn.text = _w3d_loc("world3d.decor_shop", "سوق الأثاث والدهانات", "Furniture & Paint Shop")
+	if is_instance_valid(_stair_action_btn):
+		var stair_base := _w3d_loc("world3d.stairs_up", "اطلع السطوح ⬆", "Go to Rooftop ⬆") if _viewing_lower_floor else _w3d_loc("world3d.stairs_down", "انزل السلم ⬇", "Go Downstairs ⬇")
+		_stair_action_btn.text = "%s (%s)" % [stair_base, _context_key_hint]
+
+
 func _use_stairs_transition() -> void:
 	if _location_id != &"rooftop":
 		return
 	if _viewing_lower_floor:
 		set_rooftop_floor(false)
-		_show_toast("طلعت للسطوح — هواء القاهرة العليل!")
+		_show_toast(_w3d_loc("world3d.toast_rooftop", "طلعت للسطوح — هواء القاهرة العليل!", "Back on the rooftop — fresh Cairo air!"))
 	else:
 		set_apartment_player_position(Vector2(0.0, 2.35))
 		set_rooftop_floor(true)
-		_show_toast("نزلت للدور الأرضي للشقق — امشِ بالـ WASD واستكشف!")
+		_show_toast(_w3d_loc("world3d.toast_apartment", "نزلت للدور الأرضي للشقق — استكشف المكان!", "Downstairs in the apartments."))
 
 
 func _update_proximity_prompts(delta: float) -> void:
@@ -547,13 +578,13 @@ func _update_proximity_prompts(delta: float) -> void:
 	_near_stairs = near_stairs
 	if is_instance_valid(_stair_action_btn):
 		_stair_action_btn.visible = near_stairs and not prompt_callback.is_valid()
-		var stair_base := "اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇"
+		var stair_base := _w3d_loc("world3d.stairs_up", "اطلع السطوح ⬆", "Go to Rooftop ⬆") if _viewing_lower_floor else _w3d_loc("world3d.stairs_down", "انزل السلم ⬇", "Go Downstairs ⬇")
 		_stair_action_btn.text = "%s (%s)" % [stair_base, _context_key_hint]
 
 	# 2. Interactive Bath & Placed Furniture proximity prompt (strictly inside actual bathroom room + wall LOS)
 	_active_interaction = {}
 	if _is_inside_bathroom_trigger(p_xz, _viewing_lower_floor):
-		_active_interaction = {"kind": &"bath", "label": "استخدام الحمام"}
+		_active_interaction = {"kind": &"bath", "label": _w3d_loc("world3d.use_bath", "استخدام الحمام", "Use Bathroom")}
 	elif is_instance_valid(_decor_dock):
 		var best_d := 1.35
 		for rec in _decor_dock.get_placed_items():
@@ -568,10 +599,11 @@ func _update_proximity_prompts(delta: float) -> void:
 				if cid == &"tv_crt":
 					best_d = d
 					var is_on := bool((rec.node as Node3D).get_meta(&"tv_on", false))
-					_active_interaction = {"kind": &"tv", "node": rec.node, "label": ("إطفاء التلفزيون" if is_on else "تشغيل التلفزيون")}
+					var tv_lbl := _w3d_loc("world3d.tv_off", "إطفاء التلفزيون", "Turn Off TV") if is_on else _w3d_loc("world3d.tv_on", "تشغيل التلفزيون", "Turn On TV")
+					_active_interaction = {"kind": &"tv", "node": rec.node, "label": tv_lbl}
 				elif cid in [&"salon_sofa", &"armchair", &"kanaba", &"bed"]:
 					best_d = d
-					_active_interaction = {"kind": &"seat", "node": rec.node, "pos": rec.pos, "label": "جلوس / راحة"}
+					_active_interaction = {"kind": &"seat", "node": rec.node, "pos": rec.pos, "label": _w3d_loc("world3d.sit_rest", "جلوس / راحة", "Sit / Rest")}
 
 	if is_instance_valid(_interact_btn):
 		_interact_btn.visible = not _active_interaction.is_empty() and not prompt_callback.is_valid()
@@ -581,7 +613,7 @@ func _update_proximity_prompts(delta: float) -> void:
 		if not _active_interaction.is_empty():
 			prompt_callback.call({"key": _context_key_hint, "label": str(_active_interaction.label)})
 		elif near_stairs:
-			var stair_base := "اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇"
+			var stair_base := _w3d_loc("world3d.stairs_up", "اطلع السطوح ⬆", "Go to Rooftop ⬆") if _viewing_lower_floor else _w3d_loc("world3d.stairs_down", "انزل السلم ⬇", "Go Downstairs ⬇")
 			prompt_callback.call({"key": _context_key_hint, "label": stair_base})
 		else:
 			prompt_callback.call({})
@@ -593,7 +625,8 @@ func get_context_action() -> Dictionary:
 	if not _active_interaction.is_empty():
 		return _active_interaction
 	if _near_stairs:
-		return {"kind": &"stairs", "label": ("اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇")}
+		var stair_base := _w3d_loc("world3d.stairs_up", "اطلع السطوح ⬆", "Go to Rooftop ⬆") if _viewing_lower_floor else _w3d_loc("world3d.stairs_down", "انزل السلم ⬇", "Go Downstairs ⬇")
+		return {"kind": &"stairs", "label": stair_base}
 	return {}
 
 
@@ -602,13 +635,13 @@ func set_context_action_key_hint(key_label: String) -> void:
 	if is_instance_valid(_interact_btn) and _interact_btn.visible and not _active_interaction.is_empty():
 		_interact_btn.text = "%s (%s)" % [str(_active_interaction.label), _context_key_hint]
 	if is_instance_valid(_stair_action_btn) and _stair_action_btn.visible:
-		var stair_base := "اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇"
+		var stair_base := _w3d_loc("world3d.stairs_up", "اطلع السطوح ⬆", "Go to Rooftop ⬆") if _viewing_lower_floor else _w3d_loc("world3d.stairs_down", "انزل السلم ⬇", "Go Downstairs ⬇")
 		_stair_action_btn.text = "%s (%s)" % [stair_base, _context_key_hint]
 	if prompt_callback.is_valid():
 		if not _active_interaction.is_empty():
 			prompt_callback.call({"key": _context_key_hint, "label": str(_active_interaction.label)})
 		elif _near_stairs:
-			var stair_base := "اطلع السطوح ⬆" if _viewing_lower_floor else "انزل السلم ⬇"
+			var stair_base := _w3d_loc("world3d.stairs_up", "اطلع السطوح ⬆", "Go to Rooftop ⬆") if _viewing_lower_floor else _w3d_loc("world3d.stairs_down", "انزل السلم ⬇", "Go Downstairs ⬇")
 			prompt_callback.call({"key": _context_key_hint, "label": stair_base})
 
 
@@ -621,7 +654,7 @@ func trigger_nearby_interaction() -> bool:
 	var kind: StringName = _active_interaction.kind
 	if kind == &"bath":
 		trigger_player_pick_pulse()
-		_show_toast("انتعشت في الحمام — طاقة متجددة وجاهز لليوم!")
+		_show_toast(_w3d_loc("world3d.toast_bath", "انتعشت في الحمام — طاقة متجددة وجاهز لليوم!", "Refreshed and ready for the day!"))
 		return true
 	elif kind == &"tv":
 		var tv_node: Node3D = _active_interaction.node
@@ -630,13 +663,13 @@ func trigger_nearby_interaction() -> bool:
 			var next_on := not bool(tv_node.get_meta(&"tv_on", false))
 			set_crt_tv_power(tv_node, next_on)
 			WorldTween.bump(tv_node)
-			_show_toast("التلفزيون شغال — سهرة قاهرية!" if next_on else "تم إطفاء التلفزيون.")
+			_show_toast(_w3d_loc("world3d.toast_tv_on", "التلفزيون شغال — سهرة قاهرية!", "TV is on — cozy Cairo evening!") if next_on else _w3d_loc("world3d.toast_tv_off", "تم إطفاء التلفزيون.", "TV turned off."))
 			return true
 	elif kind == &"seat":
 		_apt_player_seated = not _apt_player_seated
 		if _viewing_lower_floor and is_instance_valid(_apt_player_node):
 			_apt_player_node.position.y = -0.26 if _apt_player_seated else 0.0
-		_show_toast("استراحة هادية على الأثاث..." if _apt_player_seated else "قمت من الاستراحة.")
+		_show_toast(_w3d_loc("world3d.toast_seated", "استراحة هادية على الأثاث…", "Taking a quiet rest…") if _apt_player_seated else _w3d_loc("world3d.toast_stood", "قمت من الاستراحة.", "Stood up."))
 		return true
 	return false
 
@@ -857,6 +890,7 @@ func deactivate() -> void:
 	_active = false
 	_market_mode = false
 	_location_id = &""
+	Soundscape.set_apartment_view(false)
 	_mid_dragging = false
 	_right_down = false
 	_right_dragged = false
@@ -1219,6 +1253,8 @@ func toggle_rooftop_floor() -> void:
 func set_rooftop_floor(lower: bool) -> void:
 	if _location_id != &"rooftop": return
 	_viewing_lower_floor = lower
+	Soundscape.set_apartment_view(lower)
+	Soundscape.play_ui(&"floor_switch")
 	if is_instance_valid(_rooftop_upper_level): _rooftop_upper_level.visible = not lower
 	if is_instance_valid(_apartment_interior_level): _apartment_interior_level.visible = lower
 	if is_instance_valid(props): props.visible = not lower
@@ -1709,3 +1745,9 @@ func get_quality_tier() -> String:
 
 func sample_render_metrics() -> Dictionary:
 	return QualityProfile.sample_render_metrics(viewport)
+
+
+func _exit_tree() -> void:
+	if LocaleService.current != null and LocaleService.current.changed.is_connected(_refresh_overlay_locale):
+		LocaleService.current.changed.disconnect(_refresh_overlay_locale)
+	Soundscape.set_apartment_view(false)
