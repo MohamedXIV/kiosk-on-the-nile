@@ -16,31 +16,31 @@ from pathlib import Path
 OUT_DIR = Path("assets/ui/nile")
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-# Exact warm Cairo storybook ink & stroke style from items.svg / icons.svg
-INK = "#543c2b"
-S_ITEM = f'stroke="{INK}" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"'
+# Stitch Tactile Espresso Ink & palette harmonized across all Nile SVG icons
+INK = "#201B0C"
+S_ITEM = f'stroke="{INK}" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"'
 S_UI = f'stroke="{INK}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"'
 
-# Palette
-CREAM = "#f5e8ce"
-CREAM_HI = "#fff7e6"
-SAND = "#e6cfa2"
-SAND_LO = "#c9a876"
-WOOD = "#9e6b3f"
-WOOD_HI = "#c89560"
-WOOD_DK = "#6b4425"
-OLIVE = "#62824a"
-OLIVE_HI = "#86a85e"
-OLIVE_DK = "#3f592c"
-NILE = "#37818a"
-NILE_HI = "#67adb5"
-NILE_DK = "#21535a"
-TERRA = "#c45d36"
-TERRA_HI = "#df8258"
-TERRA_DK = "#8b3b1e"
-BRASS = "#e5b94e"
-BRASS_HI = "#f7dc84"
-BRASS_DK = "#a87e28"
+# Palette (Stitch Warm Papyrus, Deep Dusk, Nile Teal, Amber Lantern, Mint Tea, Terracotta)
+CREAM = "#FFF9EF"
+CREAM_HI = "#FFFDF8"
+SAND = "#F1E8CF"
+SAND_LO = "#D4C29D"
+WOOD = "#9E6B3F"
+WOOD_HI = "#C89560"
+WOOD_DK = "#6B4425"
+OLIVE = "#5BB381"
+OLIVE_HI = "#7DCA9D"
+OLIVE_DK = "#2E6D4B"
+NILE = "#1F6E78"
+NILE_HI = "#5FAAB3"
+NILE_DK = "#124A52"
+TERRA = "#A7391D"
+TERRA_HI = "#D46444"
+TERRA_DK = "#752612"
+BRASS = "#F2A93B"
+BRASS_HI = "#FFDF9A"
+BRASS_DK = "#A8741E"
 COPPER = "#c9793f"
 COPPER_HI = "#e6a26c"
 COPPER_DK = "#874a20"
@@ -796,6 +796,42 @@ def build_items_svg() -> None:
     print(f"WROTE items_atlas_v2.svg ({len(items_manifest)} items + {len(foods_manifest)} foods, {cols*cell}x{rows*cell})")
 
 
+def build_clock_svg() -> None:
+    """Stitch 64x64 Sun-and-Nile circular clock dial (Dusk sky, Nile wave, dashed amber arc, Espresso Ink rim)."""
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
+        '<defs>'
+        '<clipPath id="dialClip"><circle cx="32" cy="31" r="27"/></clipPath>'
+        '</defs>'
+        # Tactile 2px bottom Espresso Ink shadow rim
+        '<circle cx="32" cy="33" r="29" fill="#201B0C"/>'
+        # Outer Espresso Ink ring + Deep Corniche Dusk sky disc
+        '<circle cx="32" cy="31" r="28.5" fill="#1D303A" stroke="#201B0C" stroke-width="2.5"/>'
+        '<g clip-path="url(#dialClip)">'
+        # Subtle upper dusk sky zenith glow
+        '<circle cx="32" cy="18" r="22" fill="#243A45" fill-opacity="0.65"/>'
+        # Dashed Amber Lantern sun arc across the sky
+        '<path d="M10 38 A24 24 0 0 1 54 38" fill="none" stroke="#F2A93B" stroke-width="2.2" stroke-dasharray="4 3" stroke-linecap="round"/>'
+        # Emblematic Sun disc perched along the arc with Espresso Ink outline
+        '<circle cx="44" cy="20" r="6" fill="#F2A93B" stroke="#201B0C" stroke-width="2"/>'
+        '<circle cx="42.5" cy="18.5" r="1.8" fill="#FFDF9A"/>'
+        # Nile River wave band across lower dial
+        '<path d="M4 40 Q18 35 32 40 T60 40 L60 60 L4 60 Z" fill="#1F6E78" stroke="#201B0C" stroke-width="2" stroke-linejoin="round"/>'
+        # Gentle shimmering Nile water highlight
+        '<path d="M12 45 Q22 42 32 45 T52 45" fill="none" stroke="#8BD2DD" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.75"/>'
+        '<path d="M18 51 Q26 49 34 51 T48 51" fill="none" stroke="#8BD2DD" stroke-width="1.3" stroke-linecap="round" stroke-opacity="0.5"/>'
+        '</g>'
+        # Crisp outer rim and subtle brass cardinal ticks
+        '<circle cx="32" cy="31" r="28.5" fill="none" stroke="#201B0C" stroke-width="2.5"/>'
+        '<circle cx="32" cy="5.5" r="1.8" fill="#F2A93B" stroke="#201B0C" stroke-width="1"/>'
+        '<path d="M6.5 31h3M54.5 31h3" stroke="#FDF4DC" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.65"/>'
+        '</svg>\n'
+    )
+    (OUT_DIR / "clock.svg").write_text(svg, encoding="utf-8")
+    print("WROTE clock.svg (64x64 Stitch Sun-and-Nile dial)")
+
+
 if __name__ == "__main__":
+    build_clock_svg()
     build_extra_ui_svg()
     build_items_svg()
