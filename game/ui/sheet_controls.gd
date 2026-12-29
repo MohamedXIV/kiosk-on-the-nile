@@ -97,7 +97,7 @@ static func min_touch_height(viewport_size: Vector2 = Vector2.ZERO) -> float:
 
 static func safe_area_insets(viewport_size: Vector2) -> Dictionary:
 	var zero := {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
-	if DisplayServer.get_name() == "headless" or viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+	if DisplayServer.get_name() == "headless" or not OS.has_feature("mobile") or viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return zero
 	var screen_size := DisplayServer.screen_get_size()
 	if screen_size.x <= 0 or screen_size.y <= 0:
@@ -107,11 +107,13 @@ static func safe_area_insets(viewport_size: Vector2) -> Dictionary:
 		return zero
 	var sx := viewport_size.x / float(screen_size.x)
 	var sy := viewport_size.y / float(screen_size.y)
+	var max_x := viewport_size.x * 0.12
+	var max_y := viewport_size.y * 0.10
 	return {
-		"left": maxf(0.0, float(safe.position.x) * sx),
-		"top": maxf(0.0, float(safe.position.y) * sy),
-		"right": maxf(0.0, float(screen_size.x - safe.end.x) * sx),
-		"bottom": maxf(0.0, float(screen_size.y - safe.end.y) * sy),
+		"left": clampf(float(safe.position.x) * sx, 0.0, max_x),
+		"top": clampf(float(safe.position.y) * sy, 0.0, max_y),
+		"right": clampf(float(screen_size.x - safe.end.x) * sx, 0.0, max_x),
+		"bottom": clampf(float(screen_size.y - safe.end.y) * sy, 0.0, max_y),
 	}
 
 # ---------------------------------------------------------------------------

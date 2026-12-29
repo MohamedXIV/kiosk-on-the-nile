@@ -60,6 +60,8 @@ class _MastheadFlourish extends Control:
 func configure(text: UiText, can_continue: bool, config: SessionConfig = null, preview_session: GameSession = null, has_saved_state: bool = false) -> void:
 	_text = text
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layout_direction = Control.LAYOUT_DIRECTION_LTR
+	set_meta("pin_ltr", true)
 	theme = text.make_theme()
 
 	var background := ColorRect.new()
@@ -81,6 +83,7 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig = null, p
 
 	_masthead_card = PanelContainer.new()
 	_masthead_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_masthead_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_masthead_card.add_theme_stylebox_override("panel", CozyTheme.flat_box(Color(CozyTheme.DUSK_SURFACE.r, CozyTheme.DUSK_SURFACE.g, CozyTheme.DUSK_SURFACE.b, 0.88), 4, CozyTheme.RADIUS_LG, 22, 12))
 	_masthead.add_child(_masthead_card)
 
@@ -379,10 +382,12 @@ func _fit() -> void:
 
 	var title_width := minf(extent.x - pad_left - pad_right, 680.0)
 	_heading.add_theme_font_size_override("font_size", 32 if compact else 44)
+	_masthead.custom_minimum_size.x = title_width
 	_masthead.size = Vector2(title_width, _masthead.get_combined_minimum_size().y)
 	_masthead.position = Vector2((extent.x - title_width) * 0.5, pad_top)
 
 	var width := minf(344.0, extent.x - pad_left - pad_right)
+	_actions.custom_minimum_size.x = width
 	_actions.size = Vector2(width, _actions.get_combined_minimum_size().y)
 	var x := (extent.x - width) * 0.5 if compact else (pad_left if LocaleService.current.rtl() else extent.x - width - pad_right)
 	_actions.position = Vector2(x, maxf(_masthead.position.y + _masthead.size.y + 12.0, extent.y - _actions.size.y - pad_bottom))
