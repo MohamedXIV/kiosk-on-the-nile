@@ -113,7 +113,16 @@ func configure(text: UiText, session: GameSession) -> void:
  hide()
 func _fit_station_art() -> void:
  if not is_instance_valid(_station_art):return
- _station_art.custom_minimum_size=Vector2.ONE*(32.0 if _gameplay_mode else COMPACT_STATION_SIZE if CozyTheme.compact_for(get_viewport_rect().size) else REGULAR_STATION_SIZE)
+ var extent := get_viewport_rect().size
+ var short_land := CozyTheme.short_landscape_for(extent)
+ _station_art.custom_minimum_size=Vector2.ONE*(32.0 if _gameplay_mode else COMPACT_STATION_SIZE if CozyTheme.compact_for(extent) else REGULAR_STATION_SIZE)
+ if is_instance_valid(_station_strip):
+  var tab_h := 36.0 if short_land else 46.0
+  for child in _station_strip.get_children():
+   if child is Button:
+    child.custom_minimum_size.y = tab_h
+ if is_instance_valid(_feedback):
+  _feedback.visible = not _feedback.text.is_empty()
 
 func _fit_action_pages() -> void:
  var paged := bool(get_meta("gameplay_overlay",false)) and CozyTheme.compact_for(get_viewport_rect().size)
@@ -214,7 +223,8 @@ func _sync_slots() -> void:
   if stations.size()>1:
    var tab := UiText.button(label, func(): _choose_slot(idx))
    tab.theme_type_variation = "StationTabActive" if selected else "StationTabIdle"
-   tab.custom_minimum_size = Vector2(0, 46)
+   tab.autowrap_mode = TextServer.AUTOWRAP_OFF
+   tab.custom_minimum_size = Vector2(0, 38 if CozyTheme.short_landscape_for(get_viewport_rect().size) else 46)
    tab.icon = CozyTheme.icon_texture(flame_key)
    tab.expand_icon = true
    tab.add_theme_constant_override("icon_max_width", 18)

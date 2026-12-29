@@ -92,7 +92,7 @@ func _run() -> void:
   var source := _cookware_control(main._recipe_panel,"cookware:mount:starter_frying_pan")
   var target := _cookware_control(main._recipe_panel,"cookware:drop_stove")
   if not _require(source!=null and target!=null and target._can_drop_data(Vector2.ZERO,source.payload),"cookware drag endpoint "+language):return
-  var bad := source.payload.duplicate(true);bad.item_id="invented_pan"
+  var bad: Dictionary = (source as CookingDragButton).payload.duplicate(true);bad.item_id="invented_pan"
   if not _require(not target._can_drop_data(Vector2.ZERO,bad),"cookware invalid drag "+language):return
   target._drop_data(Vector2.ZERO,source.payload)
   for frame in range(5):await process_frame
@@ -217,7 +217,8 @@ func _run() -> void:
   main._recipe_panel.present(range_id)
   for frame in range(5):await process_frame
   var picker := main._recipe_panel._slot_picker
-  if not _require(picker.visible and picker.item_count==3,"range slot selector "+language):return
+  var strip := main._recipe_panel._station_strip
+  if not _require(strip.visible and picker.item_count==3 and strip.get_child_count()==3,"range slot selector "+language):return
   if not _require(picker.get_item_text(0)==UiText.localized("cooking.slot.left") and picker.get_item_text(1)==UiText.localized("cooking.slot.right") and picker.get_item_text(2)==UiText.localized("cooking.slot.oven"),"localized range slots "+language):return
   picker.select(1);picker.item_selected.emit(1)
   for frame in range(5):await process_frame
@@ -236,7 +237,7 @@ func _run() -> void:
    root.size=extent
    for frame in range(8):await process_frame
    if not _require(root.get_visible_rect().grow(1).encloses(main._recipe_panel.get_global_rect()),"range panel bounds "+language+str(extent)):return
-   if not _require(main._recipe_panel.get_global_rect().grow(1).encloses(picker.get_global_rect()),"range picker bounds "+language+str(extent)):return
+   if not _require(main._recipe_panel.get_global_rect().grow(1).encloses(strip.get_global_rect()),"range picker bounds "+language+str(extent)):return
   picker.select(1);picker.item_selected.emit(1)
   for frame in range(5):await process_frame
   var remove := _cookware_control(main._recipe_panel,"cookware:remove")
@@ -515,7 +516,10 @@ func _run() -> void:
   for frame in range(4):await process_frame
   if not _require(main._market_hub.visible and not main._shop_panel.visible,"back to market "+str(id)):return
  if not _require(main._session.shops.snapshot().receipts.size()==2 and main._session.wallet.balance<balance,"two market receipts"):return
- if not _require(is_equal_approx(main._session.clock.world_minutes-start_minutes,10.0),"one outbound market leg"):return
+ var market_route: Dictionary = main._session.config.section("travel").routes.market
+ var outbound_min := float(market_route.outbound_minutes)
+ var return_min := float(market_route.return_minutes)
+ if not _require(is_equal_approx(main._session.clock.world_minutes-start_minutes,outbound_min),"one outbound market leg"):return
  main._market_hub._return_buttons[&"kiosk"].pressed.emit()
  for frame in range(4):await process_frame
  if not _require(travel.journey.data.phase=="returning" and not main._market_backdrop.visible and main._journey_panel.visible,"market return begins"):return
@@ -523,7 +527,7 @@ func _run() -> void:
  travel.tick({})
  for frame in range(8):await process_frame
  if not _require(main._session.location_id==&"kiosk" and not main._market_hub.visible and not main._shop_panel.visible and not main._market_backdrop.visible and not main._journey_panel.visible,"market return completes"):return
- if not _require(is_equal_approx(main._session.clock.world_minutes-start_minutes,20.0),"one market return leg"):return
+ if not _require(is_equal_approx(main._session.clock.world_minutes-start_minutes,outbound_min+return_min),"one market return leg"):return
  print("MARKET_MAIN_SMOKE_PASS")
  # Open a live ordinary order through the actual personal topic signal,
  # then exercise both confirmation paths on the installed Main payment panel.
@@ -570,9 +574,13 @@ func _run() -> void:
  print("STARTUP_SMOKE_PASS")
  quit(0)
 
-func _cookware_control(panel: RecipePanel,key: String) -> CookingDragButton:
- for button in panel.find_children("*","Button",true,false):
-  if button.get_meta("recipe_focus","")==key and button is CookingDragButton:return button
+func _cookware_control(panel: RecipePanel,key: String) -> Control:
+ for control in panel.find_children("*","Control",true,false):
+  if control.get_meta("recipe_focus","")==key:
+   if key!="cookware:drop_stove" and not (control is CookingDragButton):continue
+   return control
+ if key=="cookware:mounted":
+  return _cookware_control(panel,"cookware:remove")
  return null
 
 func _place_range(session: GameSession,id: StringName) -> bool:

@@ -312,14 +312,16 @@ func play_action(result: ActionResult) -> void:
 
 
 func play_cooking_feedback(kind: String, delay_sec: float = 0.0) -> void:
-	if _muted:
-		return
 	var stream: AudioStream = _cooking_cues.get(kind, _cue_streams.get(kind, null))
 	if stream == null:
 		return
+	var is_mastery := kind == "mastery" or kind == "mastery_chime"
+	if _muted:
+		if not is_mastery and is_instance_valid(_cooking_player):
+			_cooking_player.stream = stream
+		return
 	var now_ms := Time.get_ticks_msec()
 	var effective_delay := delay_sec
-	var is_mastery := kind == "mastery" or kind == "mastery_chime"
 	if is_mastery and effective_delay <= 0.0 and _last_cooking_ms > 0 and (now_ms - _last_cooking_ms) <= MASTERY_COOLDOWN_MS:
 		effective_delay = MASTERY_BLOOM_DELAY
 	if effective_delay > 0.0:

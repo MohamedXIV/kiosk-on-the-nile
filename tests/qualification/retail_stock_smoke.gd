@@ -42,18 +42,21 @@ func _run() -> void:
   if not _require(locale.set_locale(entry.lang).ok,"language"):return
   fixture._approach(session,StringName(entry.host.item_id))
   panel._filter.select(InventoryPanel.KINDS.find("purchase_bag"))
-  panel._selected_items[str(bag)]=entry.goods.item_id
+  panel._active_container_id=str(bag)
+  panel._selected_item_id=str(entry.goods.item_id)
   panel.open();UiText.refresh_tree(hud);hud.suppress_prompts()
   for frame in range(12):await process_frame
   var destination:=str(entry.host.item_id)+":"+str(entry.kind)
   var stock: Button
-  for button in panel._rows.find_children("*","Button",true,false):
+  for button in panel._inspector_box.find_children("*","Button",true,false):
    if button.get_meta("inventory_focus","")=="stock:"+str(entry.goods.item_id)+":"+destination:stock=button;break
   if not _require(is_instance_valid(stock) and not stock.disabled,"stock button "+entry.lang):return
-  panel._scroll.ensure_control_visible(stock)
+  var insp_scroll := panel._inspector_box.get_parent() as ScrollContainer
+  var scroll_host: ScrollContainer = insp_scroll if insp_scroll != null else panel._grid_scroll
+  scroll_host.ensure_control_visible(stock)
   for frame in range(6):await process_frame
   var rect:=stock.get_global_rect()
-  if not _require(rect.size.y>=44 and panel._scroll.get_global_rect().grow(1).encloses(rect) and root.get_visible_rect().grow(1).encloses(panel.get_global_rect()),"compact action bounds "+entry.lang):return
+  if not _require(rect.size.y>=44 and scroll_host.get_global_rect().grow(1).encloses(rect) and root.get_visible_rect().grow(1).encloses(panel.get_global_rect()),"compact action bounds "+entry.lang):return
   if not _require(stock.text.begins_with("Stock" if entry.lang=="en" else "رصّ"),"localized action"):return
   var out:=OS.get_environment("RETAIL_CAPTURE_DIR")
   if not out.is_empty():
@@ -89,18 +92,21 @@ func _run() -> void:
  for lang in ["en","ar_EG"]:
   if not _require(locale.set_locale(lang).ok,"sale language"):return
   panel._filter.select(InventoryPanel.KINDS.find(kind))
-  panel._selected_items[sold_container]=receipt.stock.id
+  panel._active_container_id=sold_container
+  panel._selected_item_id=str(receipt.stock.id)
   panel.open();UiText.refresh_tree(hud);hud.suppress_prompts()
   for frame in range(12):await process_frame
   var sale_label:Label
   var price_label:Label
-  for label in panel._rows.find_children("*","Label",true,false):
+  for label in panel._inspector_box.find_children("*","Label",true,false):
    if label.text.begins_with("Last sale" if lang=="en" else "آخر بيعة"):sale_label=label
    if label.text.begins_with("Sale price" if lang=="en" else "سعر البيع"):price_label=label
   if not _require(is_instance_valid(sale_label) and is_instance_valid(price_label),"retail receipt and price "+lang):return
-  panel._scroll.ensure_control_visible(sale_label)
+  var insp_scroll := panel._inspector_box.get_parent() as ScrollContainer
+  var scroll_host: ScrollContainer = insp_scroll if insp_scroll != null else panel._grid_scroll
+  scroll_host.ensure_control_visible(sale_label)
   for frame in range(6):await process_frame
-  if not _require(panel._scroll.get_global_rect().grow(1).encloses(sale_label.get_global_rect()),"retail receipt reachable "+lang):return
+  if not _require(scroll_host.get_global_rect().grow(1).encloses(sale_label.get_global_rect()),"retail receipt reachable "+lang):return
   var out:=OS.get_environment("RETAIL_CAPTURE_DIR")
   if not out.is_empty():
    await RenderingServer.frame_post_draw

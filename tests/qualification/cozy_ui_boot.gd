@@ -178,7 +178,7 @@ func _open_area(layer: CanvasLayer) -> void:
    if _area.begins_with("inventory_raw"):
     var raw: Dictionary=session.items.instances(&"kebda_portion")[0]
     if _area=="inventory_raw_expired":session.clock.elapse_minutes(float(session.items.definition(&"kebda_portion").raw_expiry_minutes)*4+1)
-    panel._filter.select(InventoryPanel.KINDS.find("cold"));panel._selected_items[raw.container_id]=raw.id
+    panel._filter.select(InventoryPanel.KINDS.find("cold"));panel._active_container_id=str(raw.container_id);panel._selected_item_id=str(raw.id)
    panel.open()
   "liver_marinating","liver_marinated","liver_marinated_coat":
    if not _require(FryerFixture.equip(session,"kebda_pane"),"liver preparation stock"):return
@@ -729,7 +729,7 @@ func _review_action_geometry() -> bool:
   return is_instance_valid(workspace) and workspace._kind=="prepare" and workspace._art.is_visible_in_tree()
  if _area.begins_with("inventory_raw") and surface is InventoryPanel:
   var raw: Dictionary=session.items.instances(&"kebda_portion")[0]
-  for control in surface._rows.find_children("*","Button",true,false):
+  for control in surface._inspector_box.find_children("*","Button",true,false):
    if control.get_meta("inventory_focus","")!="discard_raw:"+str(raw.id):continue
    if control.disabled!=(_area=="inventory_raw"):return false
    surface._scroll.ensure_control_visible(control)
@@ -959,7 +959,7 @@ func _capture(exit_code: int=0) -> void:
   var surface:=_visible_area_panel() as InventoryPanel
   var raw: Dictionary=session.items.instances(&"kebda_portion")[0]
   var discard: Button
-  for control in surface._rows.find_children("*","Button",true,false):
+  for control in surface._inspector_box.find_children("*","Button",true,false):
    if control.get_meta("inventory_focus","")=="discard_raw:"+str(raw.id):discard=control;break
   if not is_instance_valid(discard) or discard.disabled:exit_code=1
   else:

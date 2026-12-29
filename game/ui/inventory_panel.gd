@@ -431,6 +431,8 @@ func _render() -> void:
 	var state := _session.items.storage_view()
 	var held := _session.items.get_item(_session.inventory.held_id())
 	_render_held_strip(held)
+	if is_instance_valid(_held_strip):
+		_held_strip.visible = (not short_landscape) or (not held.is_empty())
 
 	var reserved: Dictionary = {}
 	for lines in state.reservations.values():
@@ -466,7 +468,7 @@ func _render() -> void:
 
 	# Build Container Tabs (real Drag-and-Drop drop targets!)
 	SheetControls.clear(_container_tabs)
-	var tab_min_h := 40.0 if short_landscape else 44.0
+	var tab_min_h := 34.0 if short_landscape else 44.0
 	var ordinals: Dictionary = {}
 	for container in containers:
 		ordinals[container.kind] = int(ordinals.get(container.kind, 0)) + 1
@@ -763,6 +765,13 @@ func _render_item_details(parent: VBoxContainer, item: Dictionary, container: Di
 		var retail_lbl := SheetControls.label(ItemText.t("retail_unit_price", {"price": "%.2f" % (float(retail_price) / 100.0)}))
 		retail_lbl.add_theme_font_override("font", CozyTheme.mono_font())
 		parent.add_child(retail_lbl)
+	if container.kind in ["retail_shelf", "retail_cooler"] and _session.service != null:
+		var latest_sales := _session.service.latest_retail_sales()
+		if latest_sales.has(container.host_id):
+			var receipt: Dictionary = latest_sales[container.host_id]
+			var summary := SheetControls.label(ItemText.t("retail_last_sale", {"item": ItemText.definition(_session, receipt.product_id), "price": "%.2f" % (float(receipt.payment) / 100.0)}))
+			SheetControls.muted(summary)
+			parent.add_child(summary)
 
 	# 1-Tap "Move To..." & Action Buttons (Android touch-friendly alongside Drag-and-Drop)
 	var item_id := StringName(str(item.id))

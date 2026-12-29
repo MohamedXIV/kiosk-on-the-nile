@@ -35,7 +35,7 @@ func run(check, _tree) -> void:
  check.is_true(not store.load_directory("/tmp/does-not-exist-kiosk-content").ok)
  check.equal(store.fingerprint, before)
  check.case("external_data_reload_without_engine_rebuild")
- var temporary := "/tmp/kiosk-content-" + str(Time.get_ticks_usec())
+ var temporary := ProjectSettings.globalize_path("user://kiosk-content-" + str(Time.get_ticks_usec()))
  DirAccess.make_dir_recursive_absolute(temporary)
  var file := FileAccess.open(temporary.path_join("manifest.json"), FileAccess.WRITE)
  file.store_string('{"schema_version":1,"sections":{"time":"time.json"}}')

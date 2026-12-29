@@ -153,7 +153,11 @@ static func _bind_or_set_label(lbl: Label, ref_or_text: String) -> void:
 	if ref_or_text.is_empty():
 		lbl.text = ""
 		return
-	if ref_or_text.begins_with("ui.") or (LocaleService.current != null and LocaleService.current.has_key(ref_or_text)):
+	var in_catalog: bool = LocaleService.current != null and (
+		bool(LocaleService.current._catalogs.get(LocaleService.current.locale, {}).has(ref_or_text))
+		or bool(LocaleService.current._catalogs.get("ar_EG", {}).has(ref_or_text))
+	)
+	if ref_or_text.begins_with("ui.") or in_catalog:
 		UiText.bind_control(lbl, ref_or_text)
 	else:
 		lbl.text = ref_or_text
@@ -199,7 +203,8 @@ static func app_header(title_ref: String, subtitle_ref: String, on_back: Callabl
 	var title_lbl := UiText.label()
 	title_lbl.name = "TitleLabel"
 	title_lbl.theme_type_variation = "DuskHeading"
-	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_lbl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_bind_or_set_label(title_lbl, title_ref)
 	title_top.add_child(title_lbl)

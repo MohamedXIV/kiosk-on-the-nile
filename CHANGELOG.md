@@ -5,6 +5,15 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed — Stitch tactile UI overhaul, Cozy Tactile Juice, Android haptics & polyphonic Cairo audio
+
+- Overhauled all 12 core UI screens (HUD & Sun-and-Nile clock dial, Shop, Market Street, Bag & Inventory, Kashkool notebook, Menu & Prices board, Cooking & Prep + all 8 workspaces, Dual-Speaker Dialogue stage, End-of-Day Sleep recap, Title Screen, 3D Build Dock & Floating Bar, Checkout & Bills) and all 16 system surfaces under a unified zero-shader `StyleBoxFlat` Deep Corniche Dusk & Warm Papyrus visual language (`2px` `#201B0C` Espresso Ink borders, `4px` pressable bottom bevels, `>=48dp` mobile touch targets, safe-area insets, and contrast-verified Terracotta/Amber/Nile accents).
+- Bundled SIL OFL **Readex Pro** (display/labels) and **Space Mono** (tabular numerals) alongside **Noto Sans Arabic** and **Cairo**, with live persistent font switching in `PauseMenu -> Settings`.
+- Added a free-standing **Dual-Speaker Pop-Out Dialogue Stage** (`DialoguePanel`, `<=25%` viewport bar area, pixel-art portrait support with clean enamel silhouette fallback, active highlight vs dimmed listener, skewed nameplate ribbons, RTL-safe typewriter reveal), a real read-only **End-of-Day Daily Recap** in `SleepPanel`, and a tactile **Relationship Warmth Meter** in Kashkool's People tab.
+- Added centralized **Cozy Tactile Juice & Android Haptics** (`UiJuice`, `Haptics`, modal scrim transitions, rolling EGP counter + delta pills, rubber receipt stamps, calm ready-dish pulses, `permissions/vibrate=true`) with persisted **Reduced Motion**, **Haptic Vibration**, and **Dialogue Voice Blips** toggles in `PauseMenu -> Settings`.
+- Upgraded `Soundscape` to a 5-bus hierarchy (`Master`, `Ambience` with modal low-pass ducking, `Radio`, `SFX`, `UI`, `Voice`) with an 8-voice polyphonic SFX/UI pool and expanded deterministic Cairo DSP sound cues (`tools/generate_audio.py`, including warm oud hospitality chimes, character-pitched voice blips, tactile UI taps/stamps/page turns, cooking/build SFX, and Market/Apartment ambient beds).
+- **Save compatibility:** No save format change.
+
 ### Added — unified Sims-4 3D Build & Decor mode and clamped 3D Camera Rig
 
 - Integrated `CameraRig3D` (per-location safe envelopes for Kiosk, Rooftop, Apartments, and Market Alley; orthographic zoom/orbit/pan clamping; Front/Iso camera anchors; `near = 1.0`, `far = 95.0`; automatic interior cutaway when zoomed inside `size < 7.2`; dynamic wall cutaway direction from `camera_rig.camera_direction()`).

@@ -32,10 +32,13 @@ func run(check, tree) -> void:
  var primary := UiText.button("Confirm",func():pass);primary.theme=first;SheetControls.primary(primary)
  tree.root.add_child(primary)
  for state in ["normal","hover","pressed"]:
-  var normal: StyleBoxTexture=primary.get_theme_stylebox(state)
-  var mirrored: StyleBoxTexture=primary.get_theme_stylebox(state+"_mirrored")
-  check.equal(mirrored.region_rect,normal.region_rect)
-  check.equal(mirrored.texture,normal.texture)
+  var normal := primary.get_theme_stylebox(state) as StyleBoxFlat
+  var mirrored := primary.get_theme_stylebox(state+"_mirrored") as StyleBoxFlat
+  check.is_true(normal != null and mirrored != null)
+  check.equal(normal.border_color,CozyTheme.ESPRESSO_INK)
+  check.equal(normal.border_width_bottom,2 if state=="pressed" else 4)
+  check.equal(mirrored.bg_color,normal.bg_color)
+  check.equal(mirrored.border_width_bottom,normal.border_width_bottom)
  primary.free()
  check.case("tabbing_to_last_action_reveals_it_in_scroll_region")
  var viewport := SubViewport.new();viewport.size=Vector2i(320,180);tree.root.add_child(viewport)

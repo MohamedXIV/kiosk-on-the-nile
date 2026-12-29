@@ -220,6 +220,7 @@ func configure(session: GameSession, station: StringName, location: StringName, 
 		return
 
 	# Burner is EMPTY: configure real drag-and-drop mount receiver + Cookware Shelf below
+	_burner.set_meta("recipe_focus", "cookware:drop_stove")
 	_burner.accepts = func(data): return not busy and choices.any(func(item): return bool(matches_drag.call(data, item)))
 	_burner.cookware_dropped.connect(func(data):
 		apply_cb.call(session.workflow.mount_cookware(station, StringName(data.item_id), location)))
