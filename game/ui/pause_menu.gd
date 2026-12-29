@@ -226,7 +226,9 @@ func _render_settings() -> void:
 
 	_add_slider(_t("pause.audio_master", "الصوت العام", "Master"), prefs.audio_master if prefs != null else 0.85, func(v): if prefs != null: prefs.set_volume("master", v))
 	_add_slider(_t("pause.audio_ambience", "أجواء المكان", "Ambience"), prefs.audio_ambience if prefs != null else 0.80, func(v): if prefs != null: prefs.set_volume("ambience", v))
-	_add_slider(_t("pause.audio_sfx", "المؤثرات الصوتية", "SFX"), prefs.audio_sfx if prefs != null else 0.90, func(v): if prefs != null: prefs.set_volume("sfx", v))
+	_add_slider(_t("pause.audio_radio", "الراديو", "Radio"), prefs.audio_radio if prefs != null else 0.75, func(v): if prefs != null: prefs.set_volume("radio", v))
+	_add_slider(_t("pause.audio_sfx", "المؤثرات والطبخ", "SFX & Cooking"), prefs.audio_sfx if prefs != null else 0.90, func(v): if prefs != null: prefs.set_volume("sfx", v))
+	_add_slider(_t("pause.audio_ui", "أصوات الواجهة", "UI Sounds"), prefs.audio_ui if prefs != null else 0.85, func(v): if prefs != null: prefs.set_volume("ui", v))
 
 	var blips_btn := _make_toggle("DialogueBlipsToggle", _t("pause.dialogue_blips", "نبرات صوت الحوار", "Dialogue Voice Blips"), prefs.dialogue_blips if prefs != null else true, min_h, func(on: bool):
 		if prefs != null:
@@ -316,8 +318,8 @@ func _render_controls() -> void:
 			"• Use the virtual pad to walk around.\n• Button A for primary action, B for secondary.\n• Drag ingredients onto pans/cups, or tap them directly.\n• Android Back closes the active modal or pauses.")
 	else:
 		info.text = _t("pause.controls_kb",
-			"• WASD أو الأسهم: الحركة\n• E: التفاعل الأساسي\n• F: اختيار إضافي / كل واشرب\n• N: كشكول الحكايات\n• Esc: إغلاق النافذة أو إيقاف مؤقت\n• الطبخ: اسحب المكونات أو اضغط عليها مباشرة",
-			"• WASD / Arrows: Move\n• E: Primary interaction\n• F: Secondary action / Eat & drink\n• N: Notebook\n• Esc: Close modal or Pause\n• Cooking: Drag & drop ingredients or click directly")
+			"• WASD أو الأسهم: الحركة\n• E: التفاعل الأساسي\n• F: اختيار إضافي / كل واشرب\n• B: المخزون والحقيبة\n• N: كشكول الحكايات\n• M: المشاوير والسوق\n• Esc: إغلاق النافذة أو إيقاف مؤقت\n• الطبخ: اسحب المكونات أو اضغط عليها مباشرة",
+			"• WASD / Arrows: Move\n• E: Primary interaction\n• F: Secondary action / Eat & drink\n• B: Bag & Inventory\n• N: Notebook\n• M: Outings & Market\n• Esc: Close modal or Pause\n• Cooking: Drag & drop ingredients or click directly")
 	_body.add_child(info)
 	var back := _icon_btn("actions", _t("pause.back", "رجوع", "Back"), func():
 		_view = "main"; _render(); _fit_card.call_deferred(); UiJuice.animate_tab_content(_body, -1))

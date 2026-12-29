@@ -12,7 +12,9 @@ var language: String = "ar_EG"
 var font_family: String = "readex"
 var audio_master: float = 0.85
 var audio_ambience: float = 0.80
+var audio_radio: float = 0.75
 var audio_sfx: float = 0.90
+var audio_ui: float = 0.85
 var audio_muted: bool = false
 var fatigue_visual_scale: float = 1.0
 var reduced_motion: bool = false
@@ -52,7 +54,9 @@ func load_settings() -> void:
 		haptics_enabled = bool(cfg.get_value("display", "haptics_enabled", haptics_enabled))
 		audio_master = clampf(float(cfg.get_value("audio", "master", audio_master)), 0.0, 1.0)
 		audio_ambience = clampf(float(cfg.get_value("audio", "ambience", audio_ambience)), 0.0, 1.0)
+		audio_radio = clampf(float(cfg.get_value("audio", "radio", audio_radio)), 0.0, 1.0)
 		audio_sfx = clampf(float(cfg.get_value("audio", "sfx", audio_sfx)), 0.0, 1.0)
+		audio_ui = clampf(float(cfg.get_value("audio", "ui", audio_ui)), 0.0, 1.0)
 		audio_muted = bool(cfg.get_value("audio", "muted", audio_muted))
 		dialogue_blips = bool(cfg.get_value("audio", "dialogue_blips", dialogue_blips))
 		var v3d: Variant = cfg.get_value("visuals_3d", "config", {})
@@ -76,7 +80,9 @@ func save_settings() -> void:
 	cfg.set_value("display", "haptics_enabled", haptics_enabled)
 	cfg.set_value("audio", "master", audio_master)
 	cfg.set_value("audio", "ambience", audio_ambience)
+	cfg.set_value("audio", "radio", audio_radio)
 	cfg.set_value("audio", "sfx", audio_sfx)
+	cfg.set_value("audio", "ui", audio_ui)
 	cfg.set_value("audio", "muted", audio_muted)
 	cfg.set_value("audio", "dialogue_blips", dialogue_blips)
 	cfg.set_value("visuals_3d", "config", visuals_3d)
@@ -127,7 +133,9 @@ func set_volume(bus_key: String, value: float) -> void:
 	match bus_key:
 		"master": audio_master = clamped
 		"ambience": audio_ambience = clamped
+		"radio": audio_radio = clamped
 		"sfx": audio_sfx = clamped
+		"ui": audio_ui = clamped
 	apply_audio()
 	save_settings()
 	changed.emit()
@@ -170,17 +178,23 @@ func apply_audio() -> void:
 	if master_idx >= 0:
 		AudioServer.set_bus_mute(master_idx, headless or audio_muted or audio_master <= 0.001)
 		AudioServer.set_bus_volume_db(master_idx, linear_to_db(maxf(audio_master, 0.0001)))
-	for bus_name in ["Ambience", "Radio"]:
-		var idx := AudioServer.get_bus_index(bus_name)
-		if idx >= 0:
-			AudioServer.set_bus_mute(idx, headless or audio_muted or audio_ambience <= 0.001)
-			AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(audio_ambience, 0.0001)))
-	for bus_name in ["SFX", "UI"]:
-		var idx := AudioServer.get_bus_index(bus_name)
-		if idx >= 0:
-			AudioServer.set_bus_mute(idx, headless or audio_muted or audio_sfx <= 0.001)
-			AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(audio_sfx, 0.0001)))
+	var amb_idx := AudioServer.get_bus_index("Ambience")
+	if amb_idx >= 0:
+		AudioServer.set_bus_mute(amb_idx, headless or audio_muted or audio_ambience <= 0.001)
+		AudioServer.set_bus_volume_db(amb_idx, linear_to_db(maxf(audio_ambience, 0.0001)))
+	var radio_idx := AudioServer.get_bus_index("Radio")
+	if radio_idx >= 0:
+		AudioServer.set_bus_mute(radio_idx, headless or audio_muted or audio_radio <= 0.001)
+		AudioServer.set_bus_volume_db(radio_idx, linear_to_db(maxf(audio_radio, 0.0001)))
+	var sfx_idx := AudioServer.get_bus_index("SFX")
+	if sfx_idx >= 0:
+		AudioServer.set_bus_mute(sfx_idx, headless or audio_muted or audio_sfx <= 0.001)
+		AudioServer.set_bus_volume_db(sfx_idx, linear_to_db(maxf(audio_sfx, 0.0001)))
+	var ui_idx := AudioServer.get_bus_index("UI")
+	if ui_idx >= 0:
+		AudioServer.set_bus_mute(ui_idx, headless or audio_muted or audio_ui <= 0.001)
+		AudioServer.set_bus_volume_db(ui_idx, linear_to_db(maxf(audio_ui, 0.0001)))
 	var voice_idx := AudioServer.get_bus_index("Voice")
 	if voice_idx >= 0:
-		AudioServer.set_bus_mute(voice_idx, headless or audio_muted or (not dialogue_blips) or audio_sfx <= 0.001)
-		AudioServer.set_bus_volume_db(voice_idx, linear_to_db(maxf(audio_sfx, 0.0001)))
+		AudioServer.set_bus_mute(voice_idx, headless or audio_muted or (not dialogue_blips) or audio_ui <= 0.001)
+		AudioServer.set_bus_volume_db(voice_idx, linear_to_db(maxf(audio_ui, 0.0001)))

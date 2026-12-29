@@ -835,7 +835,7 @@ func activate_market(session: GameSession) -> void:
 		_camera_hud.set_anchor_state(camera_rig.current_anchor() if camera_rig != null else &"iso")
 		_camera_hud.set_build_active(false)
 		_camera_hud.set_suppressed(_overlay_suppressed)
-	if is_instance_valid(_market_decor_shop_btn): _market_decor_shop_btn.visible = not _overlay_suppressed
+	if is_instance_valid(_market_decor_shop_btn): _market_decor_shop_btn.visible = false
 	_near_stairs = false
 	_active_interaction = {}
 	if prompt_callback.is_valid():
@@ -983,7 +983,8 @@ func set_overlay_buttons_suppressed(suppressed: bool) -> void:
 	if is_instance_valid(_camera_hud):
 		_camera_hud.set_suppressed(suppressed or (not _active and not _market_mode))
 	if is_instance_valid(_market_decor_shop_btn):
-		_market_decor_shop_btn.visible = not suppressed and _market_mode
+		# MarketHub now integrates the Furniture & Paint Shop as its 7th storefront card
+		_market_decor_shop_btn.visible = false
 
 func build_embedded_visuals_controls() -> Control:
 	return PsxPostFx.build_embedded_controls(_visual_cfg, _on_visual_config_changed, _on_visual_config_reset)
@@ -1077,6 +1078,13 @@ func toggle_decor_dock() -> void:
 
 
 func _is_point_over_build_ui(screen_pos: Vector2) -> bool:
+	if _overlay_suppressed:
+		return true
+	var vp := get_viewport()
+	if vp != null:
+		var hovered := vp.gui_get_hovered_control()
+		if is_instance_valid(hovered) and hovered.visible and hovered.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			return true
 	if is_instance_valid(_decor_dock) and _decor_dock.visible and _decor_dock.get_global_rect().has_point(screen_pos):
 		return true
 	if is_instance_valid(_floating_bar) and _floating_bar.visible and _floating_bar.get_global_rect().has_point(screen_pos):

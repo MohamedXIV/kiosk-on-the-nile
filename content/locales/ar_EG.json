@@ -2088,6 +2088,8 @@
     "title.save_notice_title": "تعذّر فتح الحفظ السابق",
     "title.save_preserved_note": "ملف الحفظ محفوظ زي ما هو ولم يتم مسحه.",
     "pause.section_audio": "الصوت والأجواء",
+    "pause.audio_radio": "الراديو",
+    "pause.audio_ui": "أصوات الواجهة",
     "pause.section_comfort": "الراحة واللمس",
     "pause.dialogue_blips": "نبرات صوت الحوار",
     "pause.reduced_motion": "تقليل الحركة والأنيميشن",

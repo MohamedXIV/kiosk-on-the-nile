@@ -2088,6 +2088,8 @@
     "title.save_notice_title": "Could Not Open Saved Game",
     "title.save_preserved_note": "Your save file was kept intact and was not deleted.",
     "pause.section_audio": "Audio & Atmosphere",
+    "pause.audio_radio": "Radio",
+    "pause.audio_ui": "UI Sounds",
     "pause.section_comfort": "Comfort & Tactile",
     "pause.dialogue_blips": "Dialogue Voice Blips",
     "pause.reduced_motion": "Reduced Motion",

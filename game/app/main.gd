@@ -376,6 +376,10 @@ func _install(candidate: GameSession) -> void:
  _shop_panel.configure(_text,_session)
  _market_backdrop=MarketBackdrop.mount(_hud)
  _market_hub=MarketHub.new();_hud.add_child(_market_hub);_market_hub.configure(_text,_session)
+ _market_hub.set_decor_shop_enabled(_use_world_3d and is_instance_valid(_world_3d))
+ _market_hub.decor_shop_requested.connect(func():
+  if _use_world_3d and is_instance_valid(_world_3d):
+   _world_3d.open_market_decor_shop())
  _shop_panel.market_closed.connect(_market_hub.close_shop)
  _supplier_panel=SupplierPanel.new();_hud.add_child(_supplier_panel);_supplier_panel.configure(_text,_session)
  _hud.consume_requested.connect(func():_hud.toast.show_message(_text.outcome(_session.life.consume_held())))
@@ -448,7 +452,13 @@ func _install(candidate: GameSession) -> void:
   _title.queue_free()
   _title=null
  _session.start_new()
+ _session.running = true
+ if _session.build.active: _session.build.cancel()
+ _modals.close_active()
  _sync_world_presentation()
+ if is_instance_valid(_world_3d) and _world_3d.is_build_mode_active():
+  _world_3d.close_decor_dock()
+ get_viewport().gui_release_focus()
  _sound.set_muted(DisplayServer.get_name() == "headless" or _settings.audio_muted)
  if _probe: _probe.session = _session
 func _sync_world_presentation() -> void:
@@ -540,7 +550,8 @@ func _present(delta: float = 0.0) -> void:
   _hud.suppress_prompts()
  _captions.visible=_session.locations.is_physical(_session.location_id)
  if is_instance_valid(_world_3d):
-  _world_3d.set_overlay_buttons_suppressed(_modals.blocking() and _modals.active_id() != "decor_3d")
+  var suppress_3d := (_modals.blocking() and _modals.active_id() != "decor_3d") or _shop_panel.visible or _market_hub.visible or _district_panel.visible or _journey_panel.visible or _hud.dialogue.visible
+  _world_3d.set_overlay_buttons_suppressed(suppress_3d)
  if _is_3d_active() and _world_3d.is_build_mode_active():
   _world_3d.step_build_camera_pan(_raw_move_input(), delta)
  if _modals.blocking():
@@ -626,10 +637,23 @@ func _unhandled_input(event: InputEvent) -> void:
    _hud.sleep_panel.hide()
    get_viewport().set_input_as_handled()
   return
- if event.is_action_pressed("notebook"):
+ var focus_owner := get_viewport().gui_get_focus_owner()
+ var typing_text := focus_owner is LineEdit or focus_owner is TextEdit
+ if not typing_text and event.is_action_pressed("notebook"):
   _toggle_notebook()
   get_viewport().set_input_as_handled()
   return
+ if not typing_text and event is InputEventKey and event.pressed and not event.ctrl_pressed and not event.alt_pressed:
+  if (event.keycode == KEY_B or event.keycode == KEY_I) and not _payment_panel.visible and not MarketHub.browsing(_session):
+   if _inventory_panel.visible: _inventory_panel.hide()
+   else: _inventory_panel.open()
+   get_viewport().set_input_as_handled()
+   return
+  if event.keycode == KEY_M and not _modals.blocking() and not MarketHub.browsing(_session):
+   if _hud._menu.visible: _hud._menu.hide()
+   else: _hud._open_menu(1)
+   get_viewport().set_input_as_handled()
+   return
  if _hud.notebook.visible: return
  if MarketHub.browsing(_session):
   if event.is_action_pressed("cancel") and _shop_panel.visible:_shop_panel._return()
