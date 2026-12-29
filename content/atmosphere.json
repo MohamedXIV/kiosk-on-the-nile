@@ -4,39 +4,99 @@
     "layers": {
       "river": {
         "path": "res://assets/audio/river.wav",
-        "kiosk_gain": 0.12,
-        "rooftop_gain": 0.02
+        "kiosk_gain": 0.14,
+        "rooftop_gain": 0.025,
+        "market_gain": 0.0,
+        "apartment_gain": 0.01
       },
       "sizzle": {
         "path": "res://assets/audio/sizzle.wav",
         "kiosk_gain": 0.16,
-        "rooftop_gain": 0
+        "rooftop_gain": 0.0,
+        "market_gain": 0.0,
+        "apartment_gain": 0.0
       },
       "kettle": {
         "path": "res://assets/audio/kettle.wav",
-        "kiosk_gain": 0.1,
-        "rooftop_gain": 0
+        "kiosk_gain": 0.12,
+        "rooftop_gain": 0.0,
+        "market_gain": 0.0,
+        "apartment_gain": 0.0
       },
       "fan": {
         "path": "res://assets/audio/fan.wav",
-        "kiosk_gain": 0,
-        "rooftop_gain": 0.11
+        "kiosk_gain": 0.0,
+        "rooftop_gain": 0.11,
+        "market_gain": 0.0,
+        "apartment_gain": 0.08
       },
       "radio": {
         "path": "res://assets/audio/radio.wav",
-        "rooftop_gain": 0.045,
-        "kiosk_gain": 0.035
+        "kiosk_gain": 0.055,
+        "rooftop_gain": 0.065,
+        "market_gain": 0.0,
+        "apartment_gain": 0.05
       },
       "oven": {
         "path": "res://assets/audio/fan.wav",
-        "kiosk_gain": 0.02,
-        "rooftop_gain": 0.01
+        "kiosk_gain": 0.04,
+        "rooftop_gain": 0.02,
+        "market_gain": 0.0,
+        "apartment_gain": 0.0
+      },
+      "market_bed": {
+        "path": "res://assets/audio/market_bed.wav",
+        "kiosk_gain": 0.0,
+        "rooftop_gain": 0.0,
+        "market_gain": 0.14,
+        "apartment_gain": 0.0
+      },
+      "apartment_bed": {
+        "path": "res://assets/audio/apartment_bed.wav",
+        "kiosk_gain": 0.0,
+        "rooftop_gain": 0.055,
+        "market_gain": 0.0,
+        "apartment_gain": 0.11
       }
     },
     "cues": {
       "pour": "res://assets/audio/pour.wav",
       "coin": "res://assets/audio/coin.wav",
-      "chime": "res://assets/audio/chime.wav"
+      "chime": "res://assets/audio/chime.wav",
+      "ui_tap_wood": "res://assets/audio/ui_tap_wood.wav",
+      "ui_confirm": "res://assets/audio/ui_confirm.wav",
+      "ui_denied": "res://assets/audio/ui_denied.wav",
+      "ui_tab_paper": "res://assets/audio/ui_tab_paper.wav",
+      "panel_wood_open": "res://assets/audio/panel_wood_open.wav",
+      "panel_close": "res://assets/audio/panel_close.wav",
+      "bag_open": "res://assets/audio/bag_open.wav",
+      "page_turn": "res://assets/audio/page_turn.wav",
+      "pen_scribble": "res://assets/audio/pen_scribble.wav",
+      "ui_save": "res://assets/audio/ui_save.wav",
+      "order_note": "res://assets/audio/order_note.wav",
+      "coin_gain": "res://assets/audio/coin_gain.wav",
+      "coin_spend": "res://assets/audio/coin_spend.wav",
+      "receipt_stamp": "res://assets/audio/receipt_stamp.wav",
+      "hospitality_warm": "res://assets/audio/hospitality_warm.wav",
+      "kiosk_open_bell": "res://assets/audio/kiosk_open_bell.wav",
+      "kiosk_close_latch": "res://assets/audio/kiosk_close_latch.wav",
+      "chop_crisp": "res://assets/audio/chop_crisp.wav",
+      "cookware_clank": "res://assets/audio/cookware_clank.wav",
+      "gas_ignite": "res://assets/audio/gas_ignite.wav",
+      "oven_bell_ding": "res://assets/audio/oven_bell_ding.wav",
+      "mastery_chime": "res://assets/audio/mastery_chime.wav",
+      "burn_warning": "res://assets/audio/burn_warning.wav",
+      "build_grid_tick": "res://assets/audio/build_grid_tick.wav",
+      "build_rotate": "res://assets/audio/build_rotate.wav",
+      "build_place_thud": "res://assets/audio/build_place_thud.wav",
+      "build_store": "res://assets/audio/build_store.wav",
+      "paint_brush": "res://assets/audio/paint_brush.wav",
+      "voice_blip_warm": "res://assets/audio/voice_blip_warm.wav",
+      "radio_tune": "res://assets/audio/radio_tune.wav",
+      "sleep_rest": "res://assets/audio/sleep_rest.wav",
+      "morning_wake": "res://assets/audio/morning_wake.wav",
+      "camera_click": "res://assets/audio/camera_click.wav",
+      "floor_switch": "res://assets/audio/floor_switch.wav"
     }
   },
   "night": {

@@ -190,7 +190,7 @@ func settle(order_id: StringName, mode: StringName, discounted: bool=false) -> A
  if not checked.ok or checked.details.get("duplicate",false):return checked
  _settle(value,mode,discounted)
  settled.emit(value.id,value.visit_id,PreparedItem.from_dict(value.served_item),value.payment)
- return ActionResult.success({"payment":value.payment,"discount_minor":value.discount_minor,"settlement":str(mode),"visit_id":str(value.visit_id),"cue":"coin" if mode==&"paid" else ""})
+ return ActionResult.success({"payment":value.payment,"discount_minor":value.discount_minor,"settlement":str(mode),"visit_id":str(value.visit_id),"cue":"coin" if mode==&"paid" else "hospitality_warm"})
 func complete(order_id: StringName, mode: StringName, offer_alternative: bool=false, discounted: bool=false) -> ActionResult:
  # Production chooses disposition before handover; validate both, then commit
  # both owners before any callback can observe or save a partial transaction.
@@ -211,7 +211,7 @@ func complete(order_id: StringName, mode: StringName, offer_alternative: bool=fa
   _cooking.held_changed.emit()
   handed_over.emit(value.id,value.visit_id,item)
  settled.emit(value.id,value.visit_id,item,value.payment)
- return ActionResult.success({"accepted_substitution":value.accepted_substitution,"payment":value.payment,"discount_minor":value.discount_minor,"settlement":str(mode),"visit_id":str(value.visit_id),"cue":"coin" if mode==&"paid" else ""})
+ return ActionResult.success({"accepted_substitution":value.accepted_substitution,"payment":value.payment,"discount_minor":value.discount_minor,"settlement":str(mode),"visit_id":str(value.visit_id),"cue":"coin" if mode==&"paid" else "hospitality_warm"})
 ## Voluntary withdrawal is limited to an ordinary, live, unserved order.
 func withdraw(order_id: StringName) -> ActionResult:
  var value := order(order_id)

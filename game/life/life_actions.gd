@@ -44,7 +44,7 @@ func travel(destination: StringName) -> ActionResult:
 func toggle_kiosk() -> ActionResult:
  if _session.location_id != &"kiosk": return ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"kiosk_unavailable")
  _session.kiosk_open = not _session.kiosk_open
- return ActionResult.success({"kiosk_open":_session.kiosk_open,"cue":"chime"})
+ return ActionResult.success({"kiosk_open":_session.kiosk_open,"cue":"kiosk_open_bell" if _session.kiosk_open else "kiosk_close_latch"})
 func look_at_river() -> ActionResult:
  _session.needs.apply_delta(0,0,float(_session.config.section("needs").river_mood))
  return ActionResult.success({"cue":"chime"})
