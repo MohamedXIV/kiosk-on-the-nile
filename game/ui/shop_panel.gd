@@ -246,6 +246,7 @@ func configure(text: UiText, session: GameSession) -> void:
 	# --- Papyrus Basket & 2-Step Quote Review Page ---
 	_basket_page = VBoxContainer.new()
 	_basket_page.theme_type_variation = "ContentStack"
+	_basket_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_basket_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_basket_page)
 
@@ -259,6 +260,7 @@ func configure(text: UiText, session: GameSession) -> void:
 
 	var ledger_col := VBoxContainer.new()
 	ledger_col.add_theme_constant_override("separation", 8)
+	ledger_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ledger_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ledger_panel.add_child(ledger_col)
 
@@ -267,12 +269,14 @@ func configure(text: UiText, session: GameSession) -> void:
 
 	_basket_rows = VBoxContainer.new()
 	_basket_scroll = SheetControls.scroll(_basket_rows)
+	_basket_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_basket_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_basket_scroll.custom_minimum_size.y = 56
 	ledger_col.add_child(_basket_scroll)
 
 	var total_card := PanelContainer.new()
 	total_card.theme_type_variation = "PapyrusInset"
+	total_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ledger_col.add_child(total_card)
 	_basket_total = SheetControls.label()
 	_basket_total.add_theme_font_override("font", CozyTheme.mono_font())
@@ -281,6 +285,7 @@ func configure(text: UiText, session: GameSession) -> void:
 
 	var basket_actions := HBoxContainer.new()
 	basket_actions.theme_type_variation = "BannerRow"
+	basket_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_basket_page.add_child(basket_actions)
 
 	_review_button = SheetControls.key_button(text, "shop_review", _review)
@@ -661,7 +666,14 @@ func _set_quantity(id: String, quantity: int) -> void:
 
 func _toggle_basket() -> void:
 	_set_basket_page(not _basket_page.visible)
-	UiJuice.animate_tab_content(_basket_page if _basket_page.visible else _browse, 1 if _basket_page.visible else -1)
+	Soundscape.play_ui(&"ui_tab_paper")
+	var target: Control = _basket_page if _basket_page.visible else _browse
+	if not UiJuice.is_reduced_motion():
+		target.modulate.a = 0.0
+		var tw := target.create_tween()
+		tw.tween_property(target, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		target.modulate.a = 1.0
 
 
 func _set_basket_page(value: bool) -> void:

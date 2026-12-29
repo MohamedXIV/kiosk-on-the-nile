@@ -415,8 +415,8 @@ func _render_dish_grid(entries: Array[Dictionary], food_variants: Dictionary, st
 	SheetControls.clear(_grid_flow)
 	var rtl := LocaleService.current == null or LocaleService.current.rtl()
 	var compact := CozyTheme.compact_for(get_viewport_rect().size)
-	var tile_w := 104.0 if compact else 124.0
-	var tile_h := 112.0 if compact else 126.0
+	var tile_w := 108.0 if compact else 128.0
+	var tile_h := 132.0 if compact else 148.0
 
 	for entry in entries:
 		var kind := str(entry["kind"])
@@ -444,17 +444,19 @@ func _render_dish_grid(entries: Array[Dictionary], food_variants: Dictionary, st
 		btn.theme_type_variation = "PrimaryButton" if is_sel else "QuietButton"
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		btn.clip_contents = true
 		btn.custom_minimum_size = Vector2(tile_w - 10.0, tile_h - 10.0)
 		tile.add_child(btn)
 
 		var vbox := VBoxContainer.new()
 		vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vbox.add_theme_constant_override("separation", 3)
+		vbox.add_theme_constant_override("separation", 2)
+		vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 		vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		vbox.offset_left = 5
-		vbox.offset_right = -5
-		vbox.offset_top = 4
-		vbox.offset_bottom = -6
+		vbox.offset_left = 6
+		vbox.offset_right = -6
+		vbox.offset_top = 6
+		vbox.offset_bottom = -8
 		btn.add_child(vbox)
 
 		var chip := UiText.label(
@@ -470,9 +472,9 @@ func _render_dish_grid(entries: Array[Dictionary], food_variants: Dictionary, st
 
 		var glyph := ItemGlyph.new()
 		_configure_glyph(glyph, kind, id)
-		glyph.custom_minimum_size = Vector2(40 if compact else 48, 40 if compact else 48)
+		glyph.custom_minimum_size = Vector2(32 if compact else 40, 32 if compact else 40)
 		glyph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		glyph.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		vbox.add_child(glyph)
 
 		var name_lbl := UiText.label(_display_name(kind, id))

@@ -1,11 +1,16 @@
 class_name MarketHub
 extends PanelContainer
 ## Ephemeral navigation only. TravelService authorizes stores and returns.
+signal decor_shop_requested
 
 const STORES := ["market", "attar", "cookware", "homewares", "appliances", "second_hand"]
 const ATLAS = preload("res://assets/ui/nile/market_fronts.svg")
 
 var selected_shop: StringName = &""
+var _decor_shop_enabled: bool = false
+var _decor_button: Button
+var _decor_label: Label
+var _decor_badge: Label
 var _session: GameSession
 var _text: UiText
 var _journey_id: String = ""
@@ -195,6 +200,58 @@ func configure(text: UiText, session: GameSession) -> void:
 		_images[id] = image
 		_status_badges[id] = status_badge
 
+	# 7th Storefront Card: 3D Furniture & Paint Shop ("سوق الأثاث والدهانات")
+	_decor_button = UiText.button("", func():
+		Soundscape.play_ui(&"panel_wood_open")
+		Haptics.light()
+		decor_shop_requested.emit())
+	_decor_button.name = "DecorShopStorefront"
+	_decor_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_decor_button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_decor_button.theme_type_variation = "QuietButton"
+	_decor_button.add_theme_stylebox_override("normal", storefront_normal)
+	_decor_button.add_theme_stylebox_override("hover", storefront_hover)
+	_decor_button.add_theme_stylebox_override("pressed", storefront_pressed)
+	_decor_button.add_theme_stylebox_override("disabled", storefront_disabled)
+	_decor_button.visible = _decor_shop_enabled
+	_grid.add_child(_decor_button)
+
+	var d_content := VBoxContainer.new()
+	d_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	d_content.add_theme_constant_override("separation", 3)
+	_decor_button.add_child(d_content)
+	d_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	d_content.offset_left = 8
+	d_content.offset_right = -8
+	d_content.offset_top = 5
+	d_content.offset_bottom = -8
+
+	var d_badge_row := HBoxContainer.new()
+	d_badge_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	d_badge_row.alignment = BoxContainer.ALIGNMENT_END
+	d_content.add_child(d_badge_row)
+
+	_decor_badge = UiText.label("")
+	_decor_badge.theme_type_variation = "AmberBadge"
+	_decor_badge.add_theme_font_size_override("font_size", 10)
+	_decor_badge.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_decor_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	d_badge_row.add_child(_decor_badge)
+
+	var d_icon := CozyTheme.pixel_icon("decor", 44.0)
+	d_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	d_icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	d_content.add_child(d_icon)
+
+	_decor_label = SheetControls.label("")
+	_decor_label.theme_type_variation = "DuskLabel"
+	_decor_label.add_theme_font_override("font", CozyTheme.display_font())
+	_decor_label.add_theme_font_size_override("font_size", 13)
+	_decor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_decor_label.set_meta("centered", true)
+	_decor_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	d_content.add_child(_decor_label)
+
 	_feedback.theme_type_variation = "TerracottaBadge"
 	_feedback.hide()
 	column.add_child(_feedback)
@@ -230,6 +287,12 @@ func configure(text: UiText, session: GameSession) -> void:
 	hide()
 
 
+func set_decor_shop_enabled(enabled: bool) -> void:
+	_decor_shop_enabled = enabled
+	if is_instance_valid(_decor_button):
+		_decor_button.visible = enabled
+
+
 func _fit() -> void:
 	var extent := get_viewport_rect().size
 	var short_landscape := CozyTheme.short_landscape_for(extent)
@@ -240,6 +303,10 @@ func _fit() -> void:
 		button.custom_minimum_size = Vector2(96, height)
 		var badge: Label = _status_badges[id]
 		badge.visible = not short_landscape
+	if is_instance_valid(_decor_button):
+		_decor_button.custom_minimum_size = Vector2(96, height)
+	if is_instance_valid(_decor_badge):
+		_decor_badge.visible = not short_landscape
 	var touch_h := 44.0 if short_landscape else SheetControls.min_touch_height(extent)
 	for button in _return_buttons.values():
 		button.custom_minimum_size = Vector2(110, touch_h)
@@ -297,6 +364,14 @@ func present() -> void:
 		var badge: Label = _status_badges[id]
 		badge.text = UiText.localized("market.open_badge", {}, "مفتوح" if rtl else "Open") if allowed else UiText.localized("market.locked_badge", {}, "مغلق حاليًا" if rtl else "Locked")
 		badge.theme_type_variation = "MintBadge" if allowed else "DuskMuted"
+
+	if is_instance_valid(_decor_button):
+		_decor_button.visible = _decor_shop_enabled
+		if is_instance_valid(_decor_label):
+			_decor_label.text = UiText.localized("world3d.decor_shop", {}, "سوق الأثاث والدهانات" if rtl else "Furniture & Paint Shop")
+			_decor_button.tooltip_text = _decor_label.text
+		if is_instance_valid(_decor_badge):
+			_decor_badge.text = UiText.localized("market.open_badge", {}, "مفتوح" if rtl else "Open")
 
 	var options := _session.travel.return_options()
 	for id in _return_buttons:

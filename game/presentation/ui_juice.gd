@@ -267,6 +267,24 @@ static func animate_tab_content(control: Control, direction: int = 1) -> void:
 			control.remove_meta(&"_ui_juice_tab_base_x")
 		return
 
+	var in_container := control.get_parent() is Container
+	if in_container:
+		control.modulate.a = 0.0
+		var ref_c: WeakRef = weakref(control)
+		var tw_c := control.create_tween()
+		tw_c.set_trans(Tween.TRANS_CUBIC)
+		tw_c.set_ease(Tween.EASE_OUT)
+		tw_c.tween_property(control, "modulate:a", 1.0, 0.14)
+		tw_c.tween_callback(func() -> void:
+			var c: Control = ref_c.get_ref() as Control
+			if is_instance_valid(c):
+				c.modulate.a = 1.0
+				if c.has_meta(&"_ui_juice_tab_tw"):
+					c.remove_meta(&"_ui_juice_tab_tw")
+		)
+		control.set_meta(&"_ui_juice_tab_tw", tw_c)
+		return
+
 	control.set_meta(&"_ui_juice_tab_base_x", base_x)
 	var dir_sign := -1.0 if direction < 0 else 1.0
 	if control.is_layout_rtl():
@@ -516,6 +534,7 @@ static func typewrite(label: Label, full_text: String, speaker_id: String = "", 
 	if label.has_meta(&"_ui_juice_type_cb"):
 		label.remove_meta(&"_ui_juice_type_cb")
 
+	label.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	label.text = full_text
 	var total_chars := full_text.length()
 	if total_chars == 0 or _skip_anim(label):
