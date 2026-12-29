@@ -22,16 +22,20 @@ func configure(session: GameSession,job: Dictionary,station: StringName,command:
  if _kind=="cold_wait":
   _transfer_kind="load" if str(station)==str(job.devices.roast_rotisserie) else "store" if session.inventory.held_id()==_batch_id else "take"
  _art=Art.new();add_child(_art)
- _status=SheetControls.label();add_child(_status)
- if _kind in ["prepare","assemble"]:add_child(SheetControls.label(ItemText.requirements(session,job.definition)))
+ _status=SheetControls.label();_status.theme_type_variation="DuskLabel";add_child(_status)
+ if _kind in ["prepare","assemble"]:
+  var req_lbl := SheetControls.label(ItemText.requirements(session,job.definition))
+  req_lbl.theme_type_variation="DuskMuted"
+  add_child(req_lbl)
  if _kind=="cold_wait" and _transfer_kind in ["store","load"]:
   _source=CookingDragButton.new();_source.name="CarriedMarinade";_source.text=UiText.localized("shawarma.carried")
+  _source.custom_minimum_size.y=48;_source.theme_type_variation="QuietButton"
   _source.payload={"kind":"shawarma_bowl","job_id":str(_job_id),"item_id":str(_batch_id),"station_id":str(_station),"definition_id":str(job.definition.vessel_definition)}
   _source.preview_definition=session.items.definition(StringName(job.definition.vessel_definition));add_child(_source)
-  _source.pressed.connect(_trigger)
+  _source.pressed.connect(_trigger);UiText.attach_juice(_source,&"default")
   _art.accepts=_accepts;_art.transfer=func(_data):_trigger()
  _advance=SheetControls.button(ItemText.step(str(job.recipe_id),job.definition.steps[int(job.step_index)]),_trigger)
- _advance.name="ShawarmaAdvance";_advance.custom_minimum_size.y=44;_advance.set_meta("recipe_focus",str(_job_id)+":advance");SheetControls.primary(_advance);add_child(_advance)
+ _advance.name="ShawarmaAdvance";_advance.custom_minimum_size.y=48;_advance.set_meta("recipe_focus",str(_job_id)+":advance");SheetControls.primary(_advance);add_child(_advance)
  if _kind=="cold_wait":_advance.text=UiText.localized("shawarma."+_transfer_kind)
  update_active(session.workflow.progress_view(_job_id))
 func _available(progress: Dictionary) -> bool:
@@ -66,4 +70,6 @@ func update_active(progress: Dictionary) -> void:
  _status.text=UiText.localized("shawarma.status."+status,{"count":progress.portions})
  _art.update_state({"kind":_kind,"transfer":_transfer_kind,"present":status!="elsewhere","ratio":ratio,"portions":progress.portions,"total":_total,"heat_on":progress.heat_on,"overdone":progress.get("roast_overdone",0),"sellable":progress.sellable,"slicing":progress.slicing})
  _advance.disabled=not _available(progress)
+ if not _advance.disabled:UiJuice.pulse_ready_badge(_advance)
+ else:UiJuice.stop_ready_badge(_advance)
  if is_instance_valid(_source):_source.disabled=_advance.disabled

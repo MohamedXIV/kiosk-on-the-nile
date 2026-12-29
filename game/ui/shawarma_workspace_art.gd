@@ -29,10 +29,16 @@ func _draw() -> void:
  var kind:=str(_state.get("kind","prepare"));var target:=str(_state.get("transfer",""));var ratio:=float(_state.get("ratio",0))
  if kind=="cold_wait" and target!="load":
   draw_rect(Rect2(115,8,130,124),Color("#7a9696"));draw_rect(Rect2(125,18,110,104),Color("#dbe8e5"));draw_line(Vector2(125,92),Vector2(235,92),Color("#829d9c"),3)
-  if target=="store" or not _state.get("present",true):draw_rect(Rect2(140,35,80,60),Color("#668b89"),false,2);return
+  if target=="store" or not _state.get("present",true):
+   draw_drop_highlight(Rect2(115,8,130,124), drop_highlight or target=="store")
+   draw_stage_border(SURFACE)
+   return
  if kind=="batch_heat" or target=="load":
   draw_rect(Rect2(115,8,130,124),Color("#575c58"));draw_rect(Rect2(123,15,114,105),Color("#a5aaa2"));draw_line(Vector2(180,16),Vector2(180,112),Color("#5a615c"),4)
-  if target=="load":draw_rect(Rect2(142,24,76,86),Color("#e6dfcf"),false,2);return
+  if target=="load":
+   draw_drop_highlight(Rect2(115,8,130,124), true)
+   draw_stage_border(SURFACE)
+   return
   if _state.get("heat_on",false):
    for y in [30,54,78,102]:draw_rect(Rect2(129,y,5,15),Color("#ee9c55"))
    draw_feedback_steam(Vector2(180, 26), 18.0)
@@ -47,14 +53,17 @@ func _draw() -> void:
   draw_drop_highlight(Rect2(115,8,130,124), drop_highlight)
   draw_feedback_ripple(Vector2(180, 68), 48.0, pulse_fraction("sizzle"))
   draw_mastery_sparkles(Vector2(180, 66))
+  draw_stage_border(SURFACE)
   return
  if kind=="assemble":
   draw_circle(Vector2(180,70),51,Color("#e8d0a2"));draw_circle(Vector2(180,70),44,Color("#d2a168"))
   for n in range(14):
    var p:=Vector2(180,70)+Vector2.from_angle(n*2.4)*sqrt(float(n+1))*9
    draw_line(p-Vector2(7,3),p+Vector2(6,4),Color("#9f633a"),6,true)
+  draw_stage_border(SURFACE)
   return
  draw_circle(Vector2(180,68),49,Color("#747c77"));draw_circle(Vector2(180,68),43,Color("#c3b18d"))
  for n in range(12):
   var p:=Vector2(180,68)+Vector2.from_angle(n*2.4)*sqrt(float(n+1))*10
   draw_line(p-Vector2(7,3),p+Vector2(7,4),Color("#dca184").lerp(Color("#c48e57"),ratio),9,true)
+ draw_stage_border(SURFACE)

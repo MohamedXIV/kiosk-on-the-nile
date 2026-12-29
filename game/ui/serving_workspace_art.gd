@@ -73,7 +73,9 @@ func _draw() -> void:
  draw_rect(BOARD,Color("#e2cdab"));draw_rect(BOARD,Color("#8b755a"),false,1.5)
  var format: String=_draft.get("format","")
  if format.is_empty():
-  draw_arc(CENTER,40,0,TAU,48,Color("#a68c68"),2,true);draw_line(CENTER-Vector2(10,0),CENTER+Vector2(10,0),Color("#a68c68"),2);draw_line(CENTER-Vector2(0,10),CENTER+Vector2(0,10),Color("#a68c68"),2);return
+  draw_arc(CENTER,40,0,TAU,48,Color("#a68c68"),2,true);draw_line(CENTER-Vector2(10,0),CENTER+Vector2(10,0),Color("#a68c68"),2);draw_line(CENTER-Vector2(0,10),CENTER+Vector2(0,10),Color("#a68c68"),2)
+  draw_stage_border(SURFACE)
+  return
  if format=="sandwich":
   _oval(CENTER,Vector2(86,39),Color("#92663f"));_oval(CENTER-Vector2(0,3),Vector2(83,36),Color("#d5a15d"));_oval(CENTER-Vector2(0,4),Vector2(74,27),Color("#f3d69e"))
  elif format=="sandwich_fino":
@@ -105,3 +107,4 @@ func _draw() -> void:
  draw_drop_highlight(BOARD, drop_highlight)
  draw_feedback_ripple(CENTER, 56.0, pulse_fraction("add"))
  draw_mastery_sparkles(CENTER)
+ draw_stage_border(SURFACE)

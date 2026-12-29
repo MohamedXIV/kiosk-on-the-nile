@@ -22,32 +22,45 @@ func configure(session: GameSession,job: Dictionary,station: StringName,advance:
  var step: Dictionary=job.definition.steps[int(job.step_index)]
  _kind=str(step.kind)
  _art=Art.new();add_child(_art)
- _status=SheetControls.label();add_child(_status)
+ _status=SheetControls.label();_status.theme_type_variation="DuskLabel";add_child(_status)
  if _kind=="prepare":
-  add_child(SheetControls.label(ItemText.requirements(session,job.definition)))
+  var req_lbl := SheetControls.label(ItemText.requirements(session,job.definition))
+  req_lbl.theme_type_variation="DuskMuted"
+  add_child(req_lbl)
  if _kind=="transfer":
   var row:=SheetControls.columns(self,480)
   _source=CookingDragButton.new();_source.name="CarriedPot";_source.text=UiText.localized("pot.carried")
+  _source.custom_minimum_size.y=48;_source.theme_type_variation="QuietButton"
   _source.payload={"kind":"portable_pot","job_id":str(_job_id),"batch_id":_batch_id,"station_id":str(_station),"definition_id":str(job.definition.cookware_definition)}
   _source.preview_definition=session.items.definition(StringName(job.definition.cookware_definition))
   _source.pressed.connect(advance);row.add_child(_source)
   _source.set_meta("recipe_focus",str(_job_id)+":carried_pot")
   _target=CookingDragButton.new();_target.name="LoadPot";_target.text=ItemText.step(str(job.recipe_id),step)
+  _target.custom_minimum_size.y=48;_target.theme_type_variation="PrimaryButton"
   _target.accepts=_accepts
-  _target.transfer=func(_data):advance.call()
-  _target.pressed.connect(advance)
-  _target.set_meta("recipe_focus",str(_job_id)+":advance");SheetControls.primary(_target);row.add_child(_target)
+  _target.transfer=func(_data):
+   Soundscape.play_ui(&"cookware_clank");Haptics.medium();advance.call()
+  _target.pressed.connect(func():
+   Soundscape.play_ui(&"cookware_clank");Haptics.medium();advance.call())
+  _target.set_meta("recipe_focus",str(_job_id)+":advance");row.add_child(_target)
   _art.accepts=_accepts;_art.transfer=func(_data):advance.call()
  elif _kind in ["prepare","soak"]:
   _advance=SheetControls.button(ItemText.step(str(job.recipe_id),step),advance)
-  _advance.name="PotAdvance";_advance.custom_minimum_size.y=44;_advance.set_meta("recipe_focus",str(_job_id)+":advance")
+  _advance.name="PotAdvance";_advance.custom_minimum_size.y=48;_advance.set_meta("recipe_focus",str(_job_id)+":advance")
   SheetControls.primary(_advance);add_child(_advance)
  if _kind in ["passive_heat","batch_hold"]:
   var heat_row:=HFlowContainer.new();heat_row.name="PotHeat";add_child(heat_row)
+  var flame_icons := {"off":"flame_off","low":"flame_low","medium":"flame_med","high":"flame_high"}
   for heat in RecipeProcesses.HEATS:
    var heat_id: String=heat
-   var button:=SheetControls.button(UiText.localized("cooking.heat."+heat_id),func():change_heat.call(heat_id))
-   button.custom_minimum_size=Vector2(76,44);button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+   var button:=SheetControls.button(UiText.localized("cooking.heat."+heat_id),func():
+    var prev_heat := str(_session.workflow.progress_view(_job_id).get("heat","off"))
+    if prev_heat=="off" and heat_id!="off":
+     Soundscape.play_ui(&"gas_ignite");Haptics.light()
+    change_heat.call(heat_id))
+   button.icon=CozyTheme.icon_texture(str(flame_icons.get(heat_id,"flame_off")))
+   button.expand_icon=true;button.add_theme_constant_override("icon_max_width",20)
+   button.custom_minimum_size=Vector2(84,48);button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
    button.set_meta("recipe_focus",str(_job_id)+":heat:"+heat_id);heat_row.add_child(button);_heat_buttons[heat_id]=button
  update_active(session.workflow.progress_view(_job_id))
 func _accepts(data: Variant) -> bool:
@@ -72,8 +85,15 @@ func update_active(progress: Dictionary) -> void:
    elif holding.dry:status+=" · "+UiText.localized("pot.holding_dry")
    elif progress.heat in ["medium","high"]:status+=" · "+UiText.localized("pan.holding_overheat")
  if _status.text!=status:_status.text=status
- if is_instance_valid(_advance):_advance.disabled=_kind=="prepare" and ratio<1
+ if is_instance_valid(_advance):
+  _advance.disabled=_kind=="prepare" and ratio<1
+  if not _advance.disabled and (_kind=="prepare" or (_kind=="soak" and ratio>=1)):UiJuice.pulse_ready_badge(_advance)
+  else:UiJuice.stop_ready_badge(_advance)
  if is_instance_valid(_target):
   var can_load:=_accepts(_source.payload)
   _source.disabled=not can_load;_target.disabled=not can_load
- for heat in _heat_buttons:_heat_buttons[heat].disabled=progress.heat==heat
+  if can_load:UiJuice.pulse_ready_badge(_target)
+  else:UiJuice.stop_ready_badge(_target)
+ for heat in _heat_buttons:
+  _heat_buttons[heat].disabled=progress.heat==heat
+  _heat_buttons[heat].theme_type_variation="StationTabActive" if progress.heat==heat else "StationTabIdle"

@@ -5,8 +5,10 @@ var _controller: BuildController
 var _text: UiText
 var _choices := OptionButton.new()
 var _status := Label.new()
+var _rule_badge := Label.new()
 var _x := SpinBox.new()
 var _y := SpinBox.new()
+var _stepper_buttons: Array[Button] = []
 var _host := OptionButton.new()
 var _rotation: int = 0
 var _updating: bool = false
@@ -19,7 +21,7 @@ var _store: Button
 const DOCK_WIDTH := 840.0
 const DOCK_HEIGHT := 268.0
 const DOCK_EDGE := 12.0
-const FIELD_HEIGHT := 44.0
+const FIELD_HEIGHT := 48.0
 func configure(text: UiText, controller: BuildController, session: GameSession) -> void:
  _controller=controller
  _text=text
@@ -32,7 +34,11 @@ func configure(text: UiText, controller: BuildController, session: GameSession) 
  var box := VBoxContainer.new()
  box.add_theme_constant_override("separation",6)
  add_child(box)
- SheetControls.header(box,text.key_label("arrange_title"),text,func():_controller.cancel();hide();closed.emit(),"actions","SectionNile")
+ var title_lbl := text.key_label("arrange_title")
+ SheetControls.header(box,title_lbl,text,func():_controller.cancel();hide();closed.emit(),"actions","SectionNile")
+ var hdr_panel := title_lbl.get_parent().get_parent() as PanelContainer
+ if is_instance_valid(hdr_panel):
+  hdr_panel.add_child(SheetControls.brass_rivets())
  # Only the selection/placement tools scroll. Close and action buttons stay visible.
  var body := VBoxContainer.new()
  body.add_theme_constant_override("separation",6)
@@ -67,23 +73,48 @@ func configure(text: UiText, controller: BuildController, session: GameSession) 
  tools.add_child(placement)
  var coordinates := HFlowContainer.new()
  coordinates.layout_direction=Control.LAYOUT_DIRECTION_LTR
+ coordinates.set_meta("pin_ltr",true)
  coordinates.add_theme_constant_override("h_separation",6)
+ coordinates.add_theme_constant_override("v_separation",4)
  placement.add_child(coordinates)
  for pair in [["X",_x],["Y",_y]]:
   var coordinate := HBoxContainer.new()
+  coordinate.layout_direction=Control.LAYOUT_DIRECTION_LTR
+  coordinate.set_meta("pin_ltr",true)
   coordinate.add_theme_constant_override("separation",4)
   coordinates.add_child(coordinate)
   var axis := UiText.label(pair[0])
+  axis.theme_type_variation="DuskHeading"
+  axis.add_theme_font_size_override("font_size",14)
   axis.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
   coordinate.add_child(axis)
   var field: SpinBox=pair[1]
   field.min_value=-256
   field.max_value=256
   field.step=1
-  field.custom_minimum_size=Vector2(92,FIELD_HEIGHT)
+  field.custom_minimum_size=Vector2(76,FIELD_HEIGHT)
   field.get_line_edit().text_direction=Control.TEXT_DIRECTION_LTR
   field.get_line_edit().alignment=HORIZONTAL_ALIGNMENT_CENTER
+  field.get_line_edit().add_theme_font_override("font",CozyTheme.mono_font())
+  var dec_btn := UiText.button("−",func():
+   if not field.editable:return
+   field.value=clampf(field.value-1.0,field.min_value,field.max_value)
+   Soundscape.play_ui(&"build_grid_tick")
+   Haptics.light())
+  dec_btn.theme_type_variation="QuietButton"
+  dec_btn.custom_minimum_size=Vector2(44,FIELD_HEIGHT)
+  var inc_btn := UiText.button("+",func():
+   if not field.editable:return
+   field.value=clampf(field.value+1.0,field.min_value,field.max_value)
+   Soundscape.play_ui(&"build_grid_tick")
+   Haptics.light())
+  inc_btn.theme_type_variation="QuietButton"
+  inc_btn.custom_minimum_size=Vector2(44,FIELD_HEIGHT)
+  coordinate.add_child(dec_btn)
   coordinate.add_child(field)
+  coordinate.add_child(inc_btn)
+  _stepper_buttons.append(dec_btn)
+  _stepper_buttons.append(inc_btn)
   field.value_changed.connect(func(_value):if not _updating:_preview())
  _host.fit_to_longest_item=false
  _host.clip_text=true
@@ -91,18 +122,43 @@ func configure(text: UiText, controller: BuildController, session: GameSession) 
  _host.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
  placement.add_child(_host)
  _host.item_selected.connect(_select_host)
+ var status_row := HFlowContainer.new()
+ status_row.add_theme_constant_override("h_separation",8)
+ status_row.add_theme_constant_override("v_separation",4)
+ body.add_child(status_row)
+ _rule_badge.theme_type_variation="MintBadge"
+ _rule_badge.autowrap_mode=TextServer.AUTOWRAP_OFF
+ _rule_badge.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+ _rule_badge.hide()
+ status_row.add_child(_rule_badge)
  _status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- _status.theme_type_variation="Muted"
- body.add_child(_status)
+ _status.theme_type_variation="DuskMuted"
+ _status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ status_row.add_child(_status)
  _actions=HBoxContainer.new()
  _actions.add_theme_constant_override("separation",6)
  box.add_child(_actions)
  _rotate=SheetControls.key_button(text,"arrange_rotate",rotate_selection)
- _confirm=SheetControls.key_button(text,"arrange_confirm",func():_controller.confirm())
+ _rotate.theme_type_variation="QuietButton"
+ _confirm=SheetControls.key_button(text,"arrange_confirm",func():
+  var res := _controller.confirm()
+  if res.ok:
+   Soundscape.play_ui(&"build_place_thud")
+   Haptics.medium()
+  else:
+   UiJuice.pulse_denied(_status))
  SheetControls.primary(_confirm)
- _store=SheetControls.key_button(text,"arrange_store",func():_controller.store_selected();_refresh_choices())
+ _store=SheetControls.key_button(text,"arrange_store",func():
+  var res := _controller.store_selected()
+  if res.ok:
+   Soundscape.play_ui(&"build_store")
+   Haptics.light()
+  else:
+   UiJuice.pulse_denied(_status)
+  _refresh_choices())
+ SheetControls.danger(_store)
  for button in [_rotate,_confirm,_store]:
-  button.custom_minimum_size=Vector2(88,44)
+  button.custom_minimum_size=Vector2(88,48)
   button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
   _actions.add_child(button)
  LocaleService.current.changed.connect(func():
@@ -163,10 +219,14 @@ func move_cursor(cell: Vector2i) -> void:
  _x.value=cell.x
  _y.value=cell.y
  _updating=false
+ Soundscape.play_ui(&"build_grid_tick")
+ Haptics.light()
  _preview()
 func rotate_selection() -> void:
  if _controller.request==null:return
  _rotation=(_rotation+1)%4
+ Soundscape.play_ui(&"build_rotate")
+ Haptics.light()
  _preview()
 func _preview() -> void:
  if _controller.request==null:return
@@ -180,6 +240,8 @@ func _update_enabled() -> void:
  _store.disabled=not selected
  _x.editable=selected
  _y.editable=selected
+ for step_btn in _stepper_buttons:
+  if is_instance_valid(step_btn):step_btn.disabled=not selected
  _host.disabled=not selected
 func _present_result() -> void:
  _update_enabled()
@@ -187,7 +249,10 @@ func _present_result() -> void:
  if _controller.request!=null:
   var policy: Dictionary=_controller.definition(StringName(_controller_items_definition_for_request())).get("placement",{})
   var key := "arrange_inside" if policy.get("environment")=="interior" else "arrange_outside" if policy.get("environment")=="exterior" else "arrange_either"
-  _status.text+="\n"+_text.text(key)
+  _rule_badge.text=_text.text(key)
+  _rule_badge.show()
+ else:
+  _rule_badge.hide()
 
 func _controller_items_definition_for_request() -> String:
  for item in _controller.choices():

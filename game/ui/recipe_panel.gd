@@ -47,6 +47,9 @@ var _reheat_button: Button
 var _reheat_meter: ProgressBar
 var _reheat_item_id: StringName
 var _reheat_taking:=false
+var _last_tab_index: int = 0
+var _warned_jobs: Dictionary = {}
+var _ready_notified_jobs: Dictionary = {}
 const COMPACT_WIDTH := 740.0
 const COMPACT_STATION_SIZE := 40.0
 const REGULAR_STATION_SIZE := 64.0
@@ -54,12 +57,17 @@ func configure(text: UiText, session: GameSession) -> void:
  _session=session;_text=text;theme=text.make_theme();_hygiene_data=session.config.section("hygiene")
  SheetControls.shell(self,1100,92,14)
  theme_type_variation="CookingBoard"
+ add_child(SheetControls.dusk_dot_grid())
  var column := VBoxContainer.new();column.theme_type_variation="ContentStack";add_child(column)
  SheetControls.header(column,_heading,text,hide,"hunger","SectionClay")
  _header=_heading.get_parent() as HBoxContainer
+ var banner_panel := _header.get_parent() as PanelContainer
+ if is_instance_valid(banner_panel):
+  banner_panel.add_child(SheetControls.brass_rivets())
  _close=_header.get_child(_header.get_child_count()-1) as Button
  _manage=SheetControls.button(UiText.localized("cozy.station_management_short"),func():_tabs.current_tab=2 if _recipes.get_meta("has_recipes",false) else 0)
- _manage.custom_minimum_size=Vector2(96,44)
+ _manage.theme_type_variation="QuietButton"
+ _manage.custom_minimum_size=Vector2(96,46)
  _header.add_child(_manage)
  _header.move_child(_manage,_header.get_child_count()-2)
  _manage.hide()
@@ -70,6 +78,7 @@ func configure(text: UiText, session: GameSession) -> void:
  _station_art=ItemGlyph.new();_station_art.custom_minimum_size=Vector2.ONE*REGULAR_STATION_SIZE;station_row.add_child(_station_art)
  resized.connect(_fit_station_art)
  resized.connect(_fit_action_pages)
+ _held.theme_type_variation="DuskLabel"
  station_row.add_child(_held)
  _slot_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;_slot_picker.fit_to_longest_item=false;_slot_picker.clip_text=true;column.add_child(_slot_picker)
  _slot_picker.item_selected.connect(_choose_slot)
@@ -78,7 +87,7 @@ func configure(text: UiText, session: GameSession) -> void:
  _station_strip.add_theme_constant_override("v_separation",4)
  column.add_child(_station_strip)
  _station_strip.hide()
- _ticket_rail.add_theme_constant_override("h_separation",6)
+ _ticket_rail.add_theme_constant_override("h_separation",8)
  _ticket_rail.add_theme_constant_override("v_separation",4)
  column.add_child(_ticket_rail)
  _ticket_rail.hide()
@@ -86,8 +95,15 @@ func configure(text: UiText, session: GameSession) -> void:
  _tabs.get_tab_bar().theme_type_variation="NotebookTabs"
  for rows in [_care,_active,_recipes]:
   var scroll := SheetControls.scroll(rows);_scrolls.append(scroll);_tabs.add_child(scroll)
+ _feedback.theme_type_variation="DuskLabel"
+ _feedback.add_theme_color_override("font_color",CozyTheme.AMBER)
  column.add_child(_feedback)
- _tabs.tab_changed.connect(func(_tab):_sync_surface())
+ _tabs.tab_changed.connect(func(tab: int):
+  var dir := 1 if tab >= _last_tab_index else -1
+  _last_tab_index = tab
+  _sync_surface()
+  if tab >= 0 and tab < _scrolls.size() and is_instance_valid(_scrolls[tab]):
+   UiJuice.animate_tab_content(_scrolls[tab], dir))
  clip_contents=true
  session.workflow.changed.connect(func():_dirty=true)
  session.items.changed.connect(func(_revision):_dirty=true)
@@ -184,20 +200,27 @@ func _sync_slots() -> void:
   var label := UiText.localized("cooking.slot."+slot,{},slot)
   var job := _session.workflow.active_at(StringName(station))
   var flame_key := "flame_off"
+  var slot_ready := false
   if not job.is_empty():
    label+=" · "+ItemText.recipe(str(job.recipe_id),str(job.definition.label))
    var h := str(job.get("heat","off"))
    flame_key = "flame_high" if h=="high" else "flame_med" if h=="medium" else "flame_low" if h=="low" else "flame_off"
+   var pv := _session.workflow.progress_view(StringName(str(job.id)))
+   if not pv.is_empty():
+    slot_ready = (pv.kind == "batch_hold" and bool(pv.get("sellable", true)) and int(pv.get("portions", 0)) > 0) or (float(pv.duration) > 0.0 and float(pv.elapsed) >= float(pv.duration))
   _slot_picker.add_item(label);_slot_picker.set_item_metadata(_slot_picker.item_count-1,station)
   var selected := station==str(_instance_id)
   if selected:_slot_picker.select(_slot_picker.item_count-1)
   if stations.size()>1:
    var tab := UiText.button(label, func(): _choose_slot(idx))
    tab.theme_type_variation = "StationTabActive" if selected else "StationTabIdle"
-   tab.custom_minimum_size = Vector2(0, 44)
+   tab.custom_minimum_size = Vector2(0, 46)
    tab.icon = CozyTheme.icon_texture(flame_key)
    tab.expand_icon = true
    tab.add_theme_constant_override("icon_max_width", 18)
+   UiText.attach_juice(tab, &"primary" if selected else &"default")
+   if slot_ready:
+    UiJuice.pulse_ready_badge(tab)
    _station_strip.add_child(tab)
  _sync_order_tickets()
 func _sync_order_tickets() -> void:
@@ -212,13 +235,30 @@ func _sync_order_tickets() -> void:
   if str(o.get("status", "")) == "pending" and _session.visitors.is_available(StringName(str(o.get("visit_id", "")))):
    pending.append(o)
  _ticket_rail.visible = not pending.is_empty()
+ var compact := CozyTheme.compact_for(get_viewport_rect().size)
+ var idx := 0
  for o in pending:
+  var holder := MarginContainer.new()
+  holder.add_theme_constant_override("margin_left", 2)
+  holder.add_theme_constant_override("margin_right", 2)
+  holder.add_theme_constant_override("margin_top", 2)
+  holder.add_theme_constant_override("margin_bottom", 2)
   var ticket := PanelContainer.new()
   ticket.theme_type_variation = "OrderTicket"
   ticket.mouse_filter = Control.MOUSE_FILTER_PASS
+  if not compact:
+   ticket.rotation_degrees = -1.0 if idx % 2 == 0 else 0.8
+  idx += 1
+  holder.add_child(ticket)
   var row := HBoxContainer.new()
-  row.add_theme_constant_override("separation", 5)
+  row.add_theme_constant_override("separation", 6)
   ticket.add_child(row)
+  var pin := ColorRect.new()
+  pin.custom_minimum_size = Vector2(4, 24)
+  pin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+  pin.color = CozyTheme.NILE
+  pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+  row.add_child(pin)
   var food_id := str(o.get("food_id", o.get("quote", {}).get("food_id", "")))
   var glyph := ItemGlyph.new()
   glyph.configure_item({}, {"kind":"prepared","definition_id":"prepared_food","attributes":{"food_id":food_id}})
@@ -230,10 +270,11 @@ func _sync_order_tickets() -> void:
   lbl.text_direction = Control.TEXT_DIRECTION_AUTO
   lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
   lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+  lbl.add_theme_font_override("font", CozyTheme.display_font())
   lbl.add_theme_font_size_override("font_size", 12)
   lbl.add_theme_color_override("font_color", CozyTheme.INK)
   row.add_child(lbl)
-  _ticket_rail.add_child(ticket)
+  _ticket_rail.add_child(holder)
 func _choose_slot(index: int) -> void:
  if index<0 or index>=_slot_picker.item_count:return
  _instance_id=StringName(_slot_picker.get_item_metadata(index))
@@ -293,7 +334,10 @@ func _refresh() -> void:
  var held := _session.items.get_item(_session.inventory.held_id())
  _held.text=ItemText.t("held",{"item":ItemText.instance(_session,held)}) if not held.is_empty() else ItemText.t("hands_empty")
  if instance.is_empty() or placement.get("location_id","")!=str(_session.location_id):
-  for rows in [_care,_active,_recipes]:rows.add_child(SheetControls.label(ItemText.t("station_gone")))
+  for rows in [_care,_active,_recipes]:
+   var gone := SheetControls.label(ItemText.t("station_gone"))
+   gone.theme_type_variation="DuskLabel"
+   rows.add_child(gone)
   _tabs.current_tab=0
  else:
   _render_care(instance)
@@ -302,6 +346,8 @@ func _refresh() -> void:
   if _tabs.current_tab==1 and _progress.is_empty():_tabs.current_tab=2 if _recipes.get_meta("has_recipes",false) else 0
  _feedback.text=ItemText.missing(_session,_text,_last_result) if _last_result and not _last_result.ok else ""
  _active_feedback=SheetControls.label(_feedback.text)
+ _active_feedback.theme_type_variation="DuskLabel"
+ _active_feedback.add_theme_color_override("font_color",CozyTheme.AMBER)
  _active.add_child(_active_feedback)
  _active.move_child(_active_feedback,0)
  _sync_surface()
@@ -322,7 +368,10 @@ func _render_care(instance: Dictionary) -> void:
   var actions := SheetControls.columns(card,540)
   _clean_button=_action(_text.text("clean_item"),"clean",func():_apply(_session.hygiene.begin_clean(_host_id)));SheetControls.primary(_clean_button);actions.add_child(_clean_button)
   _stop_button=_action(_text.text("clean_stop"),"stop_clean",func():_session.hygiene.interrupt_clean());actions.add_child(_stop_button)
- if _care.get_child_count()==0:_care.add_child(SheetControls.label(ItemText.t("care_empty")))
+ if _care.get_child_count()==0:
+  var care_empty := SheetControls.label(ItemText.t("care_empty"))
+  care_empty.theme_type_variation="DuskMuted"
+  _care.add_child(care_empty)
 func _render_jobs() -> void:
  for job in _session.workflow.jobs_at(_instance_id):
   var step: Dictionary=job.definition.steps[int(job.step_index)]
@@ -333,22 +382,31 @@ func _render_jobs() -> void:
   card.add_child(split)
   var summary := VBoxContainer.new();summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL;summary.add_theme_constant_override("separation",4);split.add_child(summary)
   var commands := VBoxContainer.new();commands.size_flags_horizontal=Control.SIZE_EXPAND_FILL;commands.add_theme_constant_override("separation",4);split.add_child(commands)
-  var heading := SheetControls.label(ItemText.recipe(str(job.recipe_id),str(job.definition.label)));SheetControls.muted(heading);summary.add_child(heading)
+  var heading := SheetControls.label(ItemText.recipe(str(job.recipe_id),str(job.definition.label)));heading.theme_type_variation="DuskMuted";summary.add_child(heading)
   var stage := SheetControls.label("%s / %s  ·  %s" % [int(job.step_index)+1,job.definition.steps.size(),ItemText.step(str(job.recipe_id),step)])
   stage.text_direction=Control.TEXT_DIRECTION_AUTO
-  stage.add_theme_color_override("font_color",Color("#24616b"));summary.add_child(stage)
+  stage.theme_type_variation="DuskHeading"
+  stage.add_theme_font_size_override("font_size",15)
+  stage.add_theme_color_override("font_color",CozyTheme.NILE_LIGHT);summary.add_child(stage)
   if job.has("cookware_id"):
    var pan := _session.items.get_item(StringName(job.cookware_id))
-   var utensil := SheetControls.label(ItemText.t("required_cookware",{"item":ItemText.instance(_session,pan)}));SheetControls.muted(utensil);summary.add_child(utensil)
+   var utensil := SheetControls.label(ItemText.t("required_cookware",{"item":ItemText.instance(_session,pan)}));utensil.theme_type_variation="DuskMuted";summary.add_child(utensil)
   var meter := ProgressBar.new();meter.theme_type_variation="CookingProgress";meter.show_percentage=false;meter.custom_minimum_size.y=12;meter.mouse_filter=Control.MOUSE_FILTER_IGNORE;summary.add_child(meter)
-  var progress := SheetControls.label();summary.add_child(progress)
+  var progress := SheetControls.label();progress.theme_type_variation="DuskLabel";summary.add_child(progress)
   var track := _step_track(summary,job)
   if job.recipe_id=="tea":track.hide()
+  var ready_badge := UiText.label(UiText.localized("cooking.ready_badge",{},"جاهز للتقديم" if (LocaleService.current == null or LocaleService.current.rtl()) else "Ready"))
+  ready_badge.theme_type_variation="MintBadge"
+  ready_badge.autowrap_mode=TextServer.AUTOWRAP_OFF
+  ready_badge.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+  ready_badge.hide()
+  summary.add_child(ready_badge)
   var presentation: Dictionary={"job_id":str(job.id),"step_id":str(step.id),"label":progress,"meter":meter,
-   "heading":heading,"stage":stage,"summary":summary,"track":track,"recipe_name":heading.text,
+   "heading":heading,"stage":stage,"summary":summary,"track":track,"ready_badge":ready_badge,"recipe_name":heading.text,
    "step_text":ItemText.step(str(job.recipe_id),step),"step_number":int(job.step_index)+1,"step_count":job.definition.steps.size()}
   _progress.append(presentation)
-  if step.kind=="cold_wait":summary.add_child(SheetControls.label(ItemText.t("cold_wait")))
+  if step.kind=="cold_wait":
+   var cw := SheetControls.label(ItemText.t("cold_wait"));cw.theme_type_variation="DuskMuted";summary.add_child(cw)
   var id := StringName(str(job.id));var action := StringName(str(step.action))
   var pot_workbench: bool=job.recipe_id=="ful"
   var fry_workbench: bool=RecipeProcesses.supports(job.definition) and job.definition.get("method")=="fry"
@@ -414,22 +472,33 @@ func _render_jobs() -> void:
     _apply(result))
    if assembly._art is CookingFeedbackSurface:assembly._art.feedback_started.connect(cooking_feedback.emit)
    presentation["serving_workspace"]=assembly
-  if step.kind=="soak" and not pot_workbench:summary.add_child(SheetControls.label(ItemText.t("soak_hint")))
+  if step.kind=="soak" and not pot_workbench:
+   var soak_lbl := SheetControls.label(ItemText.t("soak_hint"));soak_lbl.theme_type_variation="DuskMuted";summary.add_child(soak_lbl)
   if RecipeProcesses.supports(job.definition):
-   summary.add_child(SheetControls.label(ItemText.t("method",{"method":UiText.localized("cooking.method."+str(job.definition.method),{},str(job.definition.method))})))
+   var method_lbl := SheetControls.label(ItemText.t("method",{"method":UiText.localized("cooking.method."+str(job.definition.method),{},str(job.definition.method))}))
+   method_lbl.theme_type_variation="DuskMuted"
+   summary.add_child(method_lbl)
    if step.kind in ["passive_heat","batch_hold"] and PanPreparation.spec(job.definition).is_empty() and not pot_workbench and not fry_workbench and not oven_workbench:
+    var flame_icons := {"off":"flame_off","low":"flame_low","medium":"flame_med","high":"flame_high"}
     for heat in RecipeProcesses.HEATS:
      var heat_id: String=heat
-     var heat_button := _action(UiText.localized("cooking.heat."+heat_id,{},heat_id),str(id)+":heat:"+heat_id,func():_apply(_session.workflow.act(id,StringName("heat:"+heat_id))))
+     var heat_button := _action(UiText.localized("cooking.heat."+heat_id,{},heat_id),str(id)+":heat:"+heat_id,func():
+      var prev_h := str(_session.workflow.progress_view(id).get("heat","off"))
+      if prev_h=="off" and heat_id!="off":
+       cooking_feedback.emit("gas_ignite");Haptics.light()
+      _apply(_session.workflow.act(id,StringName("heat:"+heat_id))))
+     heat_button.theme_type_variation="StationTabActive" if job.heat==heat_id else "StationTabIdle"
+     heat_button.icon=CozyTheme.icon_texture(str(flame_icons.get(heat_id,"flame_off")))
+     heat_button.expand_icon=true;heat_button.add_theme_constant_override("icon_max_width",18)
      heat_button.disabled=job.heat==heat_id;commands.add_child(heat_button)
   if step.kind=="batch_heat" and job.recipe_id!="shawarma_batch":commands.add_child(_action(_text.text("recipe_stop_heat"),str(id)+":stop_heat",func():_apply(_session.workflow.act(id,&"stop_heat"))))
   if job.recipe_id!="tea":
-   var cancel_hint := SheetControls.label(ItemText.t("cancel_hint"));SheetControls.muted(cancel_hint);summary.add_child(cancel_hint)
+   var cancel_hint := SheetControls.label(ItemText.t("cancel_hint"));cancel_hint.theme_type_variation="DuskMuted";summary.add_child(cancel_hint)
   var cancel := _action(_text.text("recipe_cancel"),str(id)+":cancel",func():
    var result:=_session.workflow.act(id,&"cancel")
    if result.ok:_assembly_drafts.erase(str(id))
    _apply(result))
-  cancel.theme_type_variation="DangerButton";commands.add_child(cancel)
+  SheetControls.danger(cancel);commands.add_child(cancel)
   # Preserve all real serving/heat/advance/cancel controls, with a stable
   # selected control key across workflow refreshes instead of a second job state.
   var actions: Array[Control]=[]
@@ -446,7 +515,10 @@ func _render_jobs() -> void:
   pager.page_changed.connect(func(index):
    _action_pages[page_key]=str(actions[index].get_meta("recipe_focus",""))
    _fit_job_summaries())
- if _progress.is_empty():_active.add_child(SheetControls.label(ItemText.t("active_empty")))
+ if _progress.is_empty():
+  var empty_act := SheetControls.label(ItemText.t("active_empty"))
+  empty_act.theme_type_variation="DuskMuted"
+  _active.add_child(empty_act)
 func _step_track(parent: VBoxContainer,job: Dictionary) -> HFlowContainer:
  # Steps come directly from the current job definition; no parallel progress state.
  var track := HFlowContainer.new()
@@ -522,7 +594,7 @@ func _render_recipes() -> void:
    if options.size()<2 and selected.is_empty():continue
    var row := SheetControls.columns(card,620)
    row.add_child(SheetControls.label(ItemText.definition(_session,input_id)))
-   var picker := OptionButton.new();picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;picker.fit_to_longest_item=false;picker.clip_text=true;picker.set_meta("recipe_focus",str(id)+":grade:"+input_id);row.add_child(picker)
+   var picker := OptionButton.new();picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;picker.fit_to_longest_item=false;picker.clip_text=true;picker.custom_minimum_size.y=46;picker.set_meta("recipe_focus",str(id)+":grade:"+input_id);row.add_child(picker)
    picker.add_item(ItemText.t("oldest_grade"));picker.set_item_metadata(0,"")
    for grade in options:
     picker.add_item(UiText.localized("ingredient.grade."+grade,{},grade));picker.set_item_metadata(picker.item_count-1,grade)
@@ -566,8 +638,11 @@ func _render_recipes() -> void:
    var ug := ItemGlyph.new();var uid := str(def.get("cookware_definition",""))
    ug.configure(_session.items.definition(StringName(uid)),uid);ug.custom_minimum_size=Vector2(30,30);crow.add_child(ug)
    var cl := Label.new();cl.text=ItemText.recipe(str(recipe.id),str(def.label))+" · "+ItemText.definition(_session,uid)
-   cl.add_theme_font_size_override("font_size",12);cl.add_theme_color_override("font_color",CozyTheme.MUTED);crow.add_child(cl)
- if available.is_empty() and not can_prepare and not can_reheat:_recipes.add_child(SheetControls.label(ItemText.t("recipes_empty")))
+   cl.add_theme_font_size_override("font_size",12);cl.add_theme_color_override("font_color",CozyTheme.DUSK_MUTED);crow.add_child(cl)
+ if available.is_empty() and not can_prepare and not can_reheat:
+  var rec_empty := SheetControls.label(ItemText.t("recipes_empty"))
+  rec_empty.theme_type_variation="DuskMuted"
+  _recipes.add_child(rec_empty)
 func _render_reheat() -> bool:
  var placed:=_session.inventory.reheat_at(_instance_id)
  var held:=_session.items.get_item(_session.inventory.held_id())
@@ -610,6 +685,14 @@ func _update_reheat() -> void:
   if is_instance_valid(_reheat_meter):_reheat_meter.value=duration-remaining
   line+="\n"+UiText.localized("reheat.heating",{"minutes":"%.1f" % remaining}) if remaining>0 else "\n"+UiText.localized("reheat.microwave_finished" if mode=="microwave" else "reheat.finished")
   _reheat_button.disabled=not _session.inventory.held_id().is_empty() or not _session.inventory._reheat_reachable(_instance_id)
+  if remaining<=0 and not _reheat_button.disabled:
+   UiJuice.pulse_ready_badge(_reheat_button)
+   var rk := "reheat:" + str(_reheat_item_id)
+   if not _ready_notified_jobs.has(rk):
+    _ready_notified_jobs[rk] = true
+    cooking_feedback.emit("oven_bell_ding")
+  else:
+   UiJuice.stop_ready_badge(_reheat_button)
  else:
   var allowed:=_session.inventory.can_reheat(_instance_id,_reheat_item_id)
   _reheat_button.disabled=not allowed.ok
@@ -645,7 +728,7 @@ func _batch_picker(card: VBoxContainer, definition: Dictionary, recipe_id: Strin
  var station := str(_instance_id)
  var row := SheetControls.columns(card,620)
  row.add_child(SheetControls.label(UiText.localized("cooking.batch_size")))
- var picker := OptionButton.new();picker.name="BatchSizePicker";picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;picker.fit_to_longest_item=false;picker.clip_text=true
+ var picker := OptionButton.new();picker.name="BatchSizePicker";picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;picker.fit_to_longest_item=false;picker.clip_text=true;picker.custom_minimum_size.y=46
  picker.set_meta("recipe_focus",recipe_id+":batch_size");row.add_child(picker)
  for count in BatchSizing.sizes(definition):
   var durations: Dictionary=definition.batch_process[str(count)].durations
@@ -697,6 +780,8 @@ func _ingredient_strip(parent: VBoxContainer,definition: Dictionary) -> void:
   glyph.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
   column.add_child(glyph)
   var quantity := SheetControls.label(ItemText.t("quantity",{"name":ItemText.requirement_name(_session,input),"quantity":ItemText.quantity(_session,input_id,input.quantity)}))
+  quantity.theme_type_variation="DuskLabel"
+  quantity.add_theme_font_size_override("font_size",12)
   quantity.custom_minimum_size.x=100
   quantity.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   quantity.set_meta("centered",true)
@@ -708,6 +793,10 @@ func _apply(result: ActionResult) -> void:
  if result.ok:
   _action_pages.clear()
   if result.details.has("job_id"):_tabs.current_tab=1
+ else:
+  var fb: Control = _active_feedback if (_gameplay_mode and is_instance_valid(_active_feedback)) else _feedback
+  if is_instance_valid(fb):
+   UiJuice.pulse_denied(fb)
 func _process(delta: float) -> void:
  if not visible:return
  # Only rebuild the recipe list at an actual expiry, never mid-gesture.
@@ -730,6 +819,27 @@ func _update_progress() -> void:
    if value.slicing:line+="\n"+_text.outcome(ActionResult.failure(ActionResult.Code.NOT_AVAILABLE,&"slice_in_progress"))
   if not str(value.get("freshness_stage","")).is_empty():line+=" · "+UiText.localized("freshness."+str(value.freshness_stage),{},str(value.freshness_stage))
   entry.label.text=line
+  var job_key := str(entry.job_id)
+  var is_ready: bool = (value.kind == "batch_hold" and bool(value.get("sellable", true)) and int(value.get("portions", 0)) > 0) or (float(value.duration) > 0.0 and float(value.elapsed) >= float(value.duration))
+  if entry.has("ready_badge") and is_instance_valid(entry.ready_badge):
+   var badge: Label = entry.ready_badge
+   var show_ready := is_ready and not bool(get_meta("gameplay_overlay", false))
+   badge.visible = show_ready
+   if show_ready:
+    UiJuice.pulse_ready_badge(badge)
+   else:
+    UiJuice.stop_ready_badge(badge)
+  if is_ready and entry.has("oven_workspace") and not _ready_notified_jobs.has(job_key):
+   _ready_notified_jobs[job_key] = true
+   cooking_feedback.emit("oven_bell_ding")
+  var holding_state: Dictionary = value.get("holding", {})
+  var burning := bool(holding_state.get("burnt", false)) or bool(holding_state.get("dry", false)) or bool(value.get("roast_burnt", false)) or float(value.get("roast_overdone", 0.0)) > 0.0
+  if burning and not _warned_jobs.has(job_key):
+   _warned_jobs[job_key] = true
+   cooking_feedback.emit("burn_warning")
+   Haptics.denied()
+  elif not burning and _warned_jobs.has(job_key):
+   _warned_jobs.erase(job_key)
   if entry.has("tea_workspace") and is_instance_valid(entry.tea_workspace):entry.tea_workspace.update_active(value)
   if entry.has("chopping_workspace") and is_instance_valid(entry.chopping_workspace):entry.chopping_workspace.update_active(value)
   if entry.has("pan_workspace") and is_instance_valid(entry.pan_workspace):entry.pan_workspace.update_active(value)
@@ -754,20 +864,20 @@ func _serving_controls(card: VBoxContainer, job: Dictionary) -> void:
  var food := str(job.definition.output.food_id)
  var options: Dictionary=_serving_options.get(str(job.id),{"variant_id":_session.menu.default_variant(food),"additions":[]})
  var variants := _session.menu.variants(food)
- var picker := OptionButton.new();picker.fit_to_longest_item=false;picker.clip_text=true;picker.set_meta("recipe_focus",str(job.id)+":serving");card.add_child(picker)
+ var picker := OptionButton.new();picker.fit_to_longest_item=false;picker.clip_text=true;picker.custom_minimum_size.y=46;picker.set_meta("recipe_focus",str(job.id)+":serving");card.add_child(picker)
  for id in variants:
   picker.add_item(UiText.localized("serving."+id.get_slice("/",1),{},id.get_slice("/",1))+" · "+UiText.localized("serving."+id.get_slice("/",2),{},id.get_slice("/",2)))
   if id==str(options.variant_id):picker.select(picker.item_count-1)
  picker.item_selected.connect(func(index):options.variant_id=variants[index];_serving_options[str(job.id)]=options.duplicate(true))
  for addition in _session.menu._data.foods[food].additions:
   var id: String=str(addition)
-  var toggle := CheckBox.new();toggle.text=UiText.localized("addition."+id,{},id);toggle.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;toggle.set_meta("recipe_focus",str(job.id)+":addition:"+id);toggle.button_pressed=id in options.additions;card.add_child(toggle)
+  var toggle := CheckBox.new();toggle.text=UiText.localized("addition."+id,{},id);toggle.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;toggle.custom_minimum_size.y=46;toggle.set_meta("recipe_focus",str(job.id)+":addition:"+id);toggle.button_pressed=id in options.additions;card.add_child(toggle)
   toggle.toggled.connect(func(enabled):
    if enabled and not id in options.additions:options.additions.append(id)
    elif not enabled:options.additions.erase(id)
    _serving_options[str(job.id)]=options.duplicate(true))
 func _action(value: String, key: String, action: Callable) -> Button:
- var button := SheetControls.button(value,action);button.set_meta("recipe_focus",key);button.custom_minimum_size.x=0;button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ var button := SheetControls.button(value,action);button.set_meta("recipe_focus",key);button.custom_minimum_size=Vector2(0,46);button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  return button
 func _focused_key() -> String:
  var focused := get_viewport().gui_get_focus_owner()

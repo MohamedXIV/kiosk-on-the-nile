@@ -102,8 +102,9 @@ func _draw() -> void:
   for x in [40,114]:draw_line(Vector2(x,62),Vector2(x,88),ink,3,true)
  if drop_highlight:
   var tgt := Vector2(305,77) if _stage=="heat" else Vector2(77,74) if _stage=="brew" else Vector2(85,73)
-  draw_arc(tgt,36.0,0,TAU,32,Color("#5baab2"),2.5,true)
+  draw_arc(tgt,36.0,0,TAU,32,CozyTheme.AMBER,2.5,true)
  draw_mastery_sparkles(CUP_CENTER)
+ draw_stage_border(Vector2(360,126))
 
 func _can_drop_data(position: Vector2,data: Variant) -> bool:
  if not accepts.is_valid() or not accepts.call(data):

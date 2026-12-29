@@ -37,11 +37,12 @@ func configure_draft(session: GameSession,station: String,definition: Dictionary
   var id: String= "tea_portion" if kind=="tea" else "sugar"
   var source := CookingDragButton.new();source.name="Measure"+kind.capitalize()
   source.text=tr_key("spoon_"+kind,{"amount":_spec[kind+"_step"]})
+  source.custom_minimum_size.y=48
   source.payload={"kind":"tea_measure","material":kind,"station":station,"definition_id":id}
   source.configure_visual(session.items.definition(StringName(id)),id)
-  source.pressed.connect(func():_adjust(kind,1));column.add_child(source);_sources[kind]=source
-  var remove := SheetControls.button(tr_key("remove_"+kind),func():_adjust(kind,-1));remove.custom_minimum_size.x=0;column.add_child(remove);_remove[kind]=remove
- _target=CookingDragButton.new();_target.name="MeasureDrop";_target.text=tr_key("drop_measure")
+  source.pressed.connect(func():_adjust(kind,1));UiText.attach_juice(source,&"default");column.add_child(source);_sources[kind]=source
+  var remove := SheetControls.button(tr_key("remove_"+kind),func():_adjust(kind,-1));remove.custom_minimum_size=Vector2(0,48);remove.theme_type_variation="QuietButton";column.add_child(remove);_remove[kind]=remove
+ _target=CookingDragButton.new();_target.name="MeasureDrop";_target.text=tr_key("drop_measure");_target.custom_minimum_size.y=48
  _target.accepts=func(data):return _sources.has(str(data.get("material",""))) and data==_sources[data.material].payload and not _sources[data.material].disabled
  _target.transfer=func(data):_adjust(str(data.material),1)
  _target.focus_mode=Control.FOCUS_NONE;row.add_child(_target)
@@ -49,8 +50,8 @@ func configure_draft(session: GameSession,station: String,definition: Dictionary
  _amount=SheetControls.label();add_child(_amount)
  add_child(SheetControls.label(tr_key("stock",{"tea":session.inventory.stock_count(session.location_id,&"tea_portion"),"sugar":session.inventory.stock_count(session.location_id,&"sugar")})))
  var actions := HBoxContainer.new();add_child(actions)
- _start=SheetControls.button(tr_key("heat"),func():start.call(_doses.duplicate(true),false));_start.name="StartMeasuredTea";_start.custom_minimum_size.x=0;_start.size_flags_horizontal=Control.SIZE_EXPAND_FILL;SheetControls.primary(_start);actions.add_child(_start)
- _personal=SheetControls.button(tr_key("self"),func():start.call(_doses.duplicate(true),true));_personal.custom_minimum_size.x=0;_personal.size_flags_horizontal=Control.SIZE_EXPAND_FILL;actions.add_child(_personal)
+ _start=SheetControls.button(tr_key("heat"),func():start.call(_doses.duplicate(true),false));_start.name="StartMeasuredTea";_start.custom_minimum_size=Vector2(0,48);_start.size_flags_horizontal=Control.SIZE_EXPAND_FILL;SheetControls.primary(_start);actions.add_child(_start)
+ _personal=SheetControls.button(tr_key("self"),func():start.call(_doses.duplicate(true),true));_personal.custom_minimum_size=Vector2(0,48);_personal.size_flags_horizontal=Control.SIZE_EXPAND_FILL;actions.add_child(_personal)
  _refresh_draft()
 
 func _adjust(kind: String,direction: int) -> void:
@@ -86,21 +87,21 @@ func configure_active(session: GameSession, job: Dictionary, advance: Callable) 
  _doses=doses.duplicate(true)
  _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=146;add_child(_art)
  _art.feedback_started.connect(cooking_feedback.emit)
- add_child(SheetControls.label(tr_key("amounts",{"tea":_doses.tea,"sugar":_doses.sugar})))
- _status=SheetControls.label();add_child(_status)
+ var amounts_lbl := SheetControls.label(tr_key("amounts",{"tea":_doses.tea,"sugar":_doses.sugar}));amounts_lbl.theme_type_variation="DuskMuted";add_child(amounts_lbl)
+ _status=SheetControls.label();_status.theme_type_variation="DuskLabel";add_child(_status)
  var row := HBoxContainer.new();add_child(row)
  var adding: bool=step.kind=="heat"
- _active_source=CookingDragButton.new();_active_source.name="TeaActionSource"
+ _active_source=CookingDragButton.new();_active_source.name="TeaActionSource";_active_source.custom_minimum_size.y=48;_active_source.theme_type_variation="QuietButton"
  _active_source.text=tr_key("pour_kettle" if adding else "brewed_cup")
  var definition_id := str(job.definition.get("cookware_definition","kettle")) if adding else "paper_cup"
  _active_source.payload={"kind":"tea_action","job":_job_id,"step":str(step.id),"definition_id":definition_id}
  _active_source.configure_visual(session.items.definition(StringName(definition_id)),definition_id)
- _active_source.pressed.connect(advance);row.add_child(_active_source)
- _active_target=CookingDragButton.new();_active_target.name="TeaActionTarget"
+ _active_source.pressed.connect(advance);UiText.attach_juice(_active_source,&"default");row.add_child(_active_source)
+ _active_target=CookingDragButton.new();_active_target.name="TeaActionTarget";_active_target.custom_minimum_size.y=48;_active_target.theme_type_variation="PrimaryButton"
  _active_target.text=tr_key("pour_into_cup" if adding else "serve_cup")
  _active_target.accepts=func(data):return data==_active_source.payload and not _active_source.disabled
  _active_target.transfer=func(_data):advance.call()
- _active_target.pressed.connect(advance);row.add_child(_active_target)
+ _active_target.pressed.connect(advance);UiText.attach_juice(_active_target,&"primary");row.add_child(_active_target)
  _art.accepts=_active_target.accepts;_art.transfer=_active_target.transfer
  _art.drag_source=_active_source
  if not adding and TeaMeasurement.stir_target(job.definition)>0:
@@ -116,16 +117,20 @@ func configure_active(session: GameSession, job: Dictionary, advance: Callable) 
      if sweet_spot:_art.pulse_mastery()
   _art.stir_action=func():_stir_action.call(true)
   var stirring := HBoxContainer.new();add_child(stirring);move_child(stirring,row.get_index())
-  _stir_button=SheetControls.button(tr_key("stir"),func():_stir_action.call(false));_stir_button.name="StirTea";_stir_button.custom_minimum_size.x=0;_stir_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  _stir_button=SheetControls.button(tr_key("stir"),func():_stir_action.call(false));_stir_button.name="StirTea";_stir_button.custom_minimum_size=Vector2(0,48);_stir_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;_stir_button.theme_type_variation="NileButton"
   _stir_button.icon=CozyTheme.icon_texture("stir");_stir_button.expand_icon=true;_stir_button.add_theme_constant_override("icon_max_width",22)
   stirring.add_child(_stir_button)
-  _stir_status=SheetControls.label();_stir_status.size_flags_horizontal=Control.SIZE_EXPAND_FILL;stirring.add_child(_stir_status)
+  _stir_status=SheetControls.label();_stir_status.theme_type_variation="DuskMuted";_stir_status.size_flags_horizontal=Control.SIZE_EXPAND_FILL;stirring.add_child(_stir_status)
  update_active(session.workflow.progress_view(StringName(_job_id)))
 
 func update_active(progress: Dictionary) -> void:
  if progress.is_empty() or not is_instance_valid(_active_source):return
  var ready: bool=float(progress.elapsed)>=float(progress.duration)
  _active_source.disabled=not ready;_active_target.disabled=not ready
+ if ready:
+  UiJuice.pulse_ready_badge(_active_target)
+ else:
+  UiJuice.stop_ready_badge(_active_target)
  var adding: bool=progress.kind=="heat"
  _status.text=tr_key(("boiled" if ready else "heating") if adding else ("ready" if ready else "brewing"))
  if is_instance_valid(_stir_button):

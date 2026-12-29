@@ -61,6 +61,7 @@ func _draw() -> void:
  draw_drop_highlight(OVEN_TARGET, drop_highlight)
  draw_feedback_ripple(Vector2(180, 74), 52.0, pulse_fraction("oven_ding"))
  draw_mastery_sparkles(Vector2(180, 70))
+ draw_stage_border(SURFACE)
 func _tray(origin: Vector2,ratio: float,count: int,sellable: bool) -> void:
  draw_rect(Rect2(origin,Vector2(82,34)),Color("#a4ada7"));draw_rect(Rect2(origin+Vector2(4,4),Vector2(74,26)),Color("#795f42"))
  var color:=Color("#f0dfa3").lerp(Color("#c78e43"),clampf(ratio,0,1))

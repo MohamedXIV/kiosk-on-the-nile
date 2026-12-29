@@ -1,7 +1,7 @@
 class_name BuildFloatingBar
 extends PanelContainer
-## Warm Cairo world-anchored floating action pill positioned above the active
-## build piece in 3D Build Mode. Compact >=44px touch targets for mobile first.
+## Stitch Deep Corniche Dusk world-anchored floating action pill positioned above
+## the active build piece in 3D Build Mode. 48x48dp tactile ink-bordered touch targets.
 
 signal rotate_pressed
 signal confirm_pressed
@@ -22,6 +22,7 @@ var _confirm_btn: Button
 var _store_btn: Button
 var _cancel_btn: Button
 var _configured: bool = false
+var _pop_tween: Tween
 
 
 func configure() -> void:
@@ -29,13 +30,15 @@ func configure() -> void:
 		return
 	_configured = true
 	theme = CozyTheme.make_compact()
-	theme_type_variation = "Sheet"
+	theme_type_variation = "DuskBar"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	top_level = true
 	z_index = 40
 
-	var root_sb := CozyTheme.box(Color("#f7ebd4"), Color("#8e6b46"), 14, 6, true)
-	root_sb.set_border_width_all(2)
+	var root_sb := CozyTheme.flat_box(
+		Color(CozyTheme.DUSK_SURFACE.r, CozyTheme.DUSK_SURFACE.g, CozyTheme.DUSK_SURFACE.b, 0.96),
+		4, CozyTheme.RADIUS_MD, 10, 6, CozyTheme.ESPRESSO_INK, 2
+	)
 	add_theme_stylebox_override("panel", root_sb)
 
 	var hbox := HBoxContainer.new()
@@ -53,8 +56,9 @@ func configure() -> void:
 	_title_lbl = Label.new()
 	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_title_lbl.text_direction = Control.TEXT_DIRECTION_AUTO
+	_title_lbl.add_theme_font_override("font", CozyTheme.display_font())
 	_title_lbl.add_theme_font_size_override("font_size", 13)
-	_title_lbl.add_theme_color_override("font_color", CozyTheme.INK)
+	_title_lbl.add_theme_color_override("font_color", CozyTheme.DUSK_TEXT)
 	_title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_child(_title_lbl)
@@ -64,23 +68,24 @@ func configure() -> void:
 	_badge_lbl = Label.new()
 	_badge_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_badge_lbl.text_direction = Control.TEXT_DIRECTION_AUTO
+	_badge_lbl.add_theme_font_override("font", CozyTheme.display_font())
 	_badge_lbl.add_theme_font_size_override("font_size", 12)
 	_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_badge_panel.add_child(_badge_lbl)
 	info.add_child(_badge_panel)
 
-	# Action buttons (all >= 44x44 touch targets)
-	_rotate_btn = _make_action_btn(_rotate_icon_texture(), "ui3d.bar_rotate", "لف", "Rotate", "Button", func(): rotate_pressed.emit())
+	# 48x48dp tactile Stitch ink-bordered action buttons
+	_rotate_btn = _make_action_btn(_rotate_icon_texture(), "ui3d.bar_rotate", "لف", "Rotate", "QuietButton", &"default", func(): rotate_pressed.emit())
 	hbox.add_child(_rotate_btn)
 
-	_confirm_btn = _make_action_btn(CozyTheme.icon_texture("check"), "ui3d.bar_confirm", "تثبيت", "Place", "PrimaryButton", func(): confirm_pressed.emit())
+	_confirm_btn = _make_action_btn(CozyTheme.icon_texture("check"), "ui3d.bar_confirm", "تثبيت", "Place", "PrimaryButton", &"primary", func(): confirm_pressed.emit())
 	hbox.add_child(_confirm_btn)
 
-	_store_btn = _make_action_btn(CozyTheme.icon_texture("bag"), "ui3d.bar_store", "تخزين", "Store", "Button", func(): store_pressed.emit())
+	_store_btn = _make_action_btn(CozyTheme.icon_texture("bag"), "ui3d.bar_store", "تخزين", "Store", "NileButton", &"default", func(): store_pressed.emit())
 	hbox.add_child(_store_btn)
 
-	_cancel_btn = _make_action_btn(CozyTheme.icon_texture("close"), "ui3d.bar_cancel", "إلغاء", "Cancel", "DangerButton", func(): cancel_pressed.emit())
+	_cancel_btn = _make_action_btn(CozyTheme.icon_texture("close"), "ui3d.bar_cancel", "إلغاء", "Cancel", "DangerButton", &"danger", func(): cancel_pressed.emit())
 	hbox.add_child(_cancel_btn)
 
 	if LocaleService.current != null and not LocaleService.current.changed.is_connected(_refresh_locale):
@@ -93,6 +98,7 @@ func configure() -> void:
 func present_piece(title: String, badge_text: String, badge_tone: StringName, can_confirm: bool, can_store: bool, can_rotate: bool) -> void:
 	if not _configured:
 		configure()
+	var was_hidden := not visible
 	_title_lbl.text = title
 	_title_lbl.visible = not title.is_empty()
 	_badge_lbl.text = badge_text
@@ -106,10 +112,35 @@ func present_piece(title: String, badge_text: String, badge_tone: StringName, ca
 
 	reset_size()
 	show()
+	if was_hidden:
+		_animate_pop_in()
 
 
 func clear_piece() -> void:
+	if _pop_tween != null and is_instance_valid(_pop_tween):
+		_pop_tween.kill()
+		_pop_tween = null
+	scale = Vector2.ONE
+	modulate.a = 1.0
 	hide()
+
+
+func _animate_pop_in() -> void:
+	if _pop_tween != null and is_instance_valid(_pop_tween):
+		_pop_tween.kill()
+		_pop_tween = null
+	if UiJuice.is_reduced_motion() or not is_inside_tree():
+		scale = Vector2.ONE
+		modulate.a = 1.0
+		return
+	var sz := get_combined_minimum_size()
+	pivot_offset = sz * 0.5
+	scale = Vector2(0.92, 0.92)
+	modulate.a = 0.0
+	_pop_tween = create_tween()
+	_pop_tween.set_parallel(true)
+	_pop_tween.tween_property(self, "scale", Vector2.ONE, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_pop_tween.tween_property(self, "modulate:a", 1.0, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func set_screen_anchor(screen_pos: Vector2, dock_top_y: float) -> void:
@@ -136,11 +167,11 @@ func set_screen_anchor(screen_pos: Vector2, dock_top_y: float) -> void:
 	position = Vector2(target_x, target_y)
 
 
-func _make_action_btn(icon_tex: Texture2D, loc_key: String, ar_fallback: String, en_fallback: String, variation: String, callback: Callable) -> Button:
+func _make_action_btn(icon_tex: Texture2D, loc_key: String, ar_fallback: String, en_fallback: String, variation: String, juice_tone: StringName, callback: Callable) -> Button:
 	var btn := Button.new()
 	btn.theme_type_variation = variation
 	btn.focus_mode = Control.FOCUS_ALL
-	btn.custom_minimum_size = Vector2(48, 44)
+	btn.custom_minimum_size = Vector2(48, 48)
 	btn.clip_text = false
 	btn.autowrap_mode = TextServer.AUTOWRAP_OFF
 	btn.icon = icon_tex
@@ -148,36 +179,35 @@ func _make_action_btn(icon_tex: Texture2D, loc_key: String, ar_fallback: String,
 	btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	btn.add_theme_constant_override("icon_max_width", 20)
 	btn.add_theme_constant_override("h_separation", 4)
+	btn.add_theme_font_override("font", CozyTheme.display_font())
 	btn.add_theme_font_size_override("font_size", 12)
 	btn.set_meta(&"loc_key", loc_key)
 	btn.set_meta(&"ar_fb", ar_fallback)
 	btn.set_meta(&"en_fb", en_fallback)
 	btn.pressed.connect(callback)
+	UiJuice.attach_button(btn, juice_tone)
 	return btn
 
 
 func _apply_badge_tone(tone: StringName) -> void:
-	var bg := Color("#dcecd8")
-	var border := Color("#4f8d63")
-	var ink := Color("#234b31")
+	var bg := CozyTheme.MINT
+	var ink := CozyTheme.ON_MINT
+	var use_mono := false
 	match tone:
 		&"warn":
-			bg = Color("#f6dfd9")
-			border = Color("#b84b3e")
-			ink = Color("#74281f")
+			bg = CozyTheme.TERRACOTTA
+			ink = CozyTheme.ON_TERRACOTTA
 		&"gold":
-			bg = Color("#f8ecc4")
-			border = Color("#c89836")
-			ink = Color("#614311")
+			bg = CozyTheme.AMBER
+			ink = CozyTheme.ESPRESSO_INK
 		&"price":
-			bg = Color("#efe1c6")
-			border = Color("#9b7445")
-			ink = Color("#593a1a")
-	var sb := CozyTheme.box(bg, border, 8, 6)
-	sb.content_margin_top = 2
-	sb.content_margin_bottom = 2
+			bg = CozyTheme.PAPYRUS_LOW
+			ink = CozyTheme.ESPRESSO_INK
+			use_mono = true
+	var sb := CozyTheme.flat_box(bg, 3, CozyTheme.RADIUS_SM, 8, 3, CozyTheme.ESPRESSO_INK, 2)
 	_badge_panel.add_theme_stylebox_override("panel", sb)
 	_badge_lbl.add_theme_color_override("font_color", ink)
+	_badge_lbl.add_theme_font_override("font", CozyTheme.mono_font() if use_mono else CozyTheme.display_font())
 
 
 func _refresh_locale() -> void:
@@ -196,8 +226,8 @@ static func _rotate_icon_texture() -> Texture2D:
 	if _rotate_icon_cache != null:
 		return _rotate_icon_cache
 	var svg := "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'>" \
-		+ "<path d='M36 22a13 13 0 1 1-4.5-9.8' fill='none' stroke='#543c2b' stroke-width='4.2' stroke-linecap='round'/>" \
-		+ "<path d='M25 8l8 5-7 6' fill='none' stroke='#543c2b' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'/>" \
+		+ "<path d='M36 22a13 13 0 1 1-4.5-9.8' fill='none' stroke='#FDF4DC' stroke-width='4.2' stroke-linecap='round'/>" \
+		+ "<path d='M25 8l8 5-7 6' fill='none' stroke='#FDF4DC' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'/>" \
 		+ "</svg>"
 	var img := Image.new()
 	if img.load_svg_from_string(svg, 1.0) == OK:

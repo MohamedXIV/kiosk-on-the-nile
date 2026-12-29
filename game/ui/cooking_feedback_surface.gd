@@ -67,6 +67,10 @@ func pulse(kind: String, subject: String = "") -> void:
 	_redraw_elapsed = 0.0
 	queue_redraw()
 	_sync_feedback_processing()
+	if kind in ["cut", "stir", "add", "sizzle", "measure", "fry", "oven_ding"]:
+		Haptics.light()
+	elif kind == "clink":
+		Haptics.medium()
 	feedback_started.emit(kind)
 
 func pulse_mastery(at_position: Vector2 = Vector2(-1, -1)) -> void:
@@ -77,6 +81,7 @@ func pulse_mastery(at_position: Vector2 = Vector2(-1, -1)) -> void:
 	_redraw_elapsed = 0.0
 	queue_redraw()
 	_sync_feedback_processing()
+	Haptics.medium()
 	feedback_started.emit("mastery")
 
 func set_ambient_heat(enabled: bool) -> void:
@@ -136,13 +141,23 @@ func draw_flame(target: Rect2, level: String) -> void:
 	var sprite_key := "flame_%s_%s" % [level if level in ["low", "med", "high"] else ("med" if level == "medium" else "low"), frame]
 	draw_station_sprite(sprite_key, target)
 
+func draw_stage_border(surface_size: Vector2) -> void:
+	if surface_size.x <= 2.0 or surface_size.y <= 2.0:
+		return
+	# Crisp Stitch Espresso Ink (#201B0C) frame + subtle bottom bevel lip (zero allocations)
+	var outer := Rect2(Vector2.ZERO, surface_size)
+	draw_rect(outer, CozyTheme.ESPRESSO_INK, false, 2.5)
+	draw_line(Vector2(1.0, surface_size.y - 2.0), Vector2(surface_size.x - 1.0, surface_size.y - 2.0), CozyTheme.ESPRESSO_INK, 3.0)
+	draw_rect(Rect2(Vector2(2.5, 2.5), surface_size - Vector2(5.0, 6.0)), Color(CozyTheme.PAPYRUS.r, CozyTheme.PAPYRUS.g, CozyTheme.PAPYRUS.b, 0.22), false, 1.0)
+
 func draw_drop_highlight(target: Rect2, active: bool) -> void:
 	if not active:
 		return
-	draw_dashed_line(target.position, Vector2(target.end.x, target.position.y), Color("#37818a"), 2.5, 6.0)
-	draw_dashed_line(Vector2(target.end.x, target.position.y), target.end, Color("#37818a"), 2.5, 6.0)
-	draw_dashed_line(target.end, Vector2(target.position.x, target.end.y), Color("#37818a"), 2.5, 6.0)
-	draw_dashed_line(Vector2(target.position.x, target.end.y), target.position, Color("#37818a"), 2.5, 6.0)
+	draw_rect(target, Color(CozyTheme.MINT.r, CozyTheme.MINT.g, CozyTheme.MINT.b, 0.14))
+	draw_dashed_line(target.position, Vector2(target.end.x, target.position.y), CozyTheme.AMBER, 2.5, 6.0)
+	draw_dashed_line(Vector2(target.end.x, target.position.y), target.end, CozyTheme.AMBER, 2.5, 6.0)
+	draw_dashed_line(target.end, Vector2(target.position.x, target.end.y), CozyTheme.AMBER, 2.5, 6.0)
+	draw_dashed_line(Vector2(target.position.x, target.end.y), target.position, CozyTheme.AMBER, 2.5, 6.0)
 
 func draw_feedback_ripple(center: Vector2, radius: float, strength: float) -> void:
 	if strength <= 0.0:
@@ -159,9 +174,19 @@ func draw_mastery_sparkles(center: Vector2) -> void:
 	var s := mastery_fraction()
 	if s <= 0.0:
 		return
+	var progress := 1.0 - s
+	# Warm golden halo expansion (soft glow wash + expanding amber lantern ring)
+	var halo_r := 14.0 + progress * 44.0
+	draw_circle(center, halo_r * 0.72, Color(CozyTheme.AMBER.r, CozyTheme.AMBER.g, CozyTheme.AMBER.b, s * 0.16))
+	draw_arc(center, halo_r, 0.0, TAU, 32, Color(CozyTheme.AMBER.r, CozyTheme.AMBER.g, CozyTheme.AMBER.b, s * 0.72), 2.4, true)
+	draw_arc(center, halo_r * 0.68, 0.0, TAU, 24, Color(1.0, 0.95, 0.78, s * 0.50), 1.4, true)
+	# Gentle drifting golden sparkles (zero per-frame allocations)
 	var key := "sparkle_1" if s > 0.5 else "sparkle_0"
-	var spread := (1.0 - s) * 28.0 + 8.0
-	for i in range(3):
-		var ang := float(i) * TAU / 3.0 - PI * 0.5
-		var pos := center + Vector2.from_angle(ang) * spread
-		draw_station_sprite(key, Rect2(pos - Vector2(14, 14), Vector2(28, 28)), Color(1, 0.96, 0.75, s))
+	var spread := progress * 30.0 + 10.0
+	var drift_y := -progress * 14.0
+	for i in range(4):
+		var ang := float(i) * (TAU * 0.25) - PI * 0.35 + progress * 0.45
+		var pos := center + Vector2.from_angle(ang) * spread + Vector2(0.0, drift_y)
+		var mote_r := (2.6 if i % 2 == 0 else 1.8) * s
+		draw_circle(pos, mote_r, Color(1.0, 0.94, 0.72, s * 0.85))
+		draw_station_sprite(key, Rect2(pos - Vector2(12, 12), Vector2(24, 24)), Color(1.0, 0.95, 0.72, s * 0.95))

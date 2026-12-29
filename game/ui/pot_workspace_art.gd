@@ -41,7 +41,8 @@ func _draw() -> void:
     draw_colored_polygon(PackedVector2Array([p+Vector2(-5,0),p+Vector2(0,-h),p+Vector2(5,0)]),Color("#e4a24c"))
  if kind=="transfer":
   # The pot is in the player's hand, not mounted on the displayed burner.
-  draw_rect(Rect2(125,35,110,83),Color("#eee4cc"),false,2)
+  draw_drop_highlight(Rect2(112,35,136,93), true)
+  draw_stage_border(SURFACE)
   return
  draw_line(Vector2(130,56),Vector2(113,55),Color("#595d58"),9,true)
  draw_line(Vector2(230,56),Vector2(247,55),Color("#595d58"),9,true)
@@ -67,3 +68,4 @@ func _draw() -> void:
  draw_drop_highlight(Rect2(112,35,136,93), drop_highlight or kind=="transfer")
  draw_feedback_ripple(POT, 48.0, pulse_fraction("clink"))
  draw_mastery_sparkles(POT)
+ draw_stage_border(SURFACE)

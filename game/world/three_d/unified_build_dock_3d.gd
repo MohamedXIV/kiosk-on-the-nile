@@ -99,6 +99,8 @@ var _orig_loc: StringName = &"rooftop"
 var _orig_gameplay_placement: Dictionary = {}
 var _orig_gameplay_id: StringName = &""
 var _active_host_label: String = ""
+var _last_snap_cell: Vector2i = Vector2i(99999, 99999)
+var _last_decor_snap: Vector2 = Vector2(99999.0, 99999.0)
 
 # Live preview nodes (created/mutated via BuildPreview3D APIs)
 var _ghost_node: Node3D
@@ -120,6 +122,8 @@ var _floor_cards: Dictionary = {}
 var _kiosk_paint_cards: Dictionary = {}
 var _wall_scope_room_btn: Button
 var _wall_scope_wall_btn: Button
+var _rule_badge_panel: PanelContainer
+var _rule_badge_lbl: Label
 var _wallet_lbl: Label
 var _undo_btn: Button
 var _apt2_lease_btn: Button
@@ -437,6 +441,8 @@ func place_catalog_item(catalog_id: StringName, xz: Vector2, floor_y: float, rot
 		if _surface_cat != null:
 			_surface_cat.add_furniture_to_inventory(catalog_id, 1)
 		return -1
+	Soundscape.play_ui(&"build_place_thud")
+	Haptics.medium()
 	_push_undo({
 		"kind": &"decor_place",
 		"placed_uid": uid,
@@ -461,7 +467,12 @@ func handle_world_hover(world_xz: Vector2, floor_y: float) -> void:
 		return
 
 	if _active_mode == ActiveMode.DECOR_NEW or _active_mode == ActiveMode.DECOR_MOVE:
-		_active_xz = _snap_decor_xz(world_xz)
+		var snapped_xz := _snap_decor_xz(world_xz)
+		if snapped_xz != _last_decor_snap:
+			_last_decor_snap = snapped_xz
+			Soundscape.play_ui(&"build_grid_tick")
+			Haptics.light()
+		_active_xz = snapped_xz
 		_active_floor_y = floor_y
 		_update_decor_validation_and_ghost()
 		_sync_floating_bar()
@@ -495,7 +506,12 @@ func handle_world_click(world_xz: Vector2, floor_y: float) -> bool:
 
 	# 2. If already placing/moving an active item, clicking moves its ghost (or confirms if clicked right on it)
 	if _active_mode == ActiveMode.DECOR_NEW or _active_mode == ActiveMode.DECOR_MOVE:
-		_active_xz = _snap_decor_xz(world_xz)
+		var snapped_xz := _snap_decor_xz(world_xz)
+		if snapped_xz != _last_decor_snap:
+			_last_decor_snap = snapped_xz
+			Soundscape.play_ui(&"build_grid_tick")
+			Haptics.light()
+		_active_xz = snapped_xz
 		_active_floor_y = floor_y
 		_update_decor_validation_and_ghost()
 		_sync_floating_bar()
@@ -536,12 +552,16 @@ func rotate_selected() -> bool:
 		var res := _session.build.preview(req.cell, next_rot, req.host_id, req.slot_id)
 		_active_valid = res.ok
 		_sync_gameplay_badge(res)
+		Soundscape.play_ui(&"build_rotate")
+		Haptics.light()
 		gameplay_preview_changed.emit()
 		_sync_floating_bar()
 		return true
 
 	if _active_mode == ActiveMode.DECOR_NEW or _active_mode == ActiveMode.DECOR_MOVE:
 		_active_rot_steps = (_active_rot_steps + 1) % 4
+		Soundscape.play_ui(&"build_rotate")
+		Haptics.light()
 		_update_decor_validation_and_ghost()
 		_sync_floating_bar()
 		return true
@@ -811,6 +831,11 @@ func _preview_gameplay_at(world_xz: Vector2) -> void:
 		var raw_cell := Vector2i(roundi((world_xz.x - origin.x) / scale), roundi((world_xz.y - origin.y) / scale))
 		cell = GridPlacementRules.snap_cell(raw_cell, space)
 
+	if cell != _last_snap_cell:
+		_last_snap_cell = cell
+		Soundscape.play_ui(&"build_grid_tick")
+		Haptics.light()
+
 	var res := _session.build.preview(cell, req.rotation, host_id, slot_id)
 	_active_valid = res.ok
 	_sync_gameplay_badge(res)
@@ -871,8 +896,11 @@ func _confirm_gameplay() -> bool:
 	if not res.ok:
 		_sync_gameplay_badge(res)
 		_set_toast(_humanize_error(res.message_key))
+		_pulse_invalid_feedback()
 		_sync_floating_bar()
 		return false
+	Soundscape.play_ui(&"build_place_thud")
+	Haptics.medium()
 	_push_undo({
 		"kind": &"gameplay_place",
 		"instance_id": iid,
@@ -894,8 +922,11 @@ func _store_gameplay() -> bool:
 	if not res.ok:
 		_sync_gameplay_badge(res)
 		_set_toast(_humanize_error(res.message_key))
+		_pulse_invalid_feedback()
 		_sync_floating_bar()
 		return false
+	Soundscape.play_ui(&"build_store")
+	Haptics.light()
 	if not prev.is_empty():
 		_push_undo({
 			"kind": &"gameplay_store",
@@ -977,16 +1008,19 @@ func _confirm_decor_new() -> bool:
 		return false
 	if not _is_decor_point_valid(_active_xz, _active_floor_y):
 		_set_toast(_invalid_decor_reason(_active_xz, _active_floor_y))
+		_pulse_invalid_feedback()
 		return false
 
 	var paid_minor := 0
 	if _active_buy_and_place:
 		var price := int(spec.get("price_minor", 0))
 		if not _try_spend_egp(price, str(spec.label)):
+			_pulse_invalid_feedback()
 			return false
 		paid_minor = price
 	elif _surface_cat != null and not _surface_cat.consume_furniture_from_inventory(_active_catalog_id):
 		_set_toast(_tr("ui3d.not_owned", "القطعة غير متاحة بالمخزون", "Not in inventory"))
+		_pulse_invalid_feedback()
 		return false
 
 	var uid := _instantiate_placed_decor(_active_catalog_id, spec, _active_xz, _active_floor_y, _active_rot_steps, _current_loc_tag(), target_root)
@@ -997,6 +1031,8 @@ func _confirm_decor_new() -> bool:
 			_surface_cat.add_furniture_to_inventory(_active_catalog_id, 1)
 		return false
 
+	Soundscape.play_ui(&"build_place_thud")
+	Haptics.medium()
 	_push_undo({
 		"kind": &"decor_place",
 		"placed_uid": uid,
@@ -1018,6 +1054,7 @@ func _confirm_decor_move() -> bool:
 		return false
 	if not _is_decor_point_valid(_active_xz, _active_floor_y):
 		_set_toast(_invalid_decor_reason(_active_xz, _active_floor_y))
+		_pulse_invalid_feedback()
 		return false
 	var rec: Dictionary = _placed_items[idx]
 	_push_undo({
@@ -1037,6 +1074,8 @@ func _confirm_decor_move() -> bool:
 		node3.rotation.y = float(_active_rot_steps) * PI * 0.5
 		node3.visible = true
 		WorldTween.bump(node3)
+	Soundscape.play_ui(&"build_place_thud")
+	Haptics.medium()
 	_clear_active_internal(false)
 	_refresh_all()
 	state_changed.emit()
@@ -1063,6 +1102,8 @@ func _store_decor_move() -> bool:
 	_placed_items.remove_at(idx)
 	if _surface_cat != null:
 		_surface_cat.add_furniture_to_inventory(cid, 1)
+	Soundscape.play_ui(&"build_store")
+	Haptics.light()
 	_clear_active_internal(false)
 	_refresh_all()
 	_set_toast(_tr("ui3d.stored_ok", "تم التخزين في قطعي", "Stored in My Items"))
@@ -1210,6 +1251,8 @@ func _clear_active_internal(revert: bool) -> void:
 	_active_host_label = ""
 	_orig_gameplay_id = &""
 	_orig_gameplay_placement = {}
+	_last_snap_cell = Vector2i(99999, 99999)
+	_last_decor_snap = Vector2(99999.0, 99999.0)
 	_update_selection_ring()
 	if is_instance_valid(_floating_bar):
 		_floating_bar.clear_piece()
@@ -1221,6 +1264,7 @@ func _handle_wall_click(world_xz: Vector2, floor_y: float) -> bool:
 		return false
 	if not _surface_cat.is_point_editable(world_xz, floor_y):
 		_set_toast(_tr("ui3d.apt_locked", "الشقة مقفولة — استأجرها الأول", "Lease this apartment first"))
+		_pulse_invalid_feedback()
 		return true
 	var style_id := selected_wall_style
 	var unlocked_new := false
@@ -1229,6 +1273,7 @@ func _handle_wall_click(world_xz: Vector2, floor_y: float) -> bool:
 		var spec: Dictionary = SurfaceCatalog.WALL_STYLES.get(style_id, {})
 		var price := int(spec.get("price_minor", 0))
 		if not _try_spend_egp(price, str(spec.get("label_ar", style_id))):
+			_pulse_invalid_feedback()
 			return true
 		_surface_cat.unlock_wall_style(style_id)
 		unlocked_new = true
@@ -1246,6 +1291,8 @@ func _handle_wall_click(world_xz: Vector2, floor_y: float) -> bool:
 					_session.wallet.credit(price_paid)
 			return false
 		if _surface_cat.apply_wall_paint(wid, style_id, true):
+			Soundscape.play_ui(&"paint_brush")
+			Haptics.light()
 			_push_undo({
 				"kind": &"wall_paint",
 				"scope": &"wall",
@@ -1270,6 +1317,8 @@ func _handle_wall_click(world_xz: Vector2, floor_y: float) -> bool:
 					_session.wallet.credit(price_paid)
 			return false
 		if _surface_cat.apply_room_paint(rid, style_id, true):
+			Soundscape.play_ui(&"paint_brush")
+			Haptics.light()
 			_push_undo({
 				"kind": &"wall_paint",
 				"scope": &"room",
@@ -1293,6 +1342,7 @@ func _handle_floor_click(world_xz: Vector2, floor_y: float) -> bool:
 		return false
 	if not _surface_cat.is_point_editable(world_xz, floor_y):
 		_set_toast(_tr("ui3d.apt_locked", "الشقة مقفولة — استأجرها الأول", "Lease this apartment first"))
+		_pulse_invalid_feedback()
 		return true
 	var rid := _surface_cat.room_at_point(world_xz, floor_y)
 	if rid.is_empty():
@@ -1305,11 +1355,14 @@ func _handle_floor_click(world_xz: Vector2, floor_y: float) -> bool:
 		var spec: Dictionary = SurfaceCatalog.FLOOR_STYLES.get(fl_id, {})
 		var price := int(spec.get("price_minor", 0))
 		if not _try_spend_egp(price, str(spec.get("label_ar", fl_id))):
+			_pulse_invalid_feedback()
 			return true
 		_surface_cat.unlock_floor_style(fl_id)
 		unlocked_new = true
 		price_paid = price
 	if _surface_cat.apply_room_floor(rid, fl_id, true):
+		Soundscape.play_ui(&"paint_brush")
+		Haptics.light()
 		_push_undo({
 			"kind": &"floor_change",
 			"room_id": rid,
@@ -1538,18 +1591,19 @@ func _update_selection_ring() -> void:
 		_selection_ring.visible = false
 
 
-# --- UI Construction (Mobile-First Compact Dock) ---
+# --- UI Construction (Stitch Deep Corniche Dusk Tactile Bottom Dock) ---
 func _build_ui() -> void:
 	theme = CozyTheme.make_compact()
-	theme_type_variation = "Sheet"
+	theme_type_variation = "DuskPanel"
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(SheetControls.brass_rivets())
 
 	var root_v := VBoxContainer.new()
 	root_v.name = "DockRootVBox"
 	root_v.add_theme_constant_override("separation", 4)
 	add_child(root_v)
 
-	# Header Row: Tabs on start | Wallet, Undo, Apt 2 Lease, Done on end
+	# Header Row: Tabs on start | Placement Rule Mint Badge | Toast | Wallet, Undo, Apt 2 Lease, Done
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 6)
 	root_v.add_child(header)
@@ -1557,7 +1611,7 @@ func _build_ui() -> void:
 	var tabs_scroll := ScrollContainer.new()
 	tabs_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	tabs_scroll.custom_minimum_size.y = 44
+	tabs_scroll.custom_minimum_size.y = 46
 	header.add_child(tabs_scroll)
 
 	var tabs_row := HBoxContainer.new()
@@ -1577,38 +1631,57 @@ func _build_ui() -> void:
 		tabs_row.add_child(btn)
 		_tab_btns[tid] = btn
 
+	# Mint placement-rule badge (e.g. "مسموح داخل الكشك فقط")
+	_rule_badge_panel = PanelContainer.new()
+	_rule_badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_rule_badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rule_badge_panel.add_theme_stylebox_override("panel", CozyTheme.flat_box(CozyTheme.MINT, 3, CozyTheme.RADIUS_PILL, 10, 3, CozyTheme.ESPRESSO_INK, 2))
+	_rule_badge_lbl = Label.new()
+	_rule_badge_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_rule_badge_lbl.text_direction = Control.TEXT_DIRECTION_AUTO
+	_rule_badge_lbl.add_theme_font_override("font", CozyTheme.display_font())
+	_rule_badge_lbl.add_theme_font_size_override("font_size", 11)
+	_rule_badge_lbl.add_theme_color_override("font_color", CozyTheme.ON_MINT)
+	_rule_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rule_badge_panel.add_child(_rule_badge_lbl)
+	header.add_child(_rule_badge_panel)
+
 	_toast_lbl = Label.new()
 	_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_toast_lbl.clip_text = true
-	_toast_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_toast_lbl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_toast_lbl.add_theme_font_override("font", CozyTheme.display_font())
 	_toast_lbl.add_theme_font_size_override("font_size", 11)
-	_toast_lbl.add_theme_color_override("font_color", Color("#7c4e1f"))
+	_toast_lbl.add_theme_color_override("font_color", CozyTheme.AMBER)
 	_toast_lbl.visible = false
 	header.add_child(_toast_lbl)
 
 	# Right Controls: Wallet | Undo | Lease Apt 2 | Done
 	var wallet_pill := PanelContainer.new()
-	wallet_pill.theme_type_variation = "HudBadge"
+	wallet_pill.theme_type_variation = "WalletPill"
 	wallet_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var w_row := HBoxContainer.new()
+	w_row.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	w_row.set_meta("pin_ltr", true)
 	w_row.add_theme_constant_override("separation", 4)
 	w_row.add_child(CozyTheme.pixel_icon("money", 18.0))
 	_wallet_lbl = Label.new()
 	_wallet_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_wallet_lbl.add_theme_font_override("font", CozyTheme.mono_font())
 	_wallet_lbl.add_theme_font_size_override("font_size", 12)
-	_wallet_lbl.add_theme_color_override("font_color", CozyTheme.INK)
+	_wallet_lbl.add_theme_color_override("font_color", CozyTheme.DUSK_TEXT)
 	_wallet_lbl.text = "0 ج.م"
 	w_row.add_child(_wallet_lbl)
 	wallet_pill.add_child(w_row)
 	header.add_child(wallet_pill)
 
-	_undo_btn = _make_header_btn(_undo_icon_texture(), "ui3d.undo", "تراجع", "Undo", "Button", undo)
+	_undo_btn = _make_header_btn(_undo_icon_texture(), "ui3d.undo", "تراجع", "Undo", "QuietButton", &"default", undo)
 	header.add_child(_undo_btn)
 
-	_apt2_lease_btn = _make_header_btn(CozyTheme.icon_texture("money"), "ui3d.lease_apt2_short", "استئجار ٢", "Lease 2", "Button", func(): lease_apartment(&"apt2"))
+	_apt2_lease_btn = _make_header_btn(CozyTheme.icon_texture("money"), "ui3d.lease_apt2_short", "استئجار ٢", "Lease 2", "NileButton", &"primary", func(): lease_apartment(&"apt2"))
 	header.add_child(_apt2_lease_btn)
 
-	_done_btn = _make_header_btn(CozyTheme.icon_texture("check"), "ui3d.done", "تم", "Done", "PrimaryButton", close_dock)
+	_done_btn = _make_header_btn(CozyTheme.icon_texture("check"), "ui3d.done", "تم", "Done", "PrimaryButton", &"primary", close_dock)
 	header.add_child(_done_btn)
 
 	# Page: My Items (gameplay movable pieces + owned decor)
@@ -1769,6 +1842,8 @@ func _build_ui() -> void:
 				_push_undo({"kind": &"kiosk_paint", "prev_paint_id": selected_kiosk_paint})
 			selected_kiosk_paint = paint_id
 			_highlight_cards(_kiosk_paint_cards, paint_id)
+			Soundscape.play_ui(&"paint_brush")
+			Haptics.light()
 			kiosk_paint_selected.emit(paint_id)
 			_set_toast(_tr("ui3d.kiosk_painted", "تم تغيير دهان الكشك", "Kiosk paint updated"))
 			state_changed.emit()
@@ -1803,12 +1878,13 @@ func _fit_dock() -> void:
 				if ch is ScrollContainer and (ch as ScrollContainer).size_flags_vertical == Control.SIZE_EXPAND_FILL:
 					(ch as ScrollContainer).custom_minimum_size.y = 60.0 if short_land else 82.0
 	if short_land:
-		var compact_sb := CozyTheme.box(CozyTheme.IVORY, CozyTheme.LINE, 12, 8, true)
-		compact_sb.content_margin_top = 4
-		compact_sb.content_margin_bottom = 4
+		var compact_sb := CozyTheme.flat_box(Color(CozyTheme.DUSK_SURFACE.r, CozyTheme.DUSK_SURFACE.g, CozyTheme.DUSK_SURFACE.b, 0.96), 4, CozyTheme.RADIUS_DEFAULT, 8, 4, CozyTheme.ESPRESSO_INK, 2)
 		add_theme_stylebox_override("panel", compact_sb)
 	else:
-		remove_theme_stylebox_override("panel")
+		var desktop_sb := CozyTheme.flat_box(Color(CozyTheme.DUSK_SURFACE.r, CozyTheme.DUSK_SURFACE.g, CozyTheme.DUSK_SURFACE.b, 0.96), 4, CozyTheme.RADIUS_LG, 12, 8, CozyTheme.ESPRESSO_INK, 2)
+		add_theme_stylebox_override("panel", desktop_sb)
+	if is_instance_valid(_rule_badge_panel):
+		_rule_badge_panel.visible = not short_land and location_mode != &"market"
 	var card_h := 58.0 if short_land else 72.0
 	for card_btn in find_children("*", "Button", true, false):
 		var b := card_btn as Button
@@ -1825,12 +1901,15 @@ func _fit_dock() -> void:
 
 
 func _switch_tab(tab: StringName) -> void:
+	var prev := active_tab
 	active_tab = tab
 	for k in _tab_pages.keys():
 		(_tab_pages[k] as Control).visible = (k == tab)
 	for tid in _tab_btns.keys():
 		var b: Button = _tab_btns[tid]
 		b.theme_type_variation = "StationTabActive" if tid == tab else "StationTabIdle"
+	if prev != tab and _tab_pages.has(tab):
+		UiJuice.animate_tab_content(_tab_pages[tab] as Control, 1)
 	if (tab == &"walls" or tab == &"floors") and location_mode == &"rooftop":
 		_clear_active_internal(true)
 		_ensure_surface_grid()
@@ -1863,10 +1942,43 @@ func _sync_apt2_button() -> void:
 func _refresh_all() -> void:
 	_refresh_wallet()
 	_refresh_undo_btn()
+	_refresh_rule_badge()
 	_rebuild_my_items_row()
 	_rebuild_catalog_row()
 	_refresh_surface_badges()
 	_highlight_cards(_kiosk_paint_cards, selected_kiosk_paint)
+
+
+func _refresh_rule_badge() -> void:
+	if not is_instance_valid(_rule_badge_panel) or not is_instance_valid(_rule_badge_lbl):
+		return
+	var short_land := is_inside_tree() and CozyTheme.short_landscape_for(get_viewport_rect().size)
+	if short_land or location_mode == &"market":
+		_rule_badge_panel.visible = false
+		return
+	var text := _tr("ui3d.rule_kiosk_only", "مسموح داخل الكشك فقط", "Inside kiosk only") if location_mode == &"kiosk" else _tr("ui3d.rule_rooftop", "داخل نطاق السطح والشقة", "Rooftop & apartment bounds")
+	if _active_mode == ActiveMode.GAMEPLAY and _session != null and _session.build != null and _session.build.request != null:
+		var item := _session.items.get_item(_session.build.request.instance_id)
+		if not item.is_empty():
+			var def := _session.items.definition(StringName(item.definition_id))
+			var env := str(def.get("placement", {}).get("environment", ""))
+			if env == "interior":
+				text = _tr("ui3d.rule_kiosk_only", "مسموح داخل الكشك فقط", "Inside kiosk only")
+			elif env == "exterior":
+				text = _tr("ui3d.rule_exterior", "خارج الكشك فقط", "Outside kiosk only")
+			elif env == "either":
+				text = _tr("ui3d.rule_either", "داخل أو خارج الكشك", "Inside or outside")
+	_rule_badge_lbl.text = text
+	_rule_badge_panel.visible = true
+
+
+func _pulse_invalid_feedback() -> void:
+	if is_instance_valid(_toast_lbl) and _toast_lbl.visible:
+		UiJuice.pulse_denied(_toast_lbl)
+	elif is_instance_valid(_floating_bar) and _floating_bar.visible:
+		UiJuice.pulse_denied(_floating_bar)
+	else:
+		UiJuice.pulse_denied(self)
 
 
 func _refresh_wallet() -> void:
@@ -1903,7 +2015,7 @@ func _rebuild_my_items_row() -> void:
 			var glyph := ItemGlyph.new()
 			glyph.custom_minimum_size = Vector2(36, 36)
 			glyph.configure(def, str(def_id))
-			var card := _build_control_card(glyph, label, badge, Color("#3e7350") if placed else Color("#8c5e23"), func():
+			var card := _build_control_card(glyph, label, badge, CozyTheme.MINT if placed else CozyTheme.AMBER, func():
 				_begin_gameplay_selection(iid)
 			)
 			if _active_mode == ActiveMode.GAMEPLAY and _session.build.request != null and _session.build.request.instance_id == iid:
@@ -1922,7 +2034,7 @@ func _rebuild_my_items_row() -> void:
 			var card_d := _build_thumb_card(SimsDecor._get_furniture_thumbnail(cid), str(spec.label), badge_d, func():
 				_begin_decor_placement(cid, false)
 			)
-			(card_d.badge as Label).add_theme_color_override("font_color", Color("#326943"))
+			(card_d.badge as Label).add_theme_color_override("font_color", CozyTheme.MINT)
 			if _active_mode == ActiveMode.DECOR_NEW and not _active_buy_and_place and _active_catalog_id == cid:
 				(card_d.btn as Button).add_theme_stylebox_override("normal", _make_card_style(true, false))
 			_my_items_row.add_child(card_d.btn)
@@ -1930,7 +2042,7 @@ func _rebuild_my_items_row() -> void:
 	if count == 0:
 		var empty_lbl := Label.new()
 		empty_lbl.text = _tr("ui3d.my_empty", "لا توجد قطع جاهزة — افتح الأثاث للطلب والتركيب", "No owned items yet — open Catalog to buy & place")
-		empty_lbl.add_theme_color_override("font_color", CozyTheme.MUTED)
+		empty_lbl.add_theme_color_override("font_color", CozyTheme.DUSK_MUTED)
 		empty_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_my_items_row.add_child(empty_lbl)
 
@@ -1948,7 +2060,7 @@ func _rebuild_catalog_row() -> void:
 		var owned := _surface_cat.get_furniture_count(cid) if _surface_cat != null else 0
 		var price := int(spec.get("price_minor", 0)) / 100
 		var badge := ("×%d متاح" % owned) if owned > 0 else (("%d ج.م" % price) if _is_rtl() else ("%d EGP" % price))
-		var badge_col := Color("#326943") if owned > 0 else Color("#8a571f")
+		var badge_col := CozyTheme.MINT if owned > 0 else CozyTheme.AMBER
 		var is_selected := (_active_mode == ActiveMode.DECOR_NEW and _active_catalog_id == cid)
 
 		var card := _build_thumb_card(SimsDecor._get_furniture_thumbnail(cid), str(spec.label), badge, func():
@@ -1974,9 +2086,9 @@ func _refresh_surface_badges() -> void:
 		var price := int(SurfaceCatalog.WALL_STYLES[sid].get("price_minor", 0)) / 100
 		var rec: Dictionary = _wall_cards[sid]
 		(rec.btn as Button).set_meta(&"locked", not unlocked)
-		(rec.thumb as TextureRect).modulate = Color.WHITE if unlocked else Color(0.72, 0.72, 0.72, 0.9)
+		(rec.thumb as TextureRect).modulate = Color.WHITE if unlocked else Color(0.68, 0.72, 0.75, 0.85)
 		(rec.badge as Label).text = _tr("ui3d.unlocked", "متاح ✓", "Owned ✓") if unlocked else (("%d ج.م" % price) if _is_rtl() else ("%d EGP" % price))
-		(rec.badge as Label).add_theme_color_override("font_color", Color("#326943") if unlocked else Color("#9e5c24"))
+		(rec.badge as Label).add_theme_color_override("font_color", CozyTheme.MINT if unlocked else CozyTheme.AMBER)
 	_highlight_cards(_wall_cards, selected_wall_style)
 
 	for fid in SurfaceCatalog.FLOOR_STYLES.keys():
@@ -1986,9 +2098,9 @@ func _refresh_surface_badges() -> void:
 		var price_f := int(SurfaceCatalog.FLOOR_STYLES[fid].get("price_minor", 0)) / 100
 		var rec_f: Dictionary = _floor_cards[fid]
 		(rec_f.btn as Button).set_meta(&"locked", not unlocked_f)
-		(rec_f.thumb as TextureRect).modulate = Color.WHITE if unlocked_f else Color(0.72, 0.72, 0.72, 0.9)
+		(rec_f.thumb as TextureRect).modulate = Color.WHITE if unlocked_f else Color(0.68, 0.72, 0.75, 0.85)
 		(rec_f.badge as Label).text = _tr("ui3d.unlocked", "متاح ✓", "Owned ✓") if unlocked_f else (("%d ج.م" % price_f) if _is_rtl() else ("%d EGP" % price_f))
-		(rec_f.badge as Label).add_theme_color_override("font_color", Color("#326943") if unlocked_f else Color("#9e5c24"))
+		(rec_f.badge as Label).add_theme_color_override("font_color", CozyTheme.MINT if unlocked_f else CozyTheme.AMBER)
 	_highlight_cards(_floor_cards, selected_floor_style)
 
 
@@ -2006,17 +2118,10 @@ func _sync_wall_scope_buttons() -> void:
 
 
 func _make_card_style(selected: bool, locked: bool = false) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	if locked:
-		sb.bg_color = Color("#e3d6c0")
-		sb.border_color = Color("#b49f83")
-	else:
-		sb.bg_color = Color("#fff3d4") if selected else Color("#f5e8ce")
-		sb.border_color = Color("#d7a63e") if selected else Color("#b48a5d")
-	sb.set_border_width_all(2 if selected else 1)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(3)
-	return sb
+	var bg := CozyTheme.DUSK_LOW if locked else (CozyTheme.DUSK_HIGH if selected else CozyTheme.DUSK_CONTAINER)
+	var border := CozyTheme.LINE if locked else (CozyTheme.AMBER if selected else CozyTheme.ESPRESSO_INK)
+	var bw := 3 if selected else 2
+	return CozyTheme.flat_box(bg, 4, CozyTheme.RADIUS_SM, 4, 3, border, bw)
 
 
 func _build_thumb_card(tex: Texture2D, label_text: String, badge_text: String, on_click: Callable) -> Dictionary:
@@ -2027,7 +2132,7 @@ func _build_thumb_card(tex: Texture2D, label_text: String, badge_text: String, o
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var btn := _build_control_card(tr, label_text, badge_text, Color("#8c5e23"), on_click)
+	var btn := _build_control_card(tr, label_text, badge_text, CozyTheme.AMBER, on_click)
 	var badge := btn.get_meta(&"badge_lbl") as Label
 	return {"btn": btn, "badge": badge, "thumb": tr}
 
@@ -2036,13 +2141,14 @@ func _build_control_card(visual: Control, label_text: String, badge_text: String
 	var short_land := is_inside_tree() and CozyTheme.short_landscape_for(get_viewport_rect().size)
 	var btn := Button.new()
 	btn.focus_mode = Control.FOCUS_NONE
-	btn.custom_minimum_size = Vector2(84, 58 if short_land else 72)
+	btn.custom_minimum_size = Vector2(88, 58 if short_land else 72)
 	if short_land and visual is TextureRect:
 		visual.custom_minimum_size = Vector2(28, 28)
 	btn.add_theme_stylebox_override("normal", _make_card_style(false))
 	btn.add_theme_stylebox_override("hover", _make_card_style(true))
 	btn.add_theme_stylebox_override("pressed", _make_card_style(true))
 	btn.pressed.connect(on_click)
+	UiJuice.attach_button(btn, &"default")
 
 	var vbox := VBoxContainer.new()
 	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -2063,8 +2169,9 @@ func _build_control_card(visual: Control, label_text: String, badge_text: String
 	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.clip_text = true
+	lbl.add_theme_font_override("font", CozyTheme.display_font())
 	lbl.add_theme_font_size_override("font_size", 10)
-	lbl.add_theme_color_override("font_color", CozyTheme.INK)
+	lbl.add_theme_color_override("font_color", CozyTheme.DUSK_TEXT)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(lbl)
 
@@ -2072,6 +2179,7 @@ func _build_control_card(visual: Control, label_text: String, badge_text: String
 	badge.text = badge_text
 	badge.autowrap_mode = TextServer.AUTOWRAP_OFF
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.add_theme_font_override("font", CozyTheme.mono_font())
 	badge.add_theme_font_size_override("font_size", 10)
 	badge.add_theme_color_override("font_color", badge_color)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2093,46 +2201,52 @@ func _highlight_cards(cards: Dictionary, active_id: StringName) -> void:
 func _make_tab_btn(icon_key: String, loc_key: String, ar_fb: String, en_fb: String) -> Button:
 	var btn := Button.new()
 	btn.focus_mode = Control.FOCUS_ALL
-	btn.custom_minimum_size = Vector2(72, 44)
+	btn.custom_minimum_size = Vector2(72, 46)
 	btn.autowrap_mode = TextServer.AUTOWRAP_OFF
 	btn.icon = CozyTheme.icon_texture(icon_key)
 	btn.expand_icon = true
 	btn.add_theme_constant_override("icon_max_width", 18)
 	btn.add_theme_constant_override("h_separation", 4)
+	btn.add_theme_font_override("font", CozyTheme.display_font())
 	btn.add_theme_font_size_override("font_size", 12)
 	btn.set_meta(&"loc_key", loc_key)
 	btn.set_meta(&"ar_fb", ar_fb)
 	btn.set_meta(&"en_fb", en_fb)
+	UiJuice.attach_button(btn, &"default")
 	return btn
 
 
-func _make_header_btn(icon_tex: Texture2D, loc_key: String, ar_fb: String, en_fb: String, variation: String, callback: Callable) -> Button:
+func _make_header_btn(icon_tex: Texture2D, loc_key: String, ar_fb: String, en_fb: String, variation: String, juice_tone: StringName, callback: Callable) -> Button:
 	var btn := Button.new()
 	btn.theme_type_variation = variation
 	btn.focus_mode = Control.FOCUS_ALL
-	btn.custom_minimum_size = Vector2(54, 44)
+	btn.custom_minimum_size = Vector2(54, 46)
 	btn.autowrap_mode = TextServer.AUTOWRAP_OFF
 	btn.icon = icon_tex
 	btn.expand_icon = true
 	btn.add_theme_constant_override("icon_max_width", 18)
 	btn.add_theme_constant_override("h_separation", 4)
+	btn.add_theme_font_override("font", CozyTheme.display_font())
 	btn.add_theme_font_size_override("font_size", 12)
 	btn.set_meta(&"loc_key", loc_key)
 	btn.set_meta(&"ar_fb", ar_fb)
 	btn.set_meta(&"en_fb", en_fb)
 	btn.pressed.connect(callback)
+	UiJuice.attach_button(btn, juice_tone)
 	return btn
 
 
 func _make_pill_btn(loc_key: String, ar_fb: String, en_fb: String) -> Button:
 	var btn := Button.new()
 	btn.focus_mode = Control.FOCUS_ALL
-	btn.custom_minimum_size = Vector2(76, 44)
+	btn.custom_minimum_size = Vector2(76, 46)
 	btn.autowrap_mode = TextServer.AUTOWRAP_OFF
+	btn.add_theme_font_override("font", CozyTheme.display_font())
 	btn.add_theme_font_size_override("font_size", 12)
 	btn.set_meta(&"loc_key", loc_key)
 	btn.set_meta(&"ar_fb", ar_fb)
 	btn.set_meta(&"en_fb", en_fb)
+	UiJuice.attach_button(btn, &"default")
 	return btn
 
 
@@ -2189,8 +2303,8 @@ static func _undo_icon_texture() -> Texture2D:
 	if _undo_icon_cache != null:
 		return _undo_icon_cache
 	var svg := "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'>" \
-		+ "<path d='M13 19h15a10 10 0 0 1 0 20H18' fill='none' stroke='#543c2b' stroke-width='4.2' stroke-linecap='round'/>" \
-		+ "<path d='M19 11l-9 8 9 8' fill='none' stroke='#543c2b' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'/>" \
+		+ "<path d='M13 19h15a10 10 0 0 1 0 20H18' fill='none' stroke='#FDF4DC' stroke-width='4.2' stroke-linecap='round'/>" \
+		+ "<path d='M19 11l-9 8 9 8' fill='none' stroke='#FDF4DC' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'/>" \
 		+ "</svg>"
 	var img := Image.new()
 	if img.load_svg_from_string(svg, 1.0) == OK:

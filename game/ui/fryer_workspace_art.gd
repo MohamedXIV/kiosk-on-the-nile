@@ -34,12 +34,18 @@ func _draw() -> void:
  if kind=="prepare" and food=="kebda_pane":
   draw_rect(Rect2(100,31,160,90),Color("#aab0a5"));draw_rect(Rect2(109,39,142,73),Color("#ece1ba"))
   for i in range(ceili(5.0*load)):draw_rect(Rect2(117+i*25,55+(i%2)*13,22,39),Color("#bc9055"))
+  draw_stage_border(SURFACE)
   return
  draw_rect(Rect2(96,28,168,103),Color("#697775"));draw_rect(Rect2(103,35,154,88),Color("#bec4b9"));draw_rect(Rect2(114,43,132,66),Color("#a87c39"))
  draw_rect(Rect2(114,43,132,66),Color("#674b2e"),false,3)
  draw_circle(Vector2(248,120),5,Color("#e3a44b") if heat!="off" and kind in ["passive_heat","batch_hold"] else Color("#35423d"))
- if kind=="transfer":draw_rect(TARGET,Color("#f6e7c7"),false,2);return
- if kind=="prepare":return
+ if kind=="transfer":
+  draw_drop_highlight(TARGET, true)
+  draw_stage_border(SURFACE)
+  return
+ if kind=="prepare":
+  draw_stage_border(SURFACE)
+  return
  var ready:=kind=="batch_hold";var ratio:=1.0 if ready else float(_state.get("ratio",0))
  var basket_y:=25 if ready else 47
  draw_rect(Rect2(121,basket_y,118,59),Color("#c7cbbf"),false,2)
@@ -65,3 +71,4 @@ func _draw() -> void:
  draw_drop_highlight(TARGET, drop_highlight or kind=="transfer")
  draw_feedback_ripple(Vector2(180, 74), 52.0, pulse_fraction("fry"))
  draw_mastery_sparkles(Vector2(180, 66))
+ draw_stage_border(SURFACE)

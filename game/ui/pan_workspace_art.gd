@@ -82,7 +82,7 @@ func _draw() -> void:
  draw_feedback_ripple(CENTER,48.0,pulse_fraction("add"))
  draw_feedback_ripple(CENTER,52.0,pulse_fraction("sizzle"))
  if drop_highlight:
-  draw_arc(CENTER,57.0,0,TAU,36,Color("#5baab2"),3.0,true)
+  draw_arc(CENTER,57.0,0,TAU,36,CozyTheme.AMBER,3.0,true)
  if ambient_heat:
   var h := str(_state.get("heat","low"))
   draw_flame(Rect2(CENTER + Vector2(-34, 24), Vector2(68, 28)), h)
@@ -93,3 +93,4 @@ func _draw() -> void:
   draw_feedback_ripple(CENTER,46.0,pulse_fraction("stir"))
   draw_feedback_steam(CENTER-Vector2(0,23),17.0)
  draw_mastery_sparkles(CENTER)
+ draw_stage_border(SURFACE)

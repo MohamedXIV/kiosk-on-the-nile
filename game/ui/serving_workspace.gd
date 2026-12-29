@@ -22,8 +22,8 @@ func configure(session: GameSession,job: Dictionary,draft: Dictionary,changed: C
  _definition=job.definition.duplicate(true)
  _draft={"portion":_portion,"format":"","scooped":false,"filling_units":1,"additions":[],"takeaway":false}
  if draft.get("portion")==_portion:_draft=draft.duplicate(true)
- var heading:=SheetControls.label(UiText.localized("assembly.title",{},"Assemble a portion"));SheetControls.title(heading);add_child(heading)
- _orders=SheetControls.label();add_child(_orders)
+ var heading:=SheetControls.label(UiText.localized("assembly.title",{},"Assemble a portion"));heading.theme_type_variation="DuskHeading";add_child(heading)
+ _orders=SheetControls.label();_orders.theme_type_variation="DuskLabel";_orders.add_theme_color_override("font_color",CozyTheme.AMBER);add_child(_orders)
  _art=ServingWorkspaceArt.new();_art.food_id=_food;add_child(_art);_art.accepts=_accepts;_art.scoop_payload=_scoop_payload
  _art.transfer=func(data):_stage(str(data.action))
  var row:=HFlowContainer.new();add_child(row)
@@ -42,12 +42,12 @@ func configure(session: GameSession,job: Dictionary,draft: Dictionary,changed: C
   _source(row,"addition:"+addition,material,UiText.localized("addition."+addition,{},addition))
  _source(row,"wrap","takeaway_wrap",UiText.localized("assembly.wrap",{},"Wrap to go"))
  var actions:=HBoxContainer.new();add_child(actions)
- var reset:=SheetControls.button(UiText.localized("assembly.reset",{},"Start over"),_reset);reset.custom_minimum_size.x=132;actions.add_child(reset)
- _serve=SheetControls.button(UiText.localized("assembly.finish",{},"Finish portion"),_finish);_serve.custom_minimum_size.x=0;_serve.size_flags_horizontal=Control.SIZE_EXPAND_FILL;SheetControls.primary(_serve);actions.add_child(_serve)
- _status=SheetControls.label();add_child(_status)
+ var reset:=SheetControls.button(UiText.localized("assembly.reset",{},"Start over"),_reset);reset.custom_minimum_size=Vector2(132,48);reset.theme_type_variation="QuietButton";actions.add_child(reset)
+ _serve=SheetControls.button(UiText.localized("assembly.finish",{},"Finish portion"),_finish);_serve.custom_minimum_size=Vector2(0,48);_serve.size_flags_horizontal=Control.SIZE_EXPAND_FILL;SheetControls.primary(_serve);actions.add_child(_serve)
+ _status=SheetControls.label();_status.theme_type_variation="DuskLabel";add_child(_status)
  update_active(session.workflow.progress_view(_job_id))
 func _source(row: HFlowContainer,action: String,material: String,label: String) -> void:
- var button:=CookingDragButton.new();button.text=label;button.set_meta("source_label",label);button.payload={"kind":"assembly","job":str(_job_id),"portion":_portion,"action":action,"definition_id":material};button.preview_definition=_session.items.definition(StringName(material));button.pressed.connect(func():_stage(action));row.add_child(button);_buttons[action]=button
+ var button:=CookingDragButton.new();button.text=label;button.custom_minimum_size.y=48;button.theme_type_variation="StationTabIdle";button.set_meta("source_label",label);button.payload={"kind":"assembly","job":str(_job_id),"portion":_portion,"action":action,"definition_id":material};button.preview_definition=_session.items.definition(StringName(material));button.pressed.connect(func():_stage(action));UiText.attach_juice(button,&"default");row.add_child(button);_buttons[action]=button
 func _live() -> bool:
  return is_inside_tree() and is_visible_in_tree() and not is_queued_for_deletion() and _session.location_id==_location
 func _action_allowed(action: String,progress: Dictionary) -> bool:
@@ -77,6 +77,7 @@ func _stage(action: String) -> void:
  elif action=="extra_scoop":_draft.filling_units=FillingSize.next_amount(_definition,_draft.format,int(_draft.get("filling_units",1)),int(progress.portions))
  elif action.begins_with("addition:"):_draft.additions.append(action.trim_prefix("addition:"));_draft.additions.sort()
  elif action=="wrap":_draft.takeaway=true
+ if is_instance_valid(_art):_art.pulse("add")
  _changed.call(_draft.duplicate(true));update_active(_session.workflow.progress_view(_job_id))
 func _reset() -> void:
  if not _live():return
@@ -86,7 +87,10 @@ func _options() -> Dictionary:
 func _finish() -> void:
  if not _live():return
  update_active(_session.workflow.progress_view(_job_id))
- if _serve.disabled:return
+ if _serve.disabled:
+  UiJuice.pulse_denied(_serve)
+  return
+ if is_instance_valid(_art):_art.pulse_mastery()
  _commit.call(_options())
 func update_active(progress: Dictionary) -> void:
  _ready=not progress.is_empty() and progress.kind=="batch_hold" and progress.portions>0 and int(progress.get("portions_served",-1))==_portion
@@ -94,6 +98,7 @@ func update_active(progress: Dictionary) -> void:
   var button: Button=_buttons[action]
   button.disabled=not _action_allowed(action,progress)
   var staged: bool=(action=="format:"+str(_draft.format)) or (action=="scoop" and _draft.scooped) or (action=="extra_scoop" and int(_draft.get("filling_units",1))>1) or (action=="wrap" and _draft.takeaway) or (action.begins_with("addition:") and action.trim_prefix("addition:") in _draft.additions)
+  button.theme_type_variation="StationTabActive" if staged else "StationTabIdle"
   var label: String=button.get_meta("source_label",button.text)
   button.text=label+" ✓" if staged else label
  var scoop_action: String=""
@@ -114,6 +119,8 @@ func update_active(progress: Dictionary) -> void:
   if not _session.inventory.held_id().is_empty():line=UiText.localized("assembly.hands",{},"Free your hands before finishing.")
  if complete and _definition.get("filling_sizes",{}).has(_draft.format):line+=" · "+UiText.localized("assembly.filling_amount",{"count":int(_draft.get("filling_units",1))},"Filling portions: {count}")
  if not progress.get("sellable",true):line=UiText.localized("pan.holding_unservable",{},"This batch is no longer servable.")
+ if not _serve.disabled:UiJuice.pulse_ready_badge(_serve)
+ else:UiJuice.stop_ready_badge(_serve)
  _status.text=line
  var orders: PackedStringArray=[]
  for order in _session.service.pending_orders(StringName(_food)):

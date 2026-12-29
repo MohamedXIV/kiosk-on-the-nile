@@ -67,19 +67,19 @@ class BurnerCanvas extends CookingFeedbackSurface:
 		var h := size.y
 		if w <= 2.0 or h <= 2.0:
 			return
-		# 1. Warm brushed stainless Egyptian countertop stovetop surface
-		draw_style_box(CozyTheme.box(Color("#c4c7be"), Color("#544537"), 12, 0), Rect2(Vector2.ZERO, size))
+		# 1. Stitch Dusk-framed brushed stainless stovetop stage (#201B0C 2px ink outline + 4px bottom lip)
+		draw_style_box(CozyTheme.flat_box(Color("#c4c7be"), 4, CozyTheme.RADIUS_DEFAULT, 0, 0, CozyTheme.ESPRESSO_INK, 2), Rect2(Vector2.ZERO, size))
 		# Soft top reflection sheen
 		draw_rect(Rect2(10.0, 5.0, w - 20.0, 8.0), Color("#eceee7", 0.55))
 		# Recessed lower bezel lip
-		draw_rect(Rect2(2.0, h - 18.0, w - 4.0, 16.0), Color("#8e9289"))
-		draw_line(Vector2(2.0, h - 18.0), Vector2(w - 2.0, h - 18.0), Color("#63675f"), 2.0)
+		draw_rect(Rect2(2.0, h - 20.0, w - 4.0, 16.0), Color("#8e9289"))
+		draw_line(Vector2(2.0, h - 20.0), Vector2(w - 2.0, h - 20.0), CozyTheme.ESPRESSO_INK, 2.0)
 
-		# Small brass stove control knob on the bottom-left / bottom-right bezel
-		var knob_pos := Vector2(w - 42.0, h - 9.0)
-		draw_circle(knob_pos, 10.0, Color("#3d291c"))
-		draw_circle(knob_pos, 7.5, Color("#e5b94e"))
-		draw_line(knob_pos + Vector2(0, -6), knob_pos + Vector2(0, 6), Color("#543c2b"), 2.0)
+		# Small brass stove control knob on the bottom bezel
+		var knob_pos := Vector2(w - 42.0, h - 12.0)
+		draw_circle(knob_pos, 10.0, CozyTheme.ESPRESSO_INK)
+		draw_circle(knob_pos, 7.5, CozyTheme.AMBER)
+		draw_line(knob_pos + Vector2(0, -6), knob_pos + Vector2(0, 6), CozyTheme.ESPRESSO_INK, 2.0)
 
 		# 2. Central cast-iron burner eye + 4 sturdy grate prongs
 		var center := Vector2(w * 0.5, (h - 16.0) * 0.5)
@@ -184,18 +184,19 @@ func configure(session: GameSession, station: StringName, location: StringName, 
 		_burner.add_child(_mounted_pill)
 		_mounted_lbl = Label.new()
 		_mounted_lbl.text = ItemText.instance(session, mounted)
+		_mounted_lbl.add_theme_font_override("font", CozyTheme.display_font())
 		_mounted_lbl.add_theme_font_size_override("font_size", 13)
-		_mounted_lbl.add_theme_color_override("font_color", CozyTheme.INK)
+		_mounted_lbl.add_theme_color_override("font_color", CozyTheme.DUSK_TEXT)
 		_mounted_lbl.set_meta("centered", true)
 		_mounted_pill.add_child(_mounted_lbl)
 
 		# Quiet corner button to return cookware to shelf (also supports drag-out test key)
 		var remove_btn := CookingDragButton.new()
 		remove_btn.name = "RemoveCookwareBtn"
-		remove_btn.text = "شيل الأداة" if rtl else "Remove"
+		remove_btn.text = UiText.localized("cooking.cookware_remove", {}, "شيل الأداة" if rtl else "Remove")
 		remove_btn.set_meta("recipe_focus", "cookware:remove")
-		remove_btn.theme_type_variation = "QuietButton"
-		remove_btn.custom_minimum_size = Vector2(92, 44)
+		remove_btn.theme_type_variation = "DangerButton"
+		remove_btn.custom_minimum_size = Vector2(96, 48)
 		remove_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		remove_btn.anchor_left = 0.0
 		remove_btn.anchor_top = 0.0
@@ -204,9 +205,16 @@ func configure(session: GameSession, station: StringName, location: StringName, 
 		remove_btn.payload = {"kind": "cookware", "item_id": mounted.id, "definition_id": mounted.definition_id, "from_container": mounted.container_id, "station_id": str(station), "location_id": str(location)}
 		remove_btn.preview_definition = session.items.definition(StringName(str(mounted.definition_id)))
 		remove_btn.accepts = func(data): return bool(matches_drag.call(data, mounted))
-		remove_btn.transfer = func(_data): apply_cb.call(session.workflow.unmount_cookware(station, location))
-		remove_btn.pressed.connect(func(): apply_cb.call(session.workflow.unmount_cookware(station, location)))
+		remove_btn.transfer = func(_data):
+			Soundscape.play_ui(&"cookware_clank")
+			Haptics.light()
+			apply_cb.call(session.workflow.unmount_cookware(station, location))
+		remove_btn.pressed.connect(func():
+			Soundscape.play_ui(&"cookware_clank")
+			Haptics.light()
+			apply_cb.call(session.workflow.unmount_cookware(station, location)))
 		remove_btn.disabled = busy
+		UiText.attach_juice(remove_btn, &"danger")
 		_burner.add_child(remove_btn)
 		_remove_btn = remove_btn
 		return
@@ -217,12 +225,13 @@ func configure(session: GameSession, station: StringName, location: StringName, 
 		apply_cb.call(session.workflow.mount_cookware(station, StringName(data.item_id), location)))
 
 	_hint_lbl = Label.new()
-	_hint_lbl.text = ("اسحب الطاسة أو البراد وحطه على العين، أو اضغط عليه تحت" if rtl else "Drag a pan or pot onto the burner, or tap one below")
+	_hint_lbl.text = UiText.localized("cooking.cookware_drag_hint", {}, "اسحب الطاسة أو البراد وحطه على العين، أو اضغط عليه تحت" if rtl else "Drag a pan or pot onto the burner, or tap one below")
 	_hint_lbl.text_direction = Control.TEXT_DIRECTION_AUTO
 	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_lbl.set_meta("centered", true)
-	_hint_lbl.add_theme_font_size_override("font_size", 14)
-	_hint_lbl.add_theme_color_override("font_color", Color("#2a1c12"))
+	_hint_lbl.add_theme_font_override("font", CozyTheme.display_font())
+	_hint_lbl.add_theme_font_size_override("font_size", 13)
+	_hint_lbl.add_theme_color_override("font_color", CozyTheme.ESPRESSO_INK)
 	_hint_lbl.anchor_left = 0.0
 	_hint_lbl.anchor_right = 1.0
 	_hint_lbl.anchor_top = 1.0
@@ -241,13 +250,16 @@ func configure(session: GameSession, station: StringName, location: StringName, 
 	shelf_col.add_theme_constant_override("separation", 6)
 	_shelf.add_child(shelf_col)
 
-	var shelf_title := SheetControls.label("رف الأواني" if rtl else "Cookware Shelf")
+	var shelf_title := SheetControls.label(UiText.localized("cooking.cookware_shelf", {}, "رف الأواني" if rtl else "Cookware Shelf"))
+	shelf_title.theme_type_variation = "DuskMuted"
+	shelf_title.add_theme_font_override("font", CozyTheme.display_font())
 	shelf_title.add_theme_font_size_override("font_size", 13)
-	SheetControls.muted(shelf_title)
 	shelf_col.add_child(shelf_title)
 
 	if choices.is_empty():
-		shelf_col.add_child(SheetControls.label(ItemText.t("no_cookware_in_storage")))
+		var empty_lbl := SheetControls.label(ItemText.t("no_cookware_in_storage"))
+		empty_lbl.theme_type_variation = "DuskLabel"
+		shelf_col.add_child(empty_lbl)
 		return
 
 	var flow := HFlowContainer.new()
@@ -263,17 +275,18 @@ func configure(session: GameSession, station: StringName, location: StringName, 
 		var tile := CookingDragButton.new()
 		tile.name = "CookwareTile_" + str(id)
 		tile.set_meta("recipe_focus", "cookware:mount:" + str(id))
-		tile.custom_minimum_size = Vector2(128, 100)
+		tile.custom_minimum_size = Vector2(132, 102)
 		tile.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		tile.theme_type_variation = "QuietButton"
 		tile.payload = {"kind": "cookware", "item_id": item.id, "definition_id": item.definition_id, "from_container": item.container_id, "station_id": str(station), "location_id": str(location)}
 		tile.preview_definition = def
-		tile.tooltip_text = ("اسحب للبوتاجاز أو اضغط للتركيب" if rtl else "Drag onto burner or tap to place")
+		tile.tooltip_text = UiText.localized("cooking.cookware_tile_tip", {}, "اسحب للبوتاجاز أو اضغط للتركيب" if rtl else "Drag onto burner or tap to place")
 		tile.disabled = busy
 		tile.pressed.connect(func():
 			if is_instance_valid(_burner):
 				_burner.pulse("clink")
 			apply_cb.call(session.workflow.mount_cookware(station, id, location)))
+		UiText.attach_juice(tile, &"default")
 
 		var inner := VBoxContainer.new()
 		inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -299,8 +312,9 @@ func configure(session: GameSession, station: StringName, location: StringName, 
 			caption.text += " · " + str(idx + 1)
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		caption.text_direction = Control.TEXT_DIRECTION_AUTO
+		caption.add_theme_font_override("font", CozyTheme.display_font())
 		caption.add_theme_font_size_override("font_size", 12)
-		caption.add_theme_color_override("font_color", CozyTheme.INK)
+		caption.add_theme_color_override("font_color", CozyTheme.DUSK_TEXT)
 		caption.set_meta("centered", true)
 		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		inner.add_child(caption)

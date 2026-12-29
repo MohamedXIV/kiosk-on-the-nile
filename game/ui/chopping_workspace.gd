@@ -9,13 +9,15 @@ var _id: StringName
 func configure(session: GameSession,job: Dictionary) -> void:
  name="ChoppingWorkspace"
  _session=session;_id=StringName(job.id);_spec=ChoppingPreparation.targets(job.definition)
- add_child(SheetControls.label(UiText.localized("chopping.hint",{},"Slice through each ingredient")))
+ var hint := SheetControls.label(UiText.localized("chopping.hint",{},"Slice through each ingredient"))
+ hint.theme_type_variation="DuskLabel"
+ add_child(hint)
  _board=ChoppingBoard.new();add_child(_board);_board.configure(_spec,_cut)
  _board.feedback_started.connect(cooking_feedback.emit)
  var row:=HBoxContainer.new();add_child(row)
  for key in _spec:
   var material: String=key
-  var button:=SheetControls.button("",func():_cut(material,false));button.custom_minimum_size.x=0;button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  var button:=SheetControls.button("",func():_cut(material,false));button.custom_minimum_size=Vector2(0,48);button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;button.theme_type_variation="QuietButton"
   button.icon=ItemGlyph.texture_for(material);button.expand_icon=true;button.add_theme_constant_override("icon_max_width",24)
   row.add_child(button);_buttons[material]=button
  update_active(session.workflow.progress_view(_id))

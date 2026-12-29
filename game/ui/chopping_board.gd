@@ -82,3 +82,4 @@ func _draw() -> void:
    draw_line(tip,tip+Vector2(22,-13),Color("#c9d0ca"),9,true)
    draw_line(tip+Vector2(22,-13),tip+Vector2(36,-21),Color("#5a4637"),7,true)
  draw_mastery_sparkles(BOARD * 0.5)
+ draw_stage_border(BOARD)
