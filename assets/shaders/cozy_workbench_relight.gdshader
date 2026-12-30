@@ -4,8 +4,8 @@ shader_type canvas_item;
 // Combines Albedo + Tangent Normal + Packed Mask (R=AO, G=Specularity, B=Emissive)
 // with live Time-of-Day sun, warm Kiosk lamp, and flickering gas burner firelight.
 
-uniform sampler2D normal_tex : hint_normal, filter_linear;
-uniform sampler2D mask_tex : hint_default_white, filter_linear;
+uniform sampler2D normal_tex : hint_normal, filter_nearest;
+uniform sampler2D mask_tex : hint_default_white, filter_nearest;
 
 uniform vec3 sun_dir = vec3(-0.35, -0.55, 0.75);
 uniform vec3 sun_color = vec3(1.0, 0.94, 0.82);
@@ -16,7 +16,7 @@ uniform vec2 lamp_pos = vec2(0.55, 0.12);
 uniform vec3 lamp_color = vec3(1.0, 0.78, 0.44);
 uniform float lamp_intensity = 0.0;
 
-uniform vec2 flame_pos = vec2(0.17, 0.71);
+uniform vec2 flame_pos = vec2(0.185, 0.64);
 uniform vec3 flame_color = vec3(1.0, 0.50, 0.14);
 uniform float flame_intensity = 0.0;
 uniform float flame_radius = 0.58;
