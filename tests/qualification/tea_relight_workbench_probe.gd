@@ -1,9 +1,10 @@
 extends SceneTree
-## Qualification & Visual Probe for the Relit 2.5D PBR-lite Tea Workbench Vertical Slice.
+## Qualification & Visual Probe for the 1:1 Equipment-Accurate Top-Down Pixel-Art
+## + Aseprite Animated + 2.5D PBR-Lite Relit Tea Workbench.
 ## Verifies:
-##   1) Albedo + Normal + Packed Mask (R=AO, G=Spec, B=Emissive) textures & shader load cleanly.
-##   2) Time-of-Day relighting transitions cleanly from Noon (13:00) to Cairo Night + Lit Flame (21:30).
-##   3) Captures side-by-side GL Compatibility screenshots for visual verification.
+##   1) Both Electric Kettle (1:1 Kiosk starter `kettle`) and Stovetop Gas (`stovetop_tea_pot`) PBR-lite maps load cleanly.
+##   2) Apparatus switching hides gas flame on electric_kettle and enables flame on stovetop_gas.
+##   3) Captures Noon (13:00) and Cairo Night (21:30) GL Compatibility screenshots of the 1:1 Electric Kettle workbench.
 
 const OUT_DIR := "/working_dir/c_b4e173c893db9b82/artifacts/file_generation/ttl=63d/output/"
 
@@ -17,9 +18,15 @@ func _wait_frames(n: int) -> void:
 
 
 func _run() -> void:
-	# Verify all 9 PBR-lite maps + shader exist
+	# 1. Verify all Electric Kettle + Stovetop Gas PBR-lite maps & shader exist
 	for p in [
 		TeaWorkspaceArt.RELIGHT_SHADER_PATH,
+		TeaWorkspaceArt.ELECTRIC_COUNTER_ALBEDO,
+		TeaWorkspaceArt.ELECTRIC_COUNTER_NORMAL,
+		TeaWorkspaceArt.ELECTRIC_COUNTER_MASK,
+		TeaWorkspaceArt.ELECTRIC_KETTLE_SHEET,
+		TeaWorkspaceArt.ELECTRIC_KETTLE_SHEET_NORMAL,
+		TeaWorkspaceArt.ELECTRIC_KETTLE_SHEET_MASK,
 		TeaWorkspaceArt.COUNTER_ALBEDO,
 		TeaWorkspaceArt.COUNTER_NORMAL,
 		TeaWorkspaceArt.COUNTER_MASK,
@@ -61,12 +68,12 @@ func _run() -> void:
 	var title := Label.new()
 	title.theme_type_variation = "DuskHeading"
 	title.add_theme_color_override("font_color", CozyTheme.ON_TERRACOTTA)
-	title.text = "Detailed Tea Station — Relit 2.5D PBR-Lite Workbench"
+	title.text = "Electric Kettle Tea Station — 1:1 Kiosk Top-Down Pixel Art"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr_row.add_child(title)
 	var time_badge := Label.new()
 	time_badge.theme_type_variation = "AmberBadge"
-	time_badge.text = "☀ 13:00 Noon"
+	time_badge.text = "☀ 13:00 Noon • Electric Kettle"
 	hdr_row.add_child(time_badge)
 
 	# Step Breadcrumb + Craft-to-Quick Mastery Bridge row
@@ -88,18 +95,32 @@ func _run() -> void:
 	craft_badge.text = "Craft: Skilled • Quick Zone 24%"
 	step_row.add_child(craft_badge)
 
-	# Relit 2.5D TeaWorkspaceArt canvas
+	# Relit 2.5D TeaWorkspaceArt canvas (defaults 1:1 to electric_kettle!)
 	var art := TeaWorkspaceArt.new()
 	art.custom_minimum_size = Vector2(960, 410)
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(art)
+	assert(art.apparatus() == "electric_kettle", "Default apparatus must be 1:1 electric_kettle")
 
 	var footer := Label.new()
 	footer.theme_type_variation = "DuskMuted"
-	footer.text = "Single-pass Albedo + Normal + Packed (AO / Specular / Emissive) • Synced to 3D Time-of-Day & Burner Flame"
+	footer.text = "1:1 Kiosk Electric Kettle • Aseprite Animated Spritesheets • Albedo + Normal + Mask (AO / Spec / Emissive)"
 	col.add_child(footer)
 
-	# --- Shot 1: Bright Noon (13:00), Measuring Tea & Sugar ---
+	# --- Verify apparatus toggle (stovetop_gas enables flame, electric_kettle disables flame) ---
+	art.set_apparatus("stovetop_gas")
+	art.set_state("heat", 2, 2, 0.50, false)
+	art.set_lighting_for_minute(1290, true)
+	await _wait_frames(2)
+	assert(art._flame_rect.visible, "stovetop_gas must show animated gas flame while heating")
+
+	art.set_apparatus("electric_kettle")
+	art.set_state("heat", 2, 2, 0.50, false)
+	art.set_lighting_for_minute(1290, true)
+	await _wait_frames(2)
+	assert(not art._flame_rect.visible, "electric_kettle must NEVER show gas flame")
+
+	# --- Shot 1: Bright Noon (13:00), 1:1 Electric Kettle Idle, Measuring Tea & Sugar ---
 	art.set_state("measure", 2, 2, 0.0, false)
 	art.set_lighting_for_minute(780, false)
 	await _wait_frames(8)
@@ -107,19 +128,19 @@ func _run() -> void:
 	if img_noon != null and DirAccess.dir_exists_absolute(OUT_DIR):
 		img_noon.save_png(OUT_DIR + "tea_workbench_relight_noon.png")
 
-	# --- Shot 2: Cozy Cairo Night (21:30), Lit Gas Burner + Steaming Brew + Stir Guide ---
-	time_badge.text = "🌙 21:30 Cairo Night + Flame"
+	# --- Shot 2: Cozy Cairo Night (21:30), 1:1 Electric Kettle Ready (Mint LED) + Steaming Brew + Stir Guide ---
+	time_badge.text = "🌙 21:30 Cairo Night • Kettle Ready"
 	step_labels[0].theme_type_variation = "RecipeStepDone"
 	step_labels[1].theme_type_variation = "RecipeStepDone"
 	step_labels[2].theme_type_variation = "RecipeStepNow"
-	art.set_state("brew", 2, 2, 0.78, true)
+	art.set_state("brew", 2, 2, 0.82, true)
 	art.set_stir_progress(1, 3)
-	art.set_lighting_for_minute(1290, true)
+	art.set_lighting_for_minute(1290, false)
 	await _wait_frames(8)
 	var img_night := root.get_texture().get_image()
 	if img_night != null and DirAccess.dir_exists_absolute(OUT_DIR):
 		img_night.save_png(OUT_DIR + "tea_workbench_relight_night_flame.png")
 
 	assert(art._relight_mats.size() == 3, "Expected 3 relit PBR-lite ShaderMaterials (counter, kettle, cup), got %d" % art._relight_mats.size())
-	print("TEA_RELIGHT_WORKBENCH_PASS mats=%d" % art._relight_mats.size())
+	print("TEA_RELIGHT_WORKBENCH_PASS mats=%d apparatus=%s" % [art._relight_mats.size(), art.apparatus()])
 	quit(0)

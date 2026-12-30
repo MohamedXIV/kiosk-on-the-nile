@@ -233,3 +233,78 @@ do
   }
   spr:close()
 end
+
+-- 5. Animated 4-frame Pixel-Art Electric Kettle Sheet (from electric_kettle_base.png, 96x96)
+--    Frame 1: Idle | Frame 2: Heating (glowing amber/red LED + bubbles) | Frame 3: Boiling (shake + spout steam) | Frame 4: Ready (Mint LED)
+do
+  local p = src_dir .. "/electric_kettle_base.png"
+  local spr = app.open(p)
+  if spr then
+    local base_img = spr.cels[1].image:clone()
+    local layer = spr.layers[1]
+    layer.name = "ElectricKettle"
+    spr.frames[1].duration = 0.22
+
+    local led_hot   = rgba(255, 86, 42, 255)
+    local led_glow  = rgba(255, 168, 56, 220)
+    local led_ready = rgba(91, 214, 138, 255)
+    local bubble_c  = rgba(240, 252, 255, 240)
+    local steam_c   = rgba(255, 249, 239, 220)
+
+    local function draw_led(img, core_c, halo_c)
+      -- Power switch sits at approx (73, 62) on the 96x96 electric kettle sprite
+      for dy = -1, 1 do
+        for dx = -1, 1 do
+          img:drawPixel(73 + dx, 62 + dy, halo_c)
+        end
+      end
+      img:drawPixel(73, 62, core_c)
+      img:drawPixel(74, 62, core_c)
+    end
+
+    -- Frame 2: Heating (glowing orange/red LED + rising bubbles in water window at x=60..62, y=54..68)
+    local f2 = spr:newEmptyFrame()
+    f2.duration = 0.16
+    local img2 = base_img:clone()
+    draw_led(img2, led_hot, led_glow)
+    img2:drawPixel(61, 66, bubble_c)
+    img2:drawPixel(60, 62, bubble_c)
+    img2:drawPixel(62, 58, bubble_c)
+    spr:newCel(layer, f2, img2, Point(0, 0))
+
+    -- Frame 3: Rolling boil (1px rattle + bubbles + pixel steam at spout)
+    local f3 = spr:newEmptyFrame()
+    f3.duration = 0.14
+    local img3 = base_img:clone()
+    draw_led(img3, led_hot, led_glow)
+    img3:drawPixel(60, 64, bubble_c)
+    img3:drawPixel(62, 60, bubble_c)
+    img3:drawPixel(61, 56, bubble_c)
+    for _, pt in ipairs({{18,36},{17,33},{19,31},{16,28}}) do
+      img3:drawPixel(pt[1], pt[2], steam_c)
+    end
+    spr:newCel(layer, f3, img3, Point(1, -1))
+
+    -- Frame 4: Boiled & Ready! (crisp Mint green LED + sparkle)
+    local f4 = spr:newEmptyFrame()
+    f4.duration = 0.22
+    local img4 = base_img:clone()
+    draw_led(img4, led_ready, rgba(160, 245, 190, 210))
+    img4:drawPixel(36, 36, rgba(255, 250, 210, 255))
+    img4:drawPixel(35, 36, rgba(255, 250, 210, 200))
+    img4:drawPixel(37, 36, rgba(255, 250, 210, 200))
+    img4:drawPixel(36, 35, rgba(255, 250, 210, 200))
+    img4:drawPixel(36, 37, rgba(255, 250, 210, 200))
+    spr:newCel(layer, f4, img4, Point(0, 0))
+
+    spr:saveAs(src_dir .. "/electric_kettle.aseprite")
+    app.command.ExportSpriteSheet{
+      ui = false,
+      type = SpriteSheetType.HORIZONTAL,
+      textureFilename = out_dir .. "/electric_kettle_sheet.png",
+      dataFilename = out_dir .. "/electric_kettle_sheet.json",
+      splitLayers = false,
+    }
+    spr:close()
+  end
+end

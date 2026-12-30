@@ -27,6 +27,16 @@ var _step_pills: Array[Label]=[]
 static func tr_key(key: String,args: Dictionary={}) -> String:
  return UiText.localized("tea_workspace."+key,args,key)
 
+static func _detect_apparatus(session: GameSession, station_id: String, cookware_def: String = "") -> String:
+ if cookware_def == "stovetop_tea_pot":
+  return "stovetop_gas"
+ if session != null and session.equipment != null and not station_id.is_empty():
+  var inst: Dictionary = session.equipment.equipment(StringName(station_id))
+  var def_id := str(inst.get("definition_id", ""))
+  if def_id == "gas_burner" or def_id == "electric_hotplate":
+   return "stovetop_gas"
+ return "electric_kettle"
+
 func _build_step_bar(session: GameSession, active_idx: int) -> void:
  var ar := WorldDishCatalog.is_arabic()
  var bar := HBoxContainer.new()
@@ -70,6 +80,7 @@ func configure_draft(session: GameSession,station: String,definition: Dictionary
  _station=station;_spec=definition.measurement_workspace;_doses=doses.duplicate(true);_changed=changed
  _build_step_bar(session,0)
  _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=216;add_child(_art)
+ _art.set_apparatus(_detect_apparatus(session,station,str(definition.get("cookware_definition",""))))
  _art.feedback_started.connect(cooking_feedback.emit)
  _sync_art_lighting(session,false)
  var row := HBoxContainer.new();add_child(row)
@@ -130,6 +141,7 @@ func configure_active(session: GameSession, job: Dictionary, advance: Callable) 
  var adding: bool=step.kind=="heat"
  _build_step_bar(session,1 if adding else 2)
  _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=216;add_child(_art)
+ _art.set_apparatus(_detect_apparatus(session,str(job.get("station_id","")),str(job.definition.get("cookware_definition",""))))
  _art.feedback_started.connect(cooking_feedback.emit)
  _sync_art_lighting(session,adding)
  var amounts_lbl := SheetControls.label(tr_key("amounts",{"tea":_doses.tea,"sugar":_doses.sugar}));amounts_lbl.theme_type_variation="DuskMuted";add_child(amounts_lbl)

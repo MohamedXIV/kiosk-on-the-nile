@@ -121,6 +121,13 @@ def main() -> None:
     cup.save(os.path.join(ASE_SRC, "tea_cup_base.png"), optimize=True)
     cup.save(os.path.join(OUT_DIR, "tea_cup_albedo.png"), optimize=True)
 
+    elec_counter = pixel_snap(Image.open(os.path.join(SRC_GEN, "watermarked_img_8892838066856160827.jpg")), (336, 189), crisp_alpha=False)
+    elec_counter_path = os.path.join(OUT_DIR, "tea_electric_counter_albedo.png")
+    elec_counter.save(elec_counter_path, optimize=True)
+
+    elec_kettle = pixel_snap(flood_remove_white(Image.open(os.path.join(SRC_GEN, "watermarked_img_5411311090022989312.png"))), (96, 96), crisp_alpha=True)
+    elec_kettle.save(os.path.join(ASE_SRC, "electric_kettle_base.png"), optimize=True)
+
     # 2. Run Aseprite CLI to author .aseprite sources + animated pixel-art spritesheets!
     cmd = [
         ASEPRITE_BIN, "-b",
@@ -144,6 +151,10 @@ def main() -> None:
     gen_pbr_maps(os.path.join(OUT_DIR, "tea_cup_albedo.png"), os.path.join(OUT_DIR, "tea_cup_normal.png"), os.path.join(OUT_DIR, "tea_cup_mask.png"),
                  normal_strength=2.0, base_spec=0.82)
 
+    gen_pbr_maps(elec_counter_path, os.path.join(OUT_DIR, "tea_electric_counter_normal.png"), os.path.join(OUT_DIR, "tea_electric_counter_mask.png"),
+                 normal_strength=1.7, base_spec=0.22, emissive_spot=None)
+    gen_pbr_maps(os.path.join(OUT_DIR, "electric_kettle_sheet.png"), os.path.join(OUT_DIR, "electric_kettle_sheet_normal.png"), os.path.join(OUT_DIR, "electric_kettle_sheet_mask.png"),
+                 normal_strength=2.2, base_spec=0.72)
     print("Aseprite pixel-art workbench build complete!")
 
 
