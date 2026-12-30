@@ -110,7 +110,7 @@ func _run() -> void:
 	if img_pan != null and DirAccess.dir_exists_absolute(OUT_DIR):
 		img_pan.save_png(OUT_DIR + "gas_burner_pan_night.png")
 	assert(pan._flame_rect.visible, "Pan flame must be visible when heat is medium")
-	assert(pan._relight_mats.size() == 2, "Expected 2 relit mats on PanWorkspaceArt")
+	assert(pan._relight_mats.size() == 3, "Expected 3 relit mats on PanWorkspaceArt (counter, pan, food)")
 	pan_ui.panel.queue_free()
 	await _wait_frames(2)
 

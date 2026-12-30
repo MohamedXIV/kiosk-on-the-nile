@@ -17,6 +17,10 @@ const PAN_SHEET := "res://assets/ui/workbench/gas_burner/frying_pan_sheet.png"
 const PAN_SHEET_NORMAL := "res://assets/ui/workbench/gas_burner/frying_pan_sheet_normal.png"
 const PAN_SHEET_MASK := "res://assets/ui/workbench/gas_burner/frying_pan_sheet_mask.png"
 
+const PAN_FOOD_ALBEDO := "res://assets/ui/workbench/gas_burner/pan_food_mix.png"
+const PAN_FOOD_NORMAL := "res://assets/ui/workbench/gas_burner/pan_food_mix_normal.png"
+const PAN_FOOD_MASK := "res://assets/ui/workbench/gas_burner/pan_food_mix_mask.png"
+
 const FLAME_SHEET := "res://assets/ui/workbench/tea/tea_flame_sheet.png"
 const STEAM_SHEET := "res://assets/ui/workbench/tea/tea_steam_sheet.png"
 
@@ -41,6 +45,7 @@ var _flame_rect: TextureRect
 var _flame_atlas: AtlasTexture
 var _pan_rect: TextureRect
 var _pan_atlas: AtlasTexture
+var _food_rect: TextureRect
 var _steam_rect: TextureRect
 var _steam_atlas: AtlasTexture
 var _overlay_fx: Control
@@ -93,6 +98,12 @@ func _build_pixel_layers() -> void:
 	if _pan_rect != null:
 		_pan_atlas = _pan_rect.texture as AtlasTexture
 		add_child(_pan_rect)
+
+	# 4b. Crisp pixel-art sizzling food cluster nested inside the pan bowl (replaces procedural rects!)
+	_food_rect = _make_relit_rect(PAN_FOOD_ALBEDO, PAN_FOOD_NORMAL, PAN_FOOD_MASK, shader, 0.40, 0.20, 0.36)
+	if _food_rect != null:
+		_food_rect.visible = false
+		add_child(_food_rect)
 
 	# 5. Animated 6-frame Aseprite rising cooking steam above the pan
 	if ResourceLoader.exists(STEAM_SHEET):
@@ -204,6 +215,12 @@ func _layout_sprites() -> void:
 		_pan_rect.position = burner_c - Vector2(pw * 0.43, pw * 0.44)
 		_pan_rect.size = Vector2(pw, pw)
 
+	if is_instance_valid(_food_rect):
+		var fw_food := sr.size.y * 0.285
+		_food_rect.position = burner_c - Vector2(fw_food * 0.5, fw_food * 0.5)
+		_food_rect.size = Vector2(fw_food, fw_food)
+		_food_rect.pivot_offset = Vector2(fw_food * 0.5, fw_food * 0.5)
+
 	if is_instance_valid(_steam_rect):
 		var sw := sr.size.y * 0.18
 		_steam_rect.position = burner_c - Vector2(sw * 0.5, sw * 1.90)
@@ -233,6 +250,18 @@ func _update_aseprite_frames() -> void:
 		elif "oil" in loaded:
 			pi = 1 # Oiled glistening pan
 		_pan_atlas.region = Rect2(pi * 96, 0, 96, 96)
+
+	if is_instance_valid(_food_rect):
+		var has_food := false
+		for m in loaded:
+			if str(m) != "oil":
+				has_food = true
+				break
+		_food_rect.visible = has_food
+		if has_food:
+			_food_rect.rotation = float(_state.get("pan_turns", 0)) * 0.65
+			var dmg := clampf(float(_state.get("holding", {}).get("damage", 0)) / 100.0, 0.0, 1.0)
+			_food_rect.modulate = Color.WHITE.lerp(Color(0.45, 0.36, 0.30, 1.0), dmg)
 
 	if is_instance_valid(_steam_rect) and _steam_atlas != null:
 		_steam_rect.visible = heat_on
@@ -369,26 +398,9 @@ func _draw_dynamic_overlay() -> void:
 	var kind := str(_state.get("kind", "prepare"))
 	var progress := clampf(float(_state.get("elapsed", 0)) / maxf(0.001, float(_state.get("pan_base_duration", _state.get("duration", 1)))), 0.0, 1.0) if kind == "passive_heat" else (1.0 if kind == "batch_hold" else 0.0)
 
-	# 1. Oil pool & sizzling ingredients rendered cleanly inside the top-down cast-iron pan bowl
-	if "oil" in loaded:
-		c.draw_circle(bowl, bowl_r * 0.92, Color(0.76, 0.58, 0.22, 0.55))
-
-	var total := int(_state.get("portions", 0))
-	var remaining := clampf(float(total) / maxf(1.0, float(_state.get("pan_portions_total", total))), 0.0, 1.0) if kind == "batch_hold" else 1.0
-	var fill_ratio := float(_state.get("pan_portions_total", 1)) / maxf(1.0, float(_state.get("pan_portions_reference", 1)))
-	for index in range(_materials.size()):
-		var material: String = str(_materials[index])
-		if not (material in loaded) or material == "oil":
-			continue
-		var col := Color("#9e4942").lerp(Color("#74472c"), progress) if material == "kebda_portion" else (Color("#bd7555").lerp(Color("#8f4a2d"), progress) if material == "sausage" else (Color("#eee0c8").lerp(Color("#d2b387"), progress) if material == "onion" else (Color("#70a24d").lerp(Color("#58763d"), progress) if material == "green_pepper" else Color("#c28a46"))))
-		if kind == "batch_hold":
-			col = col.lerp(Color("#382b24"), clampf(float(_state.get("holding", {}).get("damage", 0)) / 100.0, 0.0, 1.0))
-		var piece_cnt := mini(14, ceili((10 if material in ["kebda_portion", "sausage"] else 6) * remaining * fill_ratio))
-		for n in range(piece_cnt):
-			var off := Vector2.from_angle((float(n) * 2.39996 + float(index) * 1.7) + float(_state.get("pan_turns", 0)) * 0.45) * sqrt(float(n + 1)) * (bowl_r * 0.24)
-			var pt := bowl + off.limit_length(bowl_r * 0.78)
-			c.draw_rect(Rect2(pt - Vector2(5.0, 3.0), Vector2(10.0, 6.0)), col, true)
-			c.draw_rect(Rect2(pt - Vector2(5.0, 3.0), Vector2(10.0, 6.0)), col.darkened(0.35), false, 1.0)
+	# 1. Subtle oil sheen when only oil is loaded (real pixel-art food sprite renders in _food_rect!)
+	if "oil" in loaded and (not is_instance_valid(_food_rect) or not _food_rect.visible):
+		c.draw_circle(bowl, bowl_r * 0.85, Color(0.76, 0.58, 0.22, 0.35))
 
 	# 2. Circular stir guide + wooden spoon over the pan when passive_heat is active
 	if kind == "passive_heat" and str(_state.get("heat", "off")) != "off" and (int(_state.get("pan_turns", 0)) < int(_state.get("pan_target", 0)) or pulse_fraction("stir") > 0.0):
