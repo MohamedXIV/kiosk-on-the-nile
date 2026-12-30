@@ -1,8 +1,9 @@
 extends SceneTree
 ## Qualification probe for the Experimental Unified Dave-the-Diver Cooking System:
 ## 1) WorldDishCatalog regional & Mediterranean dishes, spotlight ordering (kebda/sausage de-emphasized), unlock persistence.
-## 2) UnifiedCookingStage 3 tactile verbs ("pour", "rhythm", "timing") + CozyMastery sweet spots.
-## 3) Live Main + 3D Kiosk + KioskStationHud3D floating badges + UnifiedCookingOverlay bottom dock <= 200 draw calls.
+## 2) Craft-to-Quick Mastery Bridge (RecipeLearning -> UnifiedCookingStage dynamic sweet-spot width, speed, beat count).
+## 3) UnifiedCookingStage 3 tactile verbs ("pour", "rhythm", "timing") + CozyMastery sweet spots.
+## 4) Live Main + 3D Kiosk + KioskStationHud3D + Stitch Tactile UnifiedCookingOverlay <= 200 draw calls.
 
 const OUT_DIR := "/working_dir/c_b4e173c893db9b82/artifacts/file_generation/ttl=63d/output/"
 
@@ -40,39 +41,60 @@ func _run() -> void:
 	var reloaded := WorldDishCatalog.new(tmp_save)
 	assert(reloaded.is_unlocked("taameya"), "Unlocked dish must persist in sidecar JSON!")
 
-	# 2. Verify all 3 tactile verbs deterministically
+	# 2. Verify Craft-to-Quick Mastery Bridge scaling (Novice vs Master)
+	var novice_prof := RecipeLearning.default_craft_mastery_profile(0)
+	var master_prof := RecipeLearning.default_craft_mastery_profile(3)
 	var stage := UnifiedCookingStage.new()
+
+	stage.start_dish(catalog.dish("shawarma"), novice_prof)
+	var nov_w := stage.sweet_spot_width()
+	var nov_spd := stage.speed_scale()
+	var nov_beats := stage.beat_count()
+
+	stage.start_dish(catalog.dish("shawarma"), master_prof)
+	var mas_w := stage.sweet_spot_width()
+	var mas_spd := stage.speed_scale()
+	var mas_beats := stage.beat_count()
+
+	assert(mas_w > nov_w + 0.15, "Master tier must widen Golden Sweet-Spot Band (nov=%.2f mas=%.2f)" % [nov_w, mas_w])
+	assert(mas_spd < nov_spd - 0.35, "Master tier must calm mini-game speed (nov=%.2f mas=%.2f)" % [nov_spd, mas_spd])
+	assert(nov_beats == 3 and mas_beats == 2, "Master tier should reduce rhythm beats from 3 to 2 (got %d -> %d)" % [nov_beats, mas_beats])
+
+	# 3. Verify all 3 tactile verbs deterministically
 	var completed_verbs: Array[String] = []
 	stage.dish_completed.connect(func(d: Dictionary, mastery: int, tier: int):
 		assert(mastery >= 1 and tier >= 2, "Expected mastery hit on sweet spot for %s" % str(d.id))
 		completed_verbs.append(str(d.verb))
 	)
 
-	# Verb 1: POUR (Tea) -> hold until level reaches ~0.76 inside [0.66..0.86], then release
-	stage.start_dish(catalog.dish("tea"))
+	# Verb 1: POUR (Tea) -> hold until level reaches ~0.74 inside Golden Zone, then release
+	stage.start_dish(catalog.dish("tea"), master_prof)
 	stage.set_holding(true)
-	for _i in range(32):
+	for _i in range(42):
 		stage.step_sim(0.05)
 	stage.set_holding(false)
 
-	# Verb 2: RHYTHM (Shawarma) -> hit all 3 beats
-	stage.start_dish(catalog.dish("shawarma"))
-	for _i in range(180):
+	# Verb 2: RHYTHM (Shawarma) -> hit all beats
+	stage.start_dish(catalog.dish("shawarma"), master_prof)
+	for _i in range(200):
 		if not stage.is_active():
 			break
 		stage.step_sim(0.02)
-		stage.trigger_rhythm_tap()
+		for b_pos in stage._beats:
+			if absf(stage._cursor - float(b_pos)) <= 0.04:
+				stage.trigger_rhythm_tap()
+				break
 
-	# Verb 3: TIMING (Taameya) -> let heat reach ~0.74 inside [0.66..0.86], then pull
-	stage.start_dish(catalog.dish("taameya"))
-	for _i in range(55):
+	# Verb 3: TIMING (Taameya) -> let heat reach ~0.74 inside Golden Zone, then pull
+	stage.start_dish(catalog.dish("taameya"), master_prof)
+	for _i in range(74):
 		stage.step_sim(0.05)
 	stage.trigger_timing_pull()
 
 	assert("pour" in completed_verbs and "rhythm" in completed_verbs and "timing" in completed_verbs, "All 3 verbs must complete: %s" % str(completed_verbs))
 	stage.queue_free()
 
-	# 3. Live Main + 3D Kiosk + UnifiedCookingOverlay + KioskStationHud3D visual & perf check
+	# 4. Live Main + 3D Kiosk + Stitch Tactile UnifiedCookingOverlay + KioskStationHud3D visual & perf check
 	var packed: PackedScene = load("res://game/app/main.tscn")
 	var main: Main = packed.instantiate()
 	root.add_child(main)
@@ -86,6 +108,11 @@ func _run() -> void:
 	bridge.activate(main._session)
 	await _wait_frames(6)
 	assert(bridge != null and overlay != null, "Expected live World3DBridge and UnifiedCookingOverlay on Main")
+	assert(overlay.theme_type_variation == &"CookingBoard", "UnifiedCookingOverlay must adhere to Stitch CookingBoard variation!")
+
+	# Verify live RecipeLearning.craft_mastery_profile returns valid Novice profile on fresh session
+	var live_prof := overlay.craft_mastery_for_dish(catalog.dish("tea"))
+	assert(int(live_prof.get("tier", -1)) == 0, "Fresh session should start at Craft Mastery Tier 0")
 
 	# Show live 3D station badges above the Kiosk counter
 	if bridge.station_hud_3d() != null:
@@ -105,10 +132,10 @@ func _run() -> void:
 	if img_shelf != null and DirAccess.dir_exists_absolute(OUT_DIR):
 		img_shelf.save_png(OUT_DIR + "unified_cooking_3d_shelf.png")
 
-	# Switch into active Pour mini-game mid-pour right inside Golden Sweet Spot!
-	overlay.start_cooking_dish(catalog.dish("tea"))
+	# Switch into active Pour mini-game at Master tier so screenshot shows Stitch UI + wide Golden Zone!
+	overlay.start_cooking_dish(catalog.dish("tea"), master_prof)
 	overlay.stage().set_holding(true)
-	for _f in range(24):
+	for _f in range(38):
 		overlay.stage().step_sim(0.05)
 	overlay.stage()._holding = false
 	await _wait_frames(2)
@@ -122,7 +149,7 @@ func _run() -> void:
 	if img_mini != null and DirAccess.dir_exists_absolute(OUT_DIR):
 		img_mini.save_png(OUT_DIR + "unified_cooking_3d_minigame.png")
 
-	print("UNIFIED_COOKING_DAVE_3D_PASS verbs=%s featured=%d local_classics=%d dc_shelf=%d dc_mini=%d" % [
-		str(completed_verbs), featured.size(), local_classics.size(), dc_shelf, dc_mini
+	print("UNIFIED_COOKING_DAVE_3D_PASS verbs=%s mastery=%.2f->%.2f speed=%.2f->%.2f beats=%d->%d featured=%d local_classics=%d dc_shelf=%d dc_mini=%d" % [
+		str(completed_verbs), nov_w, mas_w, nov_spd, mas_spd, nov_beats, mas_beats, featured.size(), local_classics.size(), dc_shelf, dc_mini
 	])
 	quit(0)

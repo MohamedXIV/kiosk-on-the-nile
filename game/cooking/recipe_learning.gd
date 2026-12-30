@@ -34,6 +34,39 @@ func context(recipe_id: StringName) -> Dictionary:
   if result.family==family:results.append(result)
  results.sort_custom(func(a,b):return a.at>b.at if a.at!=b.at else a.item_id>b.item_id)
  return {"attempted":not attempts.is_empty(),"completed":not results.is_empty(),"attempt_count":attempts.size(),"last_quality":int(results[0].quality) if not results.is_empty() else -1,"last_item_id":str(results[0].item_id) if not results.is_empty() else ""}
+## Read-only Craft-to-Quick Mastery Bridge profile derived from verified detailed cooking results.
+## Zero SaveCodec impact: computed purely from existing _results evidence.
+static func default_craft_mastery_profile(tier: int = 0) -> Dictionary:
+ var clamped := clampi(tier, 0, 3)
+ match clamped:
+  3:
+   return {"tier":3,"good_count":6,"perfect_count":3,"total_completed":6,"next_goal":6,"sweet_spot_width":0.32,"speed_scale":0.72,"rhythm_beats":2,"rhythm_window":0.17,"label_ar":"★ معلم","label_en":"★ Master"}
+  2:
+   return {"tier":2,"good_count":3,"perfect_count":0,"total_completed":3,"next_goal":6,"sweet_spot_width":0.24,"speed_scale":0.85,"rhythm_beats":3,"rhythm_window":0.14,"label_ar":"متمرّس","label_en":"Skilled"}
+  1:
+   return {"tier":1,"good_count":1,"perfect_count":0,"total_completed":1,"next_goal":3,"sweet_spot_width":0.18,"speed_scale":1.00,"rhythm_beats":3,"rhythm_window":0.11,"label_ar":"متدرّب","label_en":"Apprentice"}
+  _:
+   return {"tier":0,"good_count":0,"perfect_count":0,"total_completed":0,"next_goal":1,"sweet_spot_width":0.12,"speed_scale":1.20,"rhythm_beats":3,"rhythm_window":0.09,"label_ar":"مبتدئ","label_en":"Novice"}
+func craft_mastery_profile(recipe_id: StringName) -> Dictionary:
+ var family := _family(str(recipe_id))
+ var good_count := 0
+ var perfect_count := 0
+ var total_completed := 0
+ for result in _results.values():
+  if str(result.get("family",""))!=family:continue
+  total_completed+=1
+  var q := int(result.get("quality",0))
+  if q>=2:good_count+=1
+  if q>=3:perfect_count+=1
+ var tier := 0
+ if good_count>=6 or perfect_count>=3:tier=3
+ elif good_count>=3 or perfect_count>=2:tier=2
+ elif good_count>=1 or total_completed>=2:tier=1
+ var profile := default_craft_mastery_profile(tier)
+ profile["good_count"]=good_count
+ profile["perfect_count"]=perfect_count
+ profile["total_completed"]=total_completed
+ return profile
 func snapshot() -> Dictionary:
  return {"attempts":_attempts.duplicate(true),"results":_results.duplicate(true)}
 func restore(data: Dictionary) -> ActionResult:
