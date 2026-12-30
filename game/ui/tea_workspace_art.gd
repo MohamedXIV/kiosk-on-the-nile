@@ -1,12 +1,12 @@
 class_name TeaWorkspaceArt
 extends CookingFeedbackSurface
 ## Top-Down Pixel-Art + Aseprite Animated + 2.5D PBR-Lite Relit Tea Workbench.
-## 1:1 Equipment-Accurate:
+## 1:1 Equipment-Accurate + 1:1 Inventory-Driven Modular Bins:
 ##   - "electric_kettle" (default): matches Kiosk's starter electric `kettle` on its corded power base.
 ##   - "stovetop_gas": matches `stovetop_tea_pot` placed on `gas_burner`.
-## Crisp TEXTURE_FILTER_NEAREST pixel art inspired by Good Coffee, Great Coffee's
-## overhead counter layout, locked to exact 16:9 aspect ratio (zero stretching!)
-## with subtle form-only Normal/AO relighting for Noon / Sunset / Cairo Night.
+##   - Clean wooden counter with zero baked bins; mounts `WorkbenchBinRail` dynamically from inventory.
+
+signal bin_scooped(bin_id: String)
 
 const RELIGHT_SHADER_PATH := "res://assets/shaders/cozy_workbench_relight.gdshader"
 const COUNTER_ASPECT := 336.0 / 189.0 # Exact 16:9 pixel-art canvas aspect ratio (zero distortion!)
@@ -49,6 +49,9 @@ var _apparatus := "electric_kettle"
 var _stage := "measure"
 var _tea := 0
 var _sugar := 0
+var _tea_stock := 6
+var _sugar_stock := 6
+var _custom_bins: Array[Dictionary] = []
 var _fill := 0.0
 var _water_ready := false
 var accepts: Callable
@@ -65,6 +68,7 @@ var _anim_t := 0.0
 
 # Crisp nearest-neighbor Aseprite pixel-art sprite layers
 var _bg_rect: TextureRect
+var _bin_rail: WorkbenchBinRail
 var _flame_rect: TextureRect
 var _flame_atlas: AtlasTexture
 var _kettle_rect: TextureRect
@@ -91,7 +95,6 @@ func _init() -> void:
 
 
 func _stage_rect() -> Rect2:
-	# Exact 16:9 aspect-locked rect centered inside the control so pixel art NEVER stretches or squishes!
 	if size.x <= 4.0 or size.y <= 4.0:
 		return Rect2(Vector2.ZERO, size)
 	var w := size.x
@@ -109,13 +112,18 @@ func _build_pixel_layers() -> void:
 	var bg_n := ELECTRIC_COUNTER_NORMAL if use_elec else COUNTER_NORMAL
 	var bg_m := ELECTRIC_COUNTER_MASK if use_elec else COUNTER_MASK
 
-	# 1. Top-down pixel-art wooden counter (subtle form normal = 0.36, clean AO = 0.22, zero stretching!)
+	# 1. Clean top-down pixel-art wooden counter (zero baked ingredient bins!)
 	_bg_rect = _make_relit_rect(bg_a, bg_n, bg_m, shader, 0.36, 0.22, 0.16)
 	if _bg_rect != null:
 		_bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		add_child(_bg_rect)
 
-	# 2. Aseprite 6-frame animated pixel-art gas burner flame ring (used only for stovetop_gas!)
+	# 2. Modular 1:1 Inventory-Driven Ingredient Bin Rail mounted on the clean upper-right counter!
+	_bin_rail = WorkbenchBinRail.new()
+	_bin_rail.bin_clicked.connect(func(bid: String): bin_scooped.emit(bid))
+	add_child(_bin_rail)
+
+	# 3. Aseprite 6-frame animated pixel-art gas burner flame ring (used only for stovetop_gas!)
 	if ResourceLoader.exists(FLAME_SHEET):
 		_flame_atlas = AtlasTexture.new()
 		_flame_atlas.atlas = load(FLAME_SHEET) as Texture2D
@@ -129,7 +137,7 @@ func _build_pixel_layers() -> void:
 		_flame_rect.visible = false
 		add_child(_flame_rect)
 
-	# 3. Aseprite 4-frame animated pixel-art electric kettle (or stovetop brass kettle), gentle form normal!
+	# 4. Aseprite 4-frame animated pixel-art electric kettle (or stovetop brass kettle)
 	var k_a := ELECTRIC_KETTLE_SHEET if (use_elec and ResourceLoader.exists(ELECTRIC_KETTLE_SHEET)) else KETTLE_SHEET
 	var k_n := ELECTRIC_KETTLE_SHEET_NORMAL if (use_elec and ResourceLoader.exists(ELECTRIC_KETTLE_SHEET_NORMAL)) else KETTLE_SHEET_NORMAL
 	var k_m := ELECTRIC_KETTLE_SHEET_MASK if (use_elec and ResourceLoader.exists(ELECTRIC_KETTLE_SHEET_MASK)) else KETTLE_SHEET_MASK
@@ -138,13 +146,13 @@ func _build_pixel_layers() -> void:
 		_kettle_atlas = _kettle_rect.texture as AtlasTexture
 		add_child(_kettle_rect)
 
-	# 4. Aseprite 5-frame animated pixel-art ribbed glass tea cup (gentle form normal!)
+	# 5. Aseprite 5-frame animated pixel-art ribbed glass tea cup
 	_cup_rect = _make_relit_atlas_rect(CUP_SHEET, CUP_SHEET_NORMAL, CUP_SHEET_MASK, shader, Rect2(0, 0, 64, 64), 0.42, 0.22, 0.46)
 	if _cup_rect != null:
 		_cup_atlas = _cup_rect.texture as AtlasTexture
 		add_child(_cup_rect)
 
-	# 5. Aseprite 6-frame animated cozy pixel steam above kettle & cup
+	# 6. Aseprite 6-frame animated cozy pixel steam above kettle & cup
 	if ResourceLoader.exists(STEAM_SHEET):
 		var st_tex := load(STEAM_SHEET) as Texture2D
 		_steam_kettle_atlas = AtlasTexture.new()
@@ -161,7 +169,7 @@ func _build_pixel_layers() -> void:
 		_steam_cup_rect.visible = false
 		add_child(_steam_cup_rect)
 
-	# 6. Top HUD/interactive overlay (dose badges on bins, stir ring, mini brew gauge)
+	# 7. Top HUD/interactive overlay (stir ring, mini brew gauge, crisp stage border)
 	_overlay_fx = Control.new()
 	_overlay_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay_fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -170,7 +178,49 @@ func _build_pixel_layers() -> void:
 	add_child(_overlay_fx)
 
 	resized.connect(_layout_sprites)
+	_sync_bin_rail()
 	_apply_lighting_uniforms()
+
+
+func set_inventory_stock(tea_stock: int, sugar_stock: int, extra_bins: Array[Dictionary] = []) -> void:
+	_tea_stock = maxi(0, tea_stock)
+	_sugar_stock = maxi(0, sugar_stock)
+	_custom_bins = extra_bins.duplicate(true)
+	_sync_bin_rail()
+
+
+func bin_rail() -> WorkbenchBinRail:
+	return _bin_rail
+
+
+func _sync_bin_rail() -> void:
+	if not is_instance_valid(_bin_rail):
+		return
+	var entries: Array[Dictionary] = [
+		{
+			"id": "tea",
+			"label_ar": "شاي",
+			"label_en": "Tea",
+			"sprite_key": "tea",
+			"stock": _tea_stock,
+			"dose": _tea,
+			"pinned": true,
+			"unlocked": true,
+		},
+		{
+			"id": "sugar",
+			"label_ar": "سكر",
+			"label_en": "Sugar",
+			"sprite_key": "sugar",
+			"stock": _sugar_stock,
+			"dose": _sugar,
+			"pinned": true,
+			"unlocked": true,
+		},
+	]
+	for extra in _custom_bins:
+		entries.append(extra)
+	_bin_rail.set_bins(entries)
 
 
 func set_apparatus(kind: String) -> void:
@@ -267,9 +317,14 @@ func _layout_sprites() -> void:
 		_bg_rect.position = sr.position
 		_bg_rect.size = sr.size
 
+	# Mount the dynamic modular bin rail on the clean upper-right wooden counter zone
+	if is_instance_valid(_bin_rail):
+		_bin_rail.position = sr.position + Vector2(sr.size.x * 0.33, sr.size.y * 0.20)
+		_bin_rail.size = Vector2(sr.size.x * 0.62, sr.size.y * 0.32)
+
 	var is_elec := _apparatus == "electric_kettle"
-	# Electric corded dock center: (18.5%, 75.5%) inside 16:9 stage; Gas stove center: (18.5%, 64.5%)
-	var stove_c := sr.position + Vector2(sr.size.x * 0.185, sr.size.y * (0.745 if is_elec else 0.645))
+	# Both clean counters align their bottom-left heating station at (18.5%, 74.5%)
+	var stove_c := sr.position + Vector2(sr.size.x * 0.185, sr.size.y * 0.745)
 
 	if is_instance_valid(_flame_rect):
 		var fw := sr.size.y * 0.34
@@ -278,7 +333,7 @@ func _layout_sprites() -> void:
 
 	if is_instance_valid(_kettle_rect):
 		var kw := sr.size.y * (0.41 if is_elec else 0.44)
-		var y_off := 0.58 if is_elec else 0.62
+		var y_off := 0.58 if is_elec else 0.60
 		_kettle_rect.position = stove_c - Vector2(kw * 0.48, kw * y_off)
 		_kettle_rect.size = Vector2(kw, kw)
 		_kettle_rect.pivot_offset = Vector2(kw * 0.5, kw * 0.55)
@@ -286,11 +341,10 @@ func _layout_sprites() -> void:
 
 	if is_instance_valid(_steam_kettle_rect):
 		var sw := sr.size.y * 0.17
-		_steam_kettle_rect.position = stove_c - Vector2(sw * (1.15 if is_elec else 0.85), sw * (1.85 if is_elec else 2.15))
+		_steam_kettle_rect.position = stove_c - Vector2(sw * (1.15 if is_elec else 0.85), sw * (1.85 if is_elec else 2.05))
 		_steam_kettle_rect.size = Vector2(sw, sw * 1.45)
 
-	# First dashed serving mat is centered at ~ (49%, 73%) inside 16:9 stage
-	var mat1_c := sr.position + Vector2(sr.size.x * (0.49 if is_elec else 0.485), sr.size.y * (0.73 if is_elec else 0.725))
+	var mat1_c := sr.position + Vector2(sr.size.x * 0.49, sr.size.y * 0.73)
 	if is_instance_valid(_cup_rect):
 		var cw := sr.size.y * 0.33
 		_cup_rect.position = mat1_c - Vector2(cw * 0.5, cw * 0.56)
@@ -316,9 +370,9 @@ func _update_aseprite_frames() -> void:
 		var ki := 0
 		if is_elec:
 			if _water_ready:
-				ki = 3 # Mint LED ready + subtle steam glint!
+				ki = 3 # Mint LED ready!
 			elif heat_active:
-				ki = 1 + (int(floor(_anim_t * 5.0)) % 2) # Red-amber LED heating / rolling boil
+				ki = 1 + (int(floor(_anim_t * 5.0)) % 2) # Red-amber LED heating / boiling
 		else:
 			if heat_active:
 				ki = 1 + (int(floor(_anim_t * (7.0 if _water_ready else 4.0))) % 3)
@@ -328,7 +382,7 @@ func _update_aseprite_frames() -> void:
 		var ci := 0
 		if _stage == "brew":
 			if _fill >= 0.75 and (_stir_turns >= _stir_goal or _water_ready):
-				ci = 4 # Brewed Egyptian tea + fresh pixel mint leaf!
+				ci = 4
 			elif _fill >= 0.55:
 				ci = 3
 			elif _fill >= 0.28:
@@ -376,7 +430,6 @@ func _apply_lighting_uniforms() -> void:
 		ambient = Vector3(0.48, 0.46, 0.52)
 		lamp_int = 0.20
 	elif hour >= 9.0 and hour < 16.0:
-		# Bright inviting overhead Noon daylight (Good Coffee, Great Coffee clarity!)
 		sun_dir = Vector3(-0.18, -0.55, 0.82)
 		sun_color = Vector3(1.0, 0.98, 0.92)
 		sun_int = 0.58
@@ -389,14 +442,12 @@ func _apply_lighting_uniforms() -> void:
 		ambient = Vector3(0.42, 0.36, 0.44)
 		lamp_int = 0.45
 	else:
-		# Cozy Cairo Night: cool moonlight + warm amber overhead lamp
 		sun_dir = Vector3(0.25, -0.45, 0.85)
 		sun_color = Vector3(0.42, 0.54, 0.78)
 		sun_int = 0.34
 		ambient = Vector3(0.24, 0.28, 0.38)
 		lamp_int = 0.90
 
-	# Electric kettle has NO open gas flame (relying on emissive LED + overhead lamp); gas burner casts warm firelight!
 	var flame_int := 0.0
 	if _apparatus == "stovetop_gas":
 		flame_int = (1.10 if _water_ready else 0.82) if (_burner_lit or _stage == "heat") else (0.20 if _stage == "brew" else 0.0)
@@ -407,6 +458,8 @@ func _apply_lighting_uniforms() -> void:
 		mat.set_shader_parameter("ambient_color", ambient)
 		mat.set_shader_parameter("lamp_intensity", lamp_int)
 		mat.set_shader_parameter("flame_intensity", flame_int)
+	if is_instance_valid(_bin_rail):
+		_bin_rail.apply_lighting(sun_dir, sun_color, sun_int, ambient, lamp_int, flame_int)
 
 
 func set_stir_progress(turns: int, goal: int) -> void:
@@ -461,6 +514,7 @@ func set_state(stage: String, tea: int, sugar: int, fill: float, ready: bool) ->
 	_sugar = sugar
 	_fill = fill
 	_water_ready = ready
+	_sync_bin_rail()
 	_layout_sprites()
 	_apply_lighting_uniforms()
 	_update_aseprite_frames()
@@ -478,7 +532,6 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	# Warm Dusk framing around the exact 16:9 pixel-art stage so there is zero stretching
 	draw_rect(Rect2(Vector2.ZERO, size), CozyTheme.DUSK_LOW, true)
 
 
@@ -489,32 +542,14 @@ func _draw_dynamic_overlay() -> void:
 	var sr := _stage_rect()
 	var disp := CozyTheme.display_font()
 	var mono := CozyTheme.mono_font()
-	var is_elec := _apparatus == "electric_kettle"
 
-	# 1. Crisp Stitch dose badges pinned cleanly below the overhead Tea & Sugar bins!
-	var tea_bin := sr.position + Vector2(sr.size.x * (0.415 if is_elec else 0.34), sr.size.y * (0.49 if is_elec else 0.42))
-	var sug_bin := sr.position + Vector2(sr.size.x * (0.565 if is_elec else 0.51), sr.size.y * (0.49 if is_elec else 0.42))
-	for pair in [
-		[tea_bin, ("شاي x%d" % _tea) if WorldDishCatalog.is_arabic() else ("Tea x%d" % _tea), _tea > 0],
-		[sug_bin, ("سكر x%d" % _sugar) if WorldDishCatalog.is_arabic() else ("Sugar x%d" % _sugar), _sugar > 0],
-	]:
-		var pos: Vector2 = pair[0]
-		var txt: String = pair[1]
-		var active: bool = pair[2]
-		var pill := Rect2(pos.x - 36.0, pos.y - 11.0, 72.0, 22.0)
-		c.draw_rect(pill, CozyTheme.AMBER if active else CozyTheme.PAPYRUS, true)
-		c.draw_rect(pill, CozyTheme.ESPRESSO_INK, false, 2.0)
-		if disp != null:
-			c.draw_string(disp, Vector2(pill.position.x + 4.0, pill.position.y + 15.0), txt, HORIZONTAL_ALIGNMENT_CENTER, pill.size.x - 8.0, 12, CozyTheme.ESPRESSO_INK)
-
-	# 2. Good-Coffee-style Zoomed Mini Brew/Temp Gauge Card in the right serving slot when heating/brewing!
+	# 1. Good-Coffee-style Zoomed Mini Brew/Temp Gauge Card in the right serving slot when heating/brewing!
 	if _stage == "heat" or _stage == "brew":
 		var card := Rect2(sr.position.x + sr.size.x * 0.66, sr.position.y + sr.size.y * 0.55, sr.size.x * 0.27, sr.size.y * 0.36)
 		c.draw_rect(card, Color(CozyTheme.PAPYRUS.r, CozyTheme.PAPYRUS.g, CozyTheme.PAPYRUS.b, 0.94), true)
 		c.draw_rect(Rect2(card.position.x, card.end.y - 3.0, card.size.x, 3.0), CozyTheme.ESPRESSO_INK, true)
 		c.draw_rect(card, CozyTheme.ESPRESSO_INK, false, 2.0)
 
-		# Vertical thermometer / steep meter with green/amber sweet zone
 		var bar := Rect2(card.position.x + 12.0, card.position.y + 14.0, 16.0, card.size.y - 28.0)
 		c.draw_rect(bar, CozyTheme.DUSK_LOW, true)
 		var sweet_bar := Rect2(bar.position.x + 2.0, bar.position.y + bar.size.y * 0.14, bar.size.x - 4.0, bar.size.y * 0.26)
@@ -533,8 +568,8 @@ func _draw_dynamic_overlay() -> void:
 				var st_s := ("تقليب %d/%d" % [_stir_turns, _stir_goal]) if WorldDishCatalog.is_arabic() else ("Stir %d/%d" % [_stir_turns, _stir_goal])
 				c.draw_string(disp if disp != null else mono, Vector2(bar.end.x + 10.0, card.position.y + 74.0), st_s, HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 44.0, 12, CozyTheme.MUTED)
 
-	# 3. Interactive circular stir guide right over the cup in the first dashed mat
-	var mat1_c := sr.position + Vector2(sr.size.x * (0.49 if is_elec else 0.485), sr.size.y * 0.71)
+	# 2. Interactive circular stir guide right over the cup in the first dashed mat
+	var mat1_c := sr.position + Vector2(sr.size.x * 0.49, sr.size.y * 0.71)
 	if _stage == "brew" and _stir_goal > 0:
 		if _stir_turns < _stir_goal or pulse_fraction("stir") > 0.0:
 			c.draw_arc(mat1_c, 26.0, 0.0, TAU, 32, CozyTheme.AMBER, 2.5, true)
@@ -546,7 +581,7 @@ func _draw_dynamic_overlay() -> void:
 		else:
 			c.draw_arc(mat1_c, 28.0, 0.0, TAU, 32, CozyTheme.MINT, 2.8, true)
 
-	# 4. Crisp Stitch Espresso Ink border around the 16:9 stage
+	# 3. Crisp Stitch Espresso Ink border around the 16:9 stage
 	c.draw_rect(sr.grow(-1.0), CozyTheme.ESPRESSO_INK, false, 2.0)
 
 

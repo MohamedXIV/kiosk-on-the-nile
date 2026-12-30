@@ -37,6 +37,13 @@ static func _detect_apparatus(session: GameSession, station_id: String, cookware
    return "stovetop_gas"
  return "electric_kettle"
 
+func _sync_inventory_bins(session: GameSession) -> void:
+ if not is_instance_valid(_art) or session == null or session.inventory == null:
+  return
+ var tea_cnt := int(session.inventory.stock_count(session.location_id,&"tea_portion"))
+ var sug_cnt := int(session.inventory.stock_count(session.location_id,&"sugar"))
+ _art.set_inventory_stock(tea_cnt,sug_cnt)
+
 func _build_step_bar(session: GameSession, active_idx: int) -> void:
  var ar := WorldDishCatalog.is_arabic()
  var bar := HBoxContainer.new()
@@ -81,6 +88,10 @@ func configure_draft(session: GameSession,station: String,definition: Dictionary
  _build_step_bar(session,0)
  _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=216;add_child(_art)
  _art.set_apparatus(_detect_apparatus(session,station,str(definition.get("cookware_definition",""))))
+ _sync_inventory_bins(session)
+ _art.bin_scooped.connect(func(bid: String):
+  if bid=="tea" or bid=="sugar":_adjust(bid,1)
+ )
  _art.feedback_started.connect(cooking_feedback.emit)
  _sync_art_lighting(session,false)
  var row := HBoxContainer.new();add_child(row)
@@ -124,6 +135,7 @@ func _refresh_draft() -> void:
   _remove[kind].disabled=int(_doses[kind])==0
  var valid := TeaMeasurement.valid_doses(_spec,_doses)
  _start.disabled=not valid;_personal.disabled=not valid
+ _sync_inventory_bins(_session_ref)
  _art.set_state("measure",int(_doses.tea),int(_doses.sugar),0.0,false)
 
 func configure_active(session: GameSession, job: Dictionary, advance: Callable) -> void:
@@ -142,6 +154,7 @@ func configure_active(session: GameSession, job: Dictionary, advance: Callable) 
  _build_step_bar(session,1 if adding else 2)
  _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=216;add_child(_art)
  _art.set_apparatus(_detect_apparatus(session,str(job.get("station_id","")),str(job.definition.get("cookware_definition",""))))
+ _sync_inventory_bins(session)
  _art.feedback_started.connect(cooking_feedback.emit)
  _sync_art_lighting(session,adding)
  var amounts_lbl := SheetControls.label(tr_key("amounts",{"tea":_doses.tea,"sugar":_doses.sugar}));amounts_lbl.theme_type_variation="DuskMuted";add_child(amounts_lbl)
