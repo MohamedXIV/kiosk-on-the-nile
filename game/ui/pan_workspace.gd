@@ -14,12 +14,31 @@ var _stir: Button
 var _portions_total:=0
 var _portions_reference:=1
 var _heat_buttons: Dictionary={}
+func _bin_sprite_for(material: String) -> String:
+ if material=="oil":return "oil"
+ if material=="onion":return "onion"
+ if material=="green_pepper":return "pepper"
+ if material in ["ful_beans","dry_ful"]:return "beans"
+ return "spice"
+func _sync_art_context(progress: Dictionary) -> void:
+ if not is_instance_valid(_art) or _session==null:return
+ if _session.time!=null:_art.set_lighting_for_minute(int(_session.time.minute_of_day))
+ var loaded: Array=progress.get("pan_loaded",[])
+ var entries: Array[Dictionary]=[]
+ for mat in _materials:
+  var m_id := str(mat)
+  var stock := int(_session.inventory.stock_count(_session.location_id,StringName(m_id))) if _session.inventory!=null else 0
+  entries.append({"id":m_id,"label_ar":ItemText.definition(_session,m_id),"label_en":ItemText.definition(_session,m_id),"sprite_key":_bin_sprite_for(m_id),"stock":stock,"dose":1 if m_id in loaded else 0,"pinned":true,"unlocked":true})
+ _art.set_inventory_bins(entries)
 func configure(session: GameSession,job: Dictionary,advance: Callable, change_heat: Callable) -> void:
  name="PanWorkspace";_session=session;_job_id=StringName(job.id);_portions_total=int(job.definition.portions);_portions_reference=int(job.definition.get("default_batch_size",_portions_total))
  _late_additions=PanPreparation.spec(job.definition).late_additions
  var step: Dictionary=job.definition.steps[int(job.step_index)]
  _art=PanWorkspaceArt.new();add_child(_art)
  _art.feedback_started.connect(cooking_feedback.emit)
+ _art.bin_added.connect(func(m_id: String):
+  if _buttons.has(m_id) and not _buttons[m_id].disabled:_add(m_id)
+ )
  _status=SheetControls.label();_status.theme_type_variation="DuskLabel";add_child(_status)
  var row:=HFlowContainer.new();add_child(row)
  for input in job.definition.inputs:
@@ -82,6 +101,7 @@ func update_active(progress: Dictionary) -> void:
   _heat_buttons[heat].disabled=progress.heat==heat or (progress.pan_waiting and heat!="off")
   _heat_buttons[heat].theme_type_variation="StationTabActive" if progress.heat==heat else "StationTabIdle"
  _art.set_ambient_heat(progress.kind in ["passive_heat","batch_hold"] and bool(progress.get("heat_on",false)) and progress.heat!="off")
+ _sync_art_context(progress)
  _art.update_state(value,_materials)
  for material in _buttons:_buttons[material].disabled=material in progress.pan_loaded
  if is_instance_valid(_start):

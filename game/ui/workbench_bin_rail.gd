@@ -23,6 +23,10 @@ const FRAME_INDEX := {
 	"karkadeh": 5,
 	"milk": 6,
 	"spice": 7,
+	"oil": 8,
+	"onion": 9,
+	"pepper": 10,
+	"beans": 11,
 }
 
 var _bins: Array[Dictionary] = []
