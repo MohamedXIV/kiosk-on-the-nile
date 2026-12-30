@@ -33,6 +33,7 @@ func _run() -> void:
   print("RESPONSIVE_TITLE ",extent," logical=",root.get_visible_rect().size)
  loading.queue_free()
  await process_frame
+ main._on_world_3d_toggled(false)
  main._title.new_requested.emit()
  for frame in range(24):await process_frame
  if not _require(is_instance_valid(main._session) and main._session.running,"new game running"):return
