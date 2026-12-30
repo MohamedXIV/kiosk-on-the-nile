@@ -60,14 +60,15 @@ def gen_pbr_maps(albedo_path: str, normal_path: str, mask_path: str, normal_stre
     r, g, b, a = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2], arr[:, :, 3]
     lum = 0.299 * r + 0.587 * g + 0.114 * b
 
+    # Gentle low-frequency form height (avoids embossing dark 1px pixel-art outlines)
     lum_u8 = np.clip(lum * 255.0, 0, 255).astype(np.uint8)
-    blur_sm = np.array(Image.fromarray(lum_u8).filter(ImageFilter.GaussianBlur(radius=0.8)), dtype=np.float32) / 255.0
-    blur_lg = np.array(Image.fromarray(lum_u8).filter(ImageFilter.GaussianBlur(radius=4.0)), dtype=np.float32) / 255.0
-    height = 0.70 * blur_sm + 0.30 * blur_lg
+    blur_sm = np.array(Image.fromarray(lum_u8).filter(ImageFilter.GaussianBlur(radius=1.6)), dtype=np.float32) / 255.0
+    blur_lg = np.array(Image.fromarray(lum_u8).filter(ImageFilter.GaussianBlur(radius=5.0)), dtype=np.float32) / 255.0
+    height = 0.45 * blur_sm + 0.55 * blur_lg
 
     gy, gx = np.gradient(height)
-    nx = -gx * normal_strength * 3.8
-    ny = -gy * normal_strength * 3.8
+    nx = -gx * normal_strength * 1.45
+    ny = -gy * normal_strength * 1.45
     nz = np.ones_like(nx)
     norm = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
     nx /= norm; ny /= norm; nz /= norm
@@ -80,8 +81,8 @@ def gen_pbr_maps(albedo_path: str, normal_path: str, mask_path: str, normal_stre
     ], axis=-1).astype(np.uint8)
     Image.fromarray(normal_rgba, mode="RGBA").save(normal_path, optimize=True)
 
-    cavity = np.clip((blur_lg - blur_sm) * 2.0, 0.0, 0.45)
-    ao = np.clip(1.0 - cavity, 0.50, 1.0)
+    cavity = np.clip((blur_lg - blur_sm) * 1.15, 0.0, 0.28)
+    ao = np.clip(1.0 - cavity, 0.72, 1.0)
     is_brass = np.clip((r - b) * 2.2, 0.0, 1.0) * np.clip(lum * 1.3, 0.0, 1.0)
     is_glass = np.clip((b - r * 0.8) * 2.4 + lum * 0.5, 0.0, 1.0)
     spec = np.clip(base_spec * 0.5 + is_brass * 0.5 + is_glass * 0.3, 0.06, 1.0)

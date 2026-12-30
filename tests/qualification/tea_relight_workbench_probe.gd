@@ -47,8 +47,8 @@ func _run() -> void:
 	var panel := PanelContainer.new()
 	panel.theme = CozyTheme.make()
 	panel.theme_type_variation = "CookingBoard"
-	panel.position = Vector2(140, 70)
-	panel.size = Vector2(1000, 580)
+	panel.position = Vector2(210, 65)
+	panel.size = Vector2(860, 590)
 	panel.add_child(SheetControls.dusk_dot_grid())
 	root.add_child(panel)
 
@@ -97,7 +97,7 @@ func _run() -> void:
 
 	# Relit 2.5D TeaWorkspaceArt canvas (defaults 1:1 to electric_kettle!)
 	var art := TeaWorkspaceArt.new()
-	art.custom_minimum_size = Vector2(960, 410)
+	art.custom_minimum_size = Vector2(820, 440)
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(art)
 	assert(art.apparatus() == "electric_kettle", "Default apparatus must be 1:1 electric_kettle")
