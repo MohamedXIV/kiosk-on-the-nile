@@ -17,13 +17,14 @@ var _total: int
 var _capacity: int
 func _sync_art_context() -> void:
  if not is_instance_valid(_art) or _session==null:return
- if _session.time!=null:_art.set_lighting_for_minute(int(_session.time.minute_of_day))
+ if _session.clock!=null:_art.set_lighting_for_minute(int(_session.clock.minutes))
  var beans_stock := int(_session.inventory.stock_count(_session.location_id,&"ful_beans")) if _session.inventory!=null else 0
  var oil_stock := int(_session.inventory.stock_count(_session.location_id,&"oil")) if _session.inventory!=null else 0
- _art.set_inventory_bins([
+ var bins: Array[Dictionary] = [
   {"id":"ful_beans","label_ar":"فول","label_en":"Ful Beans","sprite_key":"beans","stock":beans_stock,"dose":0,"pinned":true,"unlocked":true},
   {"id":"oil","label_ar":"زيت","label_en":"Oil","sprite_key":"oil","stock":oil_stock,"dose":0,"pinned":false,"unlocked":oil_stock>0},
- ])
+ ]
+ _art.set_inventory_bins(bins)
 func configure(session: GameSession,job: Dictionary,station: StringName,advance: Callable,change_heat: Callable) -> void:
  name="PotWorkspace";_session=session;_job_id=StringName(job.id);_station=station
  _batch_id=str(job.get("bowl_id",""));_total=int(job.definition.portions)

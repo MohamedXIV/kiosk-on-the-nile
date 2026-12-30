@@ -20,27 +20,29 @@ var _heat_buttons: Dictionary={}
 var _command: Callable
 func _sync_art_context() -> void:
  if not is_instance_valid(_art) or _session==null:return
- if _session.time!=null and _art.has_method("set_lighting_for_minute"):_art.set_lighting_for_minute(int(_session.time.minute_of_day))
+ if _session.clock!=null and _art.has_method("set_lighting_for_minute"):_art.set_lighting_for_minute(int(_session.clock.minutes))
  if not _art.has_method("set_inventory_bins") or _session.inventory==null:return
  var loc := _session.location_id
  if _prefix=="fryer":
   var oil_s := int(_session.inventory.stock_count(loc,&"oil"))
   var sp_s := int(_session.inventory.stock_count(loc,&"spices"))
   var lem_s := int(_session.inventory.stock_count(loc,&"lemon"))
-  _art.set_inventory_bins([
+  var bins: Array[Dictionary] = [
    {"id":"oil","label_ar":"زيت","label_en":"Oil","sprite_key":"oil","stock":oil_s,"dose":0,"pinned":true,"unlocked":true},
    {"id":"spices","label_ar":"توابل","label_en":"Spices","sprite_key":"spice","stock":sp_s,"dose":0,"pinned":true,"unlocked":true},
    {"id":"lemon","label_ar":"ليمون","label_en":"Lemon","sprite_key":"lemon","stock":lem_s,"dose":0,"pinned":false,"unlocked":lem_s>0},
-  ])
+  ]
+  _art.set_inventory_bins(bins)
  else:
   var oil_s := int(_session.inventory.stock_count(loc,&"oil"))
   var sp_s := int(_session.inventory.stock_count(loc,&"spices"))
   var on_s := int(_session.inventory.stock_count(loc,&"onion"))
-  _art.set_inventory_bins([
+  var bins: Array[Dictionary] = [
    {"id":"oil","label_ar":"زيت","label_en":"Oil","sprite_key":"oil","stock":oil_s,"dose":0,"pinned":true,"unlocked":true},
    {"id":"spices","label_ar":"توابل","label_en":"Spices","sprite_key":"spice","stock":sp_s,"dose":0,"pinned":true,"unlocked":true},
    {"id":"onion","label_ar":"بصل","label_en":"Onion","sprite_key":"onion","stock":on_s,"dose":0,"pinned":false,"unlocked":on_s>0},
-  ])
+  ]
+  _art.set_inventory_bins(bins)
 func configure_batch(session: GameSession,job: Dictionary,station: StringName,command: Callable,change_heat: Callable,art_script: Script,prefix: String,workspace_name: String) -> void:
  name=workspace_name;_prefix=prefix;_session=session;_job_id=StringName(job.id);_station=station;_command=command
  _batch_id=StringName(job.get("bowl_id",""));_total=int(job.definition.portions);_food=str(job.definition.output.food_id)

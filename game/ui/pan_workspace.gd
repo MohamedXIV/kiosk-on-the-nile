@@ -22,7 +22,7 @@ func _bin_sprite_for(material: String) -> String:
  return "spice"
 func _sync_art_context(progress: Dictionary) -> void:
  if not is_instance_valid(_art) or _session==null:return
- if _session.time!=null:_art.set_lighting_for_minute(int(_session.time.minute_of_day))
+ if _session.clock!=null:_art.set_lighting_for_minute(int(_session.clock.minutes))
  var loaded: Array=progress.get("pan_loaded",[])
  var entries: Array[Dictionary]=[]
  for mat in _materials:

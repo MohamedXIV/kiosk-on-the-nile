@@ -30,8 +30,8 @@ static func tr_key(key: String,args: Dictionary={}) -> String:
 static func _detect_apparatus(session: GameSession, station_id: String, cookware_def: String = "") -> String:
  if cookware_def == "stovetop_tea_pot":
   return "stovetop_gas"
- if session != null and session.equipment != null and not station_id.is_empty():
-  var inst: Dictionary = session.equipment.equipment(StringName(station_id))
+ if session != null and session.items != null and not station_id.is_empty():
+  var inst: Dictionary = session.items.station_record(StringName(station_id))
   var def_id := str(inst.get("definition_id", ""))
   if def_id == "gas_burner" or def_id == "electric_hotplate":
    return "stovetop_gas"
@@ -77,8 +77,8 @@ func _update_step_pills(active_idx: int) -> void:
 func _sync_art_lighting(session: GameSession, burner_lit: bool) -> void:
  if not is_instance_valid(_art):return
  var minute := 840
- if session!=null and session.time!=null:
-  minute=int(session.time.minute_of_day)
+ if session!=null and session.clock!=null:
+  minute=int(session.clock.minutes)
  _art.set_lighting_for_minute(minute,burner_lit)
 
 func configure_draft(session: GameSession,station: String,definition: Dictionary,doses: Dictionary,changed: Callable,start: Callable) -> void:
@@ -114,7 +114,7 @@ func configure_draft(session: GameSession,station: String,definition: Dictionary
  var stock_lbl := SheetControls.label(tr_key("stock",{"tea":session.inventory.stock_count(session.location_id,&"tea_portion"),"sugar":session.inventory.stock_count(session.location_id,&"sugar")}));stock_lbl.theme_type_variation="DuskMuted";add_child(stock_lbl)
  var actions := HBoxContainer.new();add_child(actions)
  _start=SheetControls.button(tr_key("heat"),func():start.call(_doses.duplicate(true),false));_start.name="StartMeasuredTea";_start.custom_minimum_size=Vector2(0,48);_start.size_flags_horizontal=Control.SIZE_EXPAND_FILL;SheetControls.primary(_start);actions.add_child(_start)
- _personal=SheetControls.button(tr_key("self"),func():start.call(_doses.duplicate(true),true));_personal.custom_minimum_size=Vector2(0,48);_personal.size_flags_horizontal=Control.SIZE_EXPAND_FILL;_personal.theme_type_variation="NileButton";actions.add_child(_personal)
+ _personal=SheetControls.button(tr_key("self"),func():start.call(_doses.duplicate(true),true));_personal.name="StartPersonalTea";_personal.custom_minimum_size=Vector2(0,48);_personal.size_flags_horizontal=Control.SIZE_EXPAND_FILL;_personal.theme_type_variation="NileButton";actions.add_child(_personal)
  _refresh_draft()
 
 func _adjust(kind: String,direction: int) -> void:
