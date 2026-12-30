@@ -15,6 +15,21 @@ var _status: Label
 var _transfer_kind: String
 var _command: Callable
 var _feedback: Callable
+func _sync_art_context() -> void:
+ if not is_instance_valid(_art) or _session==null:return
+ if _session.time!=null and _art.has_method("set_lighting_for_minute"):_art.set_lighting_for_minute(int(_session.time.minute_of_day))
+ if not _art.has_method("set_inventory_bins") or _session.inventory==null:return
+ var loc := _session.location_id
+ var on_s := int(_session.inventory.stock_count(loc,&"onion"))
+ var pep_s := int(_session.inventory.stock_count(loc,&"pepper"))
+ var sp_s := int(_session.inventory.stock_count(loc,&"spices"))
+ var oil_s := int(_session.inventory.stock_count(loc,&"oil"))
+ _art.set_inventory_bins([
+  {"id":"onion","label_ar":"بصل","label_en":"Onion","sprite_key":"onion","stock":on_s,"dose":0,"pinned":true,"unlocked":true},
+  {"id":"pepper","label_ar":"فلفل","label_en":"Pepper","sprite_key":"pepper","stock":pep_s,"dose":0,"pinned":true,"unlocked":true},
+  {"id":"spices","label_ar":"توابل","label_en":"Spices","sprite_key":"spice","stock":sp_s,"dose":0,"pinned":true,"unlocked":true},
+  {"id":"oil","label_ar":"زيت","label_en":"Oil","sprite_key":"oil","stock":oil_s,"dose":0,"pinned":false,"unlocked":oil_s>0},
+ ])
 func configure(session: GameSession,job: Dictionary,station: StringName,command: Callable,feedback: Callable) -> void:
  name="ShawarmaWorkspace";_session=session;_job_id=StringName(job.id);_station=station;_command=command;_feedback=feedback
  _batch_id=StringName(job.get("bowl_id",""));_total=int(job.definition.get("portions",1))
@@ -68,6 +83,7 @@ func update_active(progress: Dictionary) -> void:
  if _kind=="cold_wait" and _transfer_kind=="take" and _session.items.get_item(_batch_id).get("container_id")!=str(_station)+":cold":status="elsewhere"
  if _kind=="batch_heat":status="slice_pending" if progress.slicing else "burnt" if progress.get("roast_burnt",false) else "unservable" if not progress.sellable else "overdone" if float(progress.get("roast_overdone",0))>0 else "ready" if ratio>=1 else "roasting"
  _status.text=UiText.localized("shawarma.status."+status,{"count":progress.portions})
+ _sync_art_context()
  _art.update_state({"kind":_kind,"transfer":_transfer_kind,"present":status!="elsewhere","ratio":ratio,"portions":progress.portions,"total":_total,"heat_on":progress.heat_on,"overdone":progress.get("roast_overdone",0),"sellable":progress.sellable,"slicing":progress.slicing})
  _advance.disabled=not _available(progress)
  if not _advance.disabled:UiJuice.pulse_ready_badge(_advance)
