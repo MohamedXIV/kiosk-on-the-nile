@@ -21,37 +21,100 @@ var _job_id: String
 var _stir_button: Button
 var _stir_status: Label
 var _stir_action: Callable
+var _session_ref: GameSession
+var _step_pills: Array[Label]=[]
 
 static func tr_key(key: String,args: Dictionary={}) -> String:
  return UiText.localized("tea_workspace."+key,args,key)
 
+static func _detect_apparatus(session: GameSession, station_id: String, cookware_def: String = "") -> String:
+ if cookware_def == "stovetop_tea_pot":
+  return "stovetop_gas"
+ if session != null and session.items != null and not station_id.is_empty():
+  var inst: Dictionary = session.items.station_record(StringName(station_id))
+  var def_id := str(inst.get("definition_id", ""))
+  if def_id == "gas_burner" or def_id == "electric_hotplate":
+   return "stovetop_gas"
+ return "electric_kettle"
+
+func _sync_inventory_bins(session: GameSession) -> void:
+ if not is_instance_valid(_art) or session == null or session.inventory == null:
+  return
+ var tea_cnt := int(session.inventory.stock_count(session.location_id,&"tea_portion"))
+ var sug_cnt := int(session.inventory.stock_count(session.location_id,&"sugar"))
+ _art.set_inventory_stock(tea_cnt,sug_cnt)
+
+func _build_step_bar(session: GameSession, active_idx: int) -> void:
+ var ar := WorldDishCatalog.is_arabic()
+ var bar := HBoxContainer.new()
+ bar.add_theme_constant_override("separation",6)
+ add_child(bar)
+ var steps := ["١. المقادير","٢. الغليان","٣. التقليب","٤. التقديم"] if ar else ["1. Measure","2. Boil","3. Brew & Stir","4. Serve"]
+ _step_pills.clear()
+ for i in range(steps.size()):
+  var pill := Label.new()
+  pill.text=steps[i]
+  pill.theme_type_variation="RecipeStepDone" if i<active_idx else ("RecipeStepNow" if i==active_idx else "RecipeStepLater")
+  bar.add_child(pill)
+  _step_pills.append(pill)
+ var spacer := Control.new()
+ spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ bar.add_child(spacer)
+ var prof := session.learning.craft_mastery_profile(&"tea") if (session!=null and session.learning!=null) else RecipeLearning.default_craft_mastery_profile(0)
+ var tier := int(prof.get("tier",0))
+ var zone_pct := int(round(float(prof.get("sweet_spot_width",0.12))*100.0))
+ var tier_lbl := str(prof.get("label_ar","مبتدئ") if ar else prof.get("label_en","Novice"))
+ var m_badge := Label.new()
+ m_badge.theme_type_variation="AmberBadge" if tier>=3 else "MintBadge"
+ m_badge.text=("إتقان: %s • سريع %d%%" % [tier_lbl,zone_pct]) if ar else ("Craft: %s • Quick %d%%" % [tier_lbl,zone_pct])
+ bar.add_child(m_badge)
+
+func _update_step_pills(active_idx: int) -> void:
+ for i in range(_step_pills.size()):
+  if is_instance_valid(_step_pills[i]):
+   _step_pills[i].theme_type_variation="RecipeStepDone" if i<active_idx else ("RecipeStepNow" if i==active_idx else "RecipeStepLater")
+
+func _sync_art_lighting(session: GameSession, burner_lit: bool) -> void:
+ if not is_instance_valid(_art):return
+ var minute := 840
+ if session!=null and session.clock!=null:
+  minute=int(session.clock.minutes)
+ _art.set_lighting_for_minute(minute,burner_lit)
+
 func configure_draft(session: GameSession,station: String,definition: Dictionary,doses: Dictionary,changed: Callable,start: Callable) -> void:
  name="TeaMeasureWorkspace"
+ _session_ref=session
  _station=station;_spec=definition.measurement_workspace;_doses=doses.duplicate(true);_changed=changed
- var title := SheetControls.label(tr_key("measure"));SheetControls.title(title);add_child(title)
- _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=146;add_child(_art)
+ _build_step_bar(session,0)
+ _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=216;add_child(_art)
+ _art.set_apparatus(_detect_apparatus(session,station,str(definition.get("cookware_definition",""))))
+ _sync_inventory_bins(session)
+ _art.bin_scooped.connect(func(bid: String):
+  if bid=="tea" or bid=="sugar":_adjust(bid,1)
+ )
  _art.feedback_started.connect(cooking_feedback.emit)
+ _sync_art_lighting(session,false)
  var row := HBoxContainer.new();add_child(row)
  for kind in ["tea","sugar"]:
   var column := VBoxContainer.new();column.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(column)
   var id: String= "tea_portion" if kind=="tea" else "sugar"
   var source := CookingDragButton.new();source.name="Measure"+kind.capitalize()
   source.text=tr_key("spoon_"+kind,{"amount":_spec[kind+"_step"]})
-  source.custom_minimum_size.y=48
+  source.custom_minimum_size.y=46
   source.payload={"kind":"tea_measure","material":kind,"station":station,"definition_id":id}
   source.configure_visual(session.items.definition(StringName(id)),id)
   source.pressed.connect(func():_adjust(kind,1));UiText.attach_juice(source,&"default");column.add_child(source);_sources[kind]=source
-  var remove := SheetControls.button(tr_key("remove_"+kind),func():_adjust(kind,-1));remove.custom_minimum_size=Vector2(0,48);remove.theme_type_variation="QuietButton";column.add_child(remove);_remove[kind]=remove
- _target=CookingDragButton.new();_target.name="MeasureDrop";_target.text=tr_key("drop_measure");_target.custom_minimum_size.y=48
+  var remove := SheetControls.button(tr_key("remove_"+kind),func():_adjust(kind,-1));remove.custom_minimum_size=Vector2(0,40);remove.theme_type_variation="QuietButton";column.add_child(remove);_remove[kind]=remove
+ _target=CookingDragButton.new();_target.name="MeasureDrop";_target.text=tr_key("drop_measure");_target.custom_minimum_size.y=46
  _target.accepts=func(data):return _sources.has(str(data.get("material",""))) and data==_sources[data.material].payload and not _sources[data.material].disabled
  _target.transfer=func(data):_adjust(str(data.material),1)
  _target.focus_mode=Control.FOCUS_NONE;row.add_child(_target)
  _art.accepts=_target.accepts;_art.transfer=_target.transfer
- _amount=SheetControls.label();add_child(_amount)
- add_child(SheetControls.label(tr_key("stock",{"tea":session.inventory.stock_count(session.location_id,&"tea_portion"),"sugar":session.inventory.stock_count(session.location_id,&"sugar")})))
+ _amount=SheetControls.label();_amount.theme_type_variation="DuskLabel";add_child(_amount)
+ var stock_lbl := SheetControls.label(tr_key("stock",{"tea":session.inventory.stock_count(session.location_id,&"tea_portion"),"sugar":session.inventory.stock_count(session.location_id,&"sugar")}));stock_lbl.theme_type_variation="DuskMuted";add_child(stock_lbl)
  var actions := HBoxContainer.new();add_child(actions)
  _start=SheetControls.button(tr_key("heat"),func():start.call(_doses.duplicate(true),false));_start.name="StartMeasuredTea";_start.custom_minimum_size=Vector2(0,48);_start.size_flags_horizontal=Control.SIZE_EXPAND_FILL;SheetControls.primary(_start);actions.add_child(_start)
- _personal=SheetControls.button(tr_key("self"),func():start.call(_doses.duplicate(true),true));_personal.custom_minimum_size=Vector2(0,48);_personal.size_flags_horizontal=Control.SIZE_EXPAND_FILL;actions.add_child(_personal)
+ _personal=SheetControls.button(tr_key("self"),func():start.call(_doses.duplicate(true),true));_personal.name="StartPersonalTea";_personal.custom_minimum_size=Vector2(0,48);_personal.size_flags_horizontal=Control.SIZE_EXPAND_FILL;_personal.theme_type_variation="NileButton";actions.add_child(_personal)
  _refresh_draft()
 
 func _adjust(kind: String,direction: int) -> void:
@@ -72,10 +135,12 @@ func _refresh_draft() -> void:
   _remove[kind].disabled=int(_doses[kind])==0
  var valid := TeaMeasurement.valid_doses(_spec,_doses)
  _start.disabled=not valid;_personal.disabled=not valid
+ _sync_inventory_bins(_session_ref)
  _art.set_state("measure",int(_doses.tea),int(_doses.sugar),0.0,false)
 
 func configure_active(session: GameSession, job: Dictionary, advance: Callable) -> void:
  name="TeaActiveWorkspace"
+ _session_ref=session
  _job_id=str(job.id)
  var step: Dictionary=job.definition.steps[int(job.step_index)]
  var doses: Dictionary=job.definition.get("measured_doses",{})
@@ -85,12 +150,16 @@ func configure_active(session: GameSession, job: Dictionary, advance: Callable) 
    if input.definition_id=="tea_portion":doses.tea+=int(input.quantity)
    elif input.definition_id=="sugar":doses.sugar+=int(input.quantity)
  _doses=doses.duplicate(true)
- _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=146;add_child(_art)
+ var adding: bool=step.kind=="heat"
+ _build_step_bar(session,1 if adding else 2)
+ _art=TeaWorkspaceArt.new();_art.custom_minimum_size.y=216;add_child(_art)
+ _art.set_apparatus(_detect_apparatus(session,str(job.get("station_id","")),str(job.definition.get("cookware_definition",""))))
+ _sync_inventory_bins(session)
  _art.feedback_started.connect(cooking_feedback.emit)
+ _sync_art_lighting(session,adding)
  var amounts_lbl := SheetControls.label(tr_key("amounts",{"tea":_doses.tea,"sugar":_doses.sugar}));amounts_lbl.theme_type_variation="DuskMuted";add_child(amounts_lbl)
  _status=SheetControls.label();_status.theme_type_variation="DuskLabel";add_child(_status)
  var row := HBoxContainer.new();add_child(row)
- var adding: bool=step.kind=="heat"
  _active_source=CookingDragButton.new();_active_source.name="TeaActionSource";_active_source.custom_minimum_size.y=48;_active_source.theme_type_variation="QuietButton"
  _active_source.text=tr_key("pour_kettle" if adding else "brewed_cup")
  var definition_id := str(job.definition.get("cookware_definition","kettle")) if adding else "paper_cup"
@@ -132,11 +201,14 @@ func update_active(progress: Dictionary) -> void:
  else:
   UiJuice.stop_ready_badge(_active_target)
  var adding: bool=progress.kind=="heat"
+ _update_step_pills(1 if adding else (3 if ready else 2))
  _status.text=tr_key(("boiled" if ready else "heating") if adding else ("ready" if ready else "brewing"))
  if is_instance_valid(_stir_button):
   var turns:=int(progress.get("stir_turns",0));var goal:=int(progress.get("stir_target",0))
   _stir_button.disabled=turns>=goal
   _stir_status.text=tr_key("stir_done" if turns>=goal else "stir_hint",{"count":turns,"target":goal})
   _art.set_stir_progress(turns,goal)
- _art.set_ambient_heat(adding and bool(progress.get("heat_on",false)) and progress.get("heat","off")!="off")
+ var burner_on: bool = adding and bool(progress.get("heat_on",false)) and str(progress.get("heat","off"))!="off"
+ _art.set_ambient_heat(burner_on)
+ _sync_art_lighting(_session_ref,burner_on or adding)
  _art.set_state("heat" if adding else "brew",int(_doses.tea),int(_doses.sugar),clampf(float(progress.elapsed)/maxf(0.001,float(progress.duration)),0.0,1.0),ready)

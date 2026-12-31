@@ -15,6 +15,16 @@ var _target: CookingDragButton
 var _heat_buttons: Dictionary={}
 var _total: int
 var _capacity: int
+func _sync_art_context() -> void:
+ if not is_instance_valid(_art) or _session==null:return
+ if _session.clock!=null:_art.set_lighting_for_minute(int(_session.clock.minutes))
+ var beans_stock := int(_session.inventory.stock_count(_session.location_id,&"ful_beans")) if _session.inventory!=null else 0
+ var oil_stock := int(_session.inventory.stock_count(_session.location_id,&"oil")) if _session.inventory!=null else 0
+ var bins: Array[Dictionary] = [
+  {"id":"ful_beans","label_ar":"فول","label_en":"Ful Beans","sprite_key":"beans","stock":beans_stock,"dose":0,"pinned":true,"unlocked":true},
+  {"id":"oil","label_ar":"زيت","label_en":"Oil","sprite_key":"oil","stock":oil_stock,"dose":0,"pinned":false,"unlocked":oil_stock>0},
+ ]
+ _art.set_inventory_bins(bins)
 func configure(session: GameSession,job: Dictionary,station: StringName,advance: Callable,change_heat: Callable) -> void:
  name="PotWorkspace";_session=session;_job_id=StringName(job.id);_station=station
  _batch_id=str(job.get("bowl_id",""));_total=int(job.definition.portions)
@@ -72,6 +82,7 @@ func update_active(progress: Dictionary) -> void:
  var ratio:=clampf(float(progress.elapsed)/maxf(0.001,float(progress.duration)),0,1)
  var holding: Dictionary=progress.get("holding",{})
  var temperature := "hot" if float(holding.get("warmth",1))>=0.7 else "warm" if float(holding.get("warmth",1))>=0.25 else "cold"
+ _sync_art_context()
  _art.update_state({"kind":_kind,"ratio":ratio,"heat":str(progress.heat),"portions":int(progress.portions),"total":_total,"capacity":_capacity,"sellable":bool(progress.sellable),"temperature":temperature,"dry":bool(holding.get("dry",false)),"burnt":bool(holding.get("burnt",false))})
  var status:=UiText.localized("pot."+_kind,{"count":progress.portions,"total":_total})
  if _kind=="soak":

@@ -49,7 +49,7 @@ var _notes := VBoxContainer.new()
 var _people := VBoxContainer.new()
 var _history := NotebookHistory.new()
 var _accounts := NotebookAccounts.new()
-var _subtitle := Label.new()
+var _subtitle: Label
 var _journal_revision: int = -1
 var _notes_key: String = ""
 var _people_key: String = ""

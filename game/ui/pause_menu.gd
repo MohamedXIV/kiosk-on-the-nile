@@ -179,7 +179,9 @@ func _render_settings() -> void:
 	var lang_row := HBoxContainer.new()
 	lang_row.add_theme_constant_override("separation", 8)
 	_body.add_child(lang_row)
-	lang_row.add_child(SheetControls.label(_t("cozy.language", "اللغة", "Language")))
+	var rtl := LocaleService.current == null or LocaleService.current.rtl()
+	var lang_label := SheetControls.label("اللغة / Language" if rtl else "Language")
+	lang_row.add_child(lang_label)
 	var picker := LocaleService.current.picker()
 	picker.custom_minimum_size = Vector2(150, min_h)
 	picker.item_selected.connect(func(idx):

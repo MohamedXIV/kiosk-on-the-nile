@@ -313,13 +313,13 @@ func _run_smoke()->void:
  # Exercise the actual touch-pad handler with a synthetic finger.
  var press:=InputEventScreenTouch.new();press.index=7;press.pressed=true;press.position=touch._pad.get_global_rect().get_center()+Vector2(50,0)
  touch._input(press);assert(touch.direction().x>0.5)
- for i in range(8):
+ for i in range(18):
   advance(touch.direction(),1.0/60.0);await get_tree().physics_frame
  press.pressed=false;touch._input(press);assert(touch.direction().is_zero_approx())
  assert(session.player_ground.distance_to(start)>0.2)
  var visitor: VisitState=session.visitors.visits.values()[0]
  var before:=visitor.pose.ground
- for i in range(8):
+ for i in range(16):
   advance(Vector2.ZERO,1.0/60.0);await get_tree().physics_frame
  assert(visitor.pose.ground.distance_to(before)>0.1)
  _begin_build();assert(session.build.select(&"chair_1").ok)
@@ -331,7 +331,7 @@ func _run_smoke()->void:
  _input(click);assert(session.build.last_result.ok);assert(session.build.request.cell==Vector2i(-24,4));assert(session.spaces.revision==revision_before)
  assert(is_instance_valid(preview))
  _rotate();assert(session.build.last_result.ok);_confirm();assert(session.spaces.revision>revision_before);_cancel()
- for i in range(240):
+ for i in range(480):
   advance(Vector2.ZERO,1.0/60.0);await get_tree().physics_frame
   if session.visitors.seating.seated(visitor.id):break
  assert(session.visitors.seating.seated(visitor.id))

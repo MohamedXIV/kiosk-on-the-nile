@@ -317,8 +317,6 @@ func play_cooking_feedback(kind: String, delay_sec: float = 0.0) -> void:
 		return
 	var is_mastery := kind == "mastery" or kind == "mastery_chime"
 	if _muted:
-		if not is_mastery and is_instance_valid(_cooking_player):
-			_cooking_player.stream = stream
 		return
 	var now_ms := Time.get_ticks_msec()
 	var effective_delay := delay_sec

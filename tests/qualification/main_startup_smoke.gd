@@ -33,6 +33,7 @@ func _run() -> void:
   print("RESPONSIVE_TITLE ",extent," logical=",root.get_visible_rect().size)
  loading.queue_free()
  await process_frame
+ main._on_world_3d_toggled(false)
  main._title.new_requested.emit()
  for frame in range(24):await process_frame
  if not _require(is_instance_valid(main._session) and main._session.running,"new game running"):return
@@ -257,6 +258,7 @@ func _run() -> void:
   var point: Vector2=tea_ground+direction
   if not FootprintGeometry.blocked(point,session.spaces.solids(&"kiosk"),0.18):session.player_ground=point;break
  var tea: Dictionary=session.workflow.recipes().tea
+ main._sound.set_muted(false)
  for language in ["en","ar_EG"]:
   if not _require(main._locale.set_locale(language).ok,"tea locale "+language):return
   main._recipe_panel.present(&"tea")
@@ -479,6 +481,7 @@ func _run() -> void:
   if not _require(session.workflow.act(id,&"cancel").ok,"cancel chopping"):return
   if not _require(session.workflow.unmount_cookware(stove,&"kiosk").ok,"remove pan"):return
   main._recipe_panel.hide();await process_frame
+ main._sound.set_muted(DisplayServer.get_name()=="headless" or main._settings.audio_muted)
  print("CHOPPING_WORKSPACE_MAIN_SMOKE_PASS")
  # Exercise the real Main route and storefront wiring on the production
  # canvas, not only the isolated panel fixtures. Freeze ticks and advance

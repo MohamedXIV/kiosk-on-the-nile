@@ -10,6 +10,7 @@ const RooftopActors = preload("res://game/world/three_d/rooftop_actors_3d.gd")
 const InteriorGIProbes = preload("res://game/world/three_d/interior_gi_probes_3d.gd")
 const UnifiedBuildDock = preload("res://game/world/three_d/unified_build_dock_3d.gd")
 const CameraRigScript = preload("res://game/world/three_d/camera_rig_3d.gd")
+const KioskStationHudScript = preload("res://game/world/three_d/kiosk_station_hud_3d.gd")
 const CameraHudScript = preload("res://game/ui/camera_hud_bar.gd")
 const BuildFloatingBarScript = preload("res://game/ui/build_floating_bar.gd")
 const DecorPersistence = preload("res://game/world/three_d/decor_persistence_3d.gd")
@@ -38,6 +39,7 @@ var display: SubViewportContainer
 var viewport: SubViewport
 var camera: Camera3D
 var camera_rig: CameraRig3D
+var _station_hud_3d: KioskStationHud3D
 var runtime: Node3D
 var atmosphere: Node3D
 var roof: Node3D
@@ -164,6 +166,9 @@ func configure(session: GameSession, ui_parent: Node = null) -> void:
 	camera_rig.set_location(&"kiosk", true)
 	camera_rig.step_camera(camera, 0.0)
 	camera.current = true
+	_station_hud_3d = KioskStationHudScript.new()
+	_station_hud_3d.name = "KioskStationHud3D"
+	viewport.add_child(_station_hud_3d)
 
 	_env = WorldEnvironment.new()
 	_env.environment = Environment.new()
@@ -725,6 +730,15 @@ func _frame_camera(target: Vector3, ortho_size: float, smooth: bool = false) -> 
 		camera.size = ortho_size
 		camera.position = dest_pos
 		camera.look_at(target)
+
+
+func set_cooking_focus(active: bool) -> void:
+	if _station_hud_3d != null and camera_rig != null and is_active() and not is_market_active():
+		_station_hud_3d.set_camera_focus(camera_rig, active)
+
+
+func station_hud_3d() -> KioskStationHud3D:
+	return _station_hud_3d
 
 
 func is_active() -> bool:

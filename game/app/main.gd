@@ -14,6 +14,7 @@ var _fatigue_layer: CanvasLayer
 var _visitor_panel: VisitorPanel
 var _payment_panel: PaymentPanel
 var _recipe_panel: RecipePanel
+var _unified_cooking: UnifiedCookingOverlay
 var _modals := ModalCoordinator.new()
 var _supplier_panel: SupplierPanel
 var _district_panel: DistrictPanel
@@ -355,6 +356,16 @@ func _install(candidate: GameSession) -> void:
  _recipe_panel.configure(_text,_session)
  _recipe_panel.action_feedback.connect(_sound.play_action)
  _recipe_panel.cooking_feedback.connect(_sound.play_cooking_feedback)
+ _unified_cooking=UnifiedCookingOverlay.new()
+ _hud.add_child(_unified_cooking)
+ _unified_cooking.configure(_text,_session)
+ _unified_cooking.action_feedback.connect(_sound.play_action)
+ _unified_cooking.cooking_feedback.connect(_sound.play_cooking_feedback)
+ _unified_cooking.classic_requested.connect(func(inst_id):_recipe_panel.present(inst_id))
+ _unified_cooking.overlay_visibility_changed.connect(func(opened, _inst_id):
+  if _is_3d_active() and is_instance_valid(_world_3d):
+   _world_3d.set_cooking_focus(opened)
+ )
  _visitor_panel=VisitorPanel.new()
  _hud.add_child(_visitor_panel)
  _visitor_panel.configure(_text,_session)
@@ -406,7 +417,7 @@ func _install(candidate: GameSession) -> void:
  _hud.settings_requested.connect(func(): _toggle_pause("settings"))
  _session.fatigue.visual_scale = _settings.fatigue_visual_scale
  _modals=ModalCoordinator.new()
- for entry in [["pause",_pause_menu],["menu",_menu_panel],["payment",_payment_panel],["inventory",_inventory_panel],["recipes",_recipe_panel],["visitor",_visitor_panel],["tuning",_tuning_panel],["notebook",_hud.notebook],["sleep",_hud.sleep_panel]]:_modals.register(str(entry[0]),entry[1])
+ for entry in [["pause",_pause_menu],["menu",_menu_panel],["payment",_payment_panel],["inventory",_inventory_panel],["recipes",_recipe_panel],["unified_cooking",_unified_cooking],["visitor",_visitor_panel],["tuning",_tuning_panel],["notebook",_hud.notebook],["sleep",_hud.sleep_panel]]:_modals.register(str(entry[0]),entry[1])
  _modals.register("build",_build_panel,_end_arrange)
  _modals.register("supplier",_supplier_panel,func():_session.contact.panel_requested=false;_supplier_panel.hide())
  if _use_world_3d and is_instance_valid(_world_3d) and is_instance_valid(_world_3d.decor_dock()):
@@ -608,6 +619,8 @@ func _unhandled_input(event: InputEvent) -> void:
  if _visitor_panel.visible:
   if event.is_action_pressed("cancel"):_visitor_panel.hide()
   return
+ if _unified_cooking != null and _unified_cooking.visible:
+  return
  if _recipe_panel.visible:
   if event.is_action_pressed("cancel"):_recipe_panel.hide()
   return
@@ -699,7 +712,10 @@ func _unhandled_input(event: InputEvent) -> void:
    _busy=false
    return
   if result.ok and result.details.has("show_recipes"):
-   _recipe_panel.present(StringName(result.details.show_recipes))
+   if _is_3d_active() and _unified_cooking != null:
+    _unified_cooking.present(StringName(result.details.show_recipes))
+   else:
+    _recipe_panel.present(StringName(result.details.show_recipes))
    _busy=false
    return
   if result.ok and result.details.get("show_inventory",false):

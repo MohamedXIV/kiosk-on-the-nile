@@ -58,7 +58,9 @@ func _run()->void:
  for offset in [Vector2(0,0.9),Vector2(0,-0.9),Vector2(0.9,0),Vector2(-0.9,0)]:
   var candidate: Vector2=bed.ground+offset
   if FootprintGeometry.blocked(candidate,session.spaces.solids(&"rooftop"),0.18):continue
-  main._motor.teleport(&"rooftop",candidate);await _frames(4)
+  if main._is_3d_active() and is_instance_valid(main._world_3d) and is_instance_valid(main._world_3d.runtime):main._world_3d.runtime.player.teleport(&"rooftop",candidate)
+  else:main._motor.teleport(&"rooftop",candidate)
+  await _frames(4)
   var nearest:=main._router.nearest()
   if nearest!=null and nearest.id==&"bed":found=true;break
  if not _require(found,"bed reachable"):return

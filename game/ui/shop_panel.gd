@@ -10,9 +10,9 @@ var _shop_id: StringName
 var _cards := HFlowContainer.new()
 var _selection_art: ItemGlyph
 var _details := SheetControls.label()
-var _heading := SheetControls.label()
+var _heading: Label
 var _feedback := SheetControls.label()
-var _wallet := SheetControls.label()
+var _wallet: Label
 var _search := LineEdit.new()
 var _quantity := SpinBox.new()
 var _confirm: Button
