@@ -60,7 +60,7 @@ class BustSilhouette extends Control:
 		draw_line(
 			Vector2(cx - shoulder_w * 0.78, base_y - head_r * 0.88),
 			Vector2(cx - neck_w * 1.1, base_y - head_r * 1.14),
-			coat_hi, 3.0, true
+			coat_hi, 3.0, true,
 		)
 		var torso_outline := PackedVector2Array([torso[0], torso[1], torso[2], torso[3], torso[4], torso[5], torso[0]])
 		draw_polyline(torso_outline, CozyTheme.ESPRESSO_INK, 2.2, true)
@@ -645,7 +645,7 @@ func _fit() -> void:
 	if theme != desired_theme:
 		theme = desired_theme
 	_compact = CozyTheme.compact_for(extent)
-	_reading.size_flags_stretch_ratio = 1.15 if _compact else 1.4
+	_reading.size_flags_stretch_ratio = 1.55 if _compact else 1.4
 	var envelope := SheetControls.gameplay_rect(extent, top_inset)
 	_speaker.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_speaker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
