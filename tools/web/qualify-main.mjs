@@ -79,10 +79,10 @@ async function boot(url) {
 }
 async function save(previous = null, locale = 'ar') {
   const english = locale === 'en';
-  await page.mouse.click(english ? 883 : 384, 680);
-  await waitForColor('daily menu rendered', english ? 297 : 303, 590, menuColor);
+  await page.mouse.click(english ? 1146 : 134, 32);
+  await waitForColor('daily menu rendered', english ? 1038 : 242, 77, menuColor);
   await screenshot(english ? 'en-daily-menu' : 'daily-menu');
-  await page.mouse.click(english ? 951 : 337, 614);
+  await page.mouse.click(english ? 928 : 352, 292);
   return eventually('durable, changed session.json', async () => {
     const text = await stored(page, '/saves/session.json');
     if (!text) return null;
