@@ -298,8 +298,13 @@ func _process(delta: float) -> void:
 		_overlay_fx.queue_redraw()
 
 
-func _can_drop_data(_position: Vector2, data: Variant) -> bool:
-	var ok: bool = accepts.is_valid() and bool(accepts.call(data))
+func _drop_zone() -> Rect2:
+	var sr := _stage_rect()
+	return Rect2(sr.position + Vector2(sr.size.x * 0.08, sr.size.y * 0.18), Vector2(sr.size.x * 0.84, sr.size.y * 0.76))
+
+
+func _can_drop_data(at_position: Vector2, data: Variant) -> bool:
+	var ok: bool = _drop_zone().has_point(at_position) and accepts.is_valid() and bool(accepts.call(data))
 	set_drop_highlight(ok)
 	return ok
 
