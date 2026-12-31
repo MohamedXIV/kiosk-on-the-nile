@@ -15,7 +15,7 @@ const ADDITION_ICON_MAP := {
 var _session: GameSession
 var _text: UiText
 var _rows := VBoxContainer.new()
-var _heading := SheetControls.label()
+var _heading: Label
 var _feedback := SheetControls.label()
 var _scroll: ScrollContainer
 var _draft_prices: Dictionary = {}

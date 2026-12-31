@@ -10,7 +10,7 @@ const CATEGORIES := ["all", "ingredient", "prepared", "equipment"]
 var _session: GameSession
 var _text: UiText
 var _rows := VBoxContainer.new()
-var _heading := SheetControls.label()
+var _heading: Label
 var _held := SheetControls.label()
 var _held_strip: PanelContainer
 var _held_icon: ItemGlyph
@@ -751,6 +751,8 @@ func _render_item_details(parent: VBoxContainer, item: Dictionary, container: Di
 
 	if has_status:
 		parent.add_child(status_row)
+	else:
+		status_row.free()
 
 	var description := ItemText.item_details(_session, item)
 	if not description.is_empty():
