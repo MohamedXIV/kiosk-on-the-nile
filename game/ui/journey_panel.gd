@@ -5,7 +5,7 @@ var _session: GameSession
 var _text: UiText
 var _label := SheetControls.label()
 var _return: Button
-var _heading := SheetControls.label()
+var _heading: Label
 var _progress := ProgressBar.new()
 var _destination: TextureRect
 var _header_band: PanelContainer

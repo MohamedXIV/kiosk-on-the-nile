@@ -143,3 +143,4 @@ func run(check, tree) -> void:
 	session.visitors.seat_catalog.invalidate_extra()
 
 	session.free()
+	store.free()

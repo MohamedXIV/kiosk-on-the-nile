@@ -71,7 +71,7 @@ async function waitForColor(label, x, y, expected) {
 }
 const primaryColor = [242, 169, 59];
 const hudColor = [36, 58, 69];
-const menuColor = [22, 38, 46];
+const menuColor = [29, 48, 58];
 async function boot(url) {
   assert.equal((await page.goto(url)).status(), 200);
   await page.locator('#status').waitFor({ state: 'detached', timeout: 90000 });
@@ -79,10 +79,10 @@ async function boot(url) {
 }
 async function save(previous = null, locale = 'ar') {
   const english = locale === 'en';
-  await page.mouse.click(english ? 1246 : 34, 97);
-  await waitForColor('daily menu rendered', english ? 1225 : 55, 155, menuColor);
+  await page.mouse.click(english ? 883 : 384, 680);
+  await waitForColor('daily menu rendered', english ? 297 : 303, 590, menuColor);
   await screenshot(english ? 'en-daily-menu' : 'daily-menu');
-  await page.mouse.click(english ? 930 : 346, english ? 390 : 383);
+  await page.mouse.click(english ? 951 : 337, 614);
   return eventually('durable, changed session.json', async () => {
     const text = await stored(page, '/saves/session.json');
     if (!text) return null;

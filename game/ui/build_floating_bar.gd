@@ -12,7 +12,7 @@ const MARGIN_PX := 8.0
 const ANCHOR_GAP_PX := 46.0
 const DOCK_GAP_PX := 8.0
 
-static var _rotate_icon_cache: Texture2D
+var _rotate_icon_cache: Texture2D
 
 var _title_lbl: Label
 var _badge_panel: PanelContainer
@@ -222,7 +222,7 @@ func _refresh_locale() -> void:
 		btn.tooltip_text = btn.text
 
 
-static func _rotate_icon_texture() -> Texture2D:
+func _rotate_icon_texture() -> Texture2D:
 	if _rotate_icon_cache != null:
 		return _rotate_icon_cache
 	var svg := "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'>" \
