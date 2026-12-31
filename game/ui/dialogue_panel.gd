@@ -461,13 +461,20 @@ func _infer_speaker_id(raw_id: String, fallback_name: String) -> String:
 		return raw_id.strip_edges().to_lower()
 	return fallback_name.strip_edges().to_lower().replace(" ", "_")
 
-func _configure_stage_for_conversation(conversation: ConversationSession, speaker_name: String, primary_actor_id: String = "", primary_actor_name: String = "") -> void:
+func _configure_stage_for_conversation(conversation: ConversationSession, speaker_name: String, primary_actor_id: String = "", primary_actor_name: String = "", visit_id: String = "") -> void:
 	var cur_id := str(conversation.current.speaker_id) if conversation != null else ""
 	var participants: PackedStringArray = conversation.participants if conversation != null else PackedStringArray()
 	var non_player: Array[String] = []
+	var resolved_visit_id := visit_id
+	if resolved_visit_id.is_empty() and cur_id.begins_with("visit_"):
+		resolved_visit_id = cur_id
 	for p in participants:
 		var ps := str(p)
-		if ps.is_empty() or ps == "player" or ps.begins_with("visit_"):
+		if ps.begins_with("visit_"):
+			if resolved_visit_id.is_empty():
+				resolved_visit_id = ps
+			continue
+		if ps.is_empty() or ps == "player":
 			continue
 		if not ps in non_player:
 			non_player.append(ps)
@@ -500,6 +507,11 @@ func _configure_stage_for_conversation(conversation: ConversationSession, speake
 			start_name = _player_display_name()
 			start_active = true
 			end_active = false
+
+	if start_id == "passer" or start_id.begins_with("visit_"):
+		start_id = NotebookView.resolve_portrait_id("passer", start_id if start_id.begins_with("visit_") else resolved_visit_id)
+	if end_id == "passer" or end_id.begins_with("visit_"):
+		end_id = NotebookView.resolve_portrait_id("passer", end_id if end_id.begins_with("visit_") else resolved_visit_id)
 
 	_stage_start_id = start_id
 	_stage_start_name = start_name
@@ -619,7 +631,7 @@ func present_personal(view: Dictionary, director: NarrativeDirector) -> void:
 	var actor_id := str(view.get("actor_id", ""))
 	var actor_name := NotebookView.name(actor_id, str(view.name))
 	if _begin(signature, actor_name):
-		_configure_stage_for_conversation(conversation, actor_name, actor_id, actor_name)
+		_configure_stage_for_conversation(conversation, actor_name, actor_id, actor_name, str(view.get("visit_id", "")))
 		if conversation:
 			# Current speech and choices remain first in compact mode; the preceding
 			# lines remain available through a history disclosure, not deleted.
