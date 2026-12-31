@@ -194,6 +194,23 @@ static func portrait_texture(actor_id: String, mood: String = "") -> Texture2D:
  _portrait_cache[cache_key] = null
  return null
 
+static func portrait_overlay_texture(actor_id: String, channel: String) -> Texture2D:
+ var id := actor_id.strip_edges().to_lower()
+ var ch := channel.strip_edges().to_lower()
+ if id.is_empty() or ch.is_empty():
+  return null
+ var cache_key := id + ":overlay:" + ch
+ if _portrait_cache.has(cache_key):
+  return _portrait_cache[cache_key] as Texture2D
+ var path := "res://assets/ui/portraits/%s_%s.png" % [id, ch]
+ if ResourceLoader.exists(path):
+  var tex := load(path) as Texture2D
+  if tex != null:
+   _portrait_cache[cache_key] = tex
+   return tex
+ _portrait_cache[cache_key] = null
+ return null
+
 static func actor_accent(actor_id: String) -> Color:
  var key := actor_id.strip_edges().to_lower()
  match key:
