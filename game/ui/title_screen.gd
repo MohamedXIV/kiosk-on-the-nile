@@ -21,7 +21,6 @@ var _actions: PanelContainer
 var _heading: Label
 var _continue_button: Button
 var _new_button: Button
-var _world_3d_toggle: CheckButton
 var _mute_btn: Button
 var _quit_btn: Button
 var _version_pill: PanelContainer
@@ -55,6 +54,33 @@ class _MastheadFlourish extends Control:
 		])
 		draw_colored_polygon(outer, ink)
 		draw_colored_polygon(inner, amber)
+
+
+class _GlobeIcon extends Control:
+	## Universal language globe icon styled in Stitch Dusk/Amber vector lines.
+	func _init() -> void:
+		custom_minimum_size = Vector2(20, 20)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.42
+		var col := CozyTheme.AMBER
+		draw_arc(c, r, 0.0, TAU, 24, col, 1.6, true)
+		draw_line(Vector2(c.x - r, c.y), Vector2(c.x + r, c.y), col, 1.3, true)
+		draw_line(Vector2(c.x, c.y - r), Vector2(c.x, c.y + r), col, 1.2, true)
+		var merid_w := r * 0.52
+		var left_pts := PackedVector2Array()
+		var right_pts := PackedVector2Array()
+		for i in range(13):
+			var a := -PI * 0.5 + PI * float(i) / 12.0
+			var y := c.y + sin(a) * r
+			var dx := cos(a) * merid_w
+			left_pts.append(Vector2(c.x - dx, y))
+			right_pts.append(Vector2(c.x + dx, y))
+		draw_polyline(left_pts, col, 1.2, true)
+		draw_polyline(right_pts, col, 1.2, true)
 
 
 func configure(text: UiText, can_continue: bool, config: SessionConfig = null, preview_session: GameSession = null, has_saved_state: bool = false) -> void:
@@ -157,44 +183,21 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig = null, p
 	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(sep)
 
-	# Language row
+	# Universal Language row (globe icon + "Language" stays readable for non-Arabic players)
 	var settings := HBoxContainer.new()
 	settings.add_theme_constant_override("separation", 8)
+	settings.alignment = BoxContainer.ALIGNMENT_CENTER
 	content.add_child(settings)
-	var language := SheetControls.label(UiText.localized("cozy.language", {}, "Language"))
-	UiText.bind_control(language, "cozy.language")
+	settings.add_child(_GlobeIcon.new())
+	var language := SheetControls.label("Language")
+	language.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	language.set_meta("pin_ltr", true)
 	language.theme_type_variation = "DuskMuted"
 	settings.add_child(language)
 	var picker := LocaleService.current.picker()
 	picker.custom_minimum_size.y = 44
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings.add_child(picker)
-
-	# Integrated 3D/2D world toggle styled cleanly on Dusk card
-	_world_3d_toggle = CheckButton.new()
-	_world_3d_toggle.custom_minimum_size.y = 44
-	_world_3d_toggle.button_pressed = true
-	_world_3d_toggle.add_theme_font_override("font", CozyTheme.display_font())
-	_world_3d_toggle.add_theme_font_size_override("font_size", 14)
-	_world_3d_toggle.add_theme_color_override("font_color", CozyTheme.DUSK_TEXT)
-	_world_3d_toggle.add_theme_color_override("font_hover_color", CozyTheme.DUSK_TEXT)
-	_world_3d_toggle.add_theme_color_override("font_pressed_color", CozyTheme.AMBER)
-	_world_3d_toggle.add_theme_color_override("font_hover_pressed_color", CozyTheme.AMBER_HOVER)
-	_world_3d_toggle.add_theme_color_override("font_focus_color", CozyTheme.DUSK_TEXT)
-	var toggle_box := CozyTheme.flat_box(CozyTheme.DUSK_CONTAINER, 3, CozyTheme.RADIUS_SM, 10, 6)
-	var toggle_hover := CozyTheme.flat_box(CozyTheme.DUSK_HIGH, 3, CozyTheme.RADIUS_SM, 10, 6)
-	var toggle_press := CozyTheme.pressed_flat_box(CozyTheme.DUSK_LOW, CozyTheme.RADIUS_SM, 10, 6)
-	_world_3d_toggle.add_theme_stylebox_override("normal", toggle_box)
-	_world_3d_toggle.add_theme_stylebox_override("hover", toggle_hover)
-	_world_3d_toggle.add_theme_stylebox_override("hover_pressed", toggle_hover)
-	_world_3d_toggle.add_theme_stylebox_override("pressed", toggle_press)
-	_world_3d_toggle.toggled.connect(func(on: bool):
-		if is_instance_valid(_scenery):
-			_scenery.set_mode_3d(on)
-		Soundscape.play_ui(&"ui_tap_wood")
-		world_3d_toggled.emit(on))
-	content.add_child(_world_3d_toggle)
-	_update_world_3d_label()
 
 	# Bottom utility row: Mute toggle + Desktop Quit (hidden on Web & Mobile)
 	var util_row := HBoxContainer.new()
@@ -280,7 +283,6 @@ func configure(text: UiText, can_continue: bool, config: SessionConfig = null, p
 		_version_pill.add_child(_version_label)
 
 	LocaleService.current.changed.connect(_update_error)
-	LocaleService.current.changed.connect(_update_world_3d_label)
 	LocaleService.current.changed.connect(_update_mute_button)
 	LocaleService.current.changed.connect(_update_quit_label)
 	LocaleService.current.changed.connect(_fit)
@@ -299,8 +301,6 @@ func _setup_action_btn(btn: Button, icon_key: String) -> void:
 
 
 func set_world_3d(enabled: bool) -> void:
-	if is_instance_valid(_world_3d_toggle):
-		_world_3d_toggle.set_pressed_no_signal(enabled)
 	if is_instance_valid(_scenery):
 		_scenery.set_mode_3d(enabled)
 
@@ -318,13 +318,6 @@ func set_muted(muted: bool) -> void:
 func set_can_continue(can_continue: bool) -> void:
 	if is_instance_valid(_continue_button):
 		_continue_button.disabled = not can_continue
-
-
-func _update_world_3d_label() -> void:
-	if not is_instance_valid(_world_3d_toggle):
-		return
-	var rtl := LocaleService.current != null and LocaleService.current.rtl()
-	_world_3d_toggle.text = UiText.localized("title.world_3d", {}, "العالم ثلاثي الأبعاد (3D)" if rtl else "3D World Mode")
 
 
 func _update_mute_button() -> void:
