@@ -136,12 +136,42 @@ const PASSER_HAIR_TINTS: Array[Color] = [
 	Color("#2c2927"), # Charcoal Black
 ]
 
+## Deterministic 1-to-1 link between generic Corniche passer 3D wardrobe recoloring
+## and the 4 dedicated 2D portraits (passer, passer_02, passer_03, passer_04).
+const PASSER_VARIANTS: Array[Dictionary] = [
+	{
+		"portrait_id": "passer",
+		"cloth": Color("#5f838a"), # Slate-teal tee & off-white open shirt
+		"skin": Color("#e6c7ae"),  # Light warm wheat
+		"hair": Color("#3a2b22"),  # Warm dark brown
+	},
+	{
+		"portrait_id": "passer_02",
+		"cloth": Color("#a34a3a"), # Terracotta rust-red polo
+		"skin": Color("#c89874"),  # Warm olive wheat
+		"hair": Color("#24201d"),  # Rich black
+	},
+	{
+		"portrait_id": "passer_03",
+		"cloth": Color("#364d6b"), # Dusty navy/denim button shirt
+		"skin": Color("#ebd0ba"),  # Fair warm wheat
+		"hair": Color("#3d2c20"),  # Medium-dark brown
+	},
+	{
+		"portrait_id": "passer_04",
+		"cloth": Color("#b88940"), # Warm mustard-ochre crewneck tee
+		"skin": Color("#bc8c66"),  # Sun-tanned olive
+		"hair": Color("#36312d"),  # Charcoal brown w/ silver temples
+	},
+]
+
 static var _cached_mixamo_lib: AnimationLibrary = null
 static var _cached_mixamo_metrics: Dictionary = {}
 static var _cached_mixamo_ref_hips_y: float = 0.0
 static var _mixamo_load_attempted: bool = false
 
 var profile_id: StringName = &"player"
+var portrait_variant_id: String = ""
 var loaded_glb_path: String = ""
 var uses_external_glb: bool = false
 var uses_mixamo_animations: bool = false
@@ -153,6 +183,7 @@ var last_playback_speed: float = 1.0
 var _variant_seed: int = 0
 var _phase_desync: float = 0.0
 var _is_female_visual: bool = false
+var _registered_visit_id: String = ""
 
 var _last_probe_tint: Color = Color.WHITE
 var _skeleton: Skeleton3D
@@ -181,6 +212,7 @@ var _talk_variant_counter: int = 0
 
 func setup(p_id: StringName = &"player", variant_seed: int = 0) -> void:
 	profile_id = p_id
+	portrait_variant_id = str(p_id)
 	_variant_seed = variant_seed
 	var seed_hash := absi((str(p_id) + ":" + str(variant_seed)).hash())
 	_phase_desync = 0.0 if p_id == &"player" else (float(seed_hash % 1000) / 1000.0)
@@ -191,14 +223,7 @@ func setup(p_id: StringName = &"player", variant_seed: int = 0) -> void:
 	var fallback_passer := CHARACTER_DIR + "passer.glb"
 	var load_path := ""
 	_is_female_visual = p_id in FEMALE_PROFILES
-	# Give generic passersby rich silhouette variety (~35% female Corniche pedestrians using tinted female bases)
 	var is_generic_passer := (p_id == &"passer" or (p_id != &"player" and not ResourceLoader.exists(direct_glb) and not ResourceLoader.exists(profile_glb)))
-	if is_generic_passer and (seed_hash % 10) < 4:
-		var fem_pool: Array[String] = ["mona.glb", "dina.glb", "nour.glb", "salma.glb"]
-		var fem_pick := CHARACTER_DIR + fem_pool[(seed_hash / 11) % fem_pool.size()]
-		if ResourceLoader.exists(fem_pick):
-			load_path = fem_pick
-			_is_female_visual = true
 	if load_path.is_empty():
 		if ResourceLoader.exists(direct_glb):
 			load_path = direct_glb
@@ -232,6 +257,15 @@ func setup(p_id: StringName = &"player", variant_seed: int = 0) -> void:
 	_mount_right_hand_cup()
 	_mount_mixamo_and_modifier()
 	apply_appearance_variation(variant_seed)
+	if name.begins_with("CharVisual_") and not portrait_variant_id.is_empty():
+		_registered_visit_id = name.substr("CharVisual_".length())
+		NotebookView.register_actor_portrait_variant(_registered_visit_id, portrait_variant_id)
+
+
+func _exit_tree() -> void:
+	if not _registered_visit_id.is_empty():
+		NotebookView.unregister_actor_portrait_variant(_registered_visit_id)
+		_registered_visit_id = ""
 
 
 func _profile_for(p_id: StringName) -> Dictionary:
@@ -910,9 +944,17 @@ func set_wardrobe_tint(cloth_tint: Color, skin_tint: Color = Color.WHITE, hair_t
 
 
 func apply_appearance_variation(seed_val: int = 0) -> void:
+	var h := absi((str(profile_id) + ":" + str(seed_val)).hash())
+	var is_generic_passer := profile_id == &"passer" or (profile_id != &"player" and not ResourceLoader.exists(CHARACTER_DIR + str(profile_id) + ".glb"))
+	if is_generic_passer:
+		var variant: Dictionary = PASSER_VARIANTS[h % PASSER_VARIANTS.size()]
+		portrait_variant_id = str(variant.get("portrait_id", "passer"))
+		if uses_external_glb:
+			set_wardrobe_tint(variant["cloth"], variant["skin"], variant["hair"])
+		return
+	portrait_variant_id = str(profile_id)
 	if not uses_external_glb:
 		return
-	var h := absi((str(profile_id) + ":" + str(seed_val)).hash())
 	if profile_id == &"salma":
 		var idx := absi(seed_val) % SALMA_WARDROBE_TINTS.size()
 		set_wardrobe_tint(SALMA_WARDROBE_TINTS[idx])
@@ -925,11 +967,6 @@ func apply_appearance_variation(seed_val: int = 0) -> void:
 	elif profile_id == &"nour":
 		var idx := absi(seed_val) % NOUR_WARDROBE_TINTS.size()
 		set_wardrobe_tint(NOUR_WARDROBE_TINTS[idx])
-	elif profile_id == &"passer" or not ResourceLoader.exists(CHARACTER_DIR + str(profile_id) + ".glb"):
-		var cloth_col := PASSER_CLOTH_TINTS[h % PASSER_CLOTH_TINTS.size()]
-		var skin_col := PASSER_SKIN_TINTS[(h / 7) % PASSER_SKIN_TINTS.size()]
-		var hair_col := PASSER_HAIR_TINTS[(h / 31) % PASSER_HAIR_TINTS.size()]
-		set_wardrobe_tint(cloth_col, skin_col, hair_col)
 
 
 func apply_probe_tint(probe_tint: Color) -> void:

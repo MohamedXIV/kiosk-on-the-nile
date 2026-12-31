@@ -171,7 +171,31 @@ static func validate_layout(bundle: Dictionary) -> ActionResult:
 # ---------------------------------------------------------------------------
 # Stitch Tactile Presentation Projections (pure read-only, zero mutations)
 # ---------------------------------------------------------------------------
+const PASSER_PORTRAIT_IDS: Array[String] = ["passer", "passer_02", "passer_03", "passer_04"]
 static var _portrait_cache: Dictionary = {}
+static var _actor_portrait_variants: Dictionary = {}
+
+static func register_actor_portrait_variant(visit_id: String, portrait_id: String) -> void:
+ var key := visit_id.strip_edges()
+ var pid := portrait_id.strip_edges().to_lower()
+ if key.is_empty() or pid.is_empty():
+  return
+ _actor_portrait_variants[key] = pid
+
+static func unregister_actor_portrait_variant(visit_id: String) -> void:
+ var key := visit_id.strip_edges()
+ if not key.is_empty():
+  _actor_portrait_variants.erase(key)
+
+static func resolve_portrait_id(actor_id: String, visit_id: String = "") -> String:
+ var base := actor_id.strip_edges().to_lower()
+ var vkey := visit_id.strip_edges()
+ if not vkey.is_empty() and _actor_portrait_variants.has(vkey):
+  return str(_actor_portrait_variants[vkey])
+ if base == "passer" and not vkey.is_empty():
+  var h := absi(("passer:" + vkey).hash())
+  return PASSER_PORTRAIT_IDS[h % PASSER_PORTRAIT_IDS.size()]
+ return base
 
 static func portrait_texture(actor_id: String, mood: String = "") -> Texture2D:
  var id := actor_id.strip_edges().to_lower()
@@ -194,6 +218,23 @@ static func portrait_texture(actor_id: String, mood: String = "") -> Texture2D:
  _portrait_cache[cache_key] = null
  return null
 
+static func portrait_overlay_texture(actor_id: String, channel: String) -> Texture2D:
+ var id := actor_id.strip_edges().to_lower()
+ var ch := channel.strip_edges().to_lower()
+ if id.is_empty() or ch.is_empty():
+  return null
+ var cache_key := id + ":overlay:" + ch
+ if _portrait_cache.has(cache_key):
+  return _portrait_cache[cache_key] as Texture2D
+ var path := "res://assets/ui/portraits/%s_%s.png" % [id, ch]
+ if ResourceLoader.exists(path):
+  var tex := load(path) as Texture2D
+  if tex != null:
+   _portrait_cache[cache_key] = tex
+   return tex
+ _portrait_cache[cache_key] = null
+ return null
+
 static func actor_accent(actor_id: String) -> Color:
  var key := actor_id.strip_edges().to_lower()
  match key:
@@ -211,6 +252,10 @@ static func actor_accent(actor_id: String) -> Color:
   "hassan": return Color("#4A6B5D")
   "dina": return Color("#8C4B62")
   "nour": return Color("#52796F")
+  "passer": return Color("#4B6E75")
+  "passer_02": return Color("#A34A3A")
+  "passer_03": return Color("#364D6B")
+  "passer_04": return Color("#B88940")
  var palette: Array[Color] = [CozyTheme.AMBER, CozyTheme.NILE, CozyTheme.MINT, CozyTheme.TERRACOTTA]
  var h := 0
  for i in range(key.length()):

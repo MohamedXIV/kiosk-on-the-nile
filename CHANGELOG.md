@@ -5,6 +5,14 @@ Project versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added — 16-character Wadjet Eye pixel-art portraits, Ink `# mood` tags & 3D passer wardrobe sync
+
+- Added the complete 16-character Wadjet Eye lineless VGA painterly pixel-art portrait pack (`assets/ui/portraits/`, 96 PNGs + 16 layered `.aseprite` sources + `MANIFEST.txt`) covering all 13 main cast members (`amgad`, `nour`, `dina`, `farid`, `salma`, `youssef`, `hassan`, `nadia`, `mahmoud`, `samir`, `mona`, `passer`, `player`) plus 3 Corniche passerby variants (`passer_02`, `passer_03`, `passer_04`), each with 4 mood poses (neutral, `_warm`, `_thoughtful`, `_tired`) and independent 2-frame `_blink` and `_talk` overlay strips.
+- Added Ink `# mood:<name>` tag parsing (`InkRuntime`, `NarrativeTypes`) and animated blink/lip-sync portrait overlays in `DialoguePanel`.
+- Linked 3D Corniche passerby wardrobe variants (`PASSER_VARIANTS` in `CharacterVisual3D`) 1-to-1 with their matching 2D portrait variants (`NotebookView.register_actor_portrait_variant()` / `resolve_portrait_id()` with deterministic 2D fallback).
+- Locked portrait art direction (`docs/PORTRAIT_ART_DIRECTION.md`) and added the FFT pixel-grid restoration tool (`tools/pixel_snap_portrait.py`).
+- **Save compatibility:** No save format change.
+
 ### Changed — Stitch tactile UI overhaul, Cozy Tactile Juice, Android haptics & polyphonic Cairo audio
 
 - Overhauled all 12 core UI screens (HUD & Sun-and-Nile clock dial, Shop, Market Street, Bag & Inventory, Kashkool notebook, Menu & Prices board, Cooking & Prep + all 8 workspaces, Dual-Speaker Dialogue stage, End-of-Day Sleep recap, Title Screen, 3D Build Dock & Floating Bar, Checkout & Bills) and all 16 system surfaces under a unified zero-shader `StyleBoxFlat` Deep Corniche Dusk & Warm Papyrus visual language (`2px` `#201B0C` Espresso Ink borders, `4px` pressable bottom bevels, `>=48dp` mobile touch targets, safe-area insets, and contrast-verified Terracotta/Amber/Nile accents).

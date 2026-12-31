@@ -88,6 +88,8 @@ class BustSilhouette extends Control:
 ## Free-standing transparent bust slot + beveled Nameplate Ribbon beneath it.
 class SpeakerBustSlot extends Control:
 	var portrait: TextureRect
+	var blink_overlay: TextureRect
+	var talk_overlay: TextureRect
 	var fallback: BustSilhouette
 	var ribbon: PanelContainer
 	var ribbon_label: Label
@@ -96,6 +98,15 @@ class SpeakerBustSlot extends Control:
 	var is_active: bool = false
 	var is_start_side: bool = true
 	var _state_tween: Tween
+	var _blink_sheet: Texture2D
+	var _talk_sheet: Texture2D
+	var _blink_atlas: AtlasTexture
+	var _talk_atlas: AtlasTexture
+	var _blink_phase: int = 0
+	var _blink_timer: float = 2.8
+	var _is_talking: bool = false
+	var _talk_step: int = 0
+	var _talk_timer: float = 0.0
 
 	func _init(start_side: bool) -> void:
 		is_start_side = start_side
@@ -110,6 +121,28 @@ class SpeakerBustSlot extends Control:
 		portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		portrait.offset_bottom = -14.0
 		add_child(portrait)
+
+		_blink_atlas = AtlasTexture.new()
+		blink_overlay = TextureRect.new()
+		blink_overlay.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		blink_overlay.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		blink_overlay.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		blink_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		blink_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		blink_overlay.offset_bottom = -14.0
+		blink_overlay.visible = false
+		add_child(blink_overlay)
+
+		_talk_atlas = AtlasTexture.new()
+		talk_overlay = TextureRect.new()
+		talk_overlay.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		talk_overlay.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		talk_overlay.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		talk_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		talk_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		talk_overlay.offset_bottom = -14.0
+		talk_overlay.visible = false
+		add_child(talk_overlay)
 
 		fallback = BustSilhouette.new()
 		fallback.offset_bottom = -14.0
@@ -159,9 +192,24 @@ class SpeakerBustSlot extends Control:
 			portrait.flip_h = not sits_on_left
 			portrait.visible = true
 			fallback.visible = false
+			_blink_sheet = NotebookView.portrait_overlay_texture(id, "blink")
+			_talk_sheet = NotebookView.portrait_overlay_texture(id, "talk")
+			blink_overlay.flip_h = portrait.flip_h
+			talk_overlay.flip_h = portrait.flip_h
+			if speaker_changed:
+				_blink_phase = 0
+				_blink_timer = randf_range(2.2, 4.6)
+				blink_overlay.visible = false
+				_talk_step = 0
+				_talk_timer = 0.0
+				talk_overlay.visible = false
 		else:
 			portrait.texture = null
 			portrait.visible = false
+			_blink_sheet = null
+			_talk_sheet = null
+			blink_overlay.visible = false
+			talk_overlay.visible = false
 			fallback.visible = true
 			fallback.configure(NotebookView.actor_accent(id), label_name.substr(0, 1), sits_on_left)
 
@@ -192,6 +240,60 @@ class SpeakerBustSlot extends Control:
 			_state_tween.tween_property(self, "scale", target_scale, 0.16)
 			if animate_hop and became_active:
 				UiJuice.pop_speaker(self)
+
+	func set_talking(talking: bool) -> void:
+		if _is_talking == talking:
+			return
+		_is_talking = talking
+		if not _is_talking:
+			_talk_step = 0
+			_talk_timer = 0.0
+			talk_overlay.visible = false
+
+	func _set_overlay_frame(overlay: TextureRect, atlas: AtlasTexture, sheet: Texture2D, frame_idx: int) -> void:
+		if sheet == null or frame_idx < 0:
+			overlay.visible = false
+			return
+		var fw := sheet.get_width() * 0.5
+		var fh := float(sheet.get_height())
+		atlas.atlas = sheet
+		atlas.region = Rect2(fw * float(frame_idx), 0.0, fw, fh)
+		overlay.texture = atlas
+		overlay.visible = true
+
+	func _process(delta: float) -> void:
+		if not visible or not portrait.visible or UiJuice.is_reduced_motion():
+			blink_overlay.visible = false
+			talk_overlay.visible = false
+			return
+		if _blink_sheet != null:
+			_blink_timer -= delta
+			if _blink_timer <= 0.0:
+				_blink_phase = (_blink_phase + 1) % 4
+				match _blink_phase:
+					0:
+						blink_overlay.visible = false
+						_blink_timer = randf_range(2.6, 5.2)
+					1, 3:
+						_set_overlay_frame(blink_overlay, _blink_atlas, _blink_sheet, 0)
+						_blink_timer = 0.065
+					2:
+						_set_overlay_frame(blink_overlay, _blink_atlas, _blink_sheet, 1)
+						_blink_timer = 0.11
+		if _is_talking and _talk_sheet != null:
+			_talk_timer -= delta
+			if _talk_timer <= 0.0:
+				_talk_step = (_talk_step + 1) % 4
+				_talk_timer = 0.11
+				match _talk_step:
+					0:
+						talk_overlay.visible = false
+					1, 3:
+						_set_overlay_frame(talk_overlay, _talk_atlas, _talk_sheet, 0)
+					2:
+						_set_overlay_frame(talk_overlay, _talk_atlas, _talk_sheet, 1)
+		else:
+			talk_overlay.visible = false
 
 
 var _box: VBoxContainer
@@ -359,13 +461,20 @@ func _infer_speaker_id(raw_id: String, fallback_name: String) -> String:
 		return raw_id.strip_edges().to_lower()
 	return fallback_name.strip_edges().to_lower().replace(" ", "_")
 
-func _configure_stage_for_conversation(conversation: ConversationSession, speaker_name: String, primary_actor_id: String = "", primary_actor_name: String = "") -> void:
+func _configure_stage_for_conversation(conversation: ConversationSession, speaker_name: String, primary_actor_id: String = "", primary_actor_name: String = "", visit_id: String = "") -> void:
 	var cur_id := str(conversation.current.speaker_id) if conversation != null else ""
 	var participants: PackedStringArray = conversation.participants if conversation != null else PackedStringArray()
 	var non_player: Array[String] = []
+	var resolved_visit_id := visit_id
+	if resolved_visit_id.is_empty() and cur_id.begins_with("visit_"):
+		resolved_visit_id = cur_id
 	for p in participants:
 		var ps := str(p)
-		if ps.is_empty() or ps == "player" or ps.begins_with("visit_"):
+		if ps.begins_with("visit_"):
+			if resolved_visit_id.is_empty():
+				resolved_visit_id = ps
+			continue
+		if ps.is_empty() or ps == "player":
 			continue
 		if not ps in non_player:
 			non_player.append(ps)
@@ -399,13 +508,18 @@ func _configure_stage_for_conversation(conversation: ConversationSession, speake
 			start_active = true
 			end_active = false
 
+	if start_id == "passer" or start_id.begins_with("visit_"):
+		start_id = NotebookView.resolve_portrait_id("passer", start_id if start_id.begins_with("visit_") else resolved_visit_id)
+	if end_id == "passer" or end_id.begins_with("visit_"):
+		end_id = NotebookView.resolve_portrait_id("passer", end_id if end_id.begins_with("visit_") else resolved_visit_id)
+
 	_stage_start_id = start_id
 	_stage_start_name = start_name
 	_stage_end_id = end_id
 	_stage_end_name = end_name
 	_stage_start_active = start_active
 	_stage_end_active = end_active
-	_stage_mood = ""
+	_stage_mood = str(conversation.current.mood) if conversation != null and conversation.current != null else ""
 	_stage_has_speakers = not _stage_end_name.is_empty() or not _stage_start_name.is_empty()
 	_active_speaker_id = start_id if start_active else end_id
 
@@ -416,9 +530,16 @@ func _apply_stage_speakers(animate_hop: bool) -> void:
 	_stage.visible = visible and _stage_has_speakers
 	if not _stage_has_speakers:
 		return
-	_slot_start.set_speaker(_stage_start_id, _stage_start_name, _stage_mood, _stage_start_active, rtl, animate_hop)
-	_slot_end.set_speaker(_stage_end_id, _stage_end_name, _stage_mood, _stage_end_active, rtl, animate_hop)
+	_slot_start.set_speaker(_stage_start_id, _stage_start_name, _stage_mood if _stage_start_active else "", _stage_start_active, rtl, animate_hop)
+	_slot_end.set_speaker(_stage_end_id, _stage_end_name, _stage_mood if _stage_end_active else "", _stage_end_active, rtl, animate_hop)
 	_sync_stage_rect()
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_slot_start) or not is_instance_valid(_slot_end):
+		return
+	var typing := visible and is_instance_valid(_current_line) and UiJuice.is_typing(_current_line)
+	_slot_start.set_talking(typing and _stage_start_active)
+	_slot_end.set_talking(typing and _stage_end_active)
 
 func _sync_stage_rect() -> void:
 	if not is_instance_valid(_stage) or not is_inside_tree():
@@ -510,7 +631,7 @@ func present_personal(view: Dictionary, director: NarrativeDirector) -> void:
 	var actor_id := str(view.get("actor_id", ""))
 	var actor_name := NotebookView.name(actor_id, str(view.name))
 	if _begin(signature, actor_name):
-		_configure_stage_for_conversation(conversation, actor_name, actor_id, actor_name)
+		_configure_stage_for_conversation(conversation, actor_name, actor_id, actor_name, str(view.get("visit_id", "")))
 		if conversation:
 			# Current speech and choices remain first in compact mode; the preceding
 			# lines remain available through a history disclosure, not deleted.

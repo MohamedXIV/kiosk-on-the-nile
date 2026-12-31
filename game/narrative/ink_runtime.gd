@@ -110,7 +110,7 @@ func _advance_frame() -> NarrativeTypes.Frame:
     return _frame
   for tag in _player.current_tags:
    var parts: PackedStringArray = str(tag).split(":", true, 1)
-   if parts.size() != 2 or not parts[0].strip_edges() in ["speaker", "duration", "effect", "join", "loc", "autonomous", "policy_action"]:
+   if parts.size() != 2 or not parts[0].strip_edges() in ["speaker", "mood", "duration", "effect", "join", "loc", "autonomous", "policy_action"]:
     _frame.result = ActionResult.failure(ActionResult.Code.INVALID_CONTENT, &"unknown_story_metadata")
     _frame.effects.clear()
     _frame.ended = true
@@ -131,6 +131,7 @@ func _advance_frame() -> NarrativeTypes.Frame:
      _frame.loc_id=value
      _frame.loc_args=_context.get("localization_args",{}).duplicate(true)
     "speaker": _frame.speaker_id = StringName(value)
+    "mood": _frame.mood = value.to_lower()
     "duration":
      if not value.is_valid_float() or not is_finite(value.to_float()) or value.to_float() <= 0:
       _frame.result = ActionResult.failure(ActionResult.Code.INVALID_CONTENT, &"invalid_line_duration")
@@ -212,6 +213,7 @@ func restore(data: Dictionary) -> ActionResult:
   if not flow is Dictionary or not flow.get("callstack") is Dictionary or not flow.get("outputStream") is Array or not flow.get("currentChoices") is Array: return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_ink_flow")
  var displayed: Dictionary = data.frame
  if displayed.has("policy_action") and (not displayed.policy_action is String or not displayed.policy_action.is_valid_identifier()):return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_policy_action")
+ if displayed.has("mood") and not displayed.mood is String:return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_mood")
  if displayed.has("autonomous") and (not displayed.autonomous is String or not displayed.autonomous.is_valid_identifier()):return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_autonomous_path")
  if displayed.has("loc_id") and (not displayed.loc_id is String or not displayed.get("loc_args") is Dictionary):return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_localized_frame")
  if not displayed.get("text") is String or not displayed.get("speaker_id") is String or not ContentValidation.number(displayed.get("duration")) or displayed.duration<=0 or not displayed.get("choices") is Array or not displayed.get("effects") is Array or not displayed.get("ended") is bool: return ActionResult.failure(ActionResult.Code.INVALID_SAVE,&"invalid_ink_frame")
