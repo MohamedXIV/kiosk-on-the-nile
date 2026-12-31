@@ -69,13 +69,13 @@ async function waitForColor(label, x, y, expected) {
     return pixel.every((channel, i) => Math.abs(channel - expected[i]) <= 12);
   }, 90000);
 }
-const primaryColor = [73, 97, 51];
-const hudColor = [247, 238, 220];
-const menuColor = [245, 232, 206];
+const primaryColor = [242, 169, 59];
+const hudColor = [36, 58, 69];
+const menuColor = [22, 38, 46];
 async function boot(url) {
   assert.equal((await page.goto(url)).status(), 200);
   await page.locator('#status').waitFor({ state: 'detached', timeout: 90000 });
-  await waitForColor('desktop title primary action', 70, 530, primaryColor);
+  await waitForColor('desktop title primary action', 70, 406, primaryColor);
 }
 async function save(previous = null, locale = 'ar') {
   const english = locale === 'en';
@@ -89,7 +89,7 @@ async function save(previous = null, locale = 'ar') {
     const data = JSON.parse(text);
     if (data.checksum === previous || !(await page.evaluate(() => window.__kioskSaveAckV1?.dirty === false))) return null;
     assert.equal(data.schema_version, 4);
-    assert.equal(data.schema_revision, 29);
+    assert.equal(data.schema_revision, 30);
     assert.ok(data.checksum);
     return data;
   });
@@ -117,7 +117,7 @@ try {
   await boot(url);
   await screenshot('desktop-title-ar');
   assert.equal(await stored(page, '/saves/session.json'), null);
-  await page.mouse.click(190, 530);
+  await page.mouse.click(196, 406);
   await waitForColor('desktop HUD rendered', 20, 25, hudColor);
   await screenshot('desktop-new-game');
   const first = await save();
@@ -126,14 +126,14 @@ try {
   await screenshot('desktop-saved');
   await page.reload();
   await page.locator('#status').waitFor({ state: 'detached', timeout: 90000 });
-  await waitForColor('desktop Continue rendered', 70, 530, primaryColor);
+  await waitForColor('desktop Continue rendered', 70, 406, primaryColor);
   await screenshot('desktop-reloaded-title');
   assert.equal(JSON.parse(await stored(page, '/saves/session.json')).checksum, first.checksum);
   // A real touch tap on the Continue button in compact landscape.
   await page.setViewportSize({ width: 844, height: 390 });
-  await waitForColor('compact Continue rendered', 60, 132, primaryColor);
+  await waitForColor('compact Continue rendered', 60, 67, primaryColor);
   await screenshot('compact-title-ar');
-  await page.touchscreen.tap(165, 132);
+  await page.touchscreen.tap(170, 67);
   await waitForColor('compact HUD rendered', 20, 25, hudColor);
   await screenshot('compact-continued-ar');
   // Return to the calibrated desktop layout before the second Save action.

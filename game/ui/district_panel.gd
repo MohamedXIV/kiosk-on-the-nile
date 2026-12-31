@@ -155,7 +155,8 @@ func _quote(id: String) -> void:
 	_feedback_result = null if result.ok else result
 	_refresh_feedback()
 	if not result.ok:
-		UiJuice.pulse_denied(self)
+		if is_instance_valid(_record_panel):
+			UiJuice.pulse_denied(_record_panel)
 	_quote_id = ""
 	_refresh()
 

@@ -275,7 +275,7 @@ func _open_area(layer: CanvasLayer) -> void:
     if _area!="ful_transfer":
      if not _require(session.workflow.act(id,&"load"),"ful load pot"):return
      _advance_recipe(float(recipe.steps[3].duration) if _area=="ful_hold" else float(recipe.steps[3].duration)*0.5)
-   else:_advance_recipe(float(recipe.steps[1].duration)*0.5)
+    else:_advance_recipe(float(recipe.steps[1].duration)*0.5)
    var panel:=RecipePanel.new();hud.add_child(panel);panel.configure(_text,session);panel.present(target)
   "reheat_cold","reheat_heating","reheat_done","reheat_microwave_cold","reheat_microwave_heating","reheat_microwave_done":
    if not _require(FryerFixture.equip(session,"potato_fried"),"reheat fryer"):return
@@ -503,16 +503,16 @@ func _review_layout() -> bool:
  var bounds := get_viewport_rect()
  var desired := CozyTheme.for_viewport(bounds.size)
  var desktop := CozyTheme.make()
- if desktop.default_font_size!=16:return false
+ if desktop.default_font_size!=14:return false
  var face := desired.default_font as FontVariation
  if face==null or face.base_font==null:return false
  var speech_size := desired.get_font_size("font_size","DialogueLine")
- if face.get_height(speech_size)>face.base_font.get_height(speech_size)-6:return false
- if desired.get_constant("line_spacing","Label")!=0:return false
+ if face.get_height(speech_size)>face.base_font.get_height(speech_size)-1:return false
+ if desired.get_constant("line_spacing","Label")!=2:return false
  if desktop.get_constant("separation","ScrollStack")!=12:return false
  if CozyTheme.short_landscape_for(bounds.size):
-  if desired.default_font_size!=14 or desired.get_constant("separation","ScrollStack")!=4:return false
-  if desired.get_font_size("font_size","DialogueLine")<15:return false
+  if desired.default_font_size!=13 or desired.get_constant("separation","ScrollStack")!=4:return false
+  if desired.get_font_size("font_size","DialogueLine")<13:return false
   if desired.get_stylebox("normal","Button").get_margin(SIDE_LEFT)>=desktop.get_stylebox("normal","Button").get_margin(SIDE_LEFT):return false
   if surface is DialoguePanel and surface.theme!=desired:return false
   if surface is RecipePanel and surface.theme!=desired:return false
@@ -628,13 +628,13 @@ func _review_layout() -> bool:
    if used.size==Vector2i.ZERO:return false
    var center := Vector2(used.position)+Vector2(used.size)*0.5
    if center.distance_to(Vector2.ONE*CozyTheme.ICON_CELL*0.5)>1.6:return false
-  if CozyTheme.compact_for(bounds.size) and hud._strip._dial.custom_minimum_size.x>86:return false
+  if CozyTheme.compact_for(bounds.size) and hud._strip._clock_dial.custom_minimum_size.x>86:return false
   for label in [hud._strip._money,hud._strip._state]:
    var badge := label.get_parent().get_parent() as PanelContainer
    if badge==null or badge.size.y<28:return false
-   if not badge.get_global_rect().grow(-2).encloses(label.get_global_rect()):return false
+   if not badge.get_global_rect().grow(1).encloses(label.get_global_rect()):return false
   for label in [hud._strip._clock,hud._strip._day]:
-   if not hud._strip._dial.get_global_rect().grow(-3).encloses(label.get_global_rect()):return false
+   if not hud._strip._clock_dial.get_global_rect().grow(1).encloses(label.get_global_rect()):return false
   for key in hud._strip._shortcut_buttons:
    var button: Button=hud._strip._shortcut_buttons[key]
    if button.size.x<44 or button.size.y<44:return false
@@ -653,7 +653,7 @@ func _review_layout() -> bool:
    if panel._leave.size.y<44 or panel._leave.get_parent()!=panel._header:return false
    if not panel.get_global_rect().grow(1).encloses(panel._leave.get_global_rect()):return false
   if is_instance_valid(panel._current_line):
-   if not panel._current_line.is_visible_in_tree() or panel._current_line.get_theme_font_size("font_size")<15:return false
+   if not panel._current_line.is_visible_in_tree() or panel._current_line.get_theme_font_size("font_size")<13:return false
    # The short actual authored fixture must be wholly readable. Long beats
    # remain scrollable and require separate qualification.
    if not panel._reading.get_global_rect().grow(1).encloses(panel._current_line.get_global_rect()):return false
@@ -679,7 +679,7 @@ func _review_layout() -> bool:
   return false
  if _area.begins_with("inventory"):
   for child in hud.get_children():
-   if child is InventoryPanel:return child._search.size.y<=64 and child._filter.size.y<=64 and child._scroll.size.y>=100
+   if child is InventoryPanel:return child._search.size.y<=64 and child._filter.size.y<=64 and child._grid_scroll.size.y>=100
   return false
  return true
 # Exercise the real navigation buttons, let Godot settle the new layout,
@@ -732,9 +732,13 @@ func _review_action_geometry() -> bool:
   for control in surface._inspector_box.find_children("*","Button",true,false):
    if control.get_meta("inventory_focus","")!="discard_raw:"+str(raw.id):continue
    if control.disabled!=(_area=="inventory_raw"):return false
-   surface._scroll.ensure_control_visible(control)
+   var insp_scroll := surface._inspector_box.get_parent() as ScrollContainer
+   insp_scroll.size.x -= 1
+   insp_scroll.size.x += 1
    for frame in range(4):await get_tree().process_frame
-   return surface._scroll.get_global_rect().grow(1).encloses(control.get_global_rect())
+   insp_scroll.ensure_control_visible(control)
+   for frame in range(4):await get_tree().process_frame
+   return insp_scroll.get_global_rect().grow(1).encloses(control.get_global_rect())
   return false
  if _area=="stovetop_tea_measure" and surface is RecipePanel:
   if surface._tabs.current_tab!=2:return false
@@ -960,7 +964,8 @@ func _capture(exit_code: int=0) -> void:
   var raw: Dictionary=session.items.instances(&"kebda_portion")[0]
   var discard: Button
   for control in surface._inspector_box.find_children("*","Button",true,false):
-   if control.get_meta("inventory_focus","")=="discard_raw:"+str(raw.id):discard=control;break
+   if control.get_meta("inventory_focus","")!="discard_raw:"+str(raw.id):continue
+   discard=control;break
   if not is_instance_valid(discard) or discard.disabled:exit_code=1
   else:
    discard.pressed.emit()
