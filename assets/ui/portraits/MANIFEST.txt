@@ -1,0 +1,29 @@
+Kiosk on the Nile - Complete 16-Character Portrait Pack (Godot 4.7.2)
+=====================================================================
+Drop-in extraction: unzip at the repository root so PNGs land in assets/ui/portraits/.
+All PNGs: Indexed RGBA, Nearest filter, lineless VGA painterly style, 6 files per character
+(neutral, _warm, _thoughtful, _tired, _blink 2-frame strip, _talk 2-frame strip).
+
+Characters (16 total = 13 main cast + 3 Corniche passerby variants):
+- amgad      (89x124) -> 6 PNGs + source/amgad_layered.aseprite
+- nour       (91x123) -> 6 PNGs + source/nour_layered.aseprite
+- dina       (86x124) -> 6 PNGs + source/dina_layered.aseprite
+- farid      (90x121) -> 6 PNGs + source/farid_layered.aseprite
+- salma      (90x124) -> 6 PNGs + source/salma_layered.aseprite
+- youssef    (92x124) -> 6 PNGs + source/youssef_layered.aseprite
+- hassan     (89x124) -> 6 PNGs + source/hassan_layered.aseprite
+- nadia      (74x122) -> 6 PNGs + source/nadia_layered.aseprite
+- mahmoud    (87x123) -> 6 PNGs + source/mahmoud_layered.aseprite
+- samir      (87x124) -> 6 PNGs + source/samir_layered.aseprite
+- mona       (71x115) -> 6 PNGs + source/mona_layered.aseprite
+- passer     (81x121) -> 6 PNGs + source/passer_layered.aseprite
+- player     (77x120) -> 6 PNGs + source/player_layered.aseprite
+- passer_02  (76x122) -> 6 PNGs + source/passer_02_layered.aseprite
+- passer_03  (76x122) -> 6 PNGs + source/passer_03_layered.aseprite
+- passer_04  (66x121) -> 6 PNGs + source/passer_04_layered.aseprite
+
+Passer 3D Wardrobe <-> 2D Portrait Mapping (character_visual_3d.gd):
+  0: passer    -> cloth #5f838a, skin #e6c7ae, hair #3a2b22 (slate-teal tee / open shirt)
+  1: passer_02 -> cloth #a34a3a, skin #c89874, hair #24201d (terracotta rust-red polo)
+  2: passer_03 -> cloth #364d6b, skin #ebd0ba, hair #3d2c20 (dusty navy/denim button shirt)
+  3: passer_04 -> cloth #b88940, skin #bc8c66, hair #36312d (warm mustard-ochre tee)
